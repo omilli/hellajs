@@ -3,14 +3,14 @@ import { style } from "@hellajs/css";
 import { tokens } from "../styles/tokens";
 import { Progress } from "@components/ui/progress.js";
 
-const advance = style({
+const advance = style("demo-advance", {
   border: `1px solid ${tokens.border}`,
   borderRadius: `calc(${tokens.radius} - 2px)`,
   cursor: "pointer",
   fontSize: "0.75rem",
   padding: "0.25rem 0.5rem",
   width: "fit-content",
-}, { label: "demo-advance" });
+});
 
 export function ProgressDemo() {
   const uploaded = signal(40);

@@ -6,11 +6,11 @@ import { DirectionProvider } from "@components/ui/direction.js";
 
 
 
-const panel = style({
+const panel = style("demo-panel", {
   border: `1px solid ${tokens.border}`,
   borderRadius: "0.5rem",
   padding: "0.75rem",
-}, { label: "demo-panel" });
+});
 
 export function DirectionDemo() {
   const dir = signal<"ltr" | "rtl">("ltr");

@@ -301,14 +301,10 @@ import { removeStyle, style } from '@hellajs/css';
 const styles = {
   color: '#dc2626',
 };
-const className = style(styles, {
-  label: 'error',
-});
+const className = style('error', styles);
 
 // When the owning component goes away
-removeStyle(styles, {
-  label: 'error',
-});
+removeStyle('error', styles);
 ```
 
 ### CSS Variable Cleanup

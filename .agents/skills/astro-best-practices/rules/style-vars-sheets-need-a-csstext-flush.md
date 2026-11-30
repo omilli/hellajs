@@ -30,7 +30,7 @@ const hero = style({ color: tokens.foreground });
 import { styles, tokens } from "../styles/sheet";
 import { style } from "@hellajs/css";
 
-const hero = style({ color: tokens.foreground }, { label: "hero" });
+const hero = style("hero", { color: tokens.foreground });
 ---
 <head>
   <style is:inline set:html={styles} />

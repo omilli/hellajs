@@ -1,26 +1,26 @@
 import { style } from "@hellajs/css";
 import { Skeleton } from "@components/ui/skeleton.js";
 
-const avatarRow = style({
+const avatarRow = style("demo-avatar-row", {
   alignItems: "center",
   display: "flex",
   gap: "1rem",
   width: "100%",
-}, { label: "demo-avatar-row" });
+});
 
-const col = style({
+const col = style("demo-col", {
   display: "flex",
   flexDirection: "column",
   gap: "0.5rem",
   width: "100%",
-}, { label: "demo-col" });
+});
 
-const avatar = style({ borderRadius: "50%", height: "3rem", width: "3rem" }, { label: "demo-sk-avatar" });
-const line32 = style({ height: "1rem", width: "8rem" }, { label: "demo-sk-32" });
-const line24 = style({ height: "1rem", width: "6rem" }, { label: "demo-sk-24" });
-const lineFull = style({ height: "1rem", width: "100%" }, { label: "demo-sk-full" });
-const lineTwoThirds = style({ height: "1rem", width: "66.666667%" }, { label: "demo-sk-2/3" });
-const block = style({ height: "8rem", width: "100%" }, { label: "demo-sk-block" });
+const avatar = style("demo-sk-avatar", { borderRadius: "50%", height: "3rem", width: "3rem" });
+const line32 = style("demo-sk-32", { height: "1rem", width: "8rem" });
+const line24 = style("demo-sk-24", { height: "1rem", width: "6rem" });
+const lineFull = style("demo-sk-full", { height: "1rem", width: "100%" });
+const lineTwoThirds = style("demo-sk-2/3", { height: "1rem", width: "66.666667%" });
+const block = style("demo-sk-block", { height: "8rem", width: "100%" });
 
 export function SkeletonDemo() {
   return (

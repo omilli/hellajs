@@ -40,7 +40,7 @@ import { styles } from "../theme";
 // src/theme.ts - create and collect in a module the page imports
 import { cssText, style } from "@hellajs/css";
 
-export const hero = style({ color: "#111111" }, { label: "hero" });
+export const hero = style("hero", { color: "#111111" });
 export const styles = cssText();
 ```
 

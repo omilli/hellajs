@@ -25,12 +25,12 @@ import {
 
 
 
-const muted = style({
+const muted = style("demo-muted", {
   color: tokens.mutedForeground,
   fontSize: "0.875rem",
-}, { label: "demo-muted" });
+});
 
-const shell = style({
+const shell = style("demo-sidebar-shell", {
   position: "relative",
   width: "100%",
   height: "30rem",
@@ -39,7 +39,7 @@ const shell = style({
   borderRadius: tokens.radius,
   background: tokens.background,
   transform: "translateZ(0)",
-}, { label: "demo-sidebar-shell" });
+});
 
 export function SidebarDemo() {
   return (

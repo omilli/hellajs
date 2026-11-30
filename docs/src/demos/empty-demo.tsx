@@ -2,9 +2,9 @@ import { style } from "@hellajs/css";
 import { tokens } from "../styles/tokens";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@components/ui/empty.js";
 
-const bareMedia = style({
+const bareMedia = style("demo-bare-media", {
   color: tokens.mutedForeground,
-}, { label: "demo-bare-media" });
+});
 
 export function EmptyDemo() {
   return (

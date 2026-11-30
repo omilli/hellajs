@@ -2,20 +2,20 @@ import { signal } from "@hellajs/core";
 import { style } from "@hellajs/css";
 import { Slider } from "@components/ui/slider.js";
 
-const controlRow = style({
+const controlRow = style("demo-control-row", {
   alignItems: "center",
   display: "flex",
   fontSize: "0.875rem",
   gap: "0.5rem",
   width: "100%",
-}, { label: "demo-control-row" });
+});
 
-const verticalViewport = style({
+const verticalViewport = style("demo-vertical-viewport", {
   alignItems: "center",
   display: "flex",
   height: "10rem",
   width: "100%",
-}, { label: "demo-vertical-viewport" });
+});
 
 export function SliderDemo() {
   const volume = signal(40);

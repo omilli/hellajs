@@ -31,7 +31,7 @@ import { style } from "@hellajs/css";
 import { tokens } from "../styles/tokens";
 
 // literals, member chains on imported vars() objects, and const bindings fold
-const hero = style({ color: tokens.foreground }, { label: "hero" });
+const hero = style("hero", { color: tokens.foreground });
 ---
 <div class={hero}>Hi</div>
 ```

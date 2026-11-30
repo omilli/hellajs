@@ -84,10 +84,10 @@ Statically evaluable `css()`, `style()`, and `keyframes()` calls in `.astro` fro
 // src/pages/index.astro
 import { keyframes, style } from "@hellajs/css";
 
-const card = style({
+const card = style("card", {
   padding: "1rem",
   "&:hover": { color: "hotpink" },
-}, { label: "card" });
+});
 const spin = keyframes({
   from: { opacity: 0 },
   to: { opacity: 1 },

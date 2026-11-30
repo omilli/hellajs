@@ -2,21 +2,21 @@ import { style } from "@hellajs/css";
 import { tokens } from "../styles/tokens";
 import { Spinner } from "@components/ui/spinner.js";
 
-const sizeRow = style({
+const sizeRow = style("demo-size-row", {
   alignItems: "center",
   color: tokens.mutedForeground,
   display: "flex",
   gap: "0.5rem",
-}, { label: "demo-size-row" });
+});
 
-const sizeLabel = style({
+const sizeLabel = style("demo-size-label", {
   fontSize: "0.875rem",
-}, { label: "demo-size-label" });
+});
 
-const spinnerSm = style({ height: "0.75rem", width: "0.75rem" }, { label: "demo-sp-sm" });
-const spinnerLg = style({ height: "1.5rem", width: "1.5rem" }, { label: "demo-sp-lg" });
+const spinnerSm = style("demo-sp-sm", { height: "0.75rem", width: "0.75rem" });
+const spinnerLg = style("demo-sp-lg", { height: "1.5rem", width: "1.5rem" });
 
-const busyButton = style({
+const busyButton = style("demo-busy-button", {
   alignItems: "center",
   background: tokens.primary,
   borderRadius: `calc(${tokens.radius} - 2px)`,
@@ -27,7 +27,7 @@ const busyButton = style({
   gap: "0.5rem",
   opacity: 0.5,
   padding: "0.5rem 1rem",
-}, { label: "demo-busy-button" });
+});
 
 export function SpinnerDemo() {
   return (

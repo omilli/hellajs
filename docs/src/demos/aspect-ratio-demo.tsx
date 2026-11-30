@@ -2,13 +2,13 @@ import { cx, style } from "@hellajs/css";
 import { tokens } from "../styles/tokens";
 import { AspectRatio } from "@components/ui/aspect-ratio.js";
 
-const box = style({
+const box = style("demo-box", {
   background: tokens.muted,
   borderRadius: tokens.radius,
   overflow: "hidden",
-}, { label: "demo-box" });
+});
 
-const fill = style({
+const fill = style("demo-fill", {
   alignItems: "center",
   color: tokens.mutedForeground,
   display: "flex",
@@ -16,10 +16,10 @@ const fill = style({
   height: "100%",
   justifyContent: "center",
   width: "100%",
-}, { label: "demo-fill" });
+});
 
-const square = style({ width: "8rem" }, { label: "demo-w-square" });
-const grow = style({ flex: 1 }, { label: "demo-w-grow" });
+const square = style("demo-w-square", { width: "8rem" });
+const grow = style("demo-w-grow", { flex: 1 });
 
 export function AspectRatioDemo() {
   return (

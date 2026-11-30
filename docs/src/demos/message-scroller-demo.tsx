@@ -6,19 +6,19 @@ import { Bubble } from "@components/ui/bubble.js";
 
 
 
-const frame = style({
+const frame = style("demo-frame-box", {
   display: "flex",
   flexDirection: "column",
   gap: "0.5rem",
   height: "16rem",
-}, { label: "demo-frame-box" });
+});
 
-const fill = style({
+const fill = style("demo-fill", {
   flex: 1,
   minHeight: 0,
-}, { label: "demo-fill" });
+});
 
-const sendButton = style({
+const sendButton = style("demo-send-button", {
   background: tokens.primary,
   borderRadius: `calc(${tokens.radius} - 2px)`,
   color: tokens.primaryForeground,
@@ -27,7 +27,7 @@ const sendButton = style({
   fontWeight: 500,
   padding: "0.375rem 0.875rem",
   width: "fit-content",
-}, { label: "demo-send-button" });
+});
 
 export function MessageScrollerDemo() {
   const messages = signal(["First message", "Second message", "Third message"]);

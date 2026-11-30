@@ -3,13 +3,13 @@ import { style } from "@hellajs/css";
 import { tokens } from "../styles/tokens";
 import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from "@components/ui/input-otp.js";
 
-const muted = style({
+const muted = style("demo-muted", {
   color: tokens.mutedForeground,
   fontSize: "0.875rem",
   margin: 0,
   maxWidth: "26rem",
   textAlign: "center",
-}, { label: "demo-muted" });
+});
 
 const mask = (value: string): string =>
   (value + "_".repeat(6)).slice(0, 6).split("").join(" ");

@@ -26,10 +26,8 @@ Styled pages add their CSS to the head. Collect the CSS text with [`cssText`](/r
 import { style, cssText } from '@hellajs/css';
 import { ssr, doc } from '@hellajs/ssr';
 
-const card = style({
+const card = style('card', {
   border: '1px solid #ccc',
-}, {
-  label: 'card',
 });
 
 const body = ssr(<div class={card}>Hi</div>);

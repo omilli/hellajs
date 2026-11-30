@@ -72,9 +72,9 @@ Bundle/byte-size numbers are intentionally excluded; they are point-in-time and 
 
 ## 4. Scoping Model
 
-HellaJS inverts the default of every competitor here. `css(obj)` with no options is a **global** call: the selector is the empty string, top-level keys are raw CSS selectors (`body`, `*`, `.card`, `nav a`, `@media (…)`), rules inject unwrapped, and the return value is `""` on both platforms (`lib/css.ts`). Scoping lives in `style(obj, { label })`: the declarations hash into a `{label}-{hash}` class (a bare letter-only hash unlabeled), nested keys compose against it (`.card-… .child`, `.card-… span`), `&` substitutes it, conditional at-rules inherit it, and the function returns the class for `class` attributes (`lib/style.ts`, `lib/internal/identity.ts`). `cva()` layers typed variants over the same mechanism: each variant selection derives its own hashed class on first resolution (`lib/cva.ts`).
+HellaJS inverts the default of every competitor here. `css(obj)` with no options is a **global** call: the selector is the empty string, top-level keys are raw CSS selectors (`body`, `*`, `.card`, `nav a`, `@media (…)`), rules inject unwrapped, and the return value is `""` on both platforms (`lib/css.ts`). Scoping lives in `style(label, obj)`: the declarations hash into a `{label}-{hash}` class (a bare letter-only hash unlabeled), nested keys compose against it (`.card-… .child`, `.card-… span`), `&` substitutes it, conditional at-rules inherit it, and the function returns the class for `class` attributes (`lib/style.ts`, `lib/internal/identity.ts`). `cva()` layers typed variants over the same mechanism: each variant selection derives its own hashed class on first resolution (`lib/cva.ts`).
 
-The class name is **content-hashed with a readable label**: `style(obj, { label: 'card' })` produces `.card-…`, legible in DevTools and deterministic across rebuilds, platforms, and renders (the hash covers the object alone; the label never participates, so the same object under two labels yields two classes with identical rule bodies, documented, not deduped, `lib/internal/identity.ts`). The hash encodes as bijective base-26 letters, so every name is a valid CSS identifier on its own: no prefix needed, no leading-digit edge case. Collisions are impossible by construction (two different objects can never derive the same class), so there is no namespace-hygiene burden and no collision detection to need. The split makes the two authoring modes explicit: resets, `@font-face`, and `@layer` go through global `css()` calls (definitional at-rules never pick up a scope, `lib/css.ts`), component styles go through `style()`, and `keyframes()` gives animation definitions their own hashed `kf-{hash}` names (`lib/keyframes.ts`).
+The class name is **content-hashed with a readable label**: `style('card', obj)` produces `.card-…`, legible in DevTools and deterministic across rebuilds, platforms, and renders (the hash covers the object alone; the label never participates, so the same object under two labels yields two classes with identical rule bodies, documented, not deduped, `lib/internal/identity.ts`). The hash encodes as bijective base-26 letters, so every name is a valid CSS identifier on its own: no prefix needed, no leading-digit edge case. Collisions are impossible by construction (two different objects can never derive the same class), so there is no namespace-hygiene burden and no collision detection to need. The split makes the two authoring modes explicit: resets, `@font-face`, and `@layer` go through global `css()` calls (definitional at-rules never pick up a scope, `lib/css.ts`), component styles go through `style()`, and `keyframes()` gives animation definitions their own hashed `kf-{hash}` names (`lib/keyframes.ts`).
 
 `vars()` scopes independently of `css()`: variables default to `:root`, and `scoped: '.card'` / `prefix: 'app'` / `media: '(prefers-color-scheme: dark)'` resolve through a single options-resolution point (`resolveVarsOptions` in `lib/internal/vars.ts`). Multiple `vars()` calls targeting one scope+media bucket accumulate into a merged rule rather than overwriting each other (`scopedVarsRulesMap`, `lib/internal/vars.ts`); the same scope under different media conditions coexists as separate rules.
 
@@ -154,7 +154,7 @@ HellaJS matches the build-time pair on compile-time CSS property validation with
 - **Signal-driven reactive CSS custom properties**: `flattenVars` detects function leaves in the same pass that resolves initial values, and one effect per object reference rewrites the declarations on signal change (`lib/vars.ts`, `lib/internal/reactive.ts`).
 - **Symmetrical reference counting with DOM cleanup at zero**: `removeCss()`/`removeStyle()`/`removeKeyframes()` re-derive text deterministically; `removeVars()` disposes effects and removes only the caller's keys from shared scopes (`lib/removeCss.ts`, `lib/removeStyle.ts`, `lib/removeKeyframes.ts`, `lib/removeVars.ts`, `lib/internal/vars.ts`).
 - **Unified registration, platform-independent returns**: `css()`/`style()`/`keyframes()`/`vars()` register rule text on both platforms (sheet writes are the only DOM-gated step) and return `""`/the class name/the animation name/the `var()` proxy everywhere; `cssText()` peeks the registration for the server's `<style>` (`lib/style.ts`, `lib/keyframes.ts`, `lib/vars.ts`, `lib/cssText.ts`).
-- **Content-hashed scoped classes**: `style(obj, { label })` derives `{label}-{hash}` from the object alone: deterministic across platforms and renders, no collisions by construction (`lib/internal/identity.ts`, `lib/style.ts`).
+- **Content-hashed scoped classes**: `style(label, obj)` derives `{label}-{hash}` from the object alone: deterministic across platforms and renders, no collisions by construction (`lib/internal/identity.ts`, `lib/style.ts`).
 - **Hashed keyframes with no hand-authored animation names**: `keyframes(obj)` derives `kf-{hash}` from the canonicalized step definitions: collision-free by construction, one rule per distinct animation regardless of key order, and the same name on client and server for `animation` shorthands (`lib/keyframes.ts`).
 - **Runtime-lazy variant recipes**: `cva()` resolves typed variant props, per-recipe responsive `media`, and compounds to composed class strings, generating each selection's class on first resolution so uncalled variants ship no CSS (`lib/cva.ts`, `lib/internal/identity.ts`).
 - **Surgical CSSOM writes with no preprocessor**: `upsertRule` inserts per-rule via `insertRule` and skips no-op writes via an index map; the package parses no CSS strings at runtime (`lib/internal/sheet.ts`, `lib/css.ts`).
@@ -188,12 +188,12 @@ const theme = vars({
 // theme.colors.background === 'var(--colors-background)'
 
 // Scoped styles; content-hashed class, identical on client and server
-const card = style({
+const card = style('card', {
   animation: `${spin} 1s linear infinite`,
   background: theme.colors.background,
   borderRadius: '0.5rem',
   '&:hover': { opacity: 0.8 },
-}, { label: 'card' });
+});
 // card === "card-…"
 
 dark(true);  // hella-vars rule rewrites to #1a1a1a when the effect flushes
@@ -211,7 +211,7 @@ What sets HellaJS apart (and no single competitor matches all of):
 
 1. **Signal-reactive CSS variables as a first-class primitive**: `vars()` flattens nested objects, detects functions in one pass, and creates effects that rewrite custom properties on dependency change, batch-scheduled with the rest of the app (`lib/vars.ts`).
 2. **Reference-counted DOM cleanup on both sides**: rules and vars track per-call counts and remove themselves from the stylesheet at zero, with partial-removal semantics on shared variable scopes (`lib/removeCss.ts`, `lib/removeVars.ts`, `lib/internal/vars.ts`).
-3. **Global-by-default with labeled hashed classes and no build step**: `css()` makes globals the no-ceremony default, `style(obj, { label: 'btn' })` produces the readable, collision-free `btn-…` class, and there is no bundler, plugin, or codegen to configure (`lib/css.ts`, `lib/internal/identity.ts`).
+3. **Global-by-default with labeled hashed classes and no build step**: `css()` makes globals the no-ceremony default, `style('btn', obj)` produces the readable, collision-free `btn-…` class, and there is no bundler, plugin, or codegen to configure (`lib/css.ts`, `lib/internal/identity.ts`).
 4. **No CSS preprocessor in the runtime**: a single object walk produces text and talks to the CSSOM directly; the only runtime dependency is `csstype`, which is types-only (`lib/css.ts`, `lib/types.d.ts`).
 5. **Unified server path**: registration runs identically without a DOM; `cssText()` exposes the generated CSS for SSR as one collector call rather than a pipeline (`lib/cssText.ts`, `lib/vars.ts`).
 

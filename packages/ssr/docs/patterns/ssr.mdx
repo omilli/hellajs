@@ -39,10 +39,8 @@ Register `vite-plugin-hellajs` or `rollup-plugin-hellajs` on the server entry to
 import { style, cssText } from '@hellajs/css';
 import { ssr, doc } from '@hellajs/ssr';
 
-const card = style({
+const card = style('card', {
   border: '1px solid #ccc',
-}, {
-  label: 'card',
 });
 const body = ssr(<div class={card}>Content</div>); // "<div class=\"card-…\">Content</div>"
 const page = doc({

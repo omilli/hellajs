@@ -15,14 +15,10 @@ const buttonStyle = {
   padding: '0.5rem 1rem',
 };
 
-const className = style(buttonStyle, {
-  label: 'btn',
-});
+const className = style('btn', buttonStyle);
 
 // Later, when the owning component goes away
-removeStyle(buttonStyle, {
-  label: 'btn',
-});
+removeStyle('btn', buttonStyle);
 ```
 
 The object does not have to be the same reference. An equal object in any key order matches.
@@ -80,17 +76,13 @@ A call that derives different rules finds nothing and does nothing. It never thr
 
 ```jsx
 // ✅ Matches; an equal object derives the same rules
-removeStyle({
+removeStyle('x', {
   color: 'red',
-}, {
-  label: 'x',
 });
 
 // ❌ Different content; no-op, never registered
-removeStyle({
+removeStyle('x', {
   color: 'blue',
-}, {
-  label: 'x',
 });
 ```
 

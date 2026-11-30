@@ -221,10 +221,8 @@ Without the plugin, JSX never becomes a tree `ssr` can read. See [Render from JS
 import { style, cssText } from '@hellajs/css';
 import { ssr } from '@hellajs/ssr';
 
-const btn = style({
+const btn = style('btn', {
   color: 'red',
-}, {
-  label: 'btn',
 }); // "btn-…": the class name, not the CSS text
 
 const body = ssr(<button class={btn}>Click</button>); // "<button class=\"btn-…\">Click</button>"

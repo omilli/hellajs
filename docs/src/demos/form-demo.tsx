@@ -21,14 +21,14 @@ const row = style({
 
 
 
-const resetButton = style({
+const resetButton = style("demo-reset-button", {
   border: `1px solid ${tokens.border}`,
   borderRadius: `calc(${tokens.radius} - 2px)`,
   cursor: "pointer",
   fontSize: "0.75rem",
   padding: "0.25rem 0.5rem",
   width: "fit-content",
-}, { label: "demo-reset-button" });
+});
 
 export function FormDemo() {
   const saved = signal("");

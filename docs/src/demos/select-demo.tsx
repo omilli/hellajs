@@ -2,7 +2,7 @@
 import { Select } from "@components/ui/select.js";
 import { style } from "@hellajs/css";
 
-const compact = style({ width: "12rem" }, { label: "demo-select-compact" });
+const compact = style("demo-select-compact", { width: "12rem" });
 
 const fruits = [
   { value: "apple", label: "Apple" },

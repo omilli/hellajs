@@ -1,12 +1,12 @@
 import { style } from "@hellajs/css";
 import { Kbd, KbdGroup } from "@components/ui/kbd.js";
 
-const keyRow = style({
+const keyRow = style("demo-key-row", {
   alignItems: "center",
   display: "flex",
   fontSize: "0.875rem",
   gap: "0.5rem",
-}, { label: "demo-key-row" });
+});
 
 export function KbdDemo() {
   return (

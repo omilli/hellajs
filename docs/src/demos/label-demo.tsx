@@ -9,7 +9,7 @@ const stack = style({
   gap: "0.5rem",
 });
 
-const bareInput = style({
+const bareInput = style("demo-bare-input", {
   background: "transparent",
   border: `1px solid ${tokens.input}`,
   borderRadius: `calc(${tokens.radius} - 2px)`,
@@ -19,9 +19,9 @@ const bareInput = style({
   maxWidth: "20rem",
   padding: "0 0.75rem",
   width: "100%",
-}, { label: "demo-bare-input" });
+});
 
-const dimmed = style({ opacity: 0.5 }, { label: "demo-dimmed" });
+const dimmed = style("demo-dimmed", { opacity: 0.5 });
 
 export function LabelDemo() {
   return (

@@ -2,24 +2,24 @@ import { style } from "@hellajs/css";
 import { tokens } from "../styles/tokens";
 import { ScrollArea, ScrollBar } from "@components/ui/scroll-area.js";
 
-const pane = style({
+const pane = style("demo-pane", {
   border: `1px solid ${tokens.border}`,
   borderRadius: `calc(${tokens.radius} - 2px)`,
   height: "14rem",
   width: "18rem",
-}, { label: "demo-pane" });
+});
 
-const pad = style({
+const pad = style("demo-pad", {
   padding: "0.75rem",
-}, { label: "demo-pad" });
+});
 
-const itemRow = style({
+const itemRow = style("demo-item-row", {
   borderBottom: `1px solid color-mix(in oklab, ${tokens.border} 60%, transparent)`,
   fontSize: "0.875rem",
   padding: "0.25rem 0",
-}, { label: "demo-item-row" });
+});
 
-const colRow = style({
+const colRow = style("demo-col-row", {
   alignItems: "center",
   border: `1px solid ${tokens.border}`,
   borderRadius: `calc(${tokens.radius} - 2px)`,
@@ -28,14 +28,14 @@ const colRow = style({
   height: "10rem",
   justifyContent: "center",
   minWidth: "6rem",
-}, { label: "demo-col-row" });
+});
 
-const colStrip = style({
+const colStrip = style("demo-col-strip", {
   display: "flex",
   gap: "0.75rem",
   padding: "0.75rem",
   width: "max-content",
-}, { label: "demo-col-strip" });
+});
 
 const rows = Array.from({ length: 40 }, (_, i) => <div class={itemRow}>Item {i + 1}</div>);
 

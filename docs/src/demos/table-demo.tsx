@@ -1,7 +1,7 @@
 import { style } from "@hellajs/css";
 import { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@components/ui/table.js";
 
-const right = style({ textAlign: "right" }, { label: "demo-num" });
+const right = style("demo-num", { textAlign: "right" });
 
 const invoices = [
   { invoice: "INV001", status: "Paid", method: "Credit Card", amount: "$250.00" },

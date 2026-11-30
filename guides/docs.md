@@ -22,7 +22,7 @@ Decision index — jump to the section for the decision you are making. This gui
 | Callable namespace member (`ssr.async`)? | §API Section → Callable Namespaces |
 | Language tag for a code block? | §Code Examples → Language Tags |
 | Import style? | §Code Examples → Import Style |
-| Example code style (attribute values, prop types, children type, css layout)? | §Code Examples → Example Code Style |
+| Example code style (attribute values, prop types, children type, css layout, `style()` label form)? | §Code Examples → Example Code Style |
 | API name in prose: backtick, link, or plain? | §Cross-References → API Names in Prose |
 | Cross-reference link format? | §Cross-References → Link Format |
 | Frontmatter rules? | §File Locations & Naming → Frontmatter |
@@ -548,25 +548,27 @@ import { signal, computed } from '@hellajs/core';
 
 ### Example Code Style
 
-Five rules for how example code is written:
+Six rules for how example code is written:
 
 - **Attribute values written directly**: `class={active() ? "on" : "off"}`, never function-wrapped (verified: `plugins/compiler/src/utils/reactive.mjs` `maybeReactive` auto-wraps call-containing expressions and passes top-level functions through — JSX examples never need it).
 - **Zero-arg bindings bare**: `checked={enabled}`, `on:click={toggle}`, `data-state="${state}"` — never `checked={() => enabled()}`. Every runtime path calls function values with zero args, so the wrapper is a dead closure. A wrapper earns its tokens only by doing work — consuming a parameter (`oninput={(v) => url(v)}`), preserving a receiver (`() => obj.method()`), or composing (`class=${() => "btn " + variant()}`); mixed-string attribute values substitute statically and keep call syntax (`class="btn ${variant()}"` — the concat stringifies a bare function).
 - **Extracted prop types**: component examples extract multi-prop inline prop types to a named `type` declared above the component; never inline `{ a, children }: { a: string; children?: HellaChildren }`.
 - **`children` typed `HellaChildren`**: imported from `@hellajs/dom`, never a catch-all placeholder (the pre-convention examples lied about the contract).
 - **Object literals in styling code always break across lines, hugging their call**: one property per line, at every nesting depth, single-property objects included — the `css()` / `style()` / `keyframes()` object and its nested selector blocks, `cva()` configs and their variant maps and selections, `vars()` token objects, and the options bags (`{ label }`, `{ host, scoped }`). The object's opening brace hugs its call: on the call's line for a sole argument (`style({`), on the preceding argument's line otherwise (`style('card', {`, `vars(tokens, {`), with consecutive object arguments joined `}, {` and the closing `}` beside the `)` (`});`). Type literals (`{ title: string }` annotations, `type X = { … }`) and comments showing output shapes are not object literals; they stay compact. `vp run lint:structure` enforces the hug and the full object break for `packages/css/docs`; real source (tests, example `src/`) belongs to the formatter — sole-object-argument calls hug (`style({`), multi-argument calls expand one argument per line, and Complete-Code tutorial fences mirror their files byte-for-byte. Other packages' non-styling object literals are pending a batched migration and report as one sweep finding, not per-doc blockers.
+- **`style()` labels go positional**: `style('card', { … })` and `removeStyle('card', obj)`, never the options-bag label (`style({ … }, { label: 'card' })`, `style(obj, { label: 'card' })`). The bag form appears only where the `label` option itself is taught (`packages/css/docs/api/style.mdx` Basic Usage and API list) and in array-form merges (`style([a, b], { label })` has no positional overload; `concepts/styling.mdx` states it). Applies to every code-bearing surface: package docs, tutorials, site demos (`docs/src/demos/*-demo.tsx`, rendered by the View Code card), comparison docs, plugin READMEs, and `*-best-practices` rule files. Audit-enforced — no guard detects the bag form.
 
 ```tsx
-// ❌ Function-wrapped attribute, inline multi-prop type, single-line css
+// ❌ Function-wrapped attribute, inline multi-prop type, single-line css, options-bag label
 function Badge({ label }: { label: string }) {
   const badge = css({ color: "crimson" });
+  const card = style({ padding: "1rem" }, { label: "card" });
   return <span class={() => "badge"}>{label}</span>;
 }
 ```
 
 ```tsx
-// ✅ Direct attribute value, extracted prop type, HellaChildren, multiline css
-import { css } from '@hellajs/css';
+// ✅ Direct attribute value, extracted prop type, HellaChildren, multiline css, positional label
+import { css, style } from '@hellajs/css';
 import type { HellaChildren } from '@hellajs/dom';
 
 type BadgeProps = { label: string; children?: HellaChildren };
@@ -574,6 +576,9 @@ type BadgeProps = { label: string; children?: HellaChildren };
 function Badge({ label, children }: BadgeProps) {
   const badge = css({
     color: "crimson",
+  });
+  const card = style('card', {
+    padding: "1rem",
   });
   return <span class="badge">{label}{children}</span>;
 }
@@ -818,6 +823,7 @@ Run this when holding a Docs file (`.mdx` / `.md`). Each item is a yes/no or a c
 - [ ] Multi-prop component prop types extracted to a named `type` declared above the component; audit-policed — inline multi-prop types are not mechanically detectable, so `vp run lint:structure` skips them (§Code Examples → Example Code Style)
 - [ ] No `unknown` annotation on any `children` prop — always `HellaChildren` from `@hellajs/dom`; enforced by `vp run lint:structure` (`children??: unknown` banned) (§Code Examples → Example Code Style)
 - [ ] Object literals in styling code multiline, one property per line, at every depth, single-property objects and options bags included; object arguments hug the call (`style({`, `style('card', {`, `}, {` join) with the closing `}` beside the `)`; hug + break enforced for `packages/css/docs` by `vp run lint:structure`, real source follows the formatter (sole-arg hug, multi-arg one-per-line, tutorial Complete-Code fences mirror their files) (§Code Examples → Example Code Style)
+- [ ] `style()` labels positional (`style('card', { … })`, `removeStyle('card', obj)`) on every code-bearing surface — package docs, tutorials, site demos, comparison docs, plugin READMEs, `*-best-practices` rules; the options-bag `label` appears only where the option is taught (`api/style.mdx`) and in array-form merges, which have no positional overload — audit-enforced, no guard (§Code Examples → Example Code Style)
 - [ ] Imports shown (package imports `@hellajs/...`, never relative); first example imports the documented export
 - [ ] No test-framework assertions (`expect` / `toBe` / `describe` / `it` / `test`) — use comments and `console.log`
 - [ ] No single-letter variable names (well-known `i`, `x`, `fn` excepted)

@@ -2,11 +2,11 @@ import { signal } from "@hellajs/core";
 import { style } from "@hellajs/css";
 import { Checkbox } from "@components/ui/checkbox.js";
 
-const checkRow = style({
+const checkRow = style("demo-check-row", {
   alignItems: "center",
   display: "flex",
   gap: "0.5rem",
-}, { label: "demo-check-row" });
+});
 
 export function CheckboxDemo() {
   const subscribed = signal(false);

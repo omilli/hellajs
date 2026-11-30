@@ -2,9 +2,9 @@ import { style } from "@hellajs/css";
 import { Message, MessageAvatar, MessageContent, MessageFooter, MessageGroup, MessageHeader } from "@components/ui/message.js";
 import { Bubble } from "@components/ui/bubble.js";
 
-const initial = style({
+const initial = style("demo-initial", {
   fontSize: "0.625rem",
-}, { label: "demo-initial" });
+});
 
 function row(name: string, initialText: string, time: string, text: string) {
   return (

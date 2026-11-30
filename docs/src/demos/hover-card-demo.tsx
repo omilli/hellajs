@@ -1,12 +1,12 @@
 import { style } from "@hellajs/css";
 import { HoverCard } from "@components/ui/hover-card.js";
 
-const cardBody = style({
+const cardBody = style("demo-card-body", {
   alignItems: "flex-start",
   display: "flex",
   flexDirection: "column",
   gap: "0.25rem",
-}, { label: "demo-card-body" });
+});
 
 export function HoverCardDemo() {
   return (

@@ -531,9 +531,7 @@ import { reset, style } from "@hellajs/css";
 
 // Scopes the preflight: every selector list composes against the class,
 // so only its first compound gets the prefix and the reset half-applies
-const resetClass = style(reset, {
-  label: "reset",
-});
+const resetClass = style("reset", reset);
 ```
 
 **Correct (what is right):**
@@ -544,10 +542,8 @@ import { css, reset, style } from "@hellajs/css";
 // Once, at the app entry: registers globally, deduped and refcounted
 css(reset);
 
-const card = style({
+const card = style("card", {
   padding: "1rem",
-}, {
-  label: "card",
 });
 ```
 

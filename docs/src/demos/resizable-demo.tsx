@@ -2,20 +2,20 @@ import { signal } from "@hellajs/core";
 import { style } from "@hellajs/css";
 import { ResizablePanelGroup as Resizable, ResizableHandle, ResizablePanel } from "@components/ui/resizable.js";
 
-const viewport = style({
+const viewport = style("demo-viewport", {
   alignSelf: "stretch",
   height: "12rem",
   width: "100%",
-}, { label: "demo-viewport" });
+});
 
-const panelBody = style({
+const panelBody = style("demo-panel-body", {
   alignItems: "center",
   display: "flex",
   height: "100%",
   justifyContent: "center",
   overflow: "hidden",
   padding: "1rem",
-}, { label: "demo-panel-body" });
+});
 
 
 

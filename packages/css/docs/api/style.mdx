@@ -66,15 +66,11 @@ The class name comes from the object's content, so the same object always gets t
 ```jsx
 import { style } from '@hellajs/css';
 
-const primary = style({
+const primary = style('text', {
   color: 'blue',
-}, {
-  label: 'text',
 });
-const again = style({
+const again = style('text', {
   color: 'blue',
-}, {
-  label: 'text',
 });
 console.log(primary === again); // true: identical content, identical class
 ```
@@ -176,10 +172,8 @@ Variants of one design are not merges. Compose them as `cx` base plus modifier c
 ```typescript
 import { cssText, style } from '@hellajs/css';
 
-const card = style({
+const card = style('card', {
   background: 'white',
-}, {
-  label: 'card',
 });
 
 // Server: the class string, never the CSS text
@@ -216,15 +210,11 @@ The label does not change the rule. The same object under two labels gives two c
 ```jsx
 import { style } from '@hellajs/css';
 
-const primary = style({
+const primary = style('primary', {
   color: 'blue',
-}, {
-  label: 'primary',
 });
-const info = style({
+const info = style('info', {
   color: 'blue',
-}, {
-  label: 'info',
 });
 // primary-lbdwxtq and info-lbdwxtq: two classes, two identical rules
 ```
@@ -236,16 +226,12 @@ Every registration holds a reference count. [`removeStyle`](/reference/css/remov
 ```jsx
 import { removeStyle, style } from '@hellajs/css';
 
-const primary = style({
+const primary = style('primary', {
   color: 'blue',
-}, {
-  label: 'primary',
 }); // One reference
 
-removeStyle({
+removeStyle('primary', {
   color: 'blue',
-}, {
-  label: 'primary',
 }); // Zero references: the rule leaves the sheet
 ```
 

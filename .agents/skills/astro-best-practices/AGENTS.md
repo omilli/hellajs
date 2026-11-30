@@ -354,7 +354,7 @@ import { styles } from "../theme";
 // src/theme.ts - create and collect in a module the page imports
 import { cssText, style } from "@hellajs/css";
 
-export const hero = style({ color: "#111111" }, { label: "hero" });
+export const hero = style("hero", { color: "#111111" });
 export const styles = cssText();
 ```
 
@@ -388,7 +388,7 @@ import { style } from "@hellajs/css";
 import { tokens } from "../styles/tokens";
 
 // literals, member chains on imported vars() objects, and const bindings fold
-const hero = style({ color: tokens.foreground }, { label: "hero" });
+const hero = style("hero", { color: tokens.foreground });
 ---
 <div class={hero}>Hi</div>
 ```
@@ -429,7 +429,7 @@ const hero = style({ color: tokens.foreground });
 import { styles, tokens } from "../styles/sheet";
 import { style } from "@hellajs/css";
 
-const hero = style({ color: tokens.foreground }, { label: "hero" });
+const hero = style("hero", { color: tokens.foreground });
 ---
 <head>
   <style is:inline set:html={styles} />

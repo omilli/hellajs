@@ -9,11 +9,9 @@ Call `resetCss()` when every css-side registration should go at once.
 ```jsx
 import { resetCss, style } from '@hellajs/css';
 
-const button = style({
+const button = style('btn', {
   background: 'blue',
   color: 'white',
-}, {
-  label: 'btn',
 });
 
 // Later: everything css-side goes at once
@@ -38,10 +36,8 @@ The rules, the keyframes, and their reference counts all go. `vars` registration
 ```jsx
 import { css, resetCss, style } from '@hellajs/css';
 
-const buttonClass = style({
+const buttonClass = style('btn', {
   color: 'white',
-}, {
-  label: 'btn',
 });
 css({
   body: {
@@ -65,10 +61,8 @@ Use `resetCss()` between test runs, during hot-module replacement, or when teari
 ```jsx
 import { cssText, resetCss, style } from '@hellajs/css';
 
-const button = style({
+const button = style('btn', {
   color: 'white',
-}, {
-  label: 'btn',
 });
 
 resetCss();
