@@ -1,12 +1,26 @@
 # doc
 
-Assemble a rendered body and an optional head into a complete HTML document: a pure builder with zero server-runtime coupling.
+Assemble a rendered body and a head into a full HTML document.
 
 ## Basic Usage
 
-One overload pair, discriminated by the `body` type: a `string` body returns a string document; a `ReadableStream<string>` body returns a streaming document.
+Render a template with [`ssr`](/reference/ssr/ssr) and pass the string as `body`. `mount` adds the wrapper element that [`hydrate`](/reference/dom/hydrate) targets on the client.
 
-Render a template with [`ssr`](/reference/ssr/ssr), collect the CSS text from [`@hellajs/css`](/reference/css) via [`cssText`](/reference/css/csstext), and assemble both into a document. `mount` emits the wrapper `hydrate` targets. Deliver `cssText()` through a `<style>` element carrying the `hella-css` id (`head.raw`), so client hydration adopts the element instead of duplicating its rules.
+```jsx
+import { ssr, doc } from '@hellajs/ssr';
+
+const body = ssr(<h1>Hello</h1>);
+
+const page = doc({
+  mount: '#app',
+  head: { title: 'Hello' },
+  body,
+}); // "<!DOCTYPE html><html><head><title>Hello</title></head><body><div id=\"app\"><h1>Hello</h1></div></body></html>"
+```
+
+A string body gives a string document. A stream body gives a streaming document. The `body` type selects the mode.
+
+Styled pages add their CSS to the head. Collect the CSS text with [`cssText`](/reference/css/csstext) and send it in a `<style>` element with id `hella-css`. Client hydration then adopts that element instead of adding the rules again.
 
 ```jsx
 import { style, cssText } from '@hellajs/css';
@@ -17,8 +31,8 @@ const card = style({
 }, {
   label: 'card',
 });
-const body = ssr(<div class={card}>Hi</div>);
 
+const body = ssr(<div class={card}>Hi</div>);
 const page = doc({
   lang: 'en',
   mount: '#app',
@@ -28,11 +42,10 @@ const page = doc({
     raw: `<style id="hella-css">${cssText()}</style>`,
   },
   body,
-});
-// <!DOCTYPE html><html lang="en"><head>…</head><body><div id="app"><div class="card-…">Hi</div></div></body></html>
+}); // "<!DOCTYPE html><html lang=\"en\"><head><title>Home</title><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><style id=\"hella-css\">…</style></head><body><div id=\"app\"><div class=\"card-…\">Hi</div></div></body></html>"
 ```
 
-Pass an [`ssr.stream`](/reference/ssr/ssr#stream) body and the same options produce a streaming document: the client receives the shell immediately and each chunk as it renders, nothing collected.
+Pass an [`ssr.stream`](/reference/ssr/ssr#stream) body and the same options give a streaming document. The client receives the shell at once and each chunk as it renders. Nothing is collected.
 
 ```jsx
 import { createServer } from 'node:http';
@@ -57,6 +70,8 @@ createServer((req, res) => {
 }).listen(3000);
 ```
 
+`doc` takes no request or response object, so the same call runs in Bun, Node, Deno, Express, and Hono.
+
 ## API
 
 ```typescript
@@ -68,37 +83,37 @@ function doc(options: DocOptions & { body: ReadableStream<string> }): ReadableSt
 ```
 
 - `options`: Document assembly options.
-  - `body` (`string | ReadableStream<string>`): Already-rendered HTML: the string output of `ssr`/[`ssr.async`](/reference/ssr/ssr#async), or the `ReadableStream` from `ssr.stream`. Placed verbatim; **not** re-escaped. The mode is inferred from the body's type: a string body returns a string document, a stream body is piped chunk by chunk, never buffered.
-  - `mount?` (`string`): Mount-point selector wrapping the body, the same string [`hydrate`](/reference/dom/hydrate) targets on the client (`'#app'`, `'main#app'`, `'.wrap.x'`). One optional tag (defaults to `div`), at most one `#id`, any number of `.class` tokens (space-joined, in order). Anything else throws. Works in both modes.
+  - `body` (`string | ReadableStream<string>`): Already-rendered HTML. Use the string from `ssr` or [`ssr.async`](/reference/ssr/ssr#async), or the `ReadableStream` from `ssr.stream`. It is placed as is and not escaped again. The body type selects the mode. A string body returns a string document. A stream body is piped chunk by chunk and never buffered.
+  - `mount?` (`string`): Selector of the element that wraps the body. It is the same string `hydrate` targets on the client (`'#app'`, `'main#app'`, `'.wrap.x'`). One optional tag (default `div`), at most one `#id`, and any number of `.class` tokens, space-joined in order. Anything else throws. Works in both modes.
   - `head?` (`HeadOptions`): Document head contents. Fields emit in declaration order: `title`, `meta`, `links`, `styles`, `scripts`, then `raw`.
-    - `title?` (`string`): Document title: text-escaped (`& < > "`).
-    - `meta?` (`MetaTag[]`): `<meta>` tags; each renders void (no closing tag). `MetaTag` is an attribute map, e.g. `{ charset: "utf-8" }` or `{ name: "viewport", content: "width=device-width" }`.
-    - `links?` (`LinkTag[]`): `<link>` tags; each renders void. `LinkTag` is an attribute map, e.g. `{ rel: "stylesheet", href: "/a.css" }`.
-    - `styles?` (`string[]`): CSS text blocks, joined (no separator) into a single `<style>`; not re-escaped.
-    - `scripts?` (`ScriptTag[]`): `<script>` tags: `{ src }` renders external, `{ content }` renders inline (not escaped); when both are set, `content` wins and `src` is dropped. `ScriptTag` also takes `type`, `async`, and `defer`.
-    - `raw?` (`string`): Raw HTML appended verbatim to the head (escape hatch).
-  - `lang?` (`string`): Value for `<html lang="…">`; the attribute is omitted when unset.
-  - `data?` (`unknown`): Server-side data serialized into the page: `JSON.stringify` output with every `<` escaped (`\u003c`), emitted as `<script type="application/json" id="hella-data">…</script>` after the mount wrapper, before `</body>`, in both modes. Omitted emits nothing.
-- **Returns** (string body): A full HTML document string: `<!DOCTYPE html><html[ lang="…"]><head>…</head><body>[mount]…[mount][data]</body></html>`.
-- **Returns** (stream body): A `ReadableStream<string>` of the full document: shell first, body chunks as they arrive, closing tags last.
+    - `title?` (`string`): Document title, text-escaped (`& < > "`).
+    - `meta?` (`MetaTag[]`): `<meta>` tags. Each renders void, with no closing tag. `MetaTag` is an attribute map, for example `{ charset: "utf-8" }`.
+    - `links?` (`LinkTag[]`): `<link>` tags. Each renders void. `LinkTag` is an attribute map, for example `{ rel: "stylesheet", href: "/a.css" }`.
+    - `styles?` (`string[]`): CSS text blocks, joined with no separator into one `<style>`. Not escaped.
+    - `scripts?` (`ScriptTag[]`): `<script>` tags. `{ src }` renders an external script and `{ content }` an inline one (not escaped). When both are set, `content` wins and `src` is dropped. `ScriptTag` also takes `type`, `async`, and `defer`.
+    - `raw?` (`string`): Raw HTML appended as is to the head.
+  - `lang?` (`string`): Value for `<html lang="…">`. The attribute is omitted when unset.
+  - `data?` (`unknown`): Server-side data serialized into the page. It is `JSON.stringify` output with every `<` escaped (`\u003c`), emitted as `<script type="application/json" id="hella-data">…</script>` after the mount wrapper and before `</body>`, in both modes. Omitted emits nothing.
+- **Returns**: A full HTML document. A string body gives `<!DOCTYPE html><html[ lang="…"]><head>…</head><body>[mount]…[mount][data]</body></html>`. A stream body gives a `ReadableStream<string>` of the same document, shell first, body chunks as they arrive, and closing tags last.
 
 ## Key Concepts
 
-### One head, two media
+### The `mount` Wrapper
 
-`head` runs through one builder for both modes: identical escaping, ordering, and void-element rules. Only the body's medium differs (stream vs string); collecting a streamed document equals the string document for the same body.
+`mount` names the element that wraps the body. It is the same selector the client passes to `hydrate`, so the server and the client agree on one target.
 
-### `mount` mirrors `hydrate`'s target
+```jsx
+import { ssr, doc } from '@hellajs/ssr';
 
-`mount: '#app'` emits `<div id="app">` before the body and `</div>` after it; so the client hydrates with the same selector the server declared: `hydrate(App(), '#app')`. A custom tag works too (`'main#app'` → `<main id="app">`), and classes join in order (`'.wrap.x'` → `<div class="wrap x">`). The closing tags are emitted by `doc` itself, so a wrapper can never be left unclosed mid-stream.
+const page = doc({ mount: 'main#app', body: ssr(<p>Hi</p>) });
+// "<!DOCTYPE html><html><head></head><body><main id=\"app\"><p>Hi</p></main></body></html>"
+```
 
-### The closing tags flush after every staged swap
+A tag defaults to `div`, and classes join in order (`'.wrap.x'` gives `<div class="wrap x">`). The closing tag is always written by `doc`, so a wrapper is never left open mid-stream.
 
-In the streaming mode the suffix (`</div></body></html>`) is emitted only after the body stream closes. For an `ssr.stream` body carrying [`<Suspense>`](/reference/dom/suspense) boundaries, that means after every staged `<template>` has streamed; progressive paint holds end-to-end, with nothing collected or re-ordered.
+### The `data` Payload
 
-### The `data` payload script
-
-`data` is the server→client data channel: the value is `JSON.stringify`-ed and shipped inside the document as `<script type="application/json" id="hella-data">…</script>`, after the mount wrapper, before `</body>`, in both modes (flushing with the suffix in the streaming mode, after every staged swap). Every `<` in the payload is escaped (`\u003c`), so no string can break out of the element; `JSON.parse` un-escapes it transparently.
+Pass `data` to ship server values inside the document. The value is `JSON.stringify` output with every `<` escaped as `\u003c`, placed in a `<script type="application/json" id="hella-data">` element after the mount wrapper. In stream mode it is sent with the closing tags.
 
 ```jsx
 import { ssr, doc } from '@hellajs/ssr';
@@ -113,38 +128,97 @@ const page = doc({ mount: '#app', data: { user }, body: ssr(<h1>Hello {user.name
 const { user } = JSON.parse(document.getElementById('hella-data').textContent);
 ```
 
-For the full wiring (seeding [`resource`](/reference/resource/resource) with `initialData` so the client starts from the server's data), see [Ship server data to the client](/learn/patterns/ssr).
+Every `<` in the payload is escaped, so no string can break out of the element. `JSON.parse` reads it back unchanged. To seed a [`resource`](/reference/resource/resource) with the payload, see [Ship Data to the Client](/learn/patterns/ssr).
 
-### Reuses the package's escaping rules
+### Streaming Documents
 
-`title` text and every attribute value run through the same escaping rules element attributes use: falsy values are omitted, `true` renders bare, strings are quoted and escaped. `async: true` emits a bare `async`; `async: false` is omitted.
+With a stream body, the shell (`<!DOCTYPE html>`, `<head>`, and the `mount` wrapper) is sent first. Each body chunk follows as it arrives. The closing tags (`</div></body></html>`) are sent only after the body stream closes.
 
-### Verbatim `body` and `raw`
+```jsx
+import { ssr, doc } from '@hellajs/ssr';
 
-`body` is already HTML (the output of a stringifier), so it is placed unchanged; entities and tags inside it are **not** re-escaped. `head.raw` is the same kind of escape hatch for arbitrary head markup.
+const page = doc({ mount: '#app', head: { title: 'Hi' }, body: ssr.stream(<p>Hello</p>) });
+const reader = page.getReader();
+await reader.read(); // "<!DOCTYPE html><html><head><title>Hi</title></head><body><div id=\"app\">"
+await reader.read(); // "<p>"
+await reader.read(); // "Hello"
+await reader.read(); // "</p>"
+await reader.read(); // "</div></body></html>"
+```
 
-### Correct void elements
+For an `ssr.stream` body with [`<Suspense>`](/reference/dom/suspense) boundaries, that is after every staged `<template>` has been sent. Nothing is collected or reordered. `head` renders the same way as for a string body, and collecting a streamed document gives the same string as the string mode.
 
-`<meta>` and `<link>` render void: no closing tag, no trailing `/`. `<title>`, `<style>`, and `<script>` carry closing tags. The document skeleton (`<!DOCTYPE html>`, `<html>`, `<head>`, `<body>`) is always present, even with an empty head.
+### What Is Escaped
 
-### Agnostic to the renderer
+`title` text and every attribute value are escaped (`& < > "`), the same way `ssr` escapes element attributes. A falsy value is omitted and `true` renders a bare attribute.
 
-`body` is a string or a stream, not a `HellaNode`, so `doc` pairs with whichever renderer fits: `ssr` (sync), `ssr.async` (await Promises), or `ssr.stream` (progressive). Neither mode has server-runtime coupling: no Request/Response, no host API, so both run identically in Bun, Node, Deno, Express, and Hono.
+```jsx
+import { ssr, doc } from '@hellajs/ssr';
+
+const page = doc({ body: ssr(<p>Hi</p>), head: { title: 'a <b> "c"', scripts: [{ src: '/a.js', async: true }] } });
+// head: "<title>a &lt;b&gt; &quot;c&quot;</title><script src=\"/a.js\" async></script>"
+```
+
+`body` and `head.raw` are already HTML, so they are placed as is. `<meta>` and `<link>` render void, with no closing tag. `<title>`, `<style>`, and `<script>` carry closing tags. The skeleton (`<!DOCTYPE html>`, `<html>`, `<head>`, `<body>`) is always present, even with an empty head.
 
 ## Important Considerations
 
-### No automatic CSS or head collection
+### CSS and Head Entries
 
-`doc` takes an already-composed CSS string (`styles`) and explicit `title` / `meta` / `links` / `scripts`. It does not track [`css`](/reference/css/css) / [`vars`](/reference/css/vars) calls; collect their output yourself with `cssText` and deliver it through a `hella-css` tagged `<style>` (`head.raw`), so hydration adopts the delivered rules instead of duplicating them. Head entries *can* come from the tree, though: [`ssr.head()`](/reference/ssr/ssr#head) plus `ssr(node, { head })` hoists the tree's `<title>`/`<meta>`/`<link>`/`<style>` into a bag this `head` option consumes directly.
+`doc` takes a finished CSS string in `styles`. It does not track [`css`](/reference/css/css) or [`vars`](/reference/css/vars) calls. Collect their output with `cssText` and send it in a `<style>` element with id `hella-css`, so hydration adopts the delivered rules instead of adding them again.
 
-### `mount` accepts tag, `#id`, `.class` only
+Head entries can come from the tree. [`ssr.head`](/reference/ssr/ssr#head) plus `ssr(node, { head })` fills a bag this `head` option takes directly.
 
-A mount point is a single wrapping element. Combinators, attribute selectors, pseudo-classes, and empty strings throw `[ssr] doc: mount supports tag/#id/.class only, received "<value>"`, in both modes.
+```jsx
+import { ssr, doc } from '@hellajs/ssr';
 
-### `body` is required; stream failures surface on the stream
+const head = ssr.head();
+const body = ssr(<div><title>Collected</title><meta name="description" content="d" /><p>x</p></div>, { head });
+const page = doc({ body, head, mount: '#app' });
+// "<!DOCTYPE html><html><head><title>Collected</title><meta name=\"description\" content=\"d\"><style></style></head><body><div id=\"app\"><div><p>x</p></div></div></body></html>"
+```
 
-`doc` throws `[ssr] doc: body is required, received undefined` when `body` is omitted. In the streaming mode, a body-stream error (a rejected bare `Promise` in the main walk, a rejecting `<Suspense>` region is isolated, per [Errors Propagate](/reference/ssr/ssr#errors-propagate)) errors the document stream; cancelling the document stream cancels the body; staged `<Suspense>` swaps stop with it.
+The bag's empty `styles` array renders an empty `<style>` element.
+
+### `mount` Syntax
+
+A mount point is one wrapping element. Combinators, attribute selectors, pseudo-classes, and empty strings throw `[ssr] doc: mount supports tag/#id/.class only, received "<value>"` in both modes.
+
+```jsx
+import { ssr, doc } from '@hellajs/ssr';
+
+doc({ mount: 'a > b', body: ssr(<p>Hi</p>) }); // Throws: "[ssr] doc: mount supports tag/#id/.class only, received \"a > b\""
+```
+
+### Errors
+
+`doc` throws `[ssr] doc: body is required, received undefined` when `body` is omitted.
+
+In stream mode, a body-stream error errors the document stream. Cancelling the document stream cancels the body and stops its staged `<Suspense>` swaps. A rejecting `<Suspense>` region does not error the stream (see [Errors Propagate](/reference/ssr/ssr#errors-propagate)).
+
+```jsx
+import { ssr, doc } from '@hellajs/ssr';
+
+const page = doc({ body: ssr.stream(<p>{() => Promise.reject(new Error('boom'))}</p>) });
+const reader = page.getReader();
+await reader.read(); // "<!DOCTYPE html><html><head></head><body>"
+await reader.read(); // "<p>"
+await reader.read(); // "<!--[-->"
+await reader.read(); // Rejects: Error 'boom'
+```
 
 ### `data` must be JSON-serializable
 
-`data` runs through `JSON.stringify`: a circular structure (or a lone function/symbol) throws `[ssr] doc: data must be JSON-serializable` in both modes, before anything is returned or streamed. This is a plain JSON channel, not reactive-state serialization: functions, Promises, and signals do not transfer. A function nested inside `data` (a signal, a getter) is silently dropped rather than thrown, so read values out first: `data: { user: user() }`.
+`data` runs through `JSON.stringify`. A circular structure throws `[ssr] doc: data must be JSON-serializable` in both modes, before anything is returned or streamed. A lone function or symbol throws the same error.
+
+A function nested inside `data`, such as a signal or a getter, is dropped silently. Read values out first: `data: { user: user() }`.
+
+```jsx
+import { signal } from '@hellajs/core';
+import { ssr, doc } from '@hellajs/ssr';
+
+const user = signal({ name: 'Ada' });
+
+const dropped = doc({ data: { user }, body: ssr(<h1>Hello</h1>) }); // The payload is {}: the signal function is dropped, no error
+const kept = doc({ data: { user: user() }, body: ssr(<h1>Hello</h1>) }); // The payload is {"user":{"name":"Ada"}}
+```

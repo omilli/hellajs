@@ -1,10 +1,14 @@
 ## API
 
-The slot coordination, caret mapping, paste distribution, and completion reporting live in the [`inputOtp`](/headless/inputotp) factory from `@hellajs/headless`; the copied file calls the factory once and styles its components (`Root`, `Group`, `Slot`, `Separator`) through the class hooks (`inputClass` on the root, `caretWrapClass`/`caretClass` on each slot), so wiring upgrades land through the package while the pasted styles stay yours.
+Render the segmented input for one-time codes.
+
+The [`inputOtp`](/headless/inputotp) factory from `@hellajs/headless` owns the slot coordination, caret mapping, paste distribution, and completion reporting. The copied file calls the factory once and styles its components (`Root`, `Group`, `Slot`, `Separator`) through the class hooks (`inputClass` on the root, `caretWrapClass`/`caretClass` on each slot).
 
 You compose the slots yourself: group them, place the separator between groups, and give every slot its zero-based `index`. The root owns the state and wires the slots after mount, so a slot renders whatever its index holds.
 
 ### InputOTP
+
+The composed root: a hidden native input under a row of slot mirrors.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -15,9 +19,11 @@ You compose the slots yourself: group them, place the separator between groups, 
 | `class` | `string` | `-` |
 | `children` | slots and groups | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element): a native `pattern` attribute (a regex-source string) gates every accepted edit and lands verbatim on the hidden input, `autofocus` focuses the control on mount, and `disabled` disables the hidden input, blocks edits, and dims the group.
+Native `div` attributes pass through to the root element. A native `pattern` attribute (a regex-source string) gates every accepted edit and lands verbatim on the hidden input. The `autofocus` attribute focuses the control on mount, and `disabled` disables the hidden input, blocks edits, and dims the group.
 
-`length` is the slot count, fixed after mount. A static `value` seeds the internal state; an accessor makes it controlled, so edits report through `onChange` only, which reports every accepted change: typing, paste, and deletion. `onComplete` fires once per transition to a full code.
+The `length` prop is the slot count, fixed after mount.
+
+A static `value` seeds the internal state; a getter makes it controlled, so edits report through `onChange` only. That callback reports every accepted change: typing, paste, and deletion. The `onComplete` callback fires once per transition to a full code.
 
 ### InputOTPGroup
 
@@ -25,7 +31,9 @@ A `flex items-center` wrapper for related slots. Takes `children` and an optiona
 
 ### InputOTPSlot
 
-A state mirror for one position, not an input. The root drives its character text, `data-active` marker, and fake caret after mount, so the slot only carries `index` (plus an optional `class`).
+A state mirror for one position, not an input.
+
+The root drives its character text, `data-active` marker, and fake caret after mount, so the slot only carries `index` (plus an optional `class`).
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -36,26 +44,26 @@ A state mirror for one position, not an input. The root drives its character tex
 
 The dash divider between groups (`role="separator"` wrapping the minus glyph). Takes an optional `class`; the root's `gap-2` provides the spacing.
 
-## The Hidden Input Technique
+## The Hidden Input
 
-One real `<input>` spans the whole component (inline styles make it transparent and caret-free), so the browser owns everything textual: printable keys insert at the selection, IME composition drafts and commits work untouched, Backspace and Delete behave natively, and paste flows through the clipboard pipeline. The component only listens:
+One real `<input>` spans the whole component (inline styles make it transparent and caret-free), so the browser owns everything textual. Printable keys insert at the selection, IME composition works untouched, Backspace and Delete behave natively, and paste flows through the clipboard pipeline. The component only listens:
 
 - `input` events sync the value signal from the element and report through `onChange`, clipped to `length`.
-- `selectionchange` remaps the native caret onto the slot it sits in: a collapsed caret becomes a one-character selection covering that slot, which is why Backspace clears the active slot and the arrows move the highlight exactly one slot per press.
-- `focus` places the selection on the next empty slot (the last filled slot when the code is full), `blur` clears the active marker.
+- `selectionchange` remaps the native caret onto the slot it sits in: a collapsed caret becomes a one-character selection covering that slot. That is why Backspace clears the active slot and the arrows move the highlight exactly one slot per press.
+- `focus` places the selection on the next empty slot (the last filled slot when the code is full); `blur` clears the active marker.
 - `paste` inserts the clipboard text at the selection, clips to `length`, and runs the same pattern gate as typing.
 
 Slots read `(value, focused, selection)` signals, so `data-active` marks the caret slot and the blinking caret bar renders only on an active empty slot.
 
 ## Controlled Value
 
-Drive the code from your own state by passing `value` as an accessor; writes from outside render straight into the slots, while user edits report through `onChange`.
+Drive the code from your own state by passing `value` as a getter. Writes from outside render straight into the slots, while user edits report through `onChange`.
 
 ## Intentionally Absent
 
-Some pieces common to this component family are absent by design; they stay out rather than approximated:
+The following pieces stay out of the component on purpose.
 
-- There is no context primitive. The root wires its descendant slots (by `data-index`) after mount, so composition stays user-side.
+- The root wires its descendant slots (by `data-index`) after mount, so composition stays user-side.
 - `containerClassName`, `maxLength`, `placeholder`, `pasteTransformer`, `pushPasswordManagerStrategy`, and the `render` prop are not ported: `length` replaces `maxLength`, `class` lands on the root, and layout is user composition.
 - The password-manager badge space, autofill style injection, and the `data-input-otp-mss`/`-mse` debug attributes are dropped. The css flavor folds the selection and autofill transparency into the control class; the tailwind flavor keeps only the inline hiding, so drag-selecting the invisible text can flash a selection highlight there.
 - Click-to-slot caret placement is approximate. Focus always lands on the target slot, and keyboard navigation is exact.

@@ -1,8 +1,12 @@
 ## API
 
-The composed root takes the portrait and the initial as props and works zero-config: it owns the loaded signal internally, so `src` renders the image part hidden until it loads and `fallback` renders the fallback part hidden while it reads true. Both parts stay mounted (the swap is attribute-driven, not conditional rendering), so a broken URL that fires `error` drops the image back out and the initial returns.
+Render a user portrait that falls back to an initial, plus stacked groups and a count.
+
+The composed root takes the portrait and the initial as props. It owns the loaded state itself: `src` renders the image part hidden until the image loads, and `fallback` renders the fallback part hidden while the image is loaded. Both parts stay mounted, so a broken URL that fires an error drops the image out and the initial returns.
 
 ### Avatar
+
+The composed root: a `div` carrying `data-size`.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -12,13 +16,12 @@ The composed root takes the portrait and the initial as props and works zero-con
 | `size` | `"default" \| "sm" \| "lg"` | `"default"` |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-`size` sets `data-size` on the root; the fallback and badge read it through group selectors, so one prop rescales the whole stack. Omit `src` and `fallback` for a plain composition root, and render the parts yourself when siblings must share one signal explicitly.
+Native `div` attributes pass through to the root element. `size` sets `data-size` on the root; the fallback and badge read it through group selectors, so one prop rescales the whole stack. Omit `src` and `fallback` for a plain composition root, and render the parts yourself when siblings must share one signal.
 
 ## Manual Composition
 
-`AvatarImage` and `AvatarFallback` stay exported: pass one signal to both when the composed root's internal threading is not enough, or mount `AvatarImage` alone and let its private signal drive the swap.
+`AvatarImage` and `AvatarFallback` stay exported. Pass one signal to both when the composed root's own wiring is not enough, or mount `AvatarImage` alone and let its private signal drive the swap.
 
 ### AvatarImage
 
@@ -27,7 +30,8 @@ The portrait: an `img` carrying `data-slot="avatar-image"`, hidden until its loa
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `loaded` | `Signal<boolean>` | A private signal |
-Accepts all native `img` attributes (forwarded to the root element).
+
+Native `img` attributes pass through to the root element.
 
 ### AvatarFallback
 
@@ -37,7 +41,8 @@ The initial: a `span` carrying `data-slot="avatar-fallback"`, hidden while the s
 | ---- | ---- | ------- |
 | `loaded` | `() => boolean` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `span` attributes (forwarded to the root element).
+
+Native `span` attributes pass through to the root element.
 
 ### AvatarBadge
 
@@ -46,16 +51,18 @@ The status dot: a `span` carrying `data-slot="avatar-badge"`, pinned to the bott
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `span` attributes (forwarded to the root element).
+
+Native `span` attributes pass through to the root element.
 
 ### AvatarGroup
 
-The overlapping row: a `div` carrying `data-slot="avatar-group"`, its members overlapping through a negative offset and a background ring.
+The overlapping row: a `div` carrying `data-slot="avatar-group"`; its members overlap through a negative offset and a ring.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### AvatarGroupCount
 
@@ -64,6 +71,7 @@ The count chip: a `div` carrying `data-slot="avatar-group-count"`, scaled by the
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-Every component also takes a `class` string, landing last in its style composition.
+Native `div` attributes pass through to the root element.
+
+Every component also takes a `class` string for your own classes.

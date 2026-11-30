@@ -1,14 +1,14 @@
 # Build a Theme Switcher
 
-Let's build a theme switcher using reactive CSS variables that update when state changes.
+Build a light and dark theme switcher. One signal holds the mode, the CSS variables follow it, and the whole page restyles on a click.
 
 Jump to the [Complete Code](#complete-code) for the finished application.
 
 ## What You'll Learn
 
-- **[Signals](/reference/core/signal)**:  Reactive state for the theme mode
-- **[CSS Variables](/reference/css/vars)**:  Reactive bridge between state and styles
-- **[Global CSS](/reference/css/css)**:  Element styles that consume reactive variables
+- **[Signals](/reference/core/signal)**:  Hold the theme mode
+- **[CSS Variables](/reference/css/vars)**:  CSS values that follow a signal
+- **[Global CSS](/reference/css/css)**:  Page styles that read those variables
 
 We'll start simple and add complexity step by step, so you see how each concept builds on the previous ones.
 
@@ -57,7 +57,7 @@ Update your `tsconfig.json` to add HellaJS type definitions.
 }
 ```
 
-Finally, give the app a mount point. Replace the contents of `index.html` with a root element and a module script pointing at the entry file (the template's default `main.ts` is replaced by `main.tsx` below).
+Finally, replace the contents of `index.html` with a root element and a module script pointing at the entry file. The [`mount`](/reference/dom/mount) call renders into the `#app` element, so the page needs that div. The entry file is `main.tsx` in place of the template's `main.ts`.
 
 ```html
 <!-- index.html -->
@@ -77,7 +77,7 @@ Finally, give the app a mount point. Replace the contents of `index.html` with a
 
 ## Theme State
 
-Start by creating a [`signal`](/reference/core/signal) for the dark mode flag and rendering the app shell.
+Start with a [`signal`](/reference/core/signal) that holds the dark mode flag, and render the app shell.
 
 Replace the content of `main.tsx` with the component shell.
 
@@ -104,17 +104,17 @@ Start the development server to see your app in action.
 npm run dev
 ```
 
-Your app will be running at `http://localhost:5173`.
+Your app runs at `http://localhost:5173`.
 
 **Code Explanation**
 
-- **`signal``(false)`**:  Creates reactive state for the dark mode flag, starting in light mode
-- **`<>`**:  Fragment syntax: renders the children with no wrapper element
-- **[`mount`](/reference/dom/mount)`(ThemeSwitcher, '#app')`**:  Renders the component into the DOM
+- **`signal(false)`**:  Holds the dark mode flag, which starts at `false` for light mode
+- **`<>`**:  A fragment renders the children with no wrapper element
+- **`mount(ThemeSwitcher, "#app")`**:  Renders the component into the `#app` element
 
 ## Reactive CSS Variables
 
-Now let's connect our theme state to CSS. [`vars`](/reference/css/vars) creates reactive CSS custom properties that update when signals change.
+Now connect the theme state to CSS. [`vars`](/reference/css/vars) turns an object into CSS variables. A function value re-runs when a signal it reads changes, and the page updates with it.
 
 Add the CSS import and define the theme variables:
 
@@ -135,14 +135,14 @@ const theme = vars({
 
 **Code Explanation**
 
-- **`vars``({...})`**:  Creates reactive CSS custom properties; function leaves re-evaluate when the signals they read change
-- **`colors.dark`, `colors.light`**:  Static palette leaves: fixed values, so no function is needed
-- **`theme.bg`**:  A derived leaf that reads `isDark()` and picks from the palette, recalculating when the flag flips
-- **Two `vars` calls**:  The palette holds raw values while `theme` holds the switching logic, so each concern stays separate
+- **`vars({ ... })`**:  Turns each key into a CSS variable. A function value updates when the signals it reads change
+- **`colors.dark`, `colors.light`**:  Fixed palette values, so no function is needed
+- **`theme.bg`**:  Reads `isDark()` and picks from the palette. It recalculates when the flag flips
+- **Two `vars` calls**:  `colors` holds the fixed palette and `theme` holds the switching
 
 ## Global Styles and Toggle
 
-Define global styles with [`css`](/reference/css/css) and add the toggle button. The styles read the reactive variables, so flipping the flag restyles the whole page.
+Define global styles with [`css`](/reference/css/css) and add the toggle button. The styles read the variables, so flipping the flag restyles the whole page.
 
 ```tsx
 //... update the css import
@@ -171,20 +171,18 @@ const ThemeSwitcher = () => (
 
 **Code Explanation**
 
-- **`css``({...})`**:  Registers global styles for the `body` and `button` selectors, consuming the reactive variables
-- **`backgroundColor: theme.bg`**:  Reads a derived variable, so the page background follows the flag
+- **`css`**:  Styles the `body` and `button` elements with the reactive variables
+- **`backgroundColor: theme.bg`**:  Reads a variable, so the page background follows the flag
 - **`isDark(!isDark())`**:  Reads the flag and writes the flipped value back to the signal
-- **`{isDark() ? "☀️ Light" : "🌙 Dark"}`**:  Conditional button label that updates reactively
+- **`{isDark() ? "☀️ Light" : "🌙 Dark"}`**:  Names the mode a click switches to, and updates when `isDark` changes
 
 ## Next Steps
-
-Ready to level up? Here are your best next steps.
 
 - **[Build a Todo App](/learn/tutorials/todo)**:  Apply reactive patterns to a more complex application
 - **[Styling Guide](/learn/concepts/styling)**:  Explore more dynamic CSS patterns
 - **[Understanding Reactivity](/learn/concepts/reactivity)**:  Deep dive into how the reactive system works
 
-The patterns you learned here (reactive CSS variables and signal-driven toggles) are the foundation for building dynamic, themeable applications.
+A signal plus a `vars` call covers most theming needs: the signal holds the choice, and the variables carry it into every style.
 
 ## Complete Code
 

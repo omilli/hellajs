@@ -1,10 +1,29 @@
 # Portal
 
-Render children into a remote DOM location: modals, toasts, and overlays escape their parent's stacking or overflow context while keeping their reactivity and cleanup.
+Render children into another part of the page, so a modal or toast escapes its parent's clipping and stacking.
 
 ## Basic Usage
 
 Point `to` at a selector and the children render there instead of in place. The target element must already exist in the document.
+
+```jsx
+import { mount, Portal } from "@hellajs/dom";
+
+const App = () => (
+  <Portal to="#modal-root">
+    <div class="modal">Hello from elsewhere</div>
+  </Portal>
+);
+
+mount(App, "#app"); // The modal div renders inside #modal-root, not #app
+```
+
+```html
+<!-- Somewhere in the page, outside #app -->
+<div id="modal-root"></div>
+```
+
+A portal mounts and unmounts with a condition like any other content:
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -27,12 +46,7 @@ const App = () => {
   );
 };
 
-mount(App, "#app");
-```
-
-```html
-<!-- Somewhere in the page, outside #app -->
-<div id="modal-root"></div>
+mount(App, "#app"); // Clicking "Open modal" renders the modal in #modal-root
 ```
 
 Content stays reactive inside the target:
@@ -47,8 +61,7 @@ const message = signal("Initial");
   <div class="toast">{message}</div>
 </Portal>
 
-// Later...
-message("Updated!"); // The toast in #notifications updates
+message("Updated!"); // The toast in #notifications now reads "Updated!"
 ```
 
 ## API
@@ -74,7 +87,7 @@ type PortalInsertType = "append" | "prepend" | "replace" | "before" | "after";
 
 ### Insertion Types
 
-**`append`** (default) inserts as the target's last child; **`prepend`** as its first child; **`replace`** swaps the target's content; **`before`** and **`after`** insert as siblings of the target itself.
+`append` is the default and inserts as the target's last child. `prepend` inserts as its first child, and `replace` swaps the target's content. `before` and `after` insert next to the target itself.
 
 ```jsx
 // Inside #container, after any existing children
@@ -87,15 +100,15 @@ type PortalInsertType = "append" | "prepend" | "replace" | "before" | "after";
   <span>Replaces all target content</span>
 </Portal>
 
-// Sits next to the target element, not inside it
+// Next to the target element, not inside it
 <Portal to="#banner" type="before">
   <span>Inserted before #banner</span>
 </Portal>
 ```
 
-### Lifecycle Travels With the Content
+### Hooks Travel With the Content
 
-Portal children keep their lifecycle hooks and reactive bindings:
+Portal children keep their hooks and reactive bindings:
 
 ```jsx
 <Portal to="#external">
@@ -103,52 +116,15 @@ Portal children keep their lifecycle hooks and reactive bindings:
     hook:afterMount={() => console.log("Mounted in portal target")}
     hook:afterDestroy={() => console.log("Cleaned up")}
   >
-    Content with lifecycle
+    Content with hooks
   </div>
 </Portal>
+// Logs "Mounted in portal target" once the div is in #external
 ```
 
-## Important Considerations
+### Dialog
 
-### The Target Must Exist Before Mount
-
-The `to` selector is resolved when the portal's region mounts, and a miss throws `[dom] Portal: target "#modal-root" not found in document` inside the containing render. Put the container in your page HTML, create it before mounting the app, or gate the portal on the target's presence.
-
-```jsx
-// ❌ #modals is not in the document yet: the containing render throws
-<Portal to="#modals">
-  <div class="modal">Dialog</div>
-</Portal>
-```
-
-```jsx
-// ✅ Create the host first, then portal into it
-const host = document.createElement("div");
-host.id = "modals";
-document.body.append(host);
-```
-
-### Cleanup Follows the Source Region
-
-Removing the portal's region in the original tree removes the remote nodes and unwinds their state; nested portals inside portaled content detach with it. Never hand-delete portal content from the target: remove or unmount the source region instead.
-
-```jsx
-const App = () => {
-  const showModal = signal(true);
-
-  return (
-    <div>
-      {showModal() && (
-        <Portal to="#modal-root">
-          <div>Cleans up when showModal turns false</div>
-        </Portal>
-      )}
-    </div>
-  );
-};
-```
-
-### Common Recipes
+A dialog backs the whole page with a click-to-close layer. The caller owns the open state and mounts the portal conditionally:
 
 ```jsx
 import { Portal } from "@hellajs/dom";
@@ -164,9 +140,12 @@ const Dialog = ({ onClose, children }: DialogProps) => (
   </div>
 );
 
-// Mount conditionally; the caller owns open state
 // {dialogOpen() && <Portal to="#dialog-root"><Dialog onClose={close}>...</Dialog></Portal>}
 ```
+
+### Tooltip
+
+A tooltip renders next to the pointer instead of inside a clipped parent:
 
 ```jsx
 import { Portal } from "@hellajs/dom";
@@ -182,6 +161,10 @@ const Tooltip = ({ x, y, label }: TooltipProps) => (
 );
 ```
 
+### Toast
+
+A toast prepends, so the newest toast shows first:
+
 ```jsx
 import { Portal } from "@hellajs/dom";
 
@@ -192,4 +175,48 @@ const Toast = ({ message, kind }: ToastProps) => (
     <div class={`toast toast-${kind}`}>{message}</div>
   </Portal>
 );
+```
+
+## Important Considerations
+
+### The Target Must Exist
+
+`to` is resolved when the portal renders. A missing target throws `[dom] Portal: target "#modal-root" not found in document`. Put the target in the page HTML, create it before mounting, or gate the portal on its presence.
+
+```jsx
+// ❌ #modals is not in the document yet: the render throws
+<Portal to="#modals">
+  <div class="modal">Dialog</div>
+</Portal>
+```
+
+```jsx
+// ✅ Create the host first, then portal into it
+const host = document.createElement("div");
+host.id = "modals";
+document.body.append(host);
+```
+
+### Cleanup Follows the Portal
+
+Removing the portal from its original place removes the remote nodes and their state. Nested portals inside go with it. Never delete portal content from the target by hand: remove the portal itself.
+
+```jsx
+import { signal } from "@hellajs/core";
+import { mount, Portal } from "@hellajs/dom";
+
+const showModal = signal(true);
+
+const App = () => (
+  <div>
+    {showModal() && (
+      <Portal to="#modal-root">
+        <div>Cleans up when showModal turns false</div>
+      </Portal>
+    )}
+  </div>
+);
+
+mount(App, "#app"); // #modal-root holds the div
+showModal(false); // The div leaves #modal-root and its effects are disposed
 ```

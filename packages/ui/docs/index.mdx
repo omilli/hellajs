@@ -1,20 +1,22 @@
 ## ui
 
-Copy/paste component registry: `npx @hellajs/ui add <name>` copies owned, editable component source into your project; the npm artifact IS the CLI, and there is no importable component surface.
+Copy a component into your project with `npx @hellajs/ui add <name>`, then edit it like your own code.
+
+The package is a copy/paste component registry: its npm artifact is the CLI, and there is no importable component surface.
 
 ### Installation
 
 ```bash
-npx @hellajs/ui init
+npx @hellajs/ui init # writes hella.ui.json and adds the theme entry
 # bunx @hellajs/ui init
 ```
 
-No install step is required; run the CLI through your package runner. `init` writes `hella.ui.json` (style defaults) and adds the shared `theme` entry; `add` copies components into `src/components/`.
+No install step is required; run the CLI through your package runner. The `init` command writes `hella.ui.json` (style defaults) and adds the shared `theme` entry; the `add` command copies components into `src/components/`.
 
 ### Example
 
 ```bash
-npx @hellajs/ui add button
+npx @hellajs/ui add button # copies button.tsx into src/components
 # bunx @hellajs/ui add button
 ```
 
@@ -26,13 +28,16 @@ const App = () => (
     Click me
   </Button>
 );
+// Clicking the button logs "clicked"
 ```
 
 The copied file is yours to edit; the style declarations ride inside it, so nothing is imported from the package at runtime.
 
 ### Registry
 
-Sixty-one entries: fifty-nine components plus `theme` and `cn`, the shared entries every project themes and composes through. Every component copies as one canonical `<name>.tsx` file per `add`, css adds `@hellajs/css`, tailwind adds `clsx` and `tailwind-merge`, and registry dependencies copy recursively alongside.
+Sixty-one entries ship: fifty-nine components plus `theme` and `cn`, the shared entries every project themes and composes through. Every component copies as one canonical `<name>.tsx` file per `add`.
+
+A css add expects `@hellajs/css` in your dependencies, and a tailwind add expects `clsx`, `tailwind-merge`, and `tw-animate-css`. Registry dependencies copy recursively alongside.
 
 | Entry | Styles | Copied files | Extra peers |
 |---|---|---|---|
@@ -59,7 +64,7 @@ The component catalog, grouped by family:
 | Calendar | `calendar` |
 | Layout shells | `sidebar` |
 
-`add` resolves dependencies recursively: adding any component brings `theme` along, and tailwind adds also bring `cn`.
+The `add` command resolves dependencies recursively: adding any component brings `theme` along, and tailwind adds also bring `cn`.
 
 ### API
 

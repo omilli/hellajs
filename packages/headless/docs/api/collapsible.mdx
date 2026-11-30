@@ -1,4 +1,4 @@
-Creates the collapsible components in one call: the toggle trigger and its content region. The closure owns the open state, and the region stays mounted under `data-state` so CSS animates the collapse.
+Build a collapsible in one call: a toggle button and a content region that stays mounted for a CSS collapse animation.
 
 ## API
 
@@ -33,18 +33,105 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ### Controlled and Uncontrolled
 
-Without `open`, the factory owns a signal seeded by `defaultOpen` and toggles it on click. Pass `open` and the factory becomes controlled: it reads state from your accessor and turns clicks into `onOpenChange` requests without writing any state, so a parent signal that ignores the request keeps the region closed.
+Without `open`, the factory owns a signal seeded by `defaultOpen` and toggles it on click. Pass `open` and the factory reads the state from your getter and turns clicks into `onOpenChange` requests.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { collapsible } from "@hellajs/headless";
+
+const open = signal(false);
+
+const Details = () => {
+  const Collapsible = collapsible({
+    open: () => open(),
+    onOpenChange: (next) => open(next),
+  });
+
+  return (
+    <div>
+      <Collapsible.Trigger>More</Collapsible.Trigger>
+      <Collapsible.Content>Details</Collapsible.Content>
+    </div>
+  );
+};
+
+mount(<Details />, "#app"); // The trigger renders aria-expanded="false"
+open(true); // aria-expanded flips to "true" and the region's data-state to "open"
+```
+
+A controlled parent that ignores the request keeps the region closed.
 
 ### The Trigger and Region Pair
 
-Each factory call generates a matched id pair: the trigger's `aria-controls` points at the region's id, and the region's `aria-labelledby` names the trigger. `Trigger` chains a user `on:click` before its toggle; `active` and `onToggle` override both the rendered state and the action for manual composition, and `isOpen` exposes the reader for a custom root.
+Each factory call generates a matched id pair: the trigger's `aria-controls` names the region's id and the region's `aria-labelledby` names the trigger. `Trigger` runs a user `on:click` before its toggle.
 
-## Important Considerations
+```tsx
+import { mount } from "@hellajs/dom";
+import { collapsible } from "@hellajs/headless";
 
-### Call the Factory in Component Scope
+const Details = () => {
+  const Collapsible = collapsible({ defaultOpen: true });
 
-`collapsible()` creates the state signal that must dispose with the component that owns it. Call the factory inside the component that renders the components; a module-level call leaks the signal.
+  return (
+    <div>
+      <Collapsible.Trigger on:click={() => console.log("clicked")}>More</Collapsible.Trigger>
+      <Collapsible.Content>Details</Collapsible.Content>
+    </div>
+  );
+};
+
+mount(<Details />, "#app");
+// The region starts open: the trigger's aria-controls names the region's id
+// A click logs "clicked", then the trigger's own toggle closes the region
+```
+
+`active` and `onToggle` on `Trigger` replace the rendered state and the action for manual composition, and `isOpen` exposes the reader for a custom root.
 
 ### The Region Never Unmounts
 
-`Content` renders once and flips `data-state` between `open` and `closed`; the collapse is CSS-driven (a grid row flipping between `0fr` and `1fr`), so a getter child keeps re-rendering while closed.
+`Content` renders once and flips `data-state` between `open` and `closed`. The collapse is CSS-driven, such as a grid row from `0fr` to `1fr`, and a getter child keeps updating while closed.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { collapsible } from "@hellajs/headless";
+
+const Details = () => {
+  const Collapsible = collapsible();
+
+  return (
+    <div>
+      <Collapsible.Trigger>More</Collapsible.Trigger>
+      <Collapsible.Content>Details</Collapsible.Content>
+    </div>
+  );
+};
+
+mount(<Details />, "#app"); // "Details" is in the DOM inside a data-state="closed" region
+```
+
+## Important Considerations
+
+### Call It in Component Scope
+
+Call `collapsible()` inside the component that renders its components, so the signal it creates disposes with it.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { collapsible } from "@hellajs/headless";
+
+const Details = () => {
+  const Collapsible = collapsible();
+
+  return (
+    <div>
+      <Collapsible.Trigger>More</Collapsible.Trigger>
+      <Collapsible.Content>Details</Collapsible.Content>
+    </div>
+  );
+};
+
+mount(<Details />, "#app"); // Unmounting Details disposes the collapsible's signal
+```
+
+A call at module scope keeps that signal alive for the whole page, and every render shares that one instance.

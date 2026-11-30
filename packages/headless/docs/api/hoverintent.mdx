@@ -1,4 +1,4 @@
-Open a surface after a hover or focus delay and close it after a leave delay: the tooltip and hover-card timing contract.
+Open a surface after a hover or focus delay and close it after a leave delay.
 
 ## API
 
@@ -23,29 +23,132 @@ interface HoverIntentOptions {
 - `handlers`: `onOpen` fires when the open delay elapses; `onClose` fires after the close delay, on an outside pointerdown while open, or on keyboard blur.
 - `openDelay`: Pointer-hover milliseconds before `onOpen` fires. Default `700`.
 - `closeDelay`: Pointer-leave milliseconds before `onClose` fires. Default `300`.
-- `pointerOnly`: Skips the `focus` and `blur` arms so keyboard focus never opens or closes the surface; the pointer and outside-pointerdown wiring stay active. Menu sub-triggers use it: roving focus onto a sub-trigger must not auto-open the submenu (the keyboard opens it with ArrowRight). Default `false`.
+- `pointerOnly`: Skips the `focus` and `blur` paths so keyboard focus never opens or closes the surface; the pointer and outside-pointerdown listeners stay active. Menu sub-triggers use it: roving focus onto a sub-trigger must not auto-open the submenu (the keyboard opens it with ArrowRight). Default `false`.
 - **Returns**: Dispose handle. Calling it removes all listeners and clears pending timers.
 
 ## Key Concepts
 
+### Delayed Open and Close
+
+Call `hoverIntent` with the trigger and two handlers. Hovering the trigger starts the open timer and leaving starts the close timer.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { hoverIntent } from "@hellajs/headless/utils";
+
+const showTip = signal(false);
+let dispose: (() => void) | undefined;
+
+const TipButton = () => (
+  <button
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) {
+        dispose = hoverIntent(node, {
+          onOpen: () => showTip(true),
+          onClose: () => showTip(false),
+          openDelay: 300,
+        });
+      }
+    }}
+    hook:beforeDestroy={() => dispose?.()}
+  >
+    ?
+  </button>
+);
+
+mount(<TipButton />, "#app");
+// Hovering the button for 300ms sets showTip to true; leaving for 300ms sets it back to false
+```
+
+The delays are per call. An outside press while open closes at once, with no close delay.
+
 ### Pointer and Keyboard Parity
 
-`pointerenter` and `focus` share the open path; `pointerleave` and `blur` share the close path. A tooltip wired once responds to both mouse hover and keyboard traversal with the same delays. Pass `pointerOnly: true` to drop both keyboard arms when focus must not drive the surface, as in a menu submenu where roving focus lands on sub-triggers.
+Hover and focus share the open path, and leaving and blur share the close path, so one call covers both a mouse and a keyboard user. Pass `pointerOnly: true` to drop both keyboard paths.
 
-### Outside Pointerdown Closes Immediately
+```tsx
+import { mount } from "@hellajs/dom";
+import { hoverIntent } from "@hellajs/headless/utils";
 
-A pointerdown outside the target skips the close delay: if the surface is open, `onClose` fires at once. A press inside the target never closes it.
+let dispose: (() => void) | undefined;
+
+const SubTrigger = () => (
+  <div
+    role="menuitem"
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) {
+        dispose = hoverIntent(node, {
+          onOpen: () => console.log("open"),
+          onClose: () => console.log("closed"),
+          pointerOnly: true,
+        });
+      }
+    }}
+    hook:beforeDestroy={() => dispose?.()}
+  >
+    Share
+  </div>
+);
+
+mount(<SubTrigger />, "#app"); // Focusing Share logs nothing; hovering it logs "open"
+```
 
 ### The Shared Skip-Delay Window
 
-When any `hoverIntent` surface opened within the last 500ms, the next open fires instantly, with no delay. Moving the pointer between adjacent triggers never re-incurs the wait.
+When any `hoverIntent` surface opened within the last 500ms, the next open fires at once. Moving the pointer between adjacent triggers never waits for the delay again.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { hoverIntent } from "@hellajs/headless/utils";
+
+const disposals: (() => void)[] = [];
+const wire = (label: string) => (node?: Element) => {
+  if (node) disposals.push(hoverIntent(node, { onOpen: () => console.log(label), onClose: () => {} }));
+};
+
+const Tips = () => (
+  <div>
+    <button hook:afterMount={wire("first")}>One</button>
+    <button hook:afterMount={wire("second")}>Two</button>
+  </div>
+);
+
+mount(<Tips />, "#app");
+// Hover One for 700ms: "first". Hover Two within 500ms of that open: "second" fires at once
+```
 
 ## Important Considerations
 
 ### Dispose With the Feature
 
-One listener sits on `document`, so it outlives the target. Call the dispose handle in the same path that closes or unmounts the UI.
+One listener sits on `document`, so it outlives the target. Call the dispose handle in the code that closes or removes the UI.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { hoverIntent } from "@hellajs/headless/utils";
+
+let dispose: (() => void) | undefined;
+
+const Tip = () => (
+  <span
+    hook:afterMount={(node) => {
+      if (node) dispose = hoverIntent(node, { onOpen: () => {}, onClose: () => {} });
+    }}
+    hook:beforeDestroy={() => dispose?.()}
+  >
+    Hover me
+  </span>
+);
+
+mount(<Tip />, "#app"); // Unmounting the span removes its listeners and clears any pending timer
+```
 
 ### Input Validation
 
 `hoverIntent()` throws when `target` or `handlers` is `null` or `undefined`: `[headless] hoverIntent: target is required`, `[headless] hoverIntent: handlers is required`.
+
+```typescript
+// ❌ Throws
+hoverIntent(null, { onOpen: () => {}, onClose: () => {} }); // [headless] hoverIntent: target is required
+```

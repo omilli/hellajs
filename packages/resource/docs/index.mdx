@@ -1,6 +1,6 @@
 ## Resource
 
-Reactive async data fetching with intelligent caching, request deduplication, and abort control. Provides cache-first fetching with TTL-based expiration and LRU eviction.
+Fetch async data and get the result, a loading flag, and an error as values that update on their own. Caching, retries, polling, and request sharing are options on the same call.
 
 ### Installation
 
@@ -10,47 +10,46 @@ npm install @hellajs/core @hellajs/resource
 
 ### Example
 
+Load a user by id, fetch again when the id changes, and read the three states from one effect.
+
 ```typescript
-import { signal, effect } from '@hellajs/core';
+import { effect, signal } from '@hellajs/core';
 import { resource } from '@hellajs/resource';
 
 const userId = signal(1);
 
-// Create a resource parameterized by a reactive key
-const userResource = resource(
-  (id) => fetch(`/api/users/${id}`).then(r => r.json()),
+const user = resource(
+  (id) => fetch(`/api/users/${id}`).then((r) => r.json()),
   {
     key: () => userId(),
-    refetchOnKeyChange: true,
-    cacheTime: 60000, // Cache for 1 minute
-  }
+    refetchOnKeyChange: true, // Fetches at once, then on every id change
+    cacheTime: 60000, // Each user stays cached for 1 minute
+  },
 );
 
-// React to loading, error, and data states
 effect(() => {
-  if (userResource.isLoading()) {
-    console.log('Loading user...');
-  } else if (userResource.error()) {
-    console.error('Failed to load user:', userResource.error()?.message);
-  } else if (userResource.data()) {
-    console.log('User loaded:', userResource.data());
+  if (user.isLoading()) {
+    console.log('Loading user...'); // Logs "Loading user..." until the first user arrives
+  } else if (user.error()) {
+    console.error('Failed to load user:', user.error()?.message);
+  } else if (user.data()) {
+    console.log('User loaded:', user.data()); // Logs "User loaded: <the user>"
   }
 });
 
-// Changing the key refetches automatically
-userId(2);
+userId(2); // Loads user 2; user 1 stays cached for a minute
 ```
 
 ### API
 
-- **[resource](/reference/resource/resource)**: Create a reactive async data resource with caching, polling, and mutations
-- **[resourceCache](/reference/resource/resourcecache)**: Global cache store shared across all resources
-- **[resetResource](/reference/resource/resetresource)**: Factory-reset all resource mutable state
+- **[resource](/reference/resource/resource)**: Fetch async data and read the result, a loading flag, and an error as values that update on their own
+- **[resourceCache](/reference/resource/resourcecache)**: The one cache behind every resource; read, update, prefetch, or clear its entries
+- **[resetResource](/reference/resource/resetresource)**: Clear the cache, the in-flight request list, and the online listeners in one call
 
 ### Concepts
 
-- **[Resources](/learn/concepts/resources)**: Async data fetching with loading states and caching
+- **[Resources](/learn/concepts/resources)**: Creating resources, keys, mutations, caching, refetching, and canceling
 
 ### Patterns
 
-- **[Data](/learn/patterns/resource)**: Cache strategies, prefetching, polling, optimistic updates, error recovery
+- **[Data](/learn/patterns/resource)**: Copy-paste recipes for fetching, caching, polling, optimistic updates, and error recovery

@@ -1,8 +1,12 @@
 ## API
 
-Give the root an explicit height (and width when needed): the viewport fills it with `size-full`, so an unbounded root has nothing to scroll. Children render inside the viewport's content wrapper.
+Render a scrollable box with custom scrollbars.
+
+Give the root an explicit height (and width when needed): the viewport fills it, so an unbounded root has nothing to scroll. Children render inside the viewport's content wrapper.
 
 ### ScrollArea
+
+The viewport and its vertical bar.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -10,9 +14,11 @@ Give the root an explicit height (and width when needed): the viewport fills it 
 | `observe` | `(target, onGrow) => () => void` | A `ResizeObserver` on the content wrapper |
 | `class` | `string` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### ScrollBar
+
+One scrollbar that measures and drags its own axis.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -20,28 +26,31 @@ Accepts all native `div` attributes (forwarded to the root element).
 | `observe` | `(target, onGrow) => () => void` | `-` |
 | `class` | `string` | `-` |
 
-Accepts all native `div` attributes (forwarded to the bar element).
+Native `div` attributes pass through to the bar element.
 
-`observe` is the injectable content watcher for a bar composed standalone.
+The `observe` prop is the injectable content watcher for a bar composed standalone.
 
 ## Both Axes
 
-`ScrollArea` renders the vertical bar itself. For horizontal scrolling, compose a second `ScrollBar` as a child: it lands inside the viewport in the DOM, but its absolute positioning anchors it to the `relative` root, so it never scrolls with the content. Each bar measures and drags its own axis, and the root renders a corner placeholder at the intersection.
+`ScrollArea` renders the vertical bar itself.
+
+For horizontal scrolling, compose a second `ScrollBar` as a child. It lands inside the viewport in the DOM, but its absolute positioning anchors it to the `relative` root, so it never scrolls with the content. Each bar measures and drags its own axis, and the root renders a corner placeholder at the intersection.
 
 ## Thumb Geometry
 
-The bar measures the viewport and itself to place the thumb: thumb length is the `clientSize / scrollSize` ratio of the track with a 20px floor, and the position is the `scrollTop` (or `scrollLeft`) fraction of the remaining travel. Scroll events re-measure, and a `ResizeObserver` on the content wrapper re-measures when content grows or shrinks without a scroll. Dragging the thumb maps the pixel delta through the travel ratio: `scrollTop` moves by `delta / travel * maxScroll`, so a full-length drag crosses the whole content. Drags start from the scroll position at `pointerdown` and clamp to the scrollable range.
+The thumb length tracks the `clientSize / scrollSize` ratio of the track with a 20px floor. Dragging the thumb scrolls in proportion to the drag, so a full-length drag crosses the whole content.
 
 ## Native Scrolling
 
-The viewport is a real scroller and the custom bar is pure chrome on top; the choice is deliberate and visible in the copied file:
+The viewport is a real scroller and the custom bar is pure chrome on top.
 
 - The viewport scrolls natively (`overflow: scroll`) with the native scrollbar hidden, so momentum, rubber-banding, and keyboard scrolling stay native.
-- The bar always renders, even when the content fits (a full-length thumb); the visibility decision when nothing scrolls is left to you.
-- The bar's absolute positioning (insets per orientation) rides the style layer.
-- The corner is a structural placeholder (`data-slot="scroll-area-corner"`); the thumb tracks may touch at the intersection instead of reserving a gap.
+- The bar always renders, even when the content fits (a full-length thumb); hiding it when nothing scrolls is up to you.
+- The corner is a structural placeholder (`data-slot="scroll-area-corner"`).
 
 ## Accessibility
+
+The viewport is a real scroller, so keyboard scrolling needs no wiring.
 
 | Aspect | Value |
 |---|---|

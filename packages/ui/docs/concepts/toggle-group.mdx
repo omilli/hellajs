@@ -1,8 +1,12 @@
 ## API
 
-The composed root takes an items list, not children slots; items render joined into one segment strip (`data-spacing="0"`, `--gap: 0`). The `data-[spacing=...]` classes ride along in both style modules, so relaxing the joined strip into spaced buttons is an edit of the copied file away.
+Render pressed-state buttons where one or several can be active, with arrow keys moving between them.
+
+The composed root takes an items list, not children slots; items render joined into one segment strip. To space the buttons instead, edit the copied file's spacing classes.
 
 ### ToggleGroup
+
+The composed group: one toggle button per item, joined into one strip.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -16,13 +20,19 @@ The composed root takes an items list, not children slots; items render joined i
 | `size` | `"default" \| "sm" \| "lg"` | `"default"` |
 | `class` | `string` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
-`pressed` in an item seeds the uncontrolled state. Without `value` / `values`, the root owns its state seeded by the items' `pressed` flags: in single mode, clicking the active item deselects it and reports `""`; in multiple mode, clicking toggles membership and reports the full array. Pass an accessor (`value` for single, `values` for multiple) and the group becomes controlled: clicks turn into `onValueChange` requests without writing state, so a parent signal that ignores the request keeps the selection unchanged.
+A `pressed` flag in an item seeds the uncontrolled state.
 
-Every component also takes a `class` string, landing last in its style composition.
+Without `value` or `values`, the root owns its state seeded by the items' `pressed` flags. In single mode, clicking the active item deselects it and reports `""`. In multiple mode, clicking toggles membership and reports the full array.
+
+Pass a getter (`value` for single, `values` for multiple) and the group becomes controlled. Clicks turn into `onValueChange` requests without writing state, so a parent signal that ignores the request keeps the selection unchanged.
+
+Every component also takes a `class` string for your own classes.
 
 ## Accessibility
+
+Each item is a toggle button carrying `aria-pressed` in both modes.
 
 | Aspect | Value |
 |---|---|
@@ -34,7 +44,7 @@ Every component also takes a `class` string, landing last in its style compositi
 
 ## Dynamic items
 
-`items` reads once at mount when passed a plain array; pass a signal accessor and the items re-render as the array grows, shrinks, or reorders:
+The `items` prop reads once at mount when passed a plain array. Pass a signal getter and the items re-render as the array grows, shrinks, or reorders:
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -47,8 +57,9 @@ const styles = signal([
 
 <ToggleGroup items={styles} keyBy="value" type="multiple" />;
 
-// Appends a live item without remounting the existing ones.
-styles([...styles(), { value: "underline", label: "Underline" }]);
+styles([...styles(), { value: "underline", label: "Underline" }]); // An "Underline" item appears; the existing items stay mounted
 ```
 
-By default items key by array index: a reorder rebuilds them, losing transient state such as focus (pressed state re-derives from the group's signal either way). `keyBy="value"` reuses each item's DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. Order always follows the array, never the key history. An item reused under the same `value` keeps its rendered children, so swapping an entry's `label` under a repeated value needs a getter for that content to reach the DOM.
+By default each item keys by array index, so a reorder rebuilds the items and loses transient state such as focus. With `keyBy="value"`, each item keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. The pressed state follows the group's signal either way.
+
+Order always follows the array, never the key history. An item reused under the same `value` keeps its rendered children, so a changed `label` under a repeated `value` needs a getter to reach the DOM.

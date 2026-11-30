@@ -1,8 +1,10 @@
 # cssText
 
-Collects the CSS text registered by [`css`](/reference/css/css), [`style`](/reference/css/style), [`keyframes`](/reference/css/keyframes), and [`vars`](/reference/css/vars), in first-registration order: the server-side `<style>` source. A callable namespace: the base call joins every contribution into one string, while `cssText.css()` and `cssText.vars()` split the contributions so each embeds into the `<style>` tag carrying its sheet id.
+Collect every registered rule as one CSS string for the server's response.
 
 ## Basic Usage
+
+Register styles with [`css`](/reference/css/css), [`style`](/reference/css/style), [`keyframes`](/reference/css/keyframes), and [`vars`](/reference/css/vars) as usual. In the response handler, call `cssText()` and put the text in a `<style>` tag with the `hella-css` id. The client reuses a tag with that id when it takes over the page.
 
 ```typescript
 import { css, cssText, keyframes, style, vars } from '@hellajs/css';
@@ -30,11 +32,12 @@ const tokens = vars({
   accent: '#3b82f6',
 });
 
-// In the response handler; one embed per response.
-// The id lets hydration adopt the delivered rules (see below)
+// One embed per response
 const head = `<style id="hella-css">${cssText()}</style>`;
 // "body { … }\n\n.card-… { … }\n\n@keyframes kf-… { … }\n\n:root { --accent: #3b82f6; }"
 ```
+
+Repeated calls return the same string, and nothing is consumed.
 
 ## API
 
@@ -94,17 +97,58 @@ const varsText = cssText.vars();
 
 ## Key Concepts
 
-### A Peek, Never a Drain
+### Repeated Calls
 
-The collector reads the registration state without consuming it: repeated calls return the same string until [`resetCss`](/reference/css/resetcss) / [`resetVars`](/reference/css/resetvars) clear it or a `remove*` call drops a registration to zero. Host-qualified registrations (a `host` option, e.g. a shadow root) are excluded: their rules live in host sheets, not `document.head`.
+Every call reads the registrations without consuming them. The string stays the same until [`resetCss`](/reference/css/resetcss) or [`resetVars`](/reference/css/resetvars) clears the registrations, or a `remove*` call drops one to zero.
 
-### Formatted Output
+```typescript
+import { css, cssText, removeCss } from '@hellajs/css';
 
-Every registered text is pretty-printed: one declaration per line, two-space indentation per nesting level, and separately-registered blocks joined with a blank line so each `css()` / `style()` / `keyframes()` / `vars()` call reads as its own paragraph.
+const body = {
+  body: {
+    margin: 0,
+  },
+};
 
-### The Two-Sheet Split
+css(body);
+cssText(); // "body {\n  margin: 0px;\n}"
+cssText(); // The same string again: nothing was consumed
 
-The client keeps two style elements: `hella-css` for rules, `hella-vars` for custom properties, in that order. The combined call mirrors the split (css side, then vars); the members expose it directly. Embedding the combined string through a single `hella-css` tag is correct and adopted on hydration, but lands the vars declarations on the rules sheet; emit two tags to mirror the client exactly:
+removeCss(body);
+cssText(); // "": the registration is gone
+```
+
+Rules registered with a `host` option are left out, because they live in that host's sheet rather than `document.head`.
+
+### Output Format
+
+Each registration is printed one declaration per line with two-space indentation. Separate registrations are joined by a blank line, so each call reads as its own paragraph.
+
+```typescript
+import { css, cssText, style } from '@hellajs/css';
+
+css({
+  body: {
+    margin: 0,
+  },
+});
+const panel = style('panel', {
+  background: 'white',
+});
+
+console.log(cssText.css());
+// body {
+//   margin: 0px;
+// }
+//
+// .panel-… {
+//   background: white;
+// }
+```
+
+### Two Tags
+
+`cssText.css()` and `cssText.vars()` return the rules half and the variables half on their own. The browser keeps rules and custom properties in two style elements, `hella-css` first and `hella-vars` second. Emit two tags to mirror that order:
 
 ```js
 import { css, cssText, vars } from '@hellajs/css';
@@ -122,16 +166,28 @@ const head = `<style id="hella-css">${cssText.css()}</style>
 <style id="hella-vars">${cssText.vars()}</style>`;
 ```
 
-### Hydration Adopts the Delivered Tag
+One combined tag with the `hella-css` id also works. The client reuses it too, and the variables land on the rules sheet.
 
-Emit the collected text through a tag carrying the `hella-css` id and the client claims it: the first registration after hydration finds the existing element, matches the delivered rules against its own re-registrations, and adopts each matching rule in place. No duplicate rules ship and there is no window where the stylesheet is empty. A delivery the client cannot align with falls back to clearing the delivered rules and re-registering into the same element; one `hella-css` element exists before and after hydration either way. The `hella-vars` tag adopts the same way.
+A tag without the `hella-css` id gives the client nothing to reuse. The client registers the same rules into a fresh element, and the DOM carries both copies. Styling stays correct because the class names match, so emit the tag with the id to avoid the duplicate.
 
 ## Important Considerations
 
-### Missing Id Duplicates Rules
+### Rules Come First
 
-A tag with no `hella-css` id gives the client nothing to adopt: hydration registers the same styles into a fresh element, and the DOM carries both rule sets. The class names agree (content-hashed), so styling stays correct; the duplication is cosmetic and bounded. Emit the tag with the id to get adoption instead.
+Rules always come before variables in the collected text, whatever the call order across modules. Statements such as `@import` lead the rules.
 
-### Registration Order Is Call Order
+```typescript
+import { cssText, style, vars } from '@hellajs/css';
 
-The collected text follows first-registration order within each side (statements hoisted ahead), not source order across modules: a `vars()` call that runs before a `style()` call still collects after it, because the vars contribution always appends to the css side. The client inserts its sheets in the same fixed order, so same-specificity cross-sheet rules resolve identically on both platforms.
+vars({
+  accent: '#3b82f6',
+}); // Registered first
+
+const card = style('card', {
+  padding: '1rem',
+}); // Registered second
+
+// cssText(): ".card-… { … }" first, then ":root { --accent: #3b82f6; }"
+```
+
+The browser inserts its two style elements in the same fixed order, so the cascade matches on both platforms.

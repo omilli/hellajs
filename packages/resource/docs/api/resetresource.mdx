@@ -1,17 +1,16 @@
 # resetResource
 
-Factory-reset every piece of resource package state at once: cache entries, in-flight request tracking, online status subscribers, and the cleanup throttle.
+Clear every cache entry, forget which requests are in flight, and drop every online status listener in one call.
 
 ## Basic Usage
+
+Call it when a session ends, so the next session starts with an empty cache.
 
 ```typescript
 import { resetResource } from '@hellajs/resource';
 
-// On logout, HMR, session reset, or error recovery:
-resetResource();
+resetResource(); // Cache, in-flight requests, and online listeners are gone
 ```
-
-Use `resetResource` for a complete teardown of package-global state. Unlike [`resourceCache.invalidateAll()`](/reference/resource/resourcecache#invalidateall), which only clears cache entries, it also releases in-flight request registrations, drops online status subscribers, and resets the cleanup throttle.
 
 ## API
 
@@ -23,13 +22,43 @@ function resetResource(): void
 
 ### What Gets Reset
 
+Four pieces of package state reset at once. The cache and the online listeners are the two the code can show:
+
+```typescript
+import { resourceCache, resetResource } from '@hellajs/resource';
+
+resourceCache.set('user:123', { name: 'John' }, 60000);
+resourceCache.onOnlineChange((online) => console.log('online:', online));
+
+resetResource();
+
+console.log(resourceCache.map.size); // 0: every entry is gone
+window.dispatchEvent(new Event('online')); // Nothing logged: the online listener is gone too
+```
+
+The other two are invisible until the next request:
+
 | State | Effect |
 |---|---|
-| Cache entries | Every entry across all fetcher scopes is cleared |
-| In-flight requests | Dedup registrations are released; in-flight promises still settle, but new fetches for the same key start fresh requests instead of joining |
+| Cache entries | Every entry, from every fetcher, is cleared |
+| In-flight requests | New fetches for the same key start their own request instead of joining one; requests already running still finish |
 | Online status subscribers | [`onOnlineChange`](/reference/resource/resourcecache#ononlinechange) callbacks no longer fire |
-| Cleanup throttle | Reset so the next cache write runs expiry cleanup immediately |
+| Cleanup throttle | The next cache write removes expired entries at once |
 
-### vs `resourceCache.invalidateAll()`
+### Compared with `invalidateAll`
 
-`invalidateAll()` only clears the cache map. After it runs, online callbacks remain registered, the cleanup throttle is unchanged, and the dedup map still holds prior in-flight registrations. `resetResource()` is the only way to fully reset all resource package mutable state.
+The [`invalidateAll`](/reference/resource/resourcecache#invalidateall) method on [`resourceCache`](/reference/resource/resourcecache) clears cache entries only. Online callbacks stay registered, the cleanup throttle is unchanged, and in-flight requests stay registered.
+
+```typescript
+import { resourceCache, resetResource } from '@hellajs/resource';
+
+resourceCache.onOnlineChange((online) => console.log('online:', online));
+
+resourceCache.invalidateAll();
+window.dispatchEvent(new Event('online')); // Logs "online: true": the callback survived
+
+resetResource();
+window.dispatchEvent(new Event('online')); // Nothing logged: the callback is gone
+```
+
+Only `resetResource()` resets all four.

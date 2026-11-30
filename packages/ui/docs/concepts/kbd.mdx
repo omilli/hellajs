@@ -1,22 +1,26 @@
 ## API
 
-The root renders the semantic `kbd` element carrying `data-slot="kbd"`, so browser and assistive-tech semantics come free. Inside a tooltip with `data-slot="tooltip-content"`, the key chip flips to a translucent inverse surface so it stays readable on the tooltip's dark background; nothing extra to wire.
+Render a chip that shows a keyboard key, or a run of keys as one sequence.
 
 ### Kbd
+
+The key chip: a `kbd` element carrying `data-slot="kbd"`, so the browser's key semantics come free.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `kbd` attributes (forwarded to the root element).
+
+Native `kbd` attributes pass through to the root element. Inside a tooltip's content, the chip flips to a translucent inverse surface so it stays readable on the dark background.
 
 ### KbdGroup
 
-The sequence wrapper: a `kbd` element carrying `data-slot="kbd-group"`, laying a run of keys out as one sequence with a shared gap.
+The sequence wrapper: a `kbd` element carrying `data-slot="kbd-group"`, laying a run of keys out with a shared gap.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `kbd` attributes (forwarded to the root element).
 
-Every component also takes a `class` string, landing last in its style composition.
+Native `kbd` attributes pass through to the root element.
+
+Every component also takes a `class` string for your own classes.

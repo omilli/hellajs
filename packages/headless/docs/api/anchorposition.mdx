@@ -1,4 +1,4 @@
-Pin a floating element to an anchor and keep it placed: it follows the anchor across scroll and resize, flips when it would overflow the viewport, and clamps inside it.
+Pin a floating element to an anchor and keep it placed while the page scrolls or resizes.
 
 ## API
 
@@ -19,22 +19,110 @@ function anchorPosition(
 
 ### Placement, Flip, and Shift
 
-`placement` is a side (`top`, `bottom`, `left`, `right`) plus an optional alignment (`-start` or `-end`): twelve values. When the floating element does not fit on the requested side it flips to the opposite side, then both axes shift to clamp inside the viewport. `onUpdate` receives the final placement after every reposition, so menus can re-check flip-dependent details such as arrow direction.
+`placement` is a side plus an optional alignment, twelve values in all. When the element does not fit on that side, it flips to the opposite side, then shifts to stay inside the viewport.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { anchorPosition } from "@hellajs/headless/utils";
+
+let dispose: (() => void) | undefined;
+
+const MenuButton = () => (
+  <span>
+    <button
+      hook:afterMount={(node) => {
+        if (!(node instanceof HTMLElement)) return;
+        const panel = node.nextElementSibling as HTMLElement;
+        dispose = anchorPosition(node, panel, { placement: "bottom-start" });
+      }}
+      hook:beforeDestroy={() => dispose?.()}
+    >
+      Actions
+    </button>
+    <div class="menu-panel">Panel content</div>
+  </span>
+);
+
+mount(<MenuButton />, "#app"); // The panel is fixed, its top-left under the button's bottom-left
+```
+
+`onUpdate` runs after each reposition with the final placement, so a menu can re-check details that follow the flip, such as an arrow direction.
 
 ### Width Matching
 
-`matchAnchorWidth: true` stretches the floating element to the anchor's width each reposition. Select-like menus use this so the popup aligns with its trigger.
+`matchAnchorWidth: true` stretches the floating element to the anchor's width on every reposition, so a menu lines up with its trigger.
 
-### Live Measurement
+```typescript
+import { anchorPosition } from "@hellajs/headless/utils";
 
-The anchor rect is re-measured with `getBoundingClientRect()` on every reposition, so the overlay tracks a moving anchor. The floating element's size comes from `offsetWidth`/`offsetHeight`, which CSS transforms never skew. `dir` is read once from the anchor's computed `direction` at wiring time.
+const trigger = document.querySelector<HTMLElement>(".trigger");
+const listbox = document.querySelector<HTMLElement>(".listbox");
+
+if (trigger && listbox) {
+  anchorPosition(trigger, listbox, { placement: "bottom", matchAnchorWidth: true });
+}
+// listbox.style.width is the trigger's width, re-applied on every scroll and resize
+```
+
+### Moving Anchors and Direction
+
+The anchor is measured again on every reposition, so the floating element follows an anchor that moves. The `dir` option is read once from the anchor's computed `direction` at the call, so pass `dir` yourself when the direction can change later.
+
+```typescript
+import { anchorPosition } from "@hellajs/headless/utils";
+
+const trigger = document.querySelector<HTMLElement>(".trigger");
+const panel = document.querySelector<HTMLElement>(".panel");
+
+if (trigger && panel) {
+  anchorPosition(trigger, panel, { placement: "bottom-start", dir: "rtl" });
+}
+// The panel's right edge aligns with the trigger's right edge
+```
 
 ## Important Considerations
 
 ### Dispose With the Feature
 
-The listeners sit on `window`, so they outlive the elements. Call the dispose handle in the same path that closes or unmounts the UI, or the overlay keeps repositioning after removal.
+The listeners sit on `window`, so they outlive the elements. Call the dispose handle in the code that closes or removes the UI.
 
-### All Math Is Pure
+```tsx
+import { mount } from "@hellajs/dom";
+import { anchorPosition } from "@hellajs/headless/utils";
 
-The coordinates come from [`computeAnchorPosition`](/headless/computeanchorposition), a pure function over plain rects. Test placement logic without a DOM by calling it directly.
+let dispose: (() => void) | undefined;
+
+const Toggle = () => (
+  <button
+    hook:afterMount={(node) => {
+      if (!(node instanceof HTMLElement)) return;
+      const panel = document.querySelector<HTMLElement>(".panel");
+      if (panel) dispose = anchorPosition(node, panel);
+    }}
+    hook:beforeDestroy={() => dispose?.()}
+  >
+    Actions
+  </button>
+);
+
+mount(<Toggle />, "#app"); // Unmounting the button removes its scroll and resize listeners
+```
+
+### Test Placement Without a DOM
+
+The placement math is [`computeAnchorPosition`](/headless/computeanchorposition), a pure function over plain rectangles. Call it directly to check a placement with no DOM.
+
+```typescript
+import { computeAnchorPosition } from "@hellajs/headless/utils";
+
+const anchor = { top: 100, left: 10, width: 120, height: 32 };
+
+const { x, y, placement } = computeAnchorPosition(
+  anchor,
+  { width: 120, height: 80 },
+  { width: 800, height: 600 },
+  { placement: "bottom-start" },
+);
+
+console.log(x, y, placement); // 10 132 "bottom-start"
+```

@@ -1,10 +1,22 @@
 # mount
 
-Render a component into a DOM element: the tree becomes interactive on mount, reactive updates flow on their own, and unmounting cleans everything up.
+Render a component into a DOM element and get a handle that removes it again.
 
 ## Basic Usage
 
-Pass a component to `mount` and target a container element. The container's existing content is replaced.
+Pass a component to `mount` and a CSS selector for the container. The container's existing content is replaced.
+
+```jsx
+import { mount } from "@hellajs/dom";
+
+const Status = () => <p>Ready</p>;
+
+mount(Status, "#app"); // #app now holds <p>Ready</p>
+```
+
+`mount` takes what JSX produces: an element or a component. A tree object built by hand throws at mount time. The [JSX build plugin](/plugins/compiler) turns JSX into that shape.
+
+The target defaults to `"#app"`. A component reads signals like any other code, and its DOM updates on its own:
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -23,14 +35,10 @@ const Counter = () => {
   );
 };
 
-// Mount into the element with id="app"
-mount(Counter, "#app");
-
-// "#app" is the default target
-mount(Counter);
+mount(Counter); // Clicking the button updates the span to "Count: 1"
 ```
 
-The target also accepts an `Element` or `ShadowRoot` directly, and the return value is a handle for cleanup:
+The target also accepts an `Element` or `ShadowRoot` directly. The return value is a handle for cleanup:
 
 ```jsx
 import { mount } from "@hellajs/dom";
@@ -59,7 +67,7 @@ function mount(
 ): MountHandle
 ```
 
-- `node`: A flagged build function (the compiled component result), a function returning one, or an async function resolving to one.
+- `node`: The component to render: its JSX element, a function returning one, or an async function resolving to one.
 - `target`: A CSS selector string, DOM Element, or ShadowRoot for the container. Defaults to `"#app"`.
 - **Returns**: A [`MountHandle`](#mounthandle) with `flush()` and `unmount()` methods.
 
@@ -81,7 +89,7 @@ interface MountHandle {
 
 ### One Mount, One Tree
 
-Each `mount()` call creates an independent reactive tree. Mounting twice into the same element replaces the first tree: the second call unmounts the first tree's DOM.
+Each `mount()` call creates an independent tree. Mounting twice into the same element replaces the first tree.
 
 ```jsx
 import { mount } from "@hellajs/dom";
@@ -90,13 +98,12 @@ const Header = () => <h1>Title</h1>;
 const Footer = () => <footer>Bye</footer>;
 
 mount(<Header />, "#app");
-// Replaces the header's DOM; only the footer remains
-mount(<Footer />, "#app");
+mount(<Footer />, "#app"); // The header is gone; #app holds only the footer
 ```
 
 ### Fragment Roots
 
-A template with multiple root elements mounts every root into the container, and `unmount()` removes them all.
+A template with multiple root elements mounts every root. `unmount()` removes them all.
 
 ```jsx
 import { mount } from "@hellajs/dom";
@@ -106,7 +113,7 @@ const app = mount(
     <span>a</span>
     <span>b</span>
   </>
-);
+); // #app holds both spans
 
 // Both roots removed, their effects disposed
 app.unmount();
@@ -114,7 +121,7 @@ app.unmount();
 
 ### Effects Clean Up Automatically
 
-Effects created inside a mounted component are scoped to it. When the component's DOM is removed, its effects are disposed with it.
+Effects created inside a mounted component are disposed when its DOM is removed.
 
 ```jsx
 import { effect, signal } from "@hellajs/core";
@@ -135,25 +142,51 @@ const Timer = () => {
 mount(<Timer />);
 ```
 
+### Hooks Fire at Mount
+
+Elements take lifecycle hooks through the [`hook:`](/reference/dom/hook) prefix. `afterMount` runs before `mount()` returns.
+
+```jsx
+import { mount } from "@hellajs/dom";
+
+mount(
+  <p hook:afterMount={(element) => console.log("in the DOM:", element?.tagName)}>
+    Hello
+  </p>,
+  "#app"
+); // Logs: "in the DOM: P"
+```
+
+Removal fires `beforeDestroy` and `afterDestroy` the same way. The `hook:` page lists all six hooks.
+
 ## Important Considerations
 
 ### Target Misses Throw
 
-A selector string is resolved with `querySelector` at call time; no match throws `[dom] mount: target "#app" not found in document`. Pass the `Element` itself when the container is created dynamically: no selector race, and mounting into shadow roots and detached elements works the same way.
+The selector is resolved when `mount` runs. A selector that matches nothing throws `[dom] mount: target "#app" not found in document`.
 
-### Hand-Built Input Is Rejected
+```jsx
+import { mount } from "@hellajs/dom";
 
-`mount` accepts compiled build functions only; a hand-built tree object throws at mount time. JSX sources go through the [compiler](/plugins/compiler) automatically.
+const Status = () => <p>Ready</p>;
+
+// ❌ No element matches yet: throws
+mount(Status, "#missing");
+
+// ✅ Pass the element itself when code creates it
+const host = document.createElement("div");
+mount(Status, host); // Works: no selector lookup
+```
 
 ### Async Component Errors
 
-When an async component function rejects, the error routes through [`onError`](/reference/dom/onerror). With no handler registered, the error is logged to `console.error`.
+When an async component function rejects, the error reaches [`onError`](/reference/dom/onerror). With no handler registered, the error is logged to `console.error`.
 
 ```jsx
 import { mount, onError } from "@hellajs/dom";
 
 onError((err) => {
-  console.error("Mount failed:", err.message);
+  console.error("Mount failed:", err.message); // Logs: "Mount failed: <the message>"
   return null;
 });
 
@@ -162,7 +195,3 @@ mount(async () => {
   return <div>{data.title}</div>;
 });
 ```
-
-### Lifecycle Hooks
-
-Elements support lifecycle hooks via the [`hook:`](/reference/dom/hook) prefix, from `beforeMount` through `afterDestroy`. See `hook:` for all available hooks and usage patterns.

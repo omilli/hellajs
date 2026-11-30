@@ -1,8 +1,10 @@
 # Transition
 
-Animate content in and out: an `enter` class plays on show, a `leave` class plays before removal.
+Animate content in and out with an `enter` class on show and a `leave` class before removal.
 
 ## Basic Usage
+
+Pass a boolean or a signal getter to `show`, and name the classes to play.
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -19,6 +21,7 @@ const App = () => (
 );
 
 mount(App, "#app");
+visible(false); // The span gets "fade-out" and leaves the DOM 350ms later
 ```
 
 ## API
@@ -48,7 +51,7 @@ interface TransitionProps {
 
 ### Enter And Leave Animations
 
-When `show` becomes `true` and no node is present, the children are inserted and the `enter` class is added. When `show` becomes `false` and a `leave` class is configured, the class is added and DOM removal waits out the animation before the node leaves.
+When `show` turns `true`, the children are inserted with the `enter` class. When `show` turns `false`, the `leave` class is added and the node is removed after `duration` plus a 50ms margin, so the animation finishes.
 
 ```jsx
 const visible = signal(false);
@@ -60,17 +63,17 @@ const visible = signal(false);
 </div>
 ```
 
-Without a `leave` class, hiding is synchronous: the node is removed immediately with no animation.
+Without a `leave` class, hiding is immediate.
 
 ```jsx
 <Transition show={visible} enter="fade-in">
-  <span>Removed instantly when show is false</span>
+  <span>Removed at once when show is false</span>
 </Transition>
 ```
 
-### Appear (First-Mount) Animation
+### Appear on First Mount
 
-On the very first render, the `enter` class is suppressed unless the `appear` prop is set. This prevents an enter animation from firing on initial page load.
+On the first render, `enter` is not added unless `appear` is set. That keeps an enter animation from playing on page load.
 
 ```jsx
 <Transition show={true} enter="fade-in" appear={true}>
@@ -88,27 +91,38 @@ On the very first render, the `enter` class is suppressed unless the `appear` pr
 
 ### Rapid Toggle Rescue
 
-Toggling `show` back to `true` while a leave animation is in progress cancels the pending removal: the node stays in the DOM with the `leave` class removed. Toggling can be spammed without flicker.
+Toggling `show` back to `true` during a leave animation cancels the removal. The node stays in the DOM without the `leave` class, so toggling quickly never flickers.
 
 ```jsx
 import { flush, signal } from "@hellajs/core";
+import { mount, Transition } from "@hellajs/dom";
 
 const visible = signal(true);
 
-// Start a leave
-visible(false);
-flush();
+const App = () => (
+  <div>
+    <Transition show={visible} enter="fade-in" leave="fade-out" duration={300}>
+      <span>Toggle me</span>
+    </Transition>
+  </div>
+);
 
-// Cancel it mid-animation; the node is rescued
+mount(App, "#app");
+const span = document.querySelector("span");
+
+visible(false);
+flush(); // The span starts its leave animation
+
 visible(true);
-flush();
+flush(); // The leave is cancelled: the same span stays, without "fade-out"
+console.log(document.querySelector("span") === span); // true
 ```
 
 ## Important Considerations
 
 ### Duration Must Match CSS
 
-The `duration` prop schedules DOM removal (`duration + 50` ms). The CSS animation length must match, or the node is removed too early (cutting off the animation) or too late (leaving an invisible node in the DOM).
+The node is removed `duration + 50` ms after the leave starts. Set `duration` to the CSS animation's length, or the node leaves too early or stays invisible too long.
 
 ```css
 .fade-out {
@@ -116,12 +130,30 @@ The `duration` prop schedules DOM removal (`duration + 50` ms). The CSS animatio
 }
 ```
 
-With the CSS above, `duration` must be `300`. The extra 50ms buffer handles frame-timing discrepancies.
+With the CSS above, `duration` is `300`. `Transition` only toggles classes, so define the animations yourself, with the [`css`](/reference/css/css) package or a stylesheet.
 
 ### Enter Class Persists
 
-The `enter` class is not removed after the animation plays. Harmless for one-shot CSS animations; matters if the class carries side effects (e.g., `display: none` or transitions that re-trigger).
+The `enter` class stays on after the animation plays:
 
-### No CSS Included
+```jsx
+import { signal } from "@hellajs/core";
+import { mount, Transition } from "@hellajs/dom";
 
-Transition only toggles classes; the animations themselves must be defined by you, either via the [`css`](/reference/css/css) package or a stylesheet.
+const visible = signal(false);
+
+const App = () => (
+  <div>
+    <button on:click={() => visible(!visible())}>Toggle</button>
+    <Transition show={visible} enter="fade-in" leave="fade-out">
+      <div class="panel">Hello</div>
+    </Transition>
+  </div>
+);
+
+mount(App, "#app");
+visible(true); // The panel enters with class "fade-in"
+// Once the animation ends, the panel still has class "fade-in"
+```
+
+That is harmless for one-shot CSS animations. It matters when the class has side effects, such as `display: none`.

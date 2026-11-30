@@ -1,6 +1,10 @@
 ## API
 
+Render a button that stays pressed while it is on.
+
 ### Toggle
+
+A `button` element with a pressed state, in two variants and three sizes.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -11,17 +15,17 @@
 | `class` | `string` | `-` |
 | `children` | node | `-` |
 
-Accepts all native `button` attributes (forwarded to the root element): `disabled` gates the toggle.
+Native `button` attributes pass through to the root element. The `disabled` attribute turns the toggle off.
 
-Without `pressed`, the root owns a signal seeded by a boolean `pressed` prop and flips it on click. Pass an accessor and the toggle becomes controlled: clicks turn into `onPressedChange` requests without writing state, so a parent signal that ignores the request keeps the toggle unchanged.
+A boolean `pressed` seeds an internal signal and the toggle flips it on click. A getter makes the toggle controlled: clicks report through `onPressedChange` and never write state. A parent signal that ignores the request keeps the toggle unchanged.
 
 ## Neighboring Markup
 
-`toggleVariants({ variant, size, class })` resolves the same class string the component renders, so a plain button (a toolbar frame, a tooltip trigger) can match it exactly.
+`toggleVariants({ variant, size, class })` returns the same class string the component renders. Call it on a plain `button`, such as a toolbar frame or a tooltip trigger, to match the toggle.
 
 ## Accessibility
 
-The root is a `button` element, so Space and Enter activate it through native activation and it participates in tab order.
+The root is a `button`, so Space and Enter press it and it joins the tab order.
 
 | Aspect | Value |
 |---|---|

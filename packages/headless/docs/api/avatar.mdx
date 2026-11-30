@@ -1,4 +1,4 @@
-Creates the avatar components in one call: the container, the portrait image, and the initial fallback. The closure owns the loaded signal, so the pair works zero-config: the image hides itself until it loads, and the fallback hides while it reads true.
+Build an avatar in one call: an image that hides until it loads and a fallback that takes its place.
 
 ## API
 
@@ -21,16 +21,107 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ## Key Concepts
 
-### Load State Is Not User Intent
+### Show a Fallback Until Load
 
-Open state answers what the user wants; load state answers what the element did, so nothing here is controlled and no option flips the image by hand. Each factory call owns an independent signal, so two avatars never share load state, and the pair still swaps correctly with no configuration at all.
+Put an `Image` and a `Fallback` inside `Root`. The fallback shows until the image fires `load`, then the two swap.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { avatar } from "@hellajs/headless";
+
+const Profile = () => {
+  const Avatar = avatar();
+
+  return (
+    <Avatar.Root>
+      <Avatar.Image src="/me.png" alt="Portrait" />
+      <Avatar.Fallback>M</Avatar.Fallback>
+    </Avatar.Root>
+  );
+};
+
+mount(<Profile />, "#app");
+// The image carries hidden; the fallback reads "M"
+// Once /me.png loads, the image loses hidden and the fallback gains it
+```
+
+A URL that fails fires `error`, which hides the image and brings the fallback back.
+
+### Load State Is Not Controlled
+
+Open state answers what the user wants; load state answers what the element did. Nothing here is controlled, and no option flips the image by hand.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { avatar } from "@hellajs/headless";
+
+const Team = () => {
+  const Ada = avatar();
+  const Grace = avatar();
+
+  return (
+    <div>
+      <Ada.Root>
+        <Ada.Image src="/ada.png" alt="Ada" />
+        <Ada.Fallback>A</Ada.Fallback>
+      </Ada.Root>
+      <Grace.Root>
+        <Grace.Image src="/missing.png" alt="Grace" />
+        <Grace.Fallback>G</Grace.Fallback>
+      </Grace.Root>
+    </div>
+  );
+};
+
+mount(<Team />, "#app"); // Loading /ada.png swaps only Ada's pair; Grace's fallback stays
+```
+
+Each factory call owns its own loaded signal, so two avatars never share load state.
 
 ### Both Members Stay Mounted
 
-The swap is attribute-driven, not conditional rendering: `Image` toggles its `hidden` attribute against the signal and `Fallback` toggles its own in step. A URL that loads after an `error` recovers in place, and neither node ever leaves the DOM.
+The swap is attribute-driven, not conditional rendering: `Image` toggles its `hidden` attribute and `Fallback` toggles its own in step. Neither node ever leaves the DOM.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { avatar } from "@hellajs/headless";
+
+const Profile = () => {
+  const Avatar = avatar();
+
+  return (
+    <Avatar.Root>
+      <Avatar.Image src="/me.png" alt="Portrait" />
+      <Avatar.Fallback>M</Avatar.Fallback>
+    </Avatar.Root>
+  );
+};
+
+mount(<Profile />, "#app"); // Both elements are in the DOM; only their hidden attributes change
+```
 
 ## Important Considerations
 
-### Call the Factory in Component Scope
+### Call It in Component Scope
 
-`avatar()` creates the loaded signal that must dispose with the component that owns it. Call the factory inside the component that renders the components; a module-level call leaks the signal.
+Call `avatar()` inside the component that renders its components, so the signal it creates disposes with it.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { avatar } from "@hellajs/headless";
+
+const Profile = () => {
+  const Avatar = avatar();
+
+  return (
+    <Avatar.Root>
+      <Avatar.Image src="/me.png" alt="Portrait" />
+      <Avatar.Fallback>M</Avatar.Fallback>
+    </Avatar.Root>
+  );
+};
+
+mount(<Profile />, "#app"); // Unmounting Profile disposes the avatar's loaded signal
+```
+
+A call at module scope keeps that signal alive for the whole page, and every render shares that one instance.

@@ -1,8 +1,10 @@
 # $collection
 
-Bind reactivity to every element matching a selector: reactive text and attributes, event handlers, and lifecycle hooks applied to all matches, including elements added to the page later.
+Bind reactive text, attributes, event handlers, and hooks to every element matching a selector, including elements added later.
 
 ## Basic Usage
+
+Pass a CSS selector to `$collection` and chain bindings on the result. They apply to every match.
 
 ```js
 import { signal } from "@hellajs/core";
@@ -13,14 +15,13 @@ const count = signal(0);
 // Select all buttons with class "btn"
 const buttons = $collection(".btn");
 
-// Bind reactive text to all matched elements
-buttons.text(() => `Count: ${count}`);
+buttons.text(() => `Count: ${count()}`); // Every button reads "Count: 0"
+buttons.on("click", () => count(count() + 1)); // Clicking any button updates them all
 
-// Add event handlers to all elements
-buttons.on("click", () => count(count() + 1));
+count(5); // Every button reads "Count: 5"
 ```
 
-Elements added to the DOM later that match the selector pick up the same bindings automatically.
+Elements added to the DOM later that match the selector pick up the same bindings.
 
 ## API
 
@@ -36,39 +37,39 @@ For a single element without collection watching, see [`$ref`](/reference/dom/$r
 
 ### Callable Reference
 
-The returned reference is callable: invoke it with an index to get the raw DOM node at that position (undefined when out of bounds).
+Call the collection with an index to get the raw DOM node at that position. An out-of-range index returns `undefined`.
 
 ```js
-const ref = $collection(".item");
+const items = $collection(".item");
 
-ref()    // First matched element
-ref(0)   // Same as above
-ref(1)   // Second matched element
-ref(99)  // undefined
+items(); // First matched element
+items(0); // The same element
+items(1); // Second matched element
+items(99); // undefined
 ```
 
 ### Length and Iteration
 
-`length` counts the matches; `forEach` visits the current element wrappers for per-element logic.
+`length` counts the matches. `forEach` visits each element's wrapper for per-element logic.
 
 ```js
 const items = $collection(".items");
 
-console.log(items.length); // Number of matched elements
+console.log(items.length); // The number of matched elements
 
 items.forEach((element, index) => {
-  element.text(`Item ${index + 1}`);
+  element.text(`Item ${index + 1}`); // The elements read "Item 1", "Item 2", and so on
   element.attr({ "data-index": index.toString() });
 });
 ```
 
 ### Method Chaining
 
-All methods return the reference for fluent chaining.
+Every method returns the collection, so calls chain:
 
 ```js
 $collection(".counter")
-  .text(() => `Count: ${count}`)
+  .text(() => `Count: ${count()}`)
   .attr({ class: () => count() > 10 ? "high" : "low" })
   .on("click", () => count(count() + 1))
   .hooks({ afterMount: () => console.log("ready") });
@@ -76,45 +77,35 @@ $collection(".counter")
 
 ### Reactive Bindings
 
-`.text()` sets text content and `.attr()` sets attributes, applied to **all** matched elements.
-
-**Text/value binding** - pass a string or reactive function:
+`.text()` and `.attr()` work as on `$ref` and apply to every matched element. `.text()` takes a string or a function. Form elements (`INPUT`, `TEXTAREA`, `SELECT`) get their `.value` set instead.
 
 ```js
 const status = signal("idle");
 
-// Static text on all elements
-$collection(".label").text("Hello");
-
-// Reactive text (updates when signal changes)
-$collection(".status").text(() => status());
+$collection(".label").text("Hello"); // Static text on every match
+$collection(".status").text(() => status()); // Updates on every match when status changes
 ```
 
-Form elements (INPUT, TEXTAREA, SELECT) automatically use `.value` instead of `.textContent`.
-
-**Attribute binding** - pass an object:
+`.attr()` takes an object of attributes. A function value updates the attribute when its signals change.
 
 ```js
 const isLoading = signal(false);
 
 $collection(".btn").attr({
-  disabled: () => isLoading(),
-  class: ["btn", "primary"],
-  "data-count": () => count()
+  disabled: () => isLoading(), // Removed when false, set when true
+  class: ["btn", "primary"], // Joined with spaces
+  "data-count": () => count(),
 });
 ```
 
-Attribute behavior:
-- `false`, `null`, `undefined` → removes attribute
-- `true` → sets empty string attribute
-- Arrays → filtered for falsy values, joined with spaces
+`false`, `null`, and `undefined` remove the attribute. `true` sets it to an empty string. Arrays drop falsy entries and join with spaces.
 
 ### Event Handlers
 
-Attach delegated handlers to all matched elements with `.on()`, with `this` bound to the clicked element. Use `.e()` for direct, non-delegated handlers; its spec form forwards native listener options (`once`, `passive`, `capture`) to `addEventListener`.
+`.on()` attaches a delegated handler to every match, with `this` bound to the element that was clicked. `.e()` attaches a direct handler on each element. Its spec form forwards native listener options (`once`, `passive`, `capture`) to `addEventListener`.
 
 ```js
-$collection(".btn").on("click", function(event) {
+$collection(".btn").on("click", function (event) {
   console.log("Clicked:", this);
   console.log("Event:", event);
 });
@@ -126,51 +117,49 @@ $collection(".card").e("pointerdown", {
 });
 ```
 
-### Lifecycle Hooks
+### Hooks
 
 Add hooks to all matched elements: `beforeMount`, `afterMount`, `beforeUpdate`, `afterUpdate`, `beforeDestroy`, `afterDestroy`. On already-mounted elements, `afterMount` runs immediately.
 
 ```js
 $collection(".card").hooks({
   afterMount: () => console.log("Card mounted"),
-  afterDestroy: () => console.log("Card removed")
+  afterDestroy: () => console.log("Card removed"),
 });
 ```
 
 ## Important Considerations
 
-### Watching Is the Difference From $ref
+### Watching Never Stops
 
-`$collection` keeps watching the DOM for new matching elements and applies every queued binding, handler, and hook to them on arrival. `$ref` stops after finding its one element.
+`$collection` keeps watching the DOM for new matching elements. Every binding, handler, and hook applies to them on arrival. `$ref` stops after finding its one element.
 
 ```js
-const ref = $collection(".dynamic-item");
-ref.text("Hello");  // Applied to existing elements
+const items = $collection(".dynamic-item");
+items.text("Hello"); // Applied to the elements that exist now
 
-// Later, anywhere in the app:
 document.body.innerHTML += '<div class="dynamic-item"></div>';
 // The new element now reads "Hello"
 ```
 
 ### Stop Watching With dispose()
 
-Call `dispose()` to stop watching and drop queued operations. Bindings already applied to matched elements stay for each element's remaining lifetime and clean up when the element leaves the DOM.
+Call `dispose()` to stop watching and drop queued operations. Bindings already applied stay until each element leaves the DOM.
 
 ```js
-const ref = $collection(".temporary");
-ref.text("Content");
+const items = $collection(".temporary");
+items.text("Content");
 
-// Stop watching; later matches get nothing
-ref.dispose();
+items.dispose(); // Later matches get nothing
 ```
 
-### Bracket Access Is a Creation-Time Snapshot
+### Bracket Access Is a Snapshot
 
-`ref[0]` gives the wrapper that existed at creation; elements the watcher picked up later are reachable through `forEach` and the callable syntax.
+`ref[0]` returns the wrapper that existed at creation. Elements the watcher picked up later are reachable through `forEach` and the callable form.
 
 ```js
-const ref = $collection(".item");
+const items = $collection(".item");
 
-ref[0]  // First wrapper at creation time
-ref()   // First element (always current)
+items[0]; // The first wrapper at creation time
+items(); // The first element, always current
 ```

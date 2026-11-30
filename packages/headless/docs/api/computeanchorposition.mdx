@@ -1,4 +1,4 @@
-Compute where a floating element should sit against an anchor: pure rect math, no DOM, testable anywhere.
+Compute where a floating element sits against an anchor from plain rectangles, with no DOM.
 
 ## API
 
@@ -37,20 +37,72 @@ type Placement =
 
 ## Key Concepts
 
-### Pure Rect Math, No DOM
-
-The function reads no DOM: plain rect objects in, coordinates out. Test environments with stubbed rects (HappyDOM returns all zeros) and server code can both compute placements. Call it directly to predict where [`anchorPosition`](/headless/anchorposition) will place an overlay.
-
 ### Flip, Then Shift
 
-When the floating rect does not fit on the requested side, the side flips to its opposite (`top` to `bottom`, `left` to `right`; a vertical side stays vertical). Both axes then shift to clamp inside the viewport, so a `bottom-start` menu anchored near the right edge never overflows it. The returned `placement` reflects the post-flip side.
+When the floating element does not fit on the requested side, the side flips to its opposite. Both axes then shift so the result stays inside the viewport.
+
+```typescript
+import { computeAnchorPosition } from "@hellajs/headless/utils";
+
+const anchor = { top: 560, left: 300, width: 120, height: 32 };
+
+const nearBottom = computeAnchorPosition(
+  anchor,
+  { width: 200, height: 120 },
+  { width: 800, height: 600 },
+  { placement: "bottom" },
+);
+
+console.log(nearBottom.placement, nearBottom.x, nearBottom.y); // "top" 260 440
+```
+
+The returned `placement` names the side after the flip. A vertical side flips to the other vertical side and never to a horizontal one.
 
 ### Direction Resolves Start and End
 
-`dir` decides which edge `-start` and `-end` mean on the horizontal axis: in `"rtl"`, `bottom-start` aligns to the anchor's right edge. `left` and `right` placements align vertically, so direction never affects their `-start`/`-end`.
+`dir` decides which edge `-start` and `-end` mean on the horizontal axis. In `"rtl"`, `bottom-start` aligns to the anchor's right edge.
+
+```typescript
+import { computeAnchorPosition } from "@hellajs/headless/utils";
+
+const anchor = { top: 100, left: 300, width: 120, height: 32 };
+const size = { width: 200, height: 80 };
+const viewport = { width: 800, height: 600 };
+
+const ltr = computeAnchorPosition(anchor, size, viewport, { placement: "bottom-start", dir: "ltr" });
+const rtl = computeAnchorPosition(anchor, size, viewport, { placement: "bottom-start", dir: "rtl" });
+
+console.log(ltr.x, rtl.x); // 300 220
+```
+
+`left` and `right` placements align vertically, so `dir` never changes their `-start` and `-end`.
 
 ## Important Considerations
+
+### Predict an Overlay's Position
+
+Tests and server code can call the function with plain rectangles. [`anchorPosition`](/headless/anchorposition) uses the same math, so the result matches where it places a live overlay.
+
+```typescript
+import { computeAnchorPosition } from "@hellajs/headless/utils";
+
+const anchor = { top: 100, left: 300, width: 120, height: 32 };
+
+const result = computeAnchorPosition(
+  anchor,
+  { width: 200, height: 80 },
+  { width: 800, height: 600 },
+  { placement: "top-end", offset: 4 },
+);
+
+console.log(result.x, result.y); // 220 16
+```
 
 ### Input Validation
 
 `computeAnchorPosition()` throws when `anchor`, `floating`, or `viewport` is `null` or `undefined`: `[headless] computeAnchorPosition: anchor is required`, `[headless] computeAnchorPosition: floating is required`, `[headless] computeAnchorPosition: viewport is required`.
+
+```typescript
+// ❌ Throws
+computeAnchorPosition(null, { width: 10, height: 10 }, { width: 100, height: 100 }); // [headless] computeAnchorPosition: anchor is required
+```

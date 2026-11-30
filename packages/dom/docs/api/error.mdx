@@ -1,31 +1,27 @@
 # error:
 
-Configure error behavior on an element: a fallback build for failure UI, a category for filtering, and a boundary that stops the error's walk up the tree.
+Choose what an element shows when something inside it throws, and whether the error stops there.
 
 ## Usage
+
+Put `error:` attributes on the element that should catch the errors. An element fallback renders through the global handler, so register one that hands the error back:
 
 ```jsx
 import { mount, onError } from "@hellajs/dom";
 
-// Element fallbacks render through the global handler: delegate to
-// context.config.fallback when the failing element has one.
-onError((error, context) =>
-  context.config?.fallback?.(error) ?? null
-);
-
-const FlakyComponent = () => <div>Flaky content</div>;
+// Element fallbacks render through the global handler: hand the error to
+// the failing element's own fallback
+onError((error, context) => context.config?.fallback?.(error) ?? null);
 
 const App = () => (
-  <div
-    error:fallback={(e: Error) => <span class="error">Failed: {e.message}</span>}
-    error:category="sidebar"
-    error:boundary={true}
-  >
-    <FlakyComponent />
+  <div error:fallback={(e: Error) => <span class="error">Failed: {e.message}</span>}>
+    {() => {
+      throw new Error("boom");
+    }}
   </div>
 );
 
-mount(App, "#app");
+mount(App, "#app"); // #app holds <div><span class="error">Failed: boom</span></div>
 ```
 
 With no [`onError`](/reference/dom/onerror) handler registered, every error is logged to `console.error` and nothing renders, `error:` attributes included. See [Error Handling](/learn/concepts/error-handling) for the full flow.
@@ -34,19 +30,22 @@ With no [`onError`](/reference/dom/onerror) handler registered, every error is l
 
 ### error:fallback
 
-A function receiving the error and returning fallback UI. Its presence makes the element an error boundary: when a dispatched error's origin walks up the tree, the walk stops here, and the fallback renders within the boundary: replacing the boundary's content for event and binding errors, or standing in at the failing child's position for reactive-child errors.
+A function that receives the error and returns fallback UI. Its presence makes the element an error boundary, so errors inside it stop here.
+
+A failing reactive child shows the fallback in the child's position. A failing event handler or binding replaces the element's content with the fallback.
 
 ```jsx
-const RiskyChild = () => <div>Risky content</div>;
-
 <div error:fallback={(e: Error) => <div class="error">Error: {e.message}</div>}>
-  <RiskyChild />
+  {() => {
+    throw new Error("boom");
+  }}
 </div>
+// Renders <div class="error">Error: boom</div> inside the boundary
 ```
 
 ### error:category
 
-A string passed to the global handler through `context.config.category`, for filtering and logging. On its own it changes nothing visually: it never stops the boundary walk and renders nothing.
+A string the global handler reads through `context.config.category`, for filtering and logging. On its own it changes nothing on screen and does not stop the error.
 
 ```jsx
 const ImportantSection = () => <div>Important</div>;
@@ -54,32 +53,50 @@ const ImportantSection = () => <div>Important</div>;
 <div error:category="critical">
   <ImportantSection />
 </div>
+// context.config.category is "critical" for every error inside
 ```
 
 ### error:boundary
 
-Explicitly marks the element as a boundary. When `true`, the walk up the tree stops here even with no fallback, so errors below never reach an outer boundary.
+Marks the element as an error boundary without a fallback. When `true`, an error inside it stops here and never reaches an outer boundary.
 
 ```jsx
 const Child = () => <div>Child content</div>;
 
 <div error:boundary={true}>
-  {/* Errors here don't propagate to parent boundaries */}
+  {/* Errors here never reach a fallback outside this div */}
   <Child />
 </div>
 ```
 
-An element with `error:fallback` is automatically a boundary. Use `error:boundary` alone to stop propagation without providing fallback UI.
+An element with `error:fallback` is a boundary already. Use `error:boundary` alone to stop errors without showing anything.
 
 ## Important Considerations
 
-### How Config Is Picked
+### Nearest Boundary Wins
 
-- **Nearest qualifying boundary wins**: the walk stops at the first element whose config has `boundary` or `fallback`.
-- **No merging**: a child config never inherits from a parent config.
-- **Category-only elements are passed over**: they populate `context.config` for handlers, but the walk continues through them.
+The handler uses the config of the element closest to the error that has `boundary` or `fallback`. A child's config never merges with a parent's. An element with only `error:category` is passed over: its category reaches the handler, and the error keeps moving up to the next boundary.
+
+```jsx
+import { mount, onError } from "@hellajs/dom";
+
+onError((error, context) => context.config?.fallback?.(error) ?? null);
+
+mount(
+  <section error:fallback={(e: Error) => <p>Outer: {e.message}</p>}>
+    <div error:fallback={(e: Error) => <p>Inner: {e.message}</p>}>
+      {() => {
+        throw new Error("boom");
+      }}
+    </div>
+  </section>,
+  "#app"
+); // The div shows "Inner: boom"; the section's fallback is never used
+```
 
 ### What Errors Get Caught
+
+Only some errors can show fallback UI:
 
 | Error Source | Fallback UI Rendered |
 |---|---|
@@ -91,12 +108,12 @@ An element with `error:fallback` is automatically a boundary. Use `error:boundar
 
 ### Reset Rebuilds the Boundary
 
-When the boundary element is a compiled template root, the error context carries `reset()`: it re-runs the boundary's stored build and mounts fresh nodes. A retry button in a global handler's fallback uses it:
+Every `error:` element written in JSX gives the handler a `reset()` function on the context. It builds the boundary's content again from scratch. A Retry button in the handler's fallback calls it:
 
 ```jsx
 onError((error, context) => {
   const retry = context.reset;
-  if (!retry) return null; // no compiled boundary build to reset; pass
+  if (!retry) return null; // No boundary to rebuild: pass
 
   return (
     <div class="error">

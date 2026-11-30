@@ -1,4 +1,4 @@
-Creates the toggle-group components in one call: a `role="group"` container and its pressed-state items. Single mode keeps one value active and deselects it on re-click; `multiple` toggles membership independently. The `Root` arms arrow-key roving over the items.
+Build a toggle group in one call: pressed-state buttons that keep one value active or toggle many, with arrow keys moving between them.
 
 ## API
 
@@ -38,22 +38,124 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ### Items Default From the Group
 
-An `Item` resolves its pressed state and click action from the owning factory, so the composed group renders items with only a `value`. The `pressed` and `onSelect` props override both for manual composition outside a group.
+An `Item` reads its pressed state and click action from the group, so each item needs only a `value`. Single mode keeps one value active and deselects it when clicked again.
 
-### Exclusion Follows the Mode
+```tsx
+import { mount } from "@hellajs/dom";
+import { toggleGroup } from "@hellajs/headless";
 
-Single mode reports the newly active value and deselects the active item on re-click, reporting `""`. Multiple mode reports the full active array in activation order; clicking toggles one membership at a time.
+const Align = () => {
+  const Group = toggleGroup({ onValueChange: (next) => console.log(next) });
 
-### Arrows Move Focus, Clicks Change Selection
+  return (
+    <Group.Root>
+      <Group.Item value="left">Left</Group.Item>
+      <Group.Item value="center">Center</Group.Item>
+    </Group.Root>
+  );
+};
 
-Arrow keys (both axes), Home, and End rove focus and tabindex across enabled items without touching the selection. Disabled items drop out of the walk and block clicks.
+mount(<Align />, "#app");
+// Both items render aria-pressed="false"
+// Clicking Left logs "left"; clicking Center then logs "center" and Left returns to aria-pressed="false"
+// Clicking Center again logs "" and no item stays pressed
+```
+
+`pressed` and `onSelect` on an `Item` replace both for an item composed outside a group.
+
+### Multiple Mode
+
+With `multiple: true` each item toggles on its own, and `onValueChange` reports every active value in click order.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { toggleGroup } from "@hellajs/headless";
+
+const Toolbar = () => {
+  const Group = toggleGroup({ multiple: true, onValueChange: (next) => console.log(next) });
+
+  return (
+    <Group.Root>
+      <Group.Item value="bold">Bold</Group.Item>
+      <Group.Item value="italic">Italic</Group.Item>
+    </Group.Root>
+  );
+};
+
+mount(<Toolbar />, "#app");
+// Clicking Bold logs ["bold"]; clicking Italic logs ["bold", "italic"]; clicking Bold again logs ["italic"]
+```
+
+### Arrows Move Focus
+
+Arrow keys, Home, and End move focus and the Tab stop across enabled items without touching the selection. Disabled items leave the walk and block clicks.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { toggleGroup } from "@hellajs/headless";
+
+const Align = () => {
+  const Group = toggleGroup();
+
+  return (
+    <Group.Root>
+      <Group.Item value="left">Left</Group.Item>
+      <Group.Item value="center" disabled>Center</Group.Item>
+      <Group.Item value="right">Right</Group.Item>
+    </Group.Root>
+  );
+};
+
+mount(<Align />, "#app");
+// Tab lands on Left; ArrowRight skips Center and lands on Right, and nothing is pressed
+```
 
 ## Important Considerations
 
-### Call the Factory in Component Scope
+### Call It in Component Scope
 
-`toggleGroup()` creates state signals that must dispose with the component that owns it. Mounting the tree unmounts their wiring; module-level calls leak it. Call the factory inside the component that renders the components.
+Call `toggleGroup()` inside the component that renders its components, so the signals it creates dispose with it.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { toggleGroup } from "@hellajs/headless";
+
+const Align = () => {
+  const Group = toggleGroup();
+
+  return (
+    <Group.Root>
+      <Group.Item value="left">Left</Group.Item>
+    </Group.Root>
+  );
+};
+
+mount(<Align />, "#app"); // Unmounting Align disposes the group's signals
+```
+
+A call at module scope keeps those signals alive for the whole page, and every render shares that one instance.
 
 ### Controlled Getters Notify One Direction
 
-`onValueChange` reports selections the factory drives. Changing a controlled `value` or `values` signal directly is the controller's own move and notifies no one.
+`onValueChange` reports selections the factory drives. Writing a controlled `value` or `values` signal directly notifies no one.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { toggleGroup } from "@hellajs/headless";
+
+const align = signal("");
+
+const Align = () => {
+  const Group = toggleGroup({ value: () => align(), onValueChange: (next) => align(next as string) });
+
+  return (
+    <Group.Root>
+      <Group.Item value="left">Left</Group.Item>
+    </Group.Root>
+  );
+};
+
+mount(<Align />, "#app"); // Left renders aria-pressed="false"
+align("left"); // Left renders aria-pressed="true"; onValueChange was not called
+```

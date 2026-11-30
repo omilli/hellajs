@@ -1,22 +1,25 @@
 # signalMap
 
-Holds a `Map` with one signal per key, so value writes wake only that key's readers while membership changes wake collection-wide readers.
+Hold a `Map` where writing one key updates only the code reading that key.
 
 ## Basic Usage
 
-Create granular maps and read single keys without waking unrelated readers.
+Create a map signal with `signalMap`, read one key with `get`, and write it with `set`. The examples call [`flush`](/reference/core/flush) after each write, so the next line shows the result.
 
 ```typescript
-import { signalMap, effect } from '@hellajs/core';
+import { signalMap, effect, flush } from '@hellajs/core';
 
 const scores = signalMap([['alice', 1], ['bob', 2]]);
 
-effect(() => console.log('Alice:', scores.get('alice'))); // Logs: "Alice: 1"
+effect(() => console.log('Alice:', scores.get('alice'))); // Initial run: "Alice: 1"
 
-scores.set('bob', 20); // No rerun: bob is not tracked
-scores.set('alice', 5); // Logs: "Alice: 5" - only alice readers wake
+scores.set('bob', 20); // bob is written
+flush(); // Nothing logged: readers of alice do not read bob
 
-console.log(scores()); // Map { 'alice' => 5, 'bob' => 20 } - fresh plain Map
+scores.set('alice', 5); // alice is written
+flush(); // Logs: "Alice: 5"
+
+console.log(scores()); // Map { 'alice' => 5, 'bob' => 20 }
 ```
 
 ## API
@@ -48,17 +51,47 @@ interface SignalMap<K, V, W = V> {
 }
 ```
 
-The write-side parameter exists for host packages converting values on entry: `@hellajs/store` instantiates it so writes accept raw objects while reads return element stores. Standalone usage never sees it, because `W` defaults to `V`.
+`W` is the type that writes accept. It defaults to `V`, so app code never sets it. `@hellajs/store` sets it, so writes take plain objects while reads return stores.
 
 ## Key Concepts
 
 ### Value Writes Wake One Key
 
-Each key's value lives in its own signal. `set` on an existing key writes that signal only: no version bump, no wake for `has`, `keys`, or `size` readers. An equal write (default `===` with `NaN` self-equal, or the per-element `options.equals`) skips the child write entirely.
+Each key's value has its own signal. `set` on an existing key writes that signal only, so readers of other keys, of `has`, of `keys`, and of `size` stay still.
 
-### Membership Changes Are Structural
+```typescript
+import { signalMap, effect, flush } from '@hellajs/core';
 
-`set` on a new key and `delete` of a present key change membership: they bump the structural version with zero child writes, waking `get`, `has`, `keys`, `values`, `size`, iteration, and whole-callable readers. Every structural change wakes every membership reader, coarser than the per-key tracking above.
+const scores = signalMap([['alice', 1]]);
+
+effect(() => console.log('Size:', scores.size())); // Initial run: "Size: 1"
+
+scores.set('alice', 5); // A value write on an existing key
+flush(); // Nothing logged: size does not read values
+```
+
+An equal write changes nothing. The old value stays, and no reader re-runs. The per-value `options.equals` decides what counts as equal.
+
+### Adding and Removing Keys
+
+`set` on a new key and `delete` on a present key change membership. Every reader of `get`, `has`, `keys`, `values`, `size`, iteration, and the whole `Map` re-runs.
+
+```typescript
+import { signalMap, effect, flush } from '@hellajs/core';
+
+const scores = signalMap([['alice', 1]]);
+
+effect(() => console.log('Keys:', scores.keys().join(','))); // Initial run: "Keys: alice"
+
+scores.set('bob', 2); // A new key: membership changes
+flush(); // Logs: "Keys: alice,bob"
+
+scores.delete('alice'); // A present key: membership changes
+flush(); // Logs: "Keys: bob"
+
+scores.delete('alice'); // An absent key: nothing changes
+flush(); // Nothing logged
+```
 
 | Operation | `get(k)` readers | `entry(k)` readers | `has` / `keys` / `size` / iteration |
 |---|---|---|---|
@@ -66,75 +99,124 @@ Each key's value lives in its own signal. `set` on an existing key writes that s
 | `set(k, v)` existing key, equal | no wake | no wake | no wake |
 | `set(k, v)` new key / `delete(k)` | all | that key | all |
 
-`keys()` readers wake on membership changes but never on value writes; `values()` and `forEach` additionally track every value read during iteration.
+`keys()` readers re-run on membership changes and never on value writes. `values()` and `forEach` also track every value they read.
 
-### The Reconcile Setter
+### Writing a Whole Map
 
-Calling the container with a `Map` reconciles key-wise: present keys go through the value pipeline (equal values write nothing), new keys are added, and keys missing from the input are removed. One structural wake covers all membership changes.
+Call the container with a `Map` to write every key at once. Equal values are skipped, new keys are added, and keys missing from the new `Map` are removed.
 
 ```typescript
-import { signalMap, effect } from '@hellajs/core';
+import { signalMap, effect, flush } from '@hellajs/core';
 
 const scores = signalMap([['alice', 1], ['bob', 2]]);
-effect(() => console.log('Keys:', scores.keys().join(','))); // Logs: "Keys: alice,bob"
+effect(() => console.log('Keys:', scores.keys().join(','))); // Initial run: "Keys: alice,bob"
 
-scores(new Map([['alice', 1], ['carol', 3]])); // Logs: "Keys: alice,carol"
-// alice kept its equal value without a child write; bob dropped; carol added
+scores(new Map([['alice', 1], ['carol', 3]])); // bob is missing, carol is new
+flush(); // Logs: "Keys: alice,carol"
+
+console.log(scores.get('alice')); // 1: alice kept its equal value
 ```
 
-### Identity Handles with entry
+### Key Handles with entry
 
-`entry(k)` returns a stable signal reading the current value of `k`, `undefined` when the key is absent. Its readers wake only on that key's value or membership changes: unrelated structural operations re-evaluate the handle, find the same value, and stop at the equality gate.
+`entry(k)` returns a signal for one key's value, `undefined` while the key is absent. Its readers re-run only when that key's value or membership changes.
 
 ```typescript
-import { signalMap, effect } from '@hellajs/core';
+import { signalMap, effect, flush } from '@hellajs/core';
 
 const scores = signalMap<string, number>();
-const aliceScore = scores.entry('alice');
+const aliceScore = scores.entry('alice'); // One handle per key
 
-effect(() => console.log('Alice:', aliceScore())); // Logs: "Alice: undefined"
+effect(() => console.log('Alice:', aliceScore())); // Initial run: "Alice: undefined"
 
-scores.set('alice', 5); // Logs: "Alice: 5"
-scores.set('bob', 2); // No rerun: bob's membership does not change alice's handle value
-scores.delete('alice'); // Logs: "Alice: undefined"
-console.log(scores.entry('alice') === aliceScore); // true - one handle per key, forever
+scores.set('alice', 5); // alice is added
+flush(); // Logs: "Alice: 5"
+
+scores.set('bob', 2); // Another key changes
+flush(); // Nothing logged: alice's handle value did not change
+
+scores.delete('alice'); // alice is removed
+flush(); // Logs: "Alice: undefined"
+
+console.log(scores.entry('alice') === aliceScore); // true: the same handle, forever
 ```
 
-Passing handles to [`effect`](/reference/core/effect) or [`computed`](/reference/core/computed) builds key-precise dependencies.
+### Element Lifecycle Hooks
 
-### Element Lifecycle Hooks (wrap and merge)
-
-`CollectionOptions` carries the per-element `equals` plus two element-lifecycle hooks that let a host package layer deep semantics on top. The write pipeline for an existing key runs in a fixed order:
-
-1. `merge(prev, next)`: returning `true` marks the write handled. No child write, no version bump; the mutation is visible through the key's signal.
-2. `wrap(next)`: transforms the raw incoming value.
-3. Child write: the per-element `equals` decides whether propagation happens.
-
-Merge-before-wrap is deliberate: `merge` sees the raw incoming value against the stored (already wrapped) element, which is what a host package needs to match raw input against its own converted nodes. Keys are never wrapped, only values. New keys (initial entries and additions) skip `merge` and go straight through `wrap`. The `@hellajs/store` package builds its deep collection reactivity on these two hooks.
+Two options run on values entering the `Map`. `wrap` converts every value before it is stored, and `merge` handles a write to an existing key.
 
 ```typescript
-import { signalMap, effect } from '@hellajs/core';
+import { signalMap } from '@hellajs/core';
 
-type Row = { id: number; label: string };
-const rows: Array<readonly [string, Row]> = [['first', { id: 1, label: 'one' }]];
-const toStore = (element: Row): Row => ({ ...element, stored: true }) as Row;
+const scores = signalMap<string, string>([['alice', 'low']], {
+  wrap: value => value.toUpperCase(), // Converts every value before it is stored
+});
 
-const table = signalMap<string, Row>(rows, { wrap: (element) => toStore(element) });
-table.set('second', { id: 2, label: 'two' }); // wrap applies to the new key's value
+scores.set('bob', 'medium'); // A new key: wrap converts its value
 
-console.log(table.get('second')); // { id: 2, label: 'two', stored: true }
+console.log(scores.get('alice')); // "LOW"
+console.log(scores.get('bob')); // "MEDIUM"
 ```
+
+They are the same `equals`, `wrap`, and `merge` options [`signalArray`](/reference/core/signalarray) takes. For a write to an existing key, `merge` runs first with the stored value and the new value as it was passed. When `merge` returns `true`, the write is handled and nothing is stored.
+
+Otherwise `wrap` converts the new value, and the result is written to the key. Keys are never wrapped, only values.
+
+New keys never pass through `merge`, and `wrap` converts each new value before it is stored. `@hellajs/store` builds its deep collection reactivity on these two hooks.
 
 ## Important Considerations
 
-### Values Stay Raw
+### In-Place Changes Do Nothing
 
-`signalMap` stores values as-is (after `wrap`). It does not proxy them: mutating `scores.get('alice').label` changes the object but wakes nothing. Write through `set`, the reconcile setter, or supply `wrap`/`merge` from a host package such as `@hellajs/store`.
+Values are stored as given, after `wrap`. Changing a value object in place changes no reference, so nothing updates.
+
+```typescript
+import { signalMap, effect, flush } from '@hellajs/core';
+
+const scores = signalMap([['alice', { points: 1 }]]);
+
+effect(() => console.log(scores.get('alice')?.points)); // Initial run: 1
+
+const alice = scores.get('alice'); // The stored object
+if (alice) alice.points = 5; // In-place change: the reference is the same
+flush(); // Nothing logged
+
+scores.set('alice', { points: 5 }); // A new object through set
+flush(); // Logs: 5
+```
+
+Write a new object with `set` or a whole-map write. `@hellajs/store` supplies `wrap` and `merge` for deep updates.
 
 ### Whole-Value Reads Track Everything
 
-Calling `scores()` returns a fresh plain `Map` and subscribes the caller to the version and every value: any write reruns the reader. Prefer `get` or `entry` inside hot effects. Because the snapshot is fresh, mutating it never touches the container.
+Calling `scores()` returns a new plain `Map` with every value. The caller then re-runs on any change to any value or to the keys.
+
+```typescript
+import { signalMap, effect, flush } from '@hellajs/core';
+
+const scores = signalMap([['alice', 1]]);
+effect(() => console.log(scores())); // Initial run: Map { 'alice' => 1 }
+
+scores.set('alice', 5); // A value write re-runs a whole-map reader
+flush(); // Logs: Map { 'alice' => 5 }
+
+scores.set('bob', 2); // So does a membership change
+flush(); // Logs: Map { 'alice' => 5, 'bob' => 2 }
+```
+
+Inside an effect, read `get` or `entry` when only some keys matter. The returned `Map` is a copy, so changing it never touches the map signal.
 
 ### Iteration Order Follows Insertion
 
-`keys`, `values`, `forEach`, and the snapshot iterate in insertion order of live keys, matching native `Map` semantics. Re-adding a deleted key moves it to the end.
+`keys`, `values`, `forEach`, and the whole `Map` iterate in the order the keys were added, like a native `Map`. Adding a deleted key again moves it to the end.
+
+```typescript
+import { signalMap } from '@hellajs/core';
+
+const scores = signalMap([['alice', 1], ['bob', 2]]);
+
+scores.delete('alice');
+scores.set('alice', 3); // Re-added: alice moves to the end
+
+console.log(scores.keys()); // ['bob', 'alice']
+```

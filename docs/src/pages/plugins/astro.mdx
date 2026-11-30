@@ -1,12 +1,12 @@
 ---
 title: Astro Plugin
-description: First-class HellaJS components in Astro with SSR and client islands
+description: "Render HellaJS components in Astro pages, then make them interactive with a client directive."
 layout: ../../layouts/MainLayout.astro
 ---
 
 # Astro Plugin
 
-The Astro integration (`astro-plugin-hellajs`) makes HellaJS components first-class citizens in `.astro` pages: server-rendered to HTML via `@hellajs/ssr` and hydrated on the client behind `client:*` directives.
+Render HellaJS components in `.astro` pages, then make them interactive with a `client:*` directive. Astro renders each component to HTML on the server with [`ssr`](/reference/ssr/ssr), then loads its JavaScript in the browser.
 
 ## Installation
 
@@ -16,7 +16,7 @@ npm install astro-plugin-hellajs @hellajs/core @hellajs/dom @hellajs/ssr
 
 ## Configuration
 
-Add the integration to `astro.config.mjs`:
+Register the integration in `astro.config.mjs`.
 
 ```js
 import { defineConfig } from 'astro/config';
@@ -27,11 +27,11 @@ export default defineConfig({
 });
 ```
 
-No options: zero-config.
+The integration takes no options.
 
 ## Usage
 
-A HellaJS component in `src/Counter.tsx`, used from an `.astro` page:
+Write the component as a `.tsx` file with a default export, then use it in an `.astro` page with a directive.
 
 ```astro
 ---
@@ -47,22 +47,24 @@ import { signal } from "@hellajs/core";
 
 export default function Counter({ initial = 0 }) {
   const count = signal(initial);
-  return <button on:click={() => count(count() + 1)}>{count()}</button>;
+  return <button on:click={() => count(count() + 1)}>{count()}</button>; // After one click: "1"
 }
 ```
 
-`client:only` islands carry the renderer name as the directive value: `client:only="astro-hellajs"`. Astro skips its server-side framework detection for client-only components, so it cannot infer the framework and requires the registered renderer name (`astro-hellajs`, set by the integration's `addRenderer`).
+The page arrives with the button's HTML already in it. In the browser, [`hydrate`](/reference/dom/hydrate) attaches the click handler to that HTML.
+
+### Island Directives
+
+Every Astro directive works, including `client:idle`, `client:visible`, and `client:media`. `client:only` skips the server and renders the component in the browser only. HellaJS is the project's only renderer, so the directive needs no value.
+
+### Passing Children
+
+Children written between the component's tags in the `.astro` page arrive as `props.children`. A named slot arrives as a prop with the slot's name. Both arrive as rendered HTML, ready to place in your JSX.
 
 ## Example
 
-The [Astro Islands tutorial](/learn/tutorials/astro-islands) builds a complete runnable app: a server-rendered counter, a client-only island, and a `$ref` island bound into Astro's own HTML.
+The [Astro Islands tutorial](/learn/tutorials/astro-islands) builds a complete app. It renders a counter on the server, adds a client-only island, and binds a [`$ref`](/reference/dom/$ref) island into Astro's own HTML.
 
-## How it works
+## One JSX Framework
 
-- **SSR**: the renderer's `renderToStaticMarkup` runs `Component(props)` to produce a HellaNode tree and stringifies it with [`ssr`](/reference/ssr/ssr). Nested `component()` calls execute server-side with no DOM; reactive values read at their current value. Dynamic regions are wrapped in `<!--[-->…<!--]-->` markers.
-- **Hydration**: on the client, [`hydrate`](/reference/dom/hydrate) re-runs the component against the existing server DOM, locating each marker region and attaching effects/handlers/state **in place** (never replacing it). Wrap with `client:load`, `client:idle`, `client:visible`, `client:media`, or `client:only`; all are supported (markers survive Astro's island serialization).
-- **Slot passthrough**: children passed in the `.astro` page reach the component as `props.children` (and named slots as named props), embedded verbatim via [`raw`](/reference/dom/raw) so foreign-rendered HTML is not re-escaped.
-
-## Exclusive use
-
-The integration wires `vite-plugin-hellajs`, which transforms **all** `.jsx`/`.tsx`/`.js`/`.ts` (excluding `node_modules`). It assumes HellaJS is the project's only JSX framework; mixing React, Solid, or another JSX framework in the same Astro project is unsupported.
+The integration treats every JavaScript and TypeScript file outside `node_modules` as HellaJS code. React, Solid, or another JSX framework in the same project is unsupported.

@@ -1,4 +1,4 @@
-Call a handler when Escape is pressed on a target.
+Run a handler when Escape is pressed on a target.
 
 ## API
 
@@ -15,22 +15,50 @@ function onEscape(
 
 ## Key Concepts
 
-### Escape Only
+### Close on Escape
 
-The handler fires for `key === "Escape"` and nothing else; every other key is ignored without touching default util.
+Pass the element and a handler. The handler runs for the Escape key and for no other key.
 
-### Pairs with onOutside
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { onEscape } from "@hellajs/headless/utils";
 
-Escape covers the keyboard close gesture; [`onOutside`](/headless/onoutside) covers the pointer gesture. A dismissible panel wires both on the same node and disposes both on close:
+const open = signal(false);
+let dismiss: (() => void) | undefined;
 
-```jsx
+const Panel = () => (
+  <div
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) dismiss = onEscape(node, () => open(false));
+    }}
+    hook:beforeDestroy={() => dismiss?.()}
+  >
+    <p>Press Escape to close</p>
+  </div>
+);
+
+mount(<div>{() => (open() ? <Panel /> : null)}</div>, "#app");
+open(true); // The panel mounts; Escape inside it calls open(false)
+```
+
+The keydown listener sits on the target, so the handler runs only while focus is inside it.
+
+### Pair With onOutside
+
+Escape covers the keyboard close gesture and [`onOutside`](/headless/onoutside) covers the pointer gesture. A dismissible panel sets up both on the same node and disposes both on close.
+
+```tsx
+import { signal } from "@hellajs/core";
 import { mount } from "@hellajs/dom";
 import { onEscape, onOutside } from "@hellajs/headless/utils";
 
+const open = signal(false);
 const dismissals: (() => void)[] = [];
 const close = () => {
   dismissals.forEach((dispose) => dispose());
   dismissals.length = 0;
+  open(false);
 };
 
 const Panel = () => (
@@ -39,20 +67,40 @@ const Panel = () => (
       if (!(node instanceof HTMLElement)) return;
       dismissals.push(onEscape(node, close), onOutside(() => [node], close));
     }}
-    hook:beforeDestroy={close}
   >
     <button on:click={close}>Close</button>
   </div>
 );
 
-mount(<Panel />, "#app");
+mount(<div>{() => (open() ? <Panel /> : null)}</div>, "#app");
+open(true); // Escape or an outside press now closes the panel
 ```
 
 ## Important Considerations
 
 ### Dispose With the Feature
 
-The listener attaches to the target for as long as the wiring lives. A component that unmounts must call the dispose handle in its cleanup path, or the handler keeps firing on a detached tree.
+The listener stays on the target until the dispose handle runs. A component that unmounts must call the dispose handle in its cleanup, or the handler keeps firing on a detached tree.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { onEscape } from "@hellajs/headless/utils";
+
+let dismiss: (() => void) | undefined;
+
+const Search = () => (
+  <div>
+    <input
+      hook:afterMount={(node) => {
+        if (node instanceof HTMLElement) dismiss = onEscape(node, () => console.log("cleared"));
+      }}
+      hook:beforeDestroy={() => dismiss?.()}
+    />
+  </div>
+);
+
+mount(<Search />, "#app"); // Unmounting Search removes its keydown listener
+```
 
 ### Input Validation
 

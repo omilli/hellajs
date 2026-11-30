@@ -1,14 +1,12 @@
 ## API
 
-A click-toggled panel: the trigger button opens an anchored, non-modal surface; Escape and an outside press dismiss it; stacked popovers dismiss one layer at a time, top first.
-
-Clicking toggles; the trigger carries `data-state` and `aria-expanded` so styling and assistive tech track the open state. Dismissal runs through [`layerDismissal`](/headless/layerdismissal): Escape and a pointerdown outside the panel ask the top layer to close. The popover is non-modal - no focus trap, and focus moves to the panel on open. Closing keeps the panel mounted under `data-state="closed"` until its exit animation ends, with the dismissal wiring down while it leaves.
-
-The composed `Popover` ships beside three content-vocabulary components: `PopoverHeader`, `PopoverTitle`, and `PopoverDescription` compose inside the root's `content` slot. Each is a thin styled wrapper over the [`popover`](/headless/popover) factory's component set, so the toggle, anchoring, dismissal, and exit timing stay in one place.
+Render a small panel that opens on click beside its trigger.
 
 ### Popover
 
-The composed root portals its `content` prop into `document.body` while open: a `role="dialog"` panel carrying `tabindex="-1"` that focus moves to on open, positioned against the anchor with fixed coordinates, collision flipping, and repositioning on scroll and resize. A user-supplied `anchor` repositions the panel against a different element than the trigger.
+The composed root portals its `content` prop into `document.body` while open. The panel carries `role="dialog"` and `tabindex="-1"`, and focus moves to it on open.
+
+The panel is positioned against the anchor with collision flipping and repositioning on scroll and resize. A user-supplied `anchor` repositions the panel against a different element than the trigger.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -18,9 +16,12 @@ The composed root portals its `content` prop into `document.body` while open: a 
 | `content` | `HellaChildren` | `-` |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `button` attributes (forwarded to the root element; a user `on:click` chains with the owned toggle).
 
-A controlled `open` stops the root from writing its internal signal; `onOpenChange` reports every requested open and close flip.
+Native `button` attributes pass through to the root element; a user `on:click` chains with the owned toggle.
+
+Clicking toggles; the trigger carries `data-state` and `aria-expanded` so styling and assistive tech track the open state. A controlled `open` stops the root from writing its internal signal; `onOpenChange` reports every requested open and close flip.
+
+The composed `Popover` ships beside three content-vocabulary components: `PopoverHeader`, `PopoverTitle`, and `PopoverDescription` compose inside the root's `content` slot.
 
 ### PopoverHeader
 
@@ -29,7 +30,8 @@ The top grouping `div` carrying `data-slot="popover-header"`.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### PopoverTitle
 
@@ -38,7 +40,8 @@ The heading `div` carrying `data-slot="popover-title"`.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### PopoverDescription
 
@@ -47,6 +50,13 @@ The supporting line: a `p` carrying `data-slot="popover-description"`.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `p` attributes (forwarded to the root element).
 
-Every component also takes a `class` string, landing last in its style composition.
+Native `p` attributes pass through to the root element.
+
+Every component also takes a `class` string for your own classes.
+
+## Dismissal
+
+The popover is non-modal: there is no focus trap. Escape and an outside press dismiss it, and stacked popovers dismiss one layer at a time, top first.
+
+Dismissal runs through [`layerDismissal`](/headless/layerdismissal): Escape and a pointerdown outside the panel ask the top layer to close. Closing keeps the panel mounted under `data-state="closed"` until its exit animation ends, with the dismissal wiring down while it leaves.

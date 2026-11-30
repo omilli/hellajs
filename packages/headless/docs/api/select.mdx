@@ -1,4 +1,4 @@
-Creates the select components in one call: the trigger button, the chosen-value label, the ported listbox with its scroll affordances, and the option rows. The factory closure owns the selection, the open state, and the generated content id; options register in DOM order from the `Item` children you render.
+Build a select in one call: a trigger button, the chosen value's label, and a floating listbox of options.
 
 ## API
 
@@ -32,28 +32,215 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ## Key Concepts
 
-### Options Register in DOM Order
+### Choose an Option
 
-The listbox reads its options from the `Item` children you render inside `Content`, in DOM order; groups, labels, and separators are free structure. Disabled options (the `disabled` prop sets `data-disabled`) stay visible but drop out of roving, typeahead, and activation.
+Put `Value` inside `Trigger` and an `Item` per option inside `Content`. Clicking the trigger opens the listbox, and choosing an item selects it and closes.
 
-### Selection and Close Semantics
+```tsx
+import { mount } from "@hellajs/dom";
+import { select } from "@hellajs/headless";
 
-Open focus lands on the selected enabled option, else the first, and scrolls it to the visible edge. Enter and Space commit the focused option and close; Tab closes without committing; Escape and an outside pointerdown close through the top-layer dismissal. Closing returns focus to the trigger (one flip only), so the initial closed state never steals focus at mount.
+const Picker = () => {
+  const Select = select({ onValueChange: (next) => console.log(next) });
+
+  return (
+    <div>
+      <Select.Trigger>
+        <Select.Value placeholder="Pick a fruit" />
+      </Select.Trigger>
+      <Select.Content>
+        <Select.Item value="apple">Apple</Select.Item>
+        <Select.Item value="banana">Banana</Select.Item>
+      </Select.Content>
+    </div>
+  );
+};
+
+mount(<Picker />, "#app");
+// The trigger reads aria-expanded="false" and the label shows "Pick a fruit"
+// Clicking the trigger opens the listbox in document.body; clicking Apple logs "apple" and closes it
+```
+
+The label now reads "Apple".
+
+### Options in DOM Order
+
+The listbox reads its options from the `Item` children you render inside `Content`. Groups, labels, and separators are free structure.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { select } from "@hellajs/headless";
+
+const Picker = () => {
+  const Select = select();
+
+  return (
+    <div>
+      <Select.Trigger>
+        <Select.Value placeholder="Pick a fruit" />
+      </Select.Trigger>
+      <Select.Content>
+        <Select.Group>
+          <Select.Label>Fruits</Select.Label>
+          <Select.Item value="apple">Apple</Select.Item>
+        </Select.Group>
+        <Select.Separator />
+        <Select.Item value="carrot" disabled>Carrot</Select.Item>
+      </Select.Content>
+    </div>
+  );
+};
+
+mount(<Picker />, "#app");
+// Open the listbox: focus lands on Apple; ArrowDown skips the disabled Carrot
+// Tab closes the listbox without choosing anything
+```
+
+A disabled option stays visible but leaves the highlight walk, the typeahead, and never commits.
+
+### Choosing Closes the List
+
+Enter and Space commit the focused option and close the listbox. Tab closes without committing, and Escape and an outside press close it too.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { select } from "@hellajs/headless";
+
+const Picker = () => {
+  const Select = select({ onValueChange: (next) => console.log(next) });
+
+  return (
+    <div>
+      <Select.Trigger>
+        <Select.Value placeholder="Pick a fruit" />
+      </Select.Trigger>
+      <Select.Content>
+        <Select.Item value="apple">Apple</Select.Item>
+      </Select.Content>
+    </div>
+  );
+};
+
+mount(<Picker />, "#app");
+// Open the listbox and press Enter: onValueChange logs "apple"
+// Open it again and press Tab: nothing logs, and focus returns to the trigger
+```
+
+Closing returns focus to the trigger, so the closed state at mount never takes focus.
 
 ### The Chosen Label
 
-`Value` shows the placeholder while the selection is empty and the raw selected value otherwise. Pass a `value` getter (typically resolving the selected entry's label from your own items) to display a different label than the raw value.
+`Value` shows the placeholder while the selection is empty and the raw value otherwise. Pass a `value` getter to show a different label.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { select } from "@hellajs/headless";
+
+const fruit = signal("");
+
+const Picker = () => {
+  const Select = select({ value: () => fruit(), onValueChange: (next) => fruit(next) });
+  const labels: Record<string, string> = { apple: "Granny Smith" };
+
+  return (
+    <div>
+      <Select.Trigger>
+        <Select.Value placeholder="Pick" value={() => labels[fruit()]} />
+      </Select.Trigger>
+      <Select.Content>
+        <Select.Item value="apple">Apple</Select.Item>
+      </Select.Content>
+    </div>
+  );
+};
+
+mount(<Picker />, "#app"); // The label shows "Pick"
+fruit("apple"); // The label reads "Granny Smith", not "apple"
+```
 
 ### Anchoring and Scrolling
 
-While open, the content is positioned against the trigger through [`anchorPosition`](/headless/anchorposition) (fixed coordinates, matched trigger width, repositioning on scroll and resize) and dismissed through [`layerDismissal`](/headless/layerdismissal). The scroll buttons repeat-scroll the listbox while hovered and hide at their scroll edges.
+While open, the listbox is positioned against the trigger through [`anchorPosition`](/headless/anchorposition) at the trigger's width. Escape and an outside press close it through [`layerDismissal`](/headless/layerdismissal). The scroll buttons repeat-scroll while hovered and hide at the listbox's edges.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { select } from "@hellajs/headless";
+
+const Picker = () => {
+  const Select = select();
+
+  return (
+    <div>
+      <Select.Trigger>
+        <Select.Value placeholder="Pick" />
+      </Select.Trigger>
+      <Select.Content side="bottom">
+        <Select.Item value="apple">Apple</Select.Item>
+      </Select.Content>
+    </div>
+  );
+};
+
+mount(<Picker />, "#app"); // Open the listbox: it carries data-side="bottom" and the trigger's width
+```
 
 ## Important Considerations
 
-### Call the Factory in Component Scope
+### Call It in Component Scope
 
-`select()` starts state machinery whose effects must dispose with the component that owns it. Mounting the tree unmounts every layer and drains the open-state wiring; module-level calls with an internal signal leak that wiring.
+Call `select()` inside the component that renders its components, so the signals and the effects it creates dispose with it.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { select } from "@hellajs/headless";
+
+const Picker = () => {
+  const Select = select();
+
+  return (
+    <div>
+      <Select.Trigger>
+        <Select.Value placeholder="Pick" />
+      </Select.Trigger>
+      <Select.Content>
+        <Select.Item value="apple">Apple</Select.Item>
+      </Select.Content>
+    </div>
+  );
+};
+
+mount(<Picker />, "#app"); // Unmounting Picker disposes the select's state
+```
+
+A call at module scope keeps that state alive for the whole page, and every render shares that one instance.
 
 ### Controlled Getters Notify One Direction
 
-`onValueChange` reports selections the factory drives. Changing a controlled `value` signal directly is the controller's own move and notifies no one.
+`onValueChange` reports selections the factory drives. Writing a controlled `value` signal directly notifies no one.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { select } from "@hellajs/headless";
+
+const fruit = signal("");
+
+const Picker = () => {
+  const Select = select({ value: () => fruit(), onValueChange: (next) => fruit(next) });
+
+  return (
+    <div>
+      <Select.Trigger>
+        <Select.Value placeholder="Pick" />
+      </Select.Trigger>
+      <Select.Content>
+        <Select.Item value="apple">Apple</Select.Item>
+      </Select.Content>
+    </div>
+  );
+};
+
+mount(<Picker />, "#app"); // The label shows "Pick"
+fruit("apple"); // The label reads "apple"; onValueChange was not called
+```

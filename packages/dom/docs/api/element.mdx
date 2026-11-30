@@ -1,6 +1,6 @@
 # element
 
-Define a reactive custom element: attributes arrive as reactive getters, children and named slots are captured for projection, and updates re-render in place. Light DOM by default, shadow DOM opt-in.
+Define a custom element that updates the page when its attributes change, in the light DOM by default.
 
 ## Basic Usage
 
@@ -25,14 +25,15 @@ element("user-badge", (props: BadgeProps) => {
 ```
 
 ```html
+<!-- Renders "Alice (0)" and a Visit button -->
 <user-badge name="Alice"></user-badge>
 ```
 
-Attributes are reactive getters, so reading one in the template tracks it: change the attribute and the badge re-renders, no remount.
+Each attribute is a getter function. Read it in the template and the element updates when the attribute changes, with no remount.
 
 ```js
 document.querySelector("user-badge").setAttribute("name", "Bob");
-// The badge now reads "Bob (0)"; the visit count signal kept its value
+// The badge now reads "Bob (0)"; the visit count kept its value
 ```
 
 ## API
@@ -68,7 +69,7 @@ interface ElementOptions {
 
 ### Reactive Attributes
 
-Every attribute is a getter function returning the current string value (or `null` when absent). Call it inside the template or an effect and the element re-renders when the attribute changes; read it once (for example seeding a signal) and that read stays fixed.
+Every attribute is a getter that returns the current string value, or `null` when absent. Call it in the template or in an effect and the element updates when the attribute changes. Read it once, for example to seed a signal, and that value stays fixed.
 
 ```jsx
 type GreetingProps = { name?: () => string | null };
@@ -106,7 +107,7 @@ element("my-slider", (props: SliderProps) => {
 
 ### Slots and Children
 
-Children of the element are captured before the first render. Unnamed children land in `props.children`; children carrying a `slot` attribute group into `props.slots` by slot name. Render them anywhere in the tree.
+The element's children are captured before the first render. Children without a `slot` attribute land in `props.children`, and children with one group into `props.slots` by name. Render them anywhere in the tree.
 
 ```jsx
 element("card-layout", (props) => (
@@ -128,7 +129,7 @@ element("card-layout", (props) => (
 
 ### Shadow DOM
 
-Pass `{ shadow: true }` to render into an open shadow root instead of light DOM; page CSS no longer leaks into the element's content.
+Pass `{ shadow: true }` to render into an open shadow root. Page CSS no longer reaches the element's content.
 
 ```jsx
 element("my-widget", (props: { children?: Node[] }) => (
@@ -136,11 +137,11 @@ element("my-widget", (props: { children?: Node[] }) => (
 ), { shadow: true });
 ```
 
-An options object is passed to `attachShadow` verbatim, so `mode: "closed"` works too. Projection still uses the captured `props.children` and `props.slots` nodes; native `<slot>` element projection is not available under `shadow: true` (see [Custom Elements](/learn/concepts/custom-elements)).
+Pass a `ShadowRootInit` object instead to reach `attachShadow` as written, so `mode: "closed"` works too. Children still arrive through `props.children` and `props.slots`; native `<slot>` projection is not available under `shadow: true`. See [Custom Elements](/learn/concepts/custom-elements).
 
 ### Full Components
 
-Everything composes: signals, [`ForEach`](/reference/dom/foreach), events, slots.
+Signals, [`ForEach`](/reference/dom/foreach), events, and slots all work inside the render function:
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -183,7 +184,7 @@ element("todo-list", () => {
 
 ### Connect, Disconnect, Reconnect
 
-Effects and bindings are cleaned up when the element is removed from the DOM, and re-initialized when it is connected again. Children are captured after the parser finishes, before the first render, so `props.children` is always available inside the render function.
+Effects and bindings are cleaned up when the element is removed from the DOM, and set up again when it is connected again. Children are captured before the first render, so `props.children` is always available inside the render function.
 
 ```jsx
 import { effect, signal } from "@hellajs/core";
@@ -203,9 +204,18 @@ element("auto-refresh", () => {
 
 ### Light DOM by Default
 
-Content renders in the element's light DOM, so page CSS applies normally. Opt into encapsulation with `{ shadow: true }` (see [Shadow DOM](#shadow-dom)).
+Content renders in the element's light DOM, so page CSS applies normally:
+
+```jsx
+element("my-note", () => <p class="note">Hi</p>);
+// <my-note> holds <p class="note">Hi</p> as a regular child: the page's .note styles apply
+```
+
+Opt into encapsulation with `{ shadow: true }` (see [Shadow DOM](#shadow-dom)).
 
 ### Tag Names Need a Hyphen
+
+The tag name must contain a hyphen, as the Web Components standard requires. A name without one throws.
 
 ```js
 // ✅ Valid names

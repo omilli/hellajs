@@ -1,12 +1,14 @@
 ## API
 
-The composed root wraps your children in the viewport and content stack and renders the jump button (`showScrollButton={false}` opts out); it owns the state.
+Render a chat viewport that stays pinned to the newest message and offers a jump button when it is not.
 
-The viewport owns an `atBottom` signal (true on mount). A scroll listener compares `scrollHeight - scrollTop - clientHeight` against `threshold` (default 80px) and flips the signal; a `ResizeObserver` on the content watches growth and scrolls back to the bottom while the state reads true. The jump button renders whenever the state reads false and hides while it reads true, driven by `data-active`.
+The composed root wraps your children in the viewport and content stack and renders the jump button; `showScrollButton={false}` opts out.
 
-Hella has no context, so the root takes its state explicitly: pass your own `atBottom` signal to adopt it, or let the root own one. `threshold` widens or tightens the at-bottom band, and `scrollToBottom` overrides the scroll action for both the auto-stick and the button.
+The root takes its state explicitly: pass your own `atBottom` signal to adopt it, or let the root own one. The `threshold` prop widens or tightens the at-bottom band, and `scrollToBottom` overrides the scroll action for both the auto-stick and the button.
 
-Two exports are named: the composed root and the `MessageScrollerItem` row vocabulary consumed inside its children.
+The viewport owns an `atBottom` signal, true on mount. A scroll listener compares the distance to the bottom against `threshold` (default 80px) and flips the signal. A `ResizeObserver` on the content scrolls back to the bottom while the state reads true.
+
+The jump button renders whenever the state reads false, driven by `data-active`.
 
 ### MessageScroller
 
@@ -21,7 +23,7 @@ The composed root: it adopts or owns the at-bottom signal, wraps the children in
 | `observe` | `(target: Element, onGrow: () => void) => () => void` | A `ResizeObserver` |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### MessageScrollerItem
 
@@ -31,14 +33,14 @@ One message row: a `div` carrying `data-slot="message-scroller-item"`.
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
-Every component also takes a `class` string, landing last in its style composition.
+Every component also takes a `class` string for your own classes.
 
 ## Intentionally Absent
 
-Some pieces common to this component family are absent by design; they stay out rather than approximated:
+The following pieces stay out of the component on purpose.
 
 - `MessageScrollerItem` carries no per-item scroll anchor; pinning is viewport-level through the content observer.
-- The `scroll-fade-b`, `scrollbar-*`, and `shimmer`-style tokens that scrollbar and animation plugins would fill stay verbatim in the tailwind flavor but carry no declarations in the vendored theme; the css flavor omits them.
-- The `observe` prop swaps the content watcher for testing in environments whose `ResizeObserver` never delivers; production code keeps the real observer.
+- The `scroll-fade-b`, `scrollbar-*`, and `shimmer` tokens stay in the tailwind flavor without declarations, and the css flavor omits them.
+- The `observe` prop swaps the content watcher for tests whose `ResizeObserver` never delivers; production code keeps the real observer.

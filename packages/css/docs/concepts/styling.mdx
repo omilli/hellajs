@@ -1,20 +1,14 @@
 # Styling
 
-HellaJS styles apps with CSS-in-JS. You write JavaScript objects; the library registers them as real CSS rules.
+Write styles as JavaScript objects and get real CSS rules back. Every tool returns the same value on the server and the client.
 
-Five tools cover the ground:
+[`style`](/reference/css/style) scopes one component's rules under a class name. [`css`](/reference/css/css) writes global rules, [`vars`](/reference/css/vars) defines theme tokens as CSS variables, and [`cva`](/reference/css/cva) turns variant props into class strings.
 
-- [`vars`](/reference/css/vars): theme tokens as CSS variables, reactive through signals.
-- [`style`](/reference/css/style): one component's look. Returns a class name.
-- [`css`](/reference/css/css): global rules: resets, element defaults and more.
-- [`cva`](/reference/css/cva): variant props resolved to class strings.
-- [`keyframes`](/reference/css/keyframes): animations.
-
-Every creator returns the same value on client and server. [`cssText`](/reference/css/csstext) collects the registered rules for the server's `<style>` tag.
+[`keyframes`](/reference/css/keyframes) names animations and [`cx`](/reference/css/cx) joins class strings. [`cssText`](/reference/css/csstext) collects every registered rule for the server's `<style>` tag.
 
 ## Scoped Styles
 
-`style` takes CSS declarations and returns a class name.
+`style` takes CSS declarations and returns a class name. The optional leading string is a label that keeps the class readable in DevTools, as in `card-{hash}`.
 
 ```jsx
 import { style } from '@hellajs/css';
@@ -38,25 +32,15 @@ const Card = ({ title }: { title: string }) => (
 );
 ```
 
-The *optional* string `'card'` is a label. It keeps the class readable in DevTools: `card-{hash}`.
+The same object always produces the same class on the server and the client. Two components writing the same style share one rule.
 
-The hash is computed from the object's contents. The same object always produces the same class on the server and client. Two components writing the same style share one rule.
+Nested keys scope under the class. `&` is the class itself, so `&:hover` is its hover state. A plain key such as `h2` becomes the descendant `.card-{hash} h2`, and `@media`, `@container`, and `@supports` blocks inherit the class.
 
-Nested keys scope under the class. `&` refers to the class itself (`&:hover` is the hover state).
-
-Plain keys become descendants (`h2` compiles to `.card-{hash} h2`).
-
-`@media`, `@container`, and `@supports` blocks all inherit the class.
-
-Values follow plain rules:
-
-- Numbers *intelligently* convert to pixels.
-- Arrays `join` with commas.
-- `null` and `undefined` drop.
+Numbers convert to pixels, arrays join with commas, and `null` and `undefined` drop.
 
 ## Joining Classes
 
-Use [`cx`](/reference/css/cx) when several classes should stay separate rules.
+Use `cx` when several classes should stay separate rules.
 
 ```typescript
 import { cx, style } from '@hellajs/css';
@@ -92,9 +76,9 @@ const itemClass = cx('todo', {
 // "todo done"
 ```
 
-Class strings from any source compose here: `style` classes, `cva` output, and classes from other frameworks.
+Class strings from any source compose here, including `style` classes, `cva` output, and classes from other frameworks.
 
-`cx` returns a plain string, so the signals it reads count only when the call sits in a reactive binding. In a template, keep the `cx()` call in the `class` attribute.
+`cx` returns a plain string, so the signals it reads count only when the call sits in a reactive binding. In a template, keep the call in the `class` attribute:
 
 ```jsx
 import { signal } from '@hellajs/core';
@@ -107,15 +91,11 @@ const isComplete = signal(false);
 // "todo", then "todo done" once isComplete flips
 ```
 
-If you hoist the result into a variable the class freezes at its first value: the string is a snapshot, not a live binding.
-
-The `class` attribute also accepts an array of fragments, see [templates](/learn/concepts/templates#array-attributes) for array and function forms.
+Saved into a variable, the class freezes at its first value. The `class` attribute also accepts an array of fragments. See [templates](/learn/concepts/templates#array-attributes) for the array and function forms.
 
 ## Merging Style Objects
 
-Merge when the new style must stay one class and an override adds to the base.
-
-Pass an array of style objects: they merge left to right, the last entry wins.
+Merge when the new style must stay one class and the override adds to the base. Pass an array of style objects. They merge left to right, and the last entry wins.
 
 ```typescript
 import { style } from '@hellajs/css';
@@ -141,11 +121,9 @@ const tile = style([surfacePreset, {
 });
 ```
 
-The override wins on flat keys, and a nested block such as `'&:hover'` merges, rather than replacing it.
+The override wins on flat keys, and a nested block such as `'&:hover'` merges instead of replacing. A merge takes its label through the options object, never a leading string.
 
-A merge label is set using `style`'s options object, not a leading string.
-
-Keep base styles a plain object and register only the merged results as two merges from one base emit duplicate declarations. Variants of one design are a job for `cx`.
+Keep base styles plain objects and register only the merged results. Two merges from one base ship its declarations twice, and variants of one design are a job for `cx`:
 
 ```typescript
 import { style } from '@hellajs/css';
@@ -183,11 +161,11 @@ const errorField = cx(field, fieldError);
 const successField = cx(field, fieldSuccess);
 ```
 
-A recipe base takes the same door: `base: style([defaults, overrides])` merges a recipe's defaults with its overrides into the base class.
+A recipe base takes the same route, where `base: style([defaults, overrides])` merges a recipe's defaults with its overrides into the base class.
 
-## Reusing a Class as a Recipe Base
+## A Class as Recipe Base
 
-A `cva` recipe's `base` can be a class string instead of a style object. The string passes through verbatim, so the recipe output already carries your class and no second base rule is generated. Reach for this when one shared look should pair with several variant sets.
+A `cva` recipe's `base` can be a class string instead of a style object. The string passes into the result as is, so the output already carries your class and no second base rule is generated. Reach for this when one shared look should pair with several variant sets.
 
 ```jsx
 import { cva, style } from '@hellajs/css';
@@ -217,32 +195,23 @@ const input = cva({
 // "field-… state-invalid-…"
 ```
 
-String values in variant and compound slots pass through the same way, which is how external classes such as utility-framework names join a recipe. See the [cva reference](/reference/css/cva) for the full rules.
+String values in variant and compound slots pass through the same way, which is how external classes such as utility-framework names join a recipe.
 
-## Combining Variants with compoundVariants
+## Compound Variants
 
-Reach for `compoundVariants` when one style should apply only when several variants are selected together and no single variant owns it: a large danger button gets a heavier border, but neither `size` alone nor `tone` alone should.
+Reach for `compoundVariants` when one style should apply only when several variants are selected together and no single variant owns it. A large danger button gets a heavier border, but neither `size` alone nor `tone` alone should carry it.
 
 ```jsx
 import { cva } from '@hellajs/css';
 
 const button = cva({
-  base: {
-    cursor: 'pointer',
-  },
   variants: {
     size: {
-      sm: {
-        padding: '0.25rem 0.5rem',
-      },
       lg: {
         padding: '0.75rem 1.5rem',
       },
     },
     tone: {
-      primary: {
-        background: '#3b82f6',
-      },
       danger: {
         background: '#dc2626',
       },
@@ -265,14 +234,14 @@ const button = cva({
 })}>
   Delete
 </button>
-// "base-… size-lg-… tone-danger-… size-lg-tone-danger-…"
+// "size-lg-… tone-danger-… size-lg-tone-danger-…"
 ```
 
-The compound contributes its own class only when every stated variant matches, so the pairing gets its own rule instead of being copied into each variant. Each piece stays an independent class on the element, which is what lets the selection change at the attribute without rebuilding a rule.
+The compound contributes its own class only when every stated variant matches. Each piece stays an independent class on the element, so the selection can change at the attribute without rebuilding a rule.
 
 ## Global Styles
 
-`css` covers what belongs to no component: element defaults, `@font-face`, page-wide rules. Top-level keys are raw selectors; the call registers the rules and returns an empty string.
+`css` covers what belongs to no component: element defaults, `@font-face`, page-wide rules. Top-level keys are raw selectors, and the call returns an empty string.
 
 ```jsx
 import { css, reset } from '@hellajs/css';
@@ -293,20 +262,16 @@ css({
 });
 ```
 
-Declarations must sit under a selector; a bare top-level declaration throws. Every `@` rule works as a key: conditional ones (`@media`, `@container`, `@supports`) keep the scope they are nested in, definitional ones (`@keyframes`, `@font-face`, `@layer`) stay global. Full nesting and value rules live in the [css reference](/reference/css/css).
+Declarations must sit under a selector, or the call throws. Conditional at-rules keep the scope they are nested in, and definitional ones stay global. Full nesting and value rules live in the [css reference](/reference/css/css).
 
 ## Variant Recipes
 
-Components with visual variants (size, tone, state) get a `cva` recipe. Call it with props, get a class string.
+Components with visual variants such as size, tone, or state get a `cva` recipe. Call it with props and get a class string.
 
 ```jsx
 import { cva } from '@hellajs/css';
 
 const button = cva({
-  base: {
-    borderRadius: '0.5rem',
-    cursor: 'pointer',
-  },
   variants: {
     size: {
       sm: {
@@ -332,15 +297,16 @@ const button = cva({
 
 <button class={button({
   tone: 'danger',
-  size: 'lg',
 })}>
   Delete
 </button>
+// "size-sm-… tone-danger-…": size falls back to its default
+// "base-… size-lg-… tone-danger-…"
 ```
 
-Each selection resolves to its own hashed class, so variants stack on the element instead of competing in one rule. Selections you never make never generate CSS, and omitted props fall back to `defaultVariants`.
+Each selection resolves to its own class, so variants stack on the element instead of competing in one rule. Selections you never make never generate CSS, and an omitted prop falls back to `defaultVariants`.
 
-When the selection depends on state, call the recipe at the attribute; the class re-derives when the signal changes.
+When the selection depends on state, call the recipe at the attribute and the class re-derives when the signal changes.
 
 ```jsx
 import { signal } from '@hellajs/core';
@@ -371,11 +337,11 @@ const toggle = cva({
 </button>
 ```
 
-Recipes also take a `media` map for responsive selections and `compoundVariants` for combinations. See the [cva reference](/reference/css/cva).
+Recipes also take a `media` map for responsive selections and `compoundVariants` for combinations.
 
 ## Reactive Theming
 
-`vars` turns an object of tokens into CSS custom properties. It returns a same-shaped proxy of `var()` references; put them in any style.
+`vars` turns an object of tokens into CSS custom properties. It returns a same-shaped object of `var()` references. Put them in any style.
 
 ```jsx
 import { signal } from '@hellajs/core';
@@ -383,7 +349,7 @@ import { style, vars } from '@hellajs/css';
 
 const theme = signal('light');
 
-// A plain function is enough: leaves track whatever signals they read
+// A plain function is enough: values track whatever signals they read
 const isDark = () => theme() === 'dark';
 
 const tokens = vars({
@@ -403,9 +369,9 @@ const panel = style('panel', {
 </button>
 ```
 
-Static leaves are plain values. Function leaves re-resolve when their signals change: one custom property updates, no rule is rebuilt. This is the only reactive path, and function values inside `style` and `css` objects throw.
+Static values are plain. Function values re-run when their signals change, so one custom property updates and no rule is rebuilt. This is the only reactive path: function values inside `style` and `css` objects throw.
 
-Themes can also ride the cascade with no JavaScript state: register two sets and let CSS pick the winner.
+Themes can also ride the cascade with no JavaScript state. Register two sets and let the browser pick the winner.
 
 ```jsx
 import { vars } from '@hellajs/css';
@@ -425,11 +391,11 @@ vars({
 });
 ```
 
-Scopes (`scoped: '[data-theme="dark"]'`) and prefixes (`prefix: 'app'`) are options on the call. See the [vars reference](/reference/css/vars).
+`scoped` and `prefix` are options on the call.
 
 ## Keyframe Animations
 
-`keyframes` registers a `@keyframes` rule and returns its name. The name is derived from the definition's content: two animations never collide, and the same definition reuses one rule.
+`keyframes` registers a `@keyframes` rule and returns its name. Two different animations never collide, and the same definition reuses one rule.
 
 ```jsx
 import { keyframes, style } from '@hellajs/css';
@@ -453,11 +419,11 @@ const spinner = style('spinner', {
 });
 ```
 
-The name is a plain string; interpolate it into `animation` shorthands anywhere, including `css` globals and `cva` recipes.
+The name is a plain string, so it interpolates into `animation` shorthands anywhere, including `css` globals and `cva` recipes.
 
 ## Server Rendering
 
-On the server there is no DOM to inject into. Creators still register their rules; `cssText` collects the text for the response.
+On the server there is no style sheet to inject into. Creators still register their rules, and `cssText` collects the text for the response.
 
 ```typescript
 import { css, cssText, style, vars } from '@hellajs/css';
@@ -481,7 +447,7 @@ const card = style('card', {
 const page = `<!DOCTYPE html><html><head><style id="hella-css">${cssText()}</style></head><body>…</body></html>`;
 ```
 
-Emit the tag with the `hella-css` id and hydration adopts the delivered rules, so no duplicates ship. `cssText()` peeks, never drains: repeated calls return the same string. To mirror the client's element split, `cssText.css()` / `cssText.vars()` embed rules and variables into their own tags.
+Emit the tag with the `hella-css` id so the client reuses the delivered rules instead of duplicating them. `cssText()` peeks and never drains, so repeated calls return the same string. To mirror the client's two elements, `cssText.css()` and `cssText.vars()` embed rules and variables into their own tags.
 
 ## Reactive Class Bindings
 
@@ -506,7 +472,7 @@ const TodoItem = ({ todo }: TodoItemProps) => (
 
 ## Web Components and Shadow DOM
 
-The `host` option on `style`, `css`, and `vars` redirects the generated `<style>` element into any parent node, most commonly a shadow root you create:
+The `host` option on `style`, `css`, and `vars` puts the generated `<style>` element into any parent node, most often a shadow root you create:
 
 ```typescript
 import { style, vars } from '@hellajs/css';
@@ -533,7 +499,7 @@ const title = style('title', {
 hostElement.innerHTML = `<h2 class="${title}">Hello</h2>`;
 ```
 
-Sheets are per host, so component instances never share. Hosted styles never reach `document.head`, and the removers ([`removeStyle`](/reference/css/removestyle), [`removeCss`](/reference/css/removecss), [`removeVars`](/reference/css/removevars)) need the same `host` option.
+Each host owns its sheets, so component instances never share. Hosted styles never reach `document.head`, and [`removeStyle`](/reference/css/removestyle), [`removeCss`](/reference/css/removecss), and [`removeVars`](/reference/css/removevars) need the same `host` option.
 
 Custom elements the HellaJS way are [`element`](/reference/dom/element) from the dom package. Light DOM is the default, so every `style()` and `vars()` registration applies with no `host` needed:
 
@@ -551,4 +517,4 @@ element('info-card', (props: { children?: Node[] }) => (
 ));
 ```
 
-Pass `{ shadow: true }` to `element()` for encapsulation. Its render function receives props only, not the root, so pair `host` styling with a root you created yourself, as above. See [Custom Elements](/learn/concepts/custom-elements) for the element flow.
+Pass `{ shadow: true }` to `element()` for encapsulation. Its render function receives props only, never the root, so pair `host` styling with a root you created yourself. See [Custom Elements](/learn/concepts/custom-elements) for the element flow.

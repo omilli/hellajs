@@ -1,10 +1,10 @@
 # Control Flow
 
-Conditionals and dynamic expressions in templates are reactive by default: the compiler auto-wraps any expression that reads a signal, so no manual wrapper is required (an explicit `() => …` is still accepted and behaves identically).
+Write conditions, lists, and dynamic content in JSX. Each one updates on its own when the signals it reads change.
 
 ## Conditional Rendering
 
-Expressions that read signals re-evaluate when their dependencies change.
+An expression that reads signals runs again when they change.
 
 ```jsx
 import { mount } from "@hellajs/dom";
@@ -27,11 +27,12 @@ const Counter = () => {
 };
 
 mount(Counter, "#app");
+// Clicking Increment shows "Count: 1", "Doubled: 2", and "Count is: odd"
 ```
 
-## Lists and Iteration
+## Lists
 
-Use [`ForEach`](/reference/dom/foreach) for reactive lists that change over time. Use regular array methods for static lists rendered once.
+Use [`ForEach`](/reference/dom/foreach) for a list that changes over time. Use an array method such as `.map()` for a list rendered once.
 
 ```jsx
 import { mount, ForEach } from "@hellajs/dom";
@@ -66,17 +67,20 @@ const TodoList = () => {
 };
 
 mount(TodoList, "#app");
+// Ticking the first box adds class "done" to its li
 ```
 
-A bare `{todos().map(...)}` is reactive (it reads the signal). For a one-time static snapshot, hoist the read (`const items = todos()`) or wrap it in [`untracked`](/reference/core/untracked); or, for lists that change, prefer `ForEach`.
+A bare `{todos().map(...)}` also updates when the signal changes. For a one-time snapshot, read the signal outside the template (`const items = todos()`) or wrap the read in [`untracked`](/reference/core/untracked).
 
-ForEach tracks items by key: an explicit `key` attribute, then the item's `id` property, then the array index as fallback. Keys use key-only comparison, so the same key always reuses its DOM node even when the item reference changes (for example after a `.map()` spread); index-keyed items fall back to reference equality instead. A reused item keeps its DOM node and skips the renderer, so mutable item content (`done` above) lives in signals inside the item. Updates that change membership always set a fresh array reference (`items([...items(), "D"])`); mutating the array in place does not trigger reactivity. List items and their effects are cleaned up automatically when removed from the DOM, or when a reactive condition switches away from the list.
+`ForEach` tracks items by key: an explicit `key` attribute, the item's `id`, then the array index as a fallback. The same key always reuses its DOM node, even when the item is a new object. A reused item skips the renderer, so changing content lives in signals inside the item.
 
-See `ForEach` for full keyed reconciliation details.
+Set a fresh array on every change (`items([...items(), "D"])`): mutating the array in place does nothing. Items and their effects are cleaned up when they leave the DOM.
+
+See `ForEach` for keys and node reuse.
 
 ## Portals
 
-Render content to a different DOM location while maintaining reactivity, useful for modals, tooltips, and overlays that need to escape their parent's DOM tree.
+Render content somewhere else in the page with [`Portal`](/reference/dom/portal). Modals, tooltips, and overlays use it to escape their parent's clipping and stacking.
 
 ```jsx
 import { mount, Portal } from "@hellajs/dom";
@@ -101,9 +105,10 @@ const Modal = () => {
 };
 
 mount(Modal, "#app");
+// Clicking Open renders the modal inside #modal-root
 ```
 
-**`Portal` types:** `append` (default), `prepend`, `replace`, `before`, `after`, controlling how content is inserted relative to the target:
+The `type` attribute sets where the content lands relative to the target. `append` is the default:
 
 ```jsx
 // Append as last child (default)
@@ -117,13 +122,13 @@ mount(Modal, "#app");
 </Portal>
 ```
 
-Portal content remains reactive (signal updates propagate to the portaled location) and is cleaned up automatically when the portal's parent element is removed. The target element must exist in the DOM when the portal renders; the target is queried by CSS selector at render time.
+Portal content stays reactive and is cleaned up when the portal leaves its original place. The target must exist when the portal renders.
 
-See [`Portal`](/reference/dom/portal) for full details.
+See `Portal` for full details.
 
 ## Lazy Loading
 
-Load components asynchronously with automatic code splitting. [`Lazy`](/reference/dom/lazy) shows optional loading state during load and optional fallback on error.
+Load a component when it renders with [`Lazy`](/reference/dom/lazy). `loading` shows during the load and `fallback` on error.
 
 ```jsx
 import { Lazy } from "@hellajs/dom";
@@ -133,7 +138,7 @@ const Dashboard = () => {
     <div>
       <h1>Dashboard</h1>
       <Lazy
-        loader={() => import("./HeavyChart")}
+        loader={() => import("./HeavyChart").then((m) => m.default)}
         loading={<div>Loading chart...</div>}
         fallback={<div>Failed to load chart</div>}
       />
@@ -142,12 +147,9 @@ const Dashboard = () => {
 };
 ```
 
-- `loading`: Shown during async load (optional; without it the space stays empty)
-- `fallback`: Shown on loader error only (optional)
+The loader resolves to a component function. Loader errors show the `fallback` and never reach the global [`onError`](/reference/dom/onerror) handler.
 
-The `loader` returns a Promise resolving to a component function. Loader errors are caught inside `Lazy` and trigger the `fallback` directly; they do not bubble to the global [`onError`](/reference/dom/onerror) handler.
-
-When the parent element is removed during loading, the loader is automatically cancelled. Loaders performing network requests can accept an options object with an `AbortSignal`:
+Removing the parent during loading cancels the loader. A loader that fetches can take the options object and pass its `AbortSignal` to `fetch`:
 
 ```jsx
 <Lazy
@@ -161,11 +163,11 @@ When the parent element is removed during loading, the loader is automatically c
 />
 ```
 
-Plain `() => Promise` loaders work unchanged; the options argument is silently ignored. Pass props to the loaded component through the `props` attribute:
+A loader that ignores the options argument works unchanged. Pass props to the loaded component through `props`:
 
 ```jsx
 <Lazy
-  loader={() => import("./UserProfile")}
+  loader={() => import("./UserProfile").then((m) => m.default)}
   props={{ userId: 123, theme: "dark" }}
 />
 ```
@@ -174,7 +176,7 @@ See `Lazy` for full details.
 
 ## Transitions
 
-Animate show/hide content with enter/leave CSS classes using [`Transition`](/reference/dom/transition).
+Show and hide content with a CSS animation using [`Transition`](/reference/dom/transition).
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -192,8 +194,11 @@ const App = () => (
 );
 
 mount(App, "#app");
+// Clicking Toggle adds the panel with class "fade-in"; clicking again plays "fade-out" first
 ```
 
-When `show` turns `false` and a `leave` class is set, the class is added and the node is removed after `duration + 50` ms so the animation finishes; without a `leave` class, hiding removes the node synchronously. The `enter` class is suppressed on first render unless `appear` is set (`true` reuses `enter`, a string names a dedicated class). Toggling `show` back to `true` during a leave cancels the removal timer; repeated toggling is safe.
+When `show` turns `false`, the `leave` class is added and the node is removed after `duration + 50` ms, so the animation finishes. Without a `leave` class, hiding removes the node at once.
+
+The `enter` class is skipped on the first render unless `appear` is set: `true` reuses `enter`, and a string names another class. Toggling `show` back to `true` during a leave cancels the removal, so repeated toggling is safe.
 
 See `Transition` for full details.

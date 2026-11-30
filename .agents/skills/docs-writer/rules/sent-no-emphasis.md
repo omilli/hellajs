@@ -18,7 +18,7 @@ A signal **reference** is the simplest reactive binding. A **compound** expressi
 <!-- packages/css/docs/concepts/styling.mdx ## Scoped Styles -->
 Numbers *intelligently* convert to pixels.
 
-<!-- packages/router/docs/concepts/routing.mdx ## Route Guards -->
+<!-- packages/router/docs/concepts/routing.mdx ## Route Guards (pre-overhaul) -->
 Guards control navigation by what they **return**:
 ````
 

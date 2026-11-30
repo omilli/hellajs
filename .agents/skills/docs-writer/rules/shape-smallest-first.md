@@ -12,7 +12,7 @@ The first example on a page, and the first in each section, is the smallest use 
 **Incorrect (what is wrong):**
 
 ````mdx
-<!-- packages/router/docs/concepts/routing.mdx ## Mental Model, first example: 12 components declared before router() is called -->
+<!-- packages/router/docs/concepts/routing.mdx ## Mental Model (pre-overhaul), first example: 12 components declared before router() is called -->
 const HomePage = () => <div>Home</div>;
 const AboutPage = () => <div>About</div>;
 const TodoDetail = ({ id }: { id?: string }) => <div>Todo {id}</div>;

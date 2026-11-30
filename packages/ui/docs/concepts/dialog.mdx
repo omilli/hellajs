@@ -1,10 +1,14 @@
 ## API
 
-The composed `Dialog` portals an overlay plus a centered panel into `document.body`: the caller owns an `open` accessor and an `onClose` callback, and the component wires the title, description, X close button, focus trap, and escape/outside dismissal around them.
+Render a modal window with an overlay, a title, a description, and a close button.
 
-The composed `Dialog` ships beside four content-vocabulary components: `DialogHeader`, `DialogFooter`, `DialogTitle`, and `DialogDescription` compose inside the root's children slot.
+The composed `Dialog` portals an overlay plus a centered panel into `document.body`. You own an `open` accessor and an `onClose` callback; the component wires the title, description, X close button, focus trap, and escape/outside dismissal around them.
+
+It ships beside four content-vocabulary components: `DialogHeader`, `DialogFooter`, `DialogTitle`, and `DialogDescription` compose inside the root's children slot.
 
 ### Dialog
+
+The composed root: an overlay plus a centered panel.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -17,9 +21,10 @@ The composed `Dialog` ships beside four content-vocabulary components: `DialogHe
 | `closeOnOutside` | `boolean` | `true` |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-`title` renders as a wired `DialogTitle` (the panel's `aria-labelledby` target) and `description` as a wired `DialogDescription` (the `aria-describedby` target). `showCloseButton` renders the X close button in the panel's top-right corner.
+Native `div` attributes pass through to the root element.
+
+A `title` prop renders as a wired `DialogTitle` (the panel's `aria-labelledby` target) and a `description` prop as a wired `DialogDescription` (the `aria-describedby` target). The `showCloseButton` prop renders the X close button in the panel's top-right corner.
 
 ### DialogHeader
 
@@ -28,7 +33,8 @@ The top grouping `div` carrying `data-slot="dialog-header"`.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### DialogFooter
 
@@ -37,7 +43,8 @@ The bottom grouping `div` carrying `data-slot="dialog-footer"`.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### DialogTitle
 
@@ -47,7 +54,8 @@ The heading: an `h2` carrying `data-slot="dialog-title"` whose `id` the panel's 
 | ---- | ---- | ------- |
 | `id` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `h2` attributes (forwarded to the root element).
+
+Native `h2` attributes pass through to the root element.
 
 ### DialogDescription
 
@@ -57,12 +65,17 @@ The supporting line: a `p` carrying `data-slot="dialog-description"` whose `id` 
 | ---- | ---- | ------- |
 | `id` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `p` attributes (forwarded to the root element).
 
-Every component also takes a `class` string, landing last in its style composition.
+Native `p` attributes pass through to the root element.
+
+Every component also takes a `class` string for your own classes.
 
 ## Opening and Closing
 
-Flipping `open` true portals the overlay and panel with `data-state="open"`; flipping it false keeps the panel mounted under `data-state="closed"` until its exit animation ends, with the dismissal wirings down while it leaves. `onClose` never flips the signal for you: the callback exists so dismissal paths can ask you to close, so wire it to the signal write.
+Flipping `open` true portals the overlay and panel with `data-state="open"`. Flipping it false keeps the panel mounted under `data-state="closed"` until its exit animation ends, with the dismissal wiring down while it leaves.
 
-While the panel rests open it traps focus: Tab never leaves it, the first focusable child receives focus on open, and focus returns to the pre-open element on close. Pass `false` to a dismissal prop to hold the dialog open against that path - Escape and outside clicks then leave dismissal entirely to your own controls.
+The `onClose` callback never flips the signal for you. Dismissal paths call it to ask you to close, so wire it to the signal write.
+
+While the panel rests open it traps focus: Tab never leaves it and the first focusable child receives focus on open. On close, focus returns to the element that had it before.
+
+Pass `false` to `closeOnEscape` or `closeOnOutside` to hold the dialog open against that path. Escape and outside clicks then leave dismissal to your own controls.

@@ -1,4 +1,4 @@
-Creates the switch components in one call: a `role="switch"` button and its moving thumb. The closure owns the checked state; clicks flip it and report through `onCheckedChange`, and Space toggles through native button activation.
+Build a switch in one call: a checked-state button and the thumb that moves with it.
 
 ## API
 
@@ -30,20 +30,99 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ## Key Concepts
 
-### The Thumb Tracks the Same State
+### Flip on Click
 
-`Indicator` is the moving span the styles translate on `data-state`. It carries no content of its own; place it inside `Root` exactly once.
+`Root` is a button that flips its checked state on click. `Indicator` is the thumb span that styles move on `data-state`.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { toggleSwitch } from "@hellajs/headless";
+
+const Settings = () => {
+  const Switch = toggleSwitch({ onCheckedChange: (next) => console.log(next) });
+
+  return (
+    <Switch.Root>
+      <Switch.Indicator />
+      Wi-Fi
+    </Switch.Root>
+  );
+};
+
+mount(<Settings />, "#app");
+// The root renders aria-checked="false" and both parts data-state="unchecked"
+// A click logs true; the root now reads aria-checked="true" and the thumb data-state="checked"
+```
+
+Place `Indicator` inside `Root` exactly once; it carries no content of its own.
 
 ### Controlled Getters Notify One Direction
 
-`onCheckedChange` reports flips the factory drives. Changing a controlled `checked` signal directly is the controller's own move and notifies no one; the rendered state follows the accessor on the next evaluation.
+`onCheckedChange` reports flips the factory drives. Writing a controlled `checked` signal directly notifies no one, and the rendered state follows the accessor.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { toggleSwitch } from "@hellajs/headless";
+
+const wifi = signal(false);
+
+const Settings = () => {
+  const Switch = toggleSwitch({ checked: () => wifi(), onCheckedChange: (next) => wifi(next) });
+
+  return (
+    <Switch.Root>
+      <Switch.Indicator />
+    </Switch.Root>
+  );
+};
+
+mount(<Settings />, "#app"); // aria-checked="false"
+wifi(true); // aria-checked="true"; onCheckedChange was not called
+```
 
 ## Important Considerations
 
-### Call the Factory in Component Scope
+### Call It in Component Scope
 
-`toggleSwitch()` creates a state signal that must dispose with the component that owns it. Mounting the tree unmounts the signal's wiring; module-level calls leak it. Call the factory inside the component that renders the components.
+Call `toggleSwitch()` inside the component that renders its components, so the signal it creates disposes with it.
 
-### Keyboard Activation Is Native
+```tsx
+import { mount } from "@hellajs/dom";
+import { toggleSwitch } from "@hellajs/headless";
 
-The root is a `button`, so Space toggles it without extra key wiring, and it participates in tab order. `disabled` blocks pointer and keyboard activation alike.
+const Settings = () => {
+  const Switch = toggleSwitch();
+
+  return (
+    <Switch.Root>
+      <Switch.Indicator />
+    </Switch.Root>
+  );
+};
+
+mount(<Settings />, "#app"); // Unmounting Settings disposes the switch's signal
+```
+
+A call at module scope keeps that signal alive for the whole page, and every render shares that one instance.
+
+### Space Toggles Natively
+
+The root is a `button`, so Space toggles it with no extra key handling, and it sits in the tab order. `disabled` blocks pointer and keyboard activation alike.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { toggleSwitch } from "@hellajs/headless";
+
+const Settings = () => {
+  const Switch = toggleSwitch();
+
+  return (
+    <Switch.Root disabled>
+      <Switch.Indicator />
+    </Switch.Root>
+  );
+};
+
+mount(<Settings />, "#app"); // The root carries disabled; clicks and Space do nothing
+```

@@ -1,4 +1,4 @@
-Creates a signals-native form controller in one call: one writable signal per field, the errors, touched, and dirty state, and the submit path. The form components read the controller through explicit props, so the wiring stays visible at the composition site.
+Create a form controller in one call: a signal per field, validation, and a submit path.
 
 ## API
 
@@ -38,20 +38,145 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ## Key Concepts
 
+### One Signal per Field
+
+`createForm` takes the initial values and returns a controller. Read and write each field through `form.values`, and hand `handleSubmit` the function to run on a valid submit.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { createForm, FormControl, FormItem, FormLabel } from "@hellajs/headless";
+
+const Profile = () => {
+  const form = createForm({ name: "" });
+
+  return (
+    <form on:submit={form.handleSubmit((values) => console.log(values))}>
+      <FormItem>
+        <FormLabel for="name">Name</FormLabel>
+        <FormControl>
+          <input
+            id="name"
+            value={() => form.values.name()}
+            on:input={(event) => form.setField("name", (event.target as HTMLInputElement).value)}
+          />
+        </FormControl>
+      </FormItem>
+      <button type="submit">Save</button>
+    </form>
+  );
+};
+
+mount(<Profile />, "#app");
+// Typing "Ada" writes form.values.name and turns form.dirty true
+// Submitting logs { name: "Ada" } and prevents the page reload
+```
+
 ### Validation Timing
 
-Validators run on three triggers: `blur` marks the field touched and validates it, `setField` revalidates only fields that are already touched (typing never surfaces errors before the first blur or submit), and `handleSubmit` validates every field and marks them all touched, so a blocked submit reveals every message at once.
+Validators run on three triggers. `blur` marks the field touched and validates it, `setField` revalidates only a field already touched, and `handleSubmit` validates every field and marks them all touched.
 
-### Error Flags Accept Accessors
+```tsx
+import { mount } from "@hellajs/dom";
+import { createForm, FormControl, FormItem, FormLabel, FormMessage } from "@hellajs/headless";
 
-The components take their error flags as plain booleans or reactive accessors, so a composed form drives `data-error` and `aria-invalid` live from the controller's signals: derive the flag once (`const emailInvalid = () => form.errors().email != null`) and pass it to every component that mirrors it.
+const Profile = () => {
+  const form = createForm(
+    { email: "" },
+    { validators: { email: (value) => (value.includes("@") ? null : "Invalid email") } },
+  );
+  const emailInvalid = () => form.errors().email != null;
+
+  return (
+    <form on:submit={form.handleSubmit((values) => console.log(values))}>
+      <FormItem error={emailInvalid}>
+        <FormLabel for="email" error={emailInvalid}>Email</FormLabel>
+        <FormControl invalid={emailInvalid} describedBy="email-message">
+          <input
+            id="email"
+            value={() => form.values.email()}
+            on:input={(event) => form.setField("email", (event.target as HTMLInputElement).value)}
+            on:blur={() => form.blur("email")}
+          />
+        </FormControl>
+        <FormMessage id="email-message" errors={() => (form.errors().email ? [form.errors().email!] : [])} />
+      </FormItem>
+      <button type="submit">Save</button>
+    </form>
+  );
+};
+
+mount(<Profile />, "#app");
+// Typing "ada" shows no error: the field is not touched yet
+// Blurring the input marks it touched: "Invalid email" shows under the field
+// Submitting with "ada@hellajs.dev" logs { email: "ada@hellajs.dev" }
+```
+
+A blocked submit shows every message at once, because `handleSubmit` marks every field touched.
+
+### Error Flags Take Accessors
+
+The components take their error flags as plain booleans or reactive accessors. Derive the flag once from the controller's signals and pass it to every part that mirrors it.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { createForm, FormItem, FormLabel } from "@hellajs/headless";
+
+const Profile = () => {
+  const form = createForm({ email: "" }, { validators: { email: () => "Invalid email" } });
+  const emailInvalid = () => form.errors().email != null;
+
+  return (
+    <FormItem error={emailInvalid}>
+      <FormLabel for="email" error={emailInvalid}>Email</FormLabel>
+      <button on:click={() => form.validate()}>Check</button>
+    </FormItem>
+  );
+};
+
+mount(<Profile />, "#app"); // The item renders data-error="false"
+// Clicking Check runs the validators: the item and label render data-error="true" and the label gains aria-invalid="true"
+```
 
 ## Important Considerations
 
-### Call createForm in Component Scope
+### Call It in Component Scope
 
-`createForm()` creates the field signals that must dispose with the component that owns them. A module-level call shares one form instance across every render and leaks the signals. Call the factory inside the component that renders the components.
+Call `createForm()` inside the component that renders the form, so the signals it creates dispose with it.
 
-### Thread the Controller Through Props
+```tsx
+import { mount } from "@hellajs/dom";
+import { createForm } from "@hellajs/headless";
 
-There is no context provider: every component names its field's state explicitly, so the label's `for`, the control's `describedBy`, and the message's `errors` accessor each read from the same controller at the composition site.
+const Profile = () => {
+  const form = createForm({ name: "" });
+
+  return <input value={() => form.values.name()} />;
+};
+
+mount(<Profile />, "#app"); // Unmounting Profile disposes the form's signals
+```
+
+A call at module scope shares one form across every render and keeps its signals alive for the whole page.
+
+### Pass the Controller by Props
+
+There is no context provider. Every component names its field's state through props. The label's `for`, the control's `describedBy`, and the message's `errors` accessor each read from the same controller where you compose them.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { createForm, FormMessage } from "@hellajs/headless";
+
+const Profile = () => {
+  const form = createForm({ email: "" }, { validators: { email: () => "Invalid email" } });
+
+  return (
+    <div>
+      <button on:click={() => form.validate()}>Check</button>
+      <FormMessage errors={() => (form.errors().email ? [form.errors().email!] : [])} />
+    </div>
+  );
+};
+
+mount(<Profile />, "#app"); // The message is hidden
+// Clicking Check runs the validator: "Invalid email" shows in the message
+```

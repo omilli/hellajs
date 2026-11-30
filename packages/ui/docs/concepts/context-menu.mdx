@@ -1,10 +1,14 @@
 ## API
 
-The composed `ContextMenu` wraps its children in a trigger zone and takes the items through the `content` prop, portaled into `document.body` while open. A `contextmenu` event (right-click, or the long-press equivalent) preventDefaults the browser menu and opens the surface; Escape and an outside press dismiss it.
+Render a menu that opens on a right-click at the pointer.
 
-Nine named components ship beside the default `ContextMenu`: `ContextMenuGroup`, `ContextMenuItem`, `ContextMenuCheckboxItem`, `ContextMenuRadioGroup`, `ContextMenuRadioItem`, `ContextMenuLabel`, `ContextMenuSeparator`, `ContextMenuShortcut`, and `ContextMenuSub`. The content model is the dropdown menu's, duplicated per the registry's self-contained rule; only the trigger differs (a passive zone owning the `contextmenu` listener instead of a Button-wrapped toggle).
+The composed `ContextMenu` wraps its children in a trigger zone and takes the items through the `content` prop, portaled into `document.body` while open. A `contextmenu` event (right-click, or the long-press equivalent) prevents the browser menu and opens the surface; Escape and an outside press dismiss it.
+
+Nine named components ship beside the default `ContextMenu`: `ContextMenuGroup`, `ContextMenuItem`, `ContextMenuCheckboxItem`, `ContextMenuRadioGroup`, `ContextMenuRadioItem`, `ContextMenuLabel`, `ContextMenuSeparator`, `ContextMenuShortcut`, and `ContextMenuSub`. The content model is the dropdown menu's; only the trigger differs, a passive zone owning the `contextmenu` listener instead of a button-wrapped toggle.
 
 ### ContextMenu
+
+The composed root: a trigger zone plus a portaled surface of items.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -13,7 +17,8 @@ Nine named components ship beside the default `ContextMenu`: `ContextMenuGroup`,
 | `content` | `HellaChildren` | `-` |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `span` attributes (forwarded to the root element).
+
+Native `span` attributes pass through to the root element.
 
 A controlled `open` stops the root from writing its internal signal; `onOpenChange` reports every requested open and close flip.
 
@@ -24,7 +29,8 @@ A passthrough grouping `div`.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### ContextMenuItem
 
@@ -36,9 +42,12 @@ A `role="menuitem"` row; activation closes every open layer.
 | `inset` | `boolean` | `-` |
 | `shortcut` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-A user `on:click` chains with the owned close (it fires before the close-all activation event); `destructive` renders the destructive `data-variant` treatment; `inset` renders `data-inset="true"` for the indented alignment; `disabled` renders `data-disabled` plus `aria-disabled` and blocks the user's `on:click` and the close; `shortcut` renders as a trailing shortcut span (`data-slot="menu-shortcut"`, styled by the item's descendant rules); the standalone `ContextMenuShortcut` component stays available for manual composition.
+Native `div` attributes pass through to the root element.
+
+A user `on:click` chains with the owned close: it fires before the close-all activation event. A `destructive` prop renders the destructive `data-variant` treatment. An `inset` prop renders `data-inset="true"` for the indented alignment.
+
+The `disabled` attribute renders `data-disabled` plus `aria-disabled` and blocks both the user's `on:click` and the close. A `shortcut` prop renders as a trailing shortcut span (`data-slot="menu-shortcut"`). The standalone `ContextMenuShortcut` component stays available for manual composition.
 
 ### ContextMenuCheckboxItem
 
@@ -49,9 +58,10 @@ A `role="menuitemcheckbox"` row with the check indicator.
 | `checked` | `boolean \| (() => boolean)` | `-` |
 | `onCheckedChange` | `(checked: boolean) => void` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-A boolean `checked` seeds the internal signal; an accessor makes the item controlled - activation then only reports through `onCheckedChange`, which fires on every requested flip before every open layer closes.
+Native `div` attributes pass through to the root element.
+
+A boolean `checked` seeds the internal signal; a getter makes the item controlled. A controlled item only reports through `onCheckedChange`, which fires on every requested flip before every open layer closes.
 
 ### ContextMenuRadioGroup
 
@@ -64,7 +74,8 @@ A group rendering one radio item per entry.
 | `value` | `() => string` | `-` |
 | `onValueChange` | `(value: string) => void` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 A controlled `value` stops the group from writing its internal signal; `onValueChange` reports the requested selection.
 
@@ -78,9 +89,10 @@ A `role="menuitemradio"` row with the circle indicator.
 | `checked` | `boolean \| (() => boolean)` | `-` |
 | `onSelect` | `() => void` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-`checked` reads statically as a boolean; an accessor keeps the row reactive against its owning group. `onSelect` is called on click when the row is enabled.
+Native `div` attributes pass through to the root element.
+
+A `checked` boolean reads statically; a getter keeps the row reactive against its owning group. The `onSelect` callback runs on click when the row is enabled.
 
 ### ContextMenuLabel
 
@@ -90,13 +102,14 @@ A section label.
 | ---- | ---- | ------- |
 | `inset` | `boolean` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### ContextMenuSeparator
 
 A hairline between groups.
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### ContextMenuShortcut
 
@@ -105,27 +118,37 @@ The trailing key-hint span inside a row.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `span` attributes (forwarded to the root element).
+
+Native `span` attributes pass through to the root element.
 
 ### ContextMenuSub
 
-A sub-trigger plus its portaled sub-content; open state owned here. The sub opens on hover after roughly 100ms of rest, on click, or on ArrowRight, anchors against its trigger, and hands Escape to its own dismissal layer first.
+A sub-trigger plus its portaled sub-content, owning its own open state.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `content` | `HellaChildren` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-Every component also takes a `class` string, landing last in its style composition.
+Native `div` attributes pass through to the root element.
+
+The sub opens on hover after roughly 100ms of rest, on click, or on ArrowRight. It anchors against its trigger and hands Escape to its own dismissal layer first.
+
+Every component also takes a `class` string for your own classes.
 
 ## Dismissal and Positioning
 
-Coordinate anchoring: opening plants a zero-size fixed anchor node at the pointer position (a zero-size `data-slot="menu-anchor"` span in the document body) and positions the surface against it through [`anchorPosition`](/headless/anchorposition) on the `bottom-start` placement, so the menu's top-left corner sits at the click point with the same collision flipping and scroll or resize repositioning as every anchored overlay. Reopening moves the anchor; closing removes it and restores focus to the trigger zone.
+The menu's top-left corner sits at the click point. The surface is positioned through [`anchorPosition`](/headless/anchorposition) on the `bottom-start` placement, with the same collision flipping and scroll or resize repositioning as every anchored overlay.
 
-Dismissal runs through [`layerDismissal`](/headless/layerdismissal): Escape and a pointerdown outside the panel ask the top layer to close, so stacked menus dismiss one layer at a time. Activating an item closes every open menu layer through a document-level activation event, which is also how Enter and Space close from the keyboard. Focus moves to the first activatable item on open; the menu is non-modal, with no focus trap.
+Reopening moves the menu to the new click point; closing restores focus to the trigger zone.
+
+Dismissal runs through [`layerDismissal`](/headless/layerdismissal): Escape and a pointerdown outside the panel ask the top layer to close, so stacked menus dismiss one layer at a time.
+
+Activating an item closes every open menu layer; Enter and Space close the same way from the keyboard. Focus moves to the first activatable item on open. The menu is non-modal, with no focus trap.
 
 ## Keyboard Interaction
+
+The menu opens from the pointer, so there is no trigger-key open path. Keyboard users reach it through the surrounding app, for example a button that opens a controlled `ContextMenu` via its `open` getter.
 
 | Key | Behavior |
 |---|---|
@@ -137,11 +160,9 @@ Dismissal runs through [`layerDismissal`](/headless/layerdismissal): Escape and 
 | `Tab` | Closes every open layer |
 | printable keys | Typeahead: selects the first item starting with the buffered keys |
 
-The menu opens from the pointer, so there is no trigger-key open path: keyboard users reach a context menu through the surrounding app (for example a button that opens a controlled `ContextMenu` via its `open` accessor).
-
 ## Dynamic items
 
-The radio group's `items` reads once at mount when passed a plain array; pass a signal accessor and the items re-render as the list grows, shrinks, or reorders:
+The radio group's `items` reads once at mount when passed a plain array; pass a signal getter and the items re-render as the list grows, shrinks, or reorders:
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -153,8 +174,9 @@ const themes = signal([
 
 <ContextMenuRadioGroup items={themes} keyBy="value" />;
 
-// Appends a live item without remounting the existing ones.
-themes([...themes(), { value: "dark", label: "Dark" }]);
+themes([...themes(), { value: "dark", label: "Dark" }]); // A "Dark" item appears; the "Light" item stays mounted
 ```
 
-By default items key by array index: a reorder rebuilds them, losing transient state such as focus (the checked state re-derives from the group's value either way). `keyBy="value"` reuses each item's DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. Order always follows the array, never the key history. An item reused under the same `value` keeps its rendered children, so swapping an entry's `label` under a repeated value needs a getter for that content to reach the DOM.
+By default each item keys by array index, so a reorder rebuilds the items and loses transient state such as focus. With `keyBy="value"`, each item keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. The checked state follows the group's value either way.
+
+Order always follows the array, never the key history. An item reused under the same `value` keeps its rendered children, so a changed `label` under a repeated `value` needs a getter to reach the DOM.

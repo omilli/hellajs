@@ -1,10 +1,12 @@
 # Reactive Refs
 
-Make existing DOM elements reactive without mounting a component: [`$ref`](/reference/dom/$ref) binds one element, [`$collection`](/reference/dom/$collection) binds every match and keeps watching for new ones. Both expose the same chainable methods: `.text()` for content, `.attr()` for attributes, `.on()`/`.e()` for delegated and direct events, and `.hooks()` for lifecycle.
+Make existing DOM elements reactive without mounting a component. [`$ref`](/reference/dom/$ref) binds one element and [`$collection`](/reference/dom/$collection) binds every match and keeps watching for new ones.
 
-## Single Element
+Both chain the same methods: `.text()` for content, `.attr()` for attributes, `.on()` and `.e()` for events, and `.hooks()` for lifecycle.
 
-Select an element and chain methods for reactive bindings.
+## One Element
+
+Select one element and chain bindings on it.
 
 ```js
 import { signal } from "@hellajs/core";
@@ -12,26 +14,20 @@ import { $ref } from "@hellajs/dom";
 
 const count = signal(0);
 
-// Reactive text content
-$ref(".counter").text(count);
-
-// Reactive attributes
-$ref(".input").attr({ disabled: () => count() > 5 });
-
-// Event handlers: delegated on(), direct e()
-$ref(".button").on("click", () => count(count() + 1));
+$ref(".counter").text(count); // The element reads "0"
+$ref(".input").attr({ disabled: () => count() > 5 }); // disabled appears once count passes 5
+$ref(".button").on("click", () => count(count() + 1)); // Clicking bumps the counter
 $ref(".button").e("focus", { handler: () => console.log("focused"), options: { once: true } });
 
-// Method chaining
 $ref(".node")
-  .text(() => `Count: ${count}`)
+  .text(() => `Count: ${count()}`)
   .attr({ "data-active": () => count() > 5 })
   .on("click", () => console.log("clicked"));
 ```
 
-`$ref` automatically watches for elements that don't exist yet. Operations queue and apply once when the first matching element appears, then watching stops. `$collection` watches continuously, applying queued operations to any new matching elements added later.
+A selector that matches nothing starts a watcher: calls queue up and apply when the first matching element appears, then watching stops. A `$collection` keeps watching instead, and applies queued calls to new matches as they appear.
 
-`$ref` also accepts an element directly. Operations apply immediately with no watching.
+`$ref` also accepts an element directly. The calls apply at once and no watcher starts.
 
 ```js
 import { $ref } from "@hellajs/dom";
@@ -42,9 +38,9 @@ if (node) {
 }
 ```
 
-A primitive value on form elements (INPUT, TEXTAREA, SELECT) targets `.value` instead of `.textContent`.
+On form elements (`INPUT`, `TEXTAREA`, `SELECT`), `.text()` sets `.value` instead of `.textContent`.
 
-Attribute values follow the same value rules as template props: `true` renders a bare attribute, `false` removes it, arrays join with spaces, and `style` objects serialize to kebab-case declarations.
+Attribute values follow the template rules: `true` sets a bare attribute, `false` removes it, arrays join with spaces, and `style` objects become CSS declarations.
 
 ```js
 import { signal } from "@hellajs/core";
@@ -53,11 +49,12 @@ import { $ref } from "@hellajs/dom";
 const theme = signal("light");
 
 $ref(".hero").attr({ style: () => ({ color: theme() === "dark" ? "#fff" : "#000" }) });
+// The element's style is "color: #000"; theme("dark") changes it to "color: #fff"
 ```
 
-## Multiple Elements
+## Several Elements
 
-Select multiple elements and apply operations to all of them:
+Select every match and apply calls to all of them:
 
 ```js
 import { signal } from "@hellajs/core";
@@ -66,17 +63,14 @@ import { $collection } from "@hellajs/dom";
 const status = signal("ready");
 const items = $collection(".status-indicator");
 
-// All current and future elements get the binding
-items.text(() => `Status: ${status()}`);
-items.attr({ class: () => `indicator ${status()}` });
+items.text(() => `Status: ${status()}`); // Every match reads "Status: ready"
+items.attr({ class: () => `indicator ${status()}` }); // Every match gets class "indicator ready"
 items.on("click", () => console.log("Clicked"));
 items.forEach((wrapper, index) => {
-  // Access individual DomWrapper elements
   console.log(`Element ${index}:`, wrapper.node);
 });
 
-// Stop watching and clear queued operations
-items.dispose();
+items.dispose(); // Watching stops; later matches get nothing
 ```
 
 See `$ref` and `$collection` for full API details.

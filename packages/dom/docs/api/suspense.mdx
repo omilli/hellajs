@@ -1,10 +1,26 @@
 # Suspense
 
-Show a fallback while async content loads: on the server the fallback ships immediately and the resolved content follows in the stream; on the client a pending child shows the fallback until it settles.
+Show a fallback while async content loads, and swap in the content when it is ready.
 
 ## Basic Usage
 
-Wrap async data in a boundary with a `fallback`. Render with [`ssr.stream`](/reference/ssr/ssr#stream) and the shell flushes immediately while the fetch runs.
+Wrap an async child in a boundary with a `fallback`. On a client [`mount`](/reference/dom/mount), the fallback shows until the Promise settles.
+
+```jsx
+import { mount, Suspense } from "@hellajs/dom";
+
+const user = (id: number) => fetch(`/api/users/${id}`).then((r) => r.text());
+
+const App = () => (
+  <Suspense fallback={<p>Loading...</p>}>
+    {() => user(1).then((name) => <p>{name}</p>)}
+  </Suspense>
+);
+
+mount(App, "#app"); // #app holds "Loading...", then the user's name once the fetch resolves
+```
+
+The same tree streams on the server. Render it with [`ssr.stream`](/reference/ssr/ssr#stream) and the page shell ships first while the fetch runs:
 
 ```jsx
 import { Suspense } from "@hellajs/dom";
@@ -21,18 +37,14 @@ const App = () => (
   </div>
 );
 
-// Server: the shell and fallback stream first; resolved content follows
-const stream = ssr.stream(<App />);
+const stream = ssr.stream(<App />); // The shell and fallback stream first; the name follows
 ```
 
 ```jsx
 import { hydrate } from "@hellajs/dom";
 
-// Client: each boundary's resolved content swaps in and goes interactive
-hydrate(<App />, "#app");
+hydrate(<App />, "#app"); // Each boundary's content swaps in as it arrives and goes interactive
 ```
-
-The same tree works on a purely client [`mount`](/reference/dom/mount): the fallback shows until the Promise resolves, then the content swaps in.
 
 ## API
 
@@ -47,33 +59,45 @@ function Suspense(props: SuspenseProps): JSX.Element
 
 ### Out-of-Order Streaming
 
-A Promise outside a `<Suspense>` is awaited in order by `ssr.stream`: a slow value delays everything after it. `<Suspense>` opts a subtree out of that wait: its `fallback` flushes inline, siblings continue streaming, and the resolved content follows when it is ready.
+A Promise outside a `<Suspense>` is awaited in order by `ssr.stream`, so a slow value delays everything after it. A `<Suspense>` does not wait: its `fallback` flushes inline, the rest of the page keeps streaming, and the resolved content follows when it is ready.
 
-### Interrupted Streams Recover
+```jsx
+import { Suspense } from "@hellajs/dom";
+import { ssr } from "@hellajs/ssr";
 
-If the stream dies before a boundary's content arrived, [`hydrate`](/reference/dom/hydrate) falls back to client-side rendering for that region: the fallback stays on screen while the child re-runs on the client, and the resolved content swaps in when it settles. A rejection bubbles to the nearest [`onError`](/reference/dom/onerror) / [`error:`](/reference/dom/error) boundary.
+const slow = () => new Promise((resolve) => setTimeout(() => resolve("slow"), 1000));
+const fast = () => Promise.resolve("fast");
+
+const App = () => (
+  <main>
+    <Suspense fallback={<p>Loading slow...</p>}>
+      {() => slow().then((text) => <p>{text}</p>)}
+    </Suspense>
+    <Suspense fallback={<p>Loading fast...</p>}>
+      {() => fast().then((text) => <p>{text}</p>)}
+    </Suspense>
+  </main>
+);
+
+const stream = ssr.stream(<App />); // Both fallbacks ship first; "fast" arrives before "slow"
+```
+
+Top-level boundaries stream independently. A `<Suspense>` inside another boundary's children arrives with its parent's content, already resolved.
+
+If the stream ends before a boundary's content arrived, [`hydrate`](/reference/dom/hydrate) renders that region on the client. The fallback stays on screen while the child runs again, and the content swaps in when it settles. A rejection goes to the nearest [`onError`](/reference/dom/onerror) handler or [`error:`](/reference/dom/error) boundary.
+
+Only `ssr.stream` changes behavior. Under `ssr` and `ssr.async` the children are already rendered, so `<Suspense>` renders them directly and drops the fallback. The same tree works in every renderer.
 
 ### Re-Fetching Needs resource
 
-`<Suspense>` resolves a Promise child once, at mount. To re-suspend when inputs change, pair [`resource`](/reference/resource/resource) with a reactive child that branches on its getters:
+`<Suspense>` resolves a Promise child once, at mount. To load again when an input changes, pair [`resource`](/reference/resource/resource) with a reactive child that branches on its getters:
 
 ```jsx
 import { resource } from "@hellajs/resource";
 
 const user = resource("/api/users/1");
 
-// re-runs when the resource state changes
 const profile = () => (
   <div>{user.isLoading() ? <p>Loading...</p> : <p>{user.data()}</p>}</div>
-);
+); // Shows "Loading..." until the fetch settles, then the user's name
 ```
-
-## Important Considerations
-
-### Safe Under Every Renderer
-
-Only `ssr.stream` changes behavior. Under `ssr`/`ssr.async` the children are already rendered, so `<Suspense>` renders them directly with the fallback dropped; the same tree works in every renderer.
-
-### Nested Boundaries Resolve With Their Parent
-
-A `<Suspense>` inside another boundary's children resolves within its parent's content: the parent's swap already contains the fully resolved subtree. Top-level boundaries stream independently.

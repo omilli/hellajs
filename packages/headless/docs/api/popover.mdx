@@ -1,4 +1,4 @@
-Creates the popover stateful trio in one call: a toggle trigger, an optional anchor span, and the ported content layer. The factory closure owns the open state, the exit timing, and the generated content id; the structural header, title, and description are the static `PopoverRows`.
+Build a popover in one call: a trigger, an optional anchor, and a floating panel with stacked dismissal.
 
 ## API
 
@@ -51,22 +51,159 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ### Controlled or Internal State
 
-Pass `open` and the factory never holds state: the getter is the single source of truth and `onOpenChange` reports every requested flip. Omit `open` and the factory keeps its own signal; `onOpenChange` still reports, so either shape composes with the registry's `value`/`onValueChange` contract.
+Without `open` the factory keeps its own state and the trigger toggles it. Pass `open` and the factory reads the state from your getter and reports every requested flip through `onOpenChange`.
 
-### The Exit Machine
+```tsx
+import { mount } from "@hellajs/dom";
+import { popover, PopoverRows } from "@hellajs/headless";
 
-Flipping to closed starts the exit: the content stays mounted under `data-state="closed"` until its `animationend` (or a 250ms budget when no animation runs) unmounts it. Flipping back to open mid-exit cancels the unmount and re-arms in place. Call the factory in component scope so the machine's effect disposes with the component.
+const Settings = () => {
+  const Popover = popover();
+
+  return (
+    <div>
+      <Popover.Trigger>Settings</Popover.Trigger>
+      <Popover.Content side="bottom">
+        <PopoverRows.Title>Dimensions</PopoverRows.Title>
+        <PopoverRows.Description>Set the layer size.</PopoverRows.Description>
+      </Popover.Content>
+    </div>
+  );
+};
+
+mount(<Settings />, "#app");
+// The trigger reads aria-expanded="false" and no panel is rendered
+// Clicking it renders the panel in document.body with data-state="open"
+```
+
+Either shape works with the registry's `value`/`onValueChange` contract, because `onOpenChange` reports in both.
 
 ### Anchoring and Dismissal
 
-While open, the content is positioned against the anchor through [`anchorPosition`](/headless/anchorposition) (fixed coordinates, collision flipping, repositioning on scroll and resize) and dismissed through [`layerDismissal`](/headless/layerdismissal): Escape and an outside pointerdown close only the top layer, so stacked popovers dismiss one at a time. Focus moves to the content on open; there is no focus trap.
+While open, the panel is positioned against its anchor through [`anchorPosition`](/headless/anchorposition). Escape and an outside press close it through [`layerDismissal`](/headless/layerdismissal), one layer at a time, so stacked popovers dismiss in turn.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { popover } from "@hellajs/headless";
+
+const Settings = () => {
+  const Popover = popover({ onOpenChange: (next) => console.log(next) });
+
+  return (
+    <div>
+      <Popover.Trigger>Settings</Popover.Trigger>
+      <Popover.Content side="bottom" align="start">Panel content</Popover.Content>
+    </div>
+  );
+};
+
+mount(<Settings />, "#app");
+// After the click, the panel carries data-side="bottom" and data-align="start"
+// Escape or an outside press logs false and closes the panel
+```
+
+Focus moves to the panel on open. There is no focus trap.
+
+### Closing Waits for the Animation
+
+On close, the panel stays mounted under `data-state="closed"` until its exit animation ends, then it unmounts. Reopening during the exit keeps it mounted.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { popover } from "@hellajs/headless";
+
+const open = signal(false);
+
+const Settings = () => {
+  const Popover = popover({ open: () => open(), onOpenChange: (next) => open(next) });
+
+  return (
+    <div>
+      <Popover.Trigger>Settings</Popover.Trigger>
+      <Popover.Content onExited={() => console.log("removed")}>Panel content</Popover.Content>
+    </div>
+  );
+};
+
+mount(<Settings />, "#app");
+open(true); // The panel mounts with data-state="open"
+open(false); // data-state flips to "closed"; the panel stays until the exit animation ends, then logs "removed"
+```
+
+With no exit animation, a 250ms limit unmounts the panel instead.
+
+### Anchoring to Another Element
+
+By default the panel anchors to the `Anchor` node when one exists and to the trigger otherwise. Pass `anchor` on the factory or on `Content` to resolve the anchor yourself.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { popover } from "@hellajs/headless";
+
+const Settings = () => {
+  const Popover = popover();
+
+  return (
+    <div>
+      <Popover.Anchor>Anchor point</Popover.Anchor>
+      <Popover.Trigger>Settings</Popover.Trigger>
+      <Popover.Content side="top">Panel content</Popover.Content>
+    </div>
+  );
+};
+
+mount(<Settings />, "#app"); // After a click, the panel sits above the anchor text, not the trigger
+```
 
 ## Important Considerations
 
-### Call the Factory in Component Scope
+### Call It in Component Scope
 
-`popover()` starts a state machine whose effect must dispose with the component that owns it. Module-level calls with an internal signal leak that effect; module-level calls are safe only with a controlled `open` getter, where the machine never subscribes to factory state.
+Call `popover()` inside the component that renders its components, so the signals and the effect it creates dispose with it.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { popover } from "@hellajs/headless";
+
+const Settings = () => {
+  const Popover = popover();
+
+  return (
+    <div>
+      <Popover.Trigger>Settings</Popover.Trigger>
+      <Popover.Content>Panel content</Popover.Content>
+    </div>
+  );
+};
+
+mount(<Settings />, "#app"); // Unmounting Settings disposes the popover's state
+```
+
+A call at module scope keeps that state alive for the whole page, and every render shares that one instance.
 
 ### Controlled Getters Notify One Direction
 
-`onOpenChange` reports transitions the factory drives (toggle, dismissal). Changing a controlled `open` signal directly is the controller's own move and notifies no one.
+`onOpenChange` reports changes the factory drives: toggles and dismissals. Writing a controlled `open` signal directly notifies no one.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { popover } from "@hellajs/headless";
+
+const open = signal(false);
+
+const Settings = () => {
+  const Popover = popover({ open: () => open(), onOpenChange: (next) => open(next) });
+
+  return (
+    <div>
+      <Popover.Trigger>Settings</Popover.Trigger>
+      <Popover.Content>Panel content</Popover.Content>
+    </div>
+  );
+};
+
+mount(<Settings />, "#app"); // The trigger reads aria-expanded="false"
+open(true); // The trigger reads aria-expanded="true" and the panel mounts; onOpenChange was not called
+```

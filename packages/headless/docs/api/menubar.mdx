@@ -1,4 +1,4 @@
-Creates a desktop-style menu bar: the `Bar` root plus a `menu()` factory whose menus announce to the bar, so opening one closes its siblings and the horizontal arrows hand off between triggers.
+Build a menu bar whose menus open one at a time and hand off to each other with the arrow keys.
 
 ## API
 
@@ -31,24 +31,147 @@ function menu(options?: MenubarMenuOptions): MenuComponents
 
 ## Key Concepts
 
-### Bar Coordination
+### One Menu at a Time
 
-Every bar menu announces its flips through the shared coordination events. A sibling's announcement closes the menu without re-announcing, and the bar mirrors the announcements into its value, so one-open-at-a-time holds across any number of `Bar.menu()` calls.
+Create the bar, then one menu per entry with `Bar.menu()`. Opening a menu closes its siblings, and the bar's value is the id of the open menu.
 
-### Open-then-Move
+```tsx
+import { mount } from "@hellajs/dom";
+import { menubar, MenuRows } from "@hellajs/headless";
 
-Inside an open bar menu, both horizontal arrows hand off to the adjacent trigger in the same bar: focus moves, the neighbor opens, and the announcement closes the first menu. The direction flips with the resolved writing direction.
+const Editor = () => {
+  const Bar = menubar({ onValueChange: (next) => console.log(next) });
+  const File = Bar.menu({ value: "file" });
+  const Edit = Bar.menu({ value: "edit" });
 
-### Bar Menu Content Defaults
+  return (
+    <Bar.Bar>
+      <File.Trigger>File</File.Trigger>
+      <File.Content>
+        <MenuRows.Item onSelect={() => console.log("saved")}>Save</MenuRows.Item>
+      </File.Content>
+      <Edit.Trigger>Edit</Edit.Trigger>
+      <Edit.Content>
+        <MenuRows.Item onSelect={() => console.log("cut")}>Cut</MenuRows.Item>
+      </Edit.Content>
+    </Bar.Bar>
+  );
+};
 
-A bar menu's content drops below its trigger with a wider gap (`sideOffset` 8, `alignOffset` -4) and the same stateful pair as `menu`, with `menuSub()` for nested submenus.
+mount(<Editor />, "#app");
+// Clicking File logs "file" and opens it; clicking Edit then logs "edit", closing File
+// Pressing Escape logs "" and closes Edit
+```
+
+### Open, Then Move
+
+Inside an open menu, both horizontal arrows hand off to the adjacent trigger in the bar. Focus moves to the neighbor and it opens, and the first menu closes. The direction flips with the writing direction.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { menubar, MenuRows } from "@hellajs/headless";
+
+const Editor = () => {
+  const Bar = menubar();
+  const File = Bar.menu();
+  const Edit = Bar.menu();
+
+  return (
+    <Bar.Bar>
+      <File.Trigger>File</File.Trigger>
+      <File.Content>
+        <MenuRows.Item onSelect={() => {}}>Save</MenuRows.Item>
+      </File.Content>
+      <Edit.Trigger>Edit</Edit.Trigger>
+      <Edit.Content>
+        <MenuRows.Item onSelect={() => {}}>Cut</MenuRows.Item>
+      </Edit.Content>
+    </Bar.Bar>
+  );
+};
+
+mount(<Editor />, "#app");
+// Click File, then press ArrowRight: focus moves to Edit, Edit opens, and File closes
+```
+
+### Controlled or Internal State
+
+Pass `value` and the bar reads the open menu from your getter and reports changes through `onValueChange`. Omit it and the bar keeps its own signal.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { menubar } from "@hellajs/headless";
+
+const openMenu = signal("");
+
+const Editor = () => {
+  const Bar = menubar({ value: () => openMenu(), onValueChange: (next) => openMenu(next) });
+  const File = Bar.menu({ value: "file" });
+
+  return (
+    <Bar.Bar>
+      <File.Trigger>File</File.Trigger>
+      <File.Content>Rows</File.Content>
+    </Bar.Bar>
+  );
+};
+
+mount(<Editor />, "#app"); // Nothing is open
+openMenu("file"); // File opens; onValueChange was not called
+```
 
 ## Important Considerations
 
-### Call the Factories in Component Scope
+### Call It in Component Scope
 
-`menubar()` and each `Bar.menu()` call start effects that must dispose with the component that owns them. Create the bar and its menus in the component that renders the `Bar`, and keep the `Trigger` and `Content` components inside the same mounted tree.
+Call `menubar()` and each `Bar.menu()` inside the component that renders the `Bar`, so the effects they create dispose with it. Keep each `Trigger` and `Content` in the same mounted tree.
 
-### The Value Is an Id, Not a Selection
+```tsx
+import { mount } from "@hellajs/dom";
+import { menubar } from "@hellajs/headless";
 
-The bar's value mirrors which menu is open (`""` when none). It is a coordination channel, not a data selection; the menu items keep their own state.
+const Editor = () => {
+  const Bar = menubar();
+  const File = Bar.menu();
+
+  return (
+    <Bar.Bar>
+      <File.Trigger>File</File.Trigger>
+      <File.Content>Rows</File.Content>
+    </Bar.Bar>
+  );
+};
+
+mount(<Editor />, "#app"); // Unmounting Editor disposes the bar's state and File's
+```
+
+A call at module scope keeps that state alive for the whole page, and every render shares that one instance.
+
+### The Value Is an Id
+
+The bar's value names which menu is open, `""` when none. It coordinates the bar and is not a data selection; the menu items keep their own state.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { menubar, MenuRows } from "@hellajs/headless";
+
+const Editor = () => {
+  const Bar = menubar({ onValueChange: (next) => console.log("open menu:", next) });
+  const File = Bar.menu({ value: "file" });
+
+  return (
+    <Bar.Bar>
+      <File.Trigger>File</File.Trigger>
+      <File.Content>
+        <MenuRows.CheckboxItem checked onCheckedChange={() => {}}>
+          Word wrap
+        </MenuRows.CheckboxItem>
+      </File.Content>
+    </Bar.Bar>
+  );
+};
+
+mount(<Editor />, "#app");
+// Opening File logs "open menu: file"; toggling Word wrap logs nothing through the bar
+```

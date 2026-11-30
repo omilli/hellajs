@@ -2,34 +2,37 @@ import Callout from "@components/Callout.astro";
 
 # registry
 
-Register effects and lifecycle hooks on DOM elements directly, with automatic cleanup when the element is removed.
+Register effects and lifecycle hooks on DOM elements directly, cleaned up when the element is removed.
 
-<Callout variant="info">Low-level API. You only need this when building custom rendering utilities or framework integrations; normal apps get the same behavior through JSX templates, [`hook:`](/reference/dom/hook), and [`$ref`](/reference/dom/$ref).</Callout>
+<Callout variant="info">Low-level API. You only need it when building custom rendering utilities or framework integrations. Normal apps get the same behavior through JSX templates, [`hook:`](/reference/dom/hook), and [`$ref`](/reference/dom/$ref).</Callout>
 
 ## Basic Usage
 
-```typescript
+Pass the element and a function. The effect re-runs with its signals, and both clean up when the element leaves the DOM.
+
+```tsx
 import { signal } from "@hellajs/core";
-import { registry } from "@hellajs/dom";
+import { mount, registry } from "@hellajs/dom";
 
 const count = signal(0);
-const button = document.createElement("button");
+
+const app = mount(<button>Clicks</button>, "#app");
+const button = document.querySelector("button")!;
 
 // Reactive binding: re-runs when count changes
 registry.addEffect(button, () => {
   button.setAttribute("data-count", String(count()));
 });
 
-// Lifecycle hook: fires when the element is mounted through HellaJS
+count(1); // The button now has data-count="1"
+
+// Lifecycle hook: afterMount on a mounted element fires at once
 registry.addHook(button, "afterMount", (el) => {
-  console.log("mounted", el.tagName);
+  console.log("mounted", el.tagName); // Logs "mounted BUTTON"
 });
 
-document.body.append(button);
-count(1); // button now has data-count="1"
+app.unmount(); // The effect is disposed; beforeDestroy and afterDestroy run
 ```
-
-When the button is later removed from the DOM, the effect is disposed and the hooks run, with no manual teardown.
 
 ## API
 
@@ -62,7 +65,7 @@ registry.addEffect(element, () => {
 });
 ```
 
-While the element is mounted, each run of the effect is bracketed by the element's `beforeUpdate` and `afterUpdate` hooks. Updates driven by dynamic components ([`ForEach`](/reference/dom/foreach), [`Transition`](/reference/dom/transition)) run on their own anchors, so a parent element's update hooks do not fire for list or visibility changes.
+While the element is mounted, each run of the effect is bracketed by the element's `beforeUpdate` and `afterUpdate` hooks. Changes driven by [`ForEach`](/reference/dom/foreach) or [`Transition`](/reference/dom/transition) run on their own, so a parent element's update hooks do not fire for them.
 
 ### `addHook`
 
@@ -78,7 +81,7 @@ registry.addHook(element, "beforeDestroy", (node) => {
 });
 ```
 
-Direct `addHook` calls need the hooks feature loaded; any `hook:` prop or `$ref` usage loads it at startup. The hook timings:
+A direct `addHook` call needs the hooks feature loaded. Any `hook:` prop or `$ref` call loads it. The hook timings:
 
 | Hook | Timing | Receives Element |
 |------|--------|------------------|
@@ -91,33 +94,41 @@ Direct `addHook` calls need the hooks feature loaded; any `hook:` prop or `$ref`
 
 ## Key Concepts
 
-### Two Cleanup Paths
+### When Cleanup Runs
 
-- **Reactive swaps run on the flush**: when HellaJS itself replaces or removes nodes (conditional rendering, list updates), the swap lands at the microtask drain that follows the triggering writes, and effects, handlers, and hooks are disposed synchronously within the swap, before the DOM node leaves the tree. Call core's `flush()` to force a pending swap before the next line.
-- **External removals are batched**: when other code removes nodes from a mounted container (`el.remove()`), cleanup runs on a microtask, before the browser paints. Nodes re-appended before the microtask fires are recognized as moved and skip cleanup entirely.
+When HellaJS itself replaces a node, as in conditional rendering, the swap lands at the microtask after the triggering writes. The node's effects, handlers, and hooks are disposed within the swap. Call core's [`flush`](/reference/core/flush) to force a pending swap before the next line.
 
-```js
-element.remove();
-// Cleanup has not run yet
-
-await Promise.resolve();
-// Cleanup has processed
-```
-
-Only mount target containers are watched; nodes removed outside them get no automatic cleanup.
-
-## Important Considerations
-
-### Moved Nodes Are Not Cleaned
-
-A node removed and re-appended before the cleanup microtask fires is treated as moved, not removed:
+Other code removing a node from a mounted container is handled too: cleanup runs on a microtask, before the browser paints. A node re-appended in the same task counts as moved and skips cleanup.
 
 ```js
 const el = document.querySelector(".item");
-el.remove();        // Queued for cleanup
-parent.prepend(el); // Re-connected before processing: cleanup skips it
+el.remove(); // Queued for cleanup
+parent.prepend(el); // Re-connected in the same task: cleanup skips it
 ```
+
+Only mount target containers are watched. A node removed outside them gets no automatic cleanup.
+
+## Important Considerations
 
 ### Effects Outside a Reactive Run
 
-`addEffect` registers with `separate` semantics: the effect does not link to an enclosing reactive owner, so its lifetime is exactly the element's DOM lifetime.
+An effect registered with `addEffect` does not link to any enclosing effect. Its lifetime is exactly the element's time in the DOM.
+
+```tsx
+import { effect, signal } from "@hellajs/core";
+import { mount, registry } from "@hellajs/dom";
+
+const count = signal(0);
+
+mount(<p id="target">0</p>, "#app");
+const target = document.querySelector("#target")!;
+
+const stop = effect(() => {
+  registry.addEffect(target, () => {
+    target.textContent = String(count());
+  });
+});
+
+stop(); // The outer effect is disposed
+count(1); // The p still reads "1": the registered effect outlives the outer one
+```

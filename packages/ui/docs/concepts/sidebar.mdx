@@ -1,12 +1,27 @@
 ## API
 
-`SidebarProvider` owns the state and hands it to a children function; every other component receives what it needs as explicit props. Hella has no context primitive, so the provider's threaded state object (`open`, `setOpen`, `mobile`, `openMobile`, `setOpenMobile`, `onToggle`) is the single source the components read.
+Render the app shell with a collapsible side menu and a mobile sheet.
 
-The wrapper `div` carries `data-slot="sidebar-wrapper"`, the width variables, and both listeners: a `matchMedia("(max-width: 769px)")` listener that flips the `mobile` state, and a Ctrl/Cmd+B shortcut, which calls `onToggle` (the mobile sheet on mobile, the desktop open state otherwise). `open` is the standard dual-surface pair: pass `open` with `onOpenChange` for a controlled signal, or `defaultOpen` (default `true`) to let the provider own it. Cookie persistence is dropped; persist the signal yourself if you need it.
+`SidebarProvider` owns the state and hands it to a children function; every other component receives what it needs as explicit props. The provider's state object (`open`, `setOpen`, `mobile`, `openMobile`, `setOpenMobile`, `onToggle`) is the single source the components read.
 
-Twenty-two components ship beside the `Sidebar` root. Layout: `SidebarHeader`, `SidebarFooter`, `SidebarSeparator`, `SidebarContent`, `SidebarInset` (the `main` that stretches beside the panel). Menu: `SidebarGroup`, `SidebarGroupLabel`, `SidebarGroupAction`, `SidebarGroupContent`, `SidebarMenu`, `SidebarMenuItem`, `SidebarMenuButton` (`variant: "default" | "outline"`, `size: "default" | "sm" | "lg"`, `active`, `tooltip`; renders `type="button"` unless a native `type` rides the attributes), `SidebarMenuAction` (`showOnHover` fades it in on item hover at `md` and up), `SidebarMenuBadge`, `SidebarMenuSkeleton` (`showIcon`), `SidebarMenuSub`, `SidebarMenuSubItem`, `SidebarMenuSubButton` (`size: "sm" | "md"`, `active`, anchor by default). Controls: `SidebarTrigger` (the panel-left icon button), `SidebarRail`. Every component carries its `data-slot` and a `data-sidebar` hook, so user CSS can target either. Every component also accepts all native attributes of its root tag (forwarded to the root element): `SidebarMenuSubButton`'s `href` and `SidebarInput`'s `value`, `placeholder`, and `aria-label` ride the spread, and a user `on:click` on the trigger, rail, or menu buttons fires alongside the owned toggles. `SidebarInput` renders the search input (`h-8`, `bg-background`) with the input entry's class maps inlined.
+The wrapper `div` carries `data-slot="sidebar-wrapper"`, the width variables, and two listeners. A `matchMedia("(max-width: 769px)")` listener flips the `mobile` state, and a Ctrl/Cmd+B shortcut calls `onToggle` (the mobile sheet on mobile, the desktop open state otherwise).
+
+Pass `open` with `onOpenChange` for a controlled signal, or `defaultOpen` (default `true`) to let the provider own it. Cookie persistence is dropped; persist the signal yourself if you need it.
+
+Twenty-two components ship beside the `Sidebar` root, in four families:
+
+- Layout: `SidebarHeader`, `SidebarFooter`, `SidebarSeparator`, `SidebarContent`, and `SidebarInset` (the `main` that stretches beside the panel).
+- Menu: `SidebarGroup`, `SidebarGroupLabel`, `SidebarGroupAction`, `SidebarGroupContent`, `SidebarMenu`, `SidebarMenuItem`, `SidebarMenuButton`, `SidebarMenuAction`, `SidebarMenuBadge`, `SidebarMenuSkeleton`, `SidebarMenuSub`, `SidebarMenuSubItem`, and `SidebarMenuSubButton`.
+- Controls: `SidebarTrigger` (the panel-left icon button) and `SidebarRail`.
+- Input: `SidebarInput`, the search input styled with the input entry's class maps.
+
+`SidebarMenuButton` takes `variant: "default" | "outline"`, `size: "default" | "sm" | "lg"`, `active`, and `tooltip`; it renders `type="button"` unless a native `type` rides the attributes. `SidebarMenuAction` takes `showOnHover`, which fades it in on item hover at `md` and up. `SidebarMenuSkeleton` takes `showIcon`. `SidebarMenuSubButton` takes `size: "sm" | "md"` and `active`, and is an anchor by default.
+
+Every component carries its `data-slot` and a `data-sidebar` hook, so user CSS can target either. Every component also accepts the native attributes of its root tag: `SidebarMenuSubButton`'s `href` and `SidebarInput`'s `value`, `placeholder`, and `aria-label` ride the spread. A user `on:click` on the trigger, rail, or menu buttons fires alongside the owned toggles.
 
 ### SidebarProvider
+
+The wrapper that owns the open and mobile state.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -15,9 +30,11 @@ Twenty-two components ship beside the `Sidebar` root. Layout: `SidebarHeader`, `
 | `defaultOpen` | `boolean` | `true` |
 | `children` | `(state) => HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the wrapper element).
+Native `div` attributes pass through to the wrapper element.
 
 ### Sidebar
+
+The panel, desktop or mobile.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -30,15 +47,15 @@ Accepts all native `div` attributes (forwarded to the wrapper element).
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the desktop panel element).
+Native `div` attributes pass through to the desktop panel element.
 
-`SidebarMenuButton`'s `tooltip` composes an inline hover label (delay 0) anchored to the button; it renders only while the sidebar is collapsed to icon mode and never on mobile (the `hidden` attribute masks it otherwise). The `open` and `mobile` accessors thread that decision down.
+A `SidebarMenuButton` `tooltip` composes an inline hover label (delay 0) anchored to the button. It renders only while the sidebar is collapsed to icon mode and never on mobile (the `hidden` attribute masks it otherwise); the `open` and `mobile` getters thread that decision down.
 
 `SidebarRail` is the clickable edge handle (`aria-label` and `title` "Toggle Sidebar") wired to `onToggle`; width dragging is out of scope, so the rail toggles on click only.
 
 ## Collapsible Modes
 
-`collapsible` picks what the desktop panel does when `open` flips false; the root's `data-collapsible` attribute carries the mode and the CSS forks on it.
+The `collapsible` prop picks what the desktop panel does when `open` flips false; the root's `data-collapsible` attribute carries the mode and the CSS forks on it.
 
 | Mode | Collapsed behavior |
 |---|---|
@@ -48,7 +65,11 @@ Accepts all native `div` attributes (forwarded to the desktop panel element).
 
 ## Mobile Behavior
 
-Past the `769px` breakpoint the provider's `mobile` state flips true and `Sidebar` renders the mobile sheet instead of the desktop panel: a portaled overlay plus a `role="dialog"` panel sliding from `side`, with escape, outside-pointerdown, and focus-trap wiring and the same exit hold the sheet entry ships (the panel stays mounted under `data-state="closed"` until its exit animation ends, 350ms fallback). The sheet mechanics ride the `dialog` factory from `@hellajs/headless`, so `add sidebar` still needs no import from the sheet file. `openMobile`/`setOpenMobile` (threaded from the provider) drive it, and `onToggle` targets it while mobile.
+Past the `769px` breakpoint the provider's `mobile` state flips true and `Sidebar` renders the mobile sheet instead of the desktop panel. The sheet is a portaled overlay plus a `role="dialog"` panel sliding from `side`, with escape, outside-pointerdown, and focus-trap wiring.
+
+The sheet mechanics ride the `dialog` factory from `@hellajs/headless`, so `add sidebar` still needs no import from the sheet file. The `openMobile`/`setOpenMobile` pair (threaded from the provider) drives it, and `onToggle` targets it while mobile.
+
+The panel stays mounted under `data-state="closed"` until its exit animation ends (350ms fallback), the same exit hold the sheet entry ships.
 
 ## CSS Variables
 

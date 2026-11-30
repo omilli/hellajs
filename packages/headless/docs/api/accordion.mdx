@@ -1,4 +1,4 @@
-Creates the accordion components in one call: the roving container, its value-keyed rows, triggers, and regions. The closure owns the open values; single mode keeps at most one item open, and the arrow keys move focus between triggers.
+Build an accordion in one call: rows that expand and collapse, with arrow keys moving focus between triggers.
 
 ## API
 
@@ -39,26 +39,168 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ### Single and Multiple Modes
 
-Single mode keeps at most one item open: opening an item closes the previous one through a single set swap, and without `collapsible` clicking the open item does nothing. With `collapsible`, the open item closes and no item stays open. Multiple mode toggles each item independently and `onValueChange` reports the full membership array.
+Single mode keeps at most one item open. Opening an item closes the previous one.
 
-### The Keyboard Model
+```tsx
+import { mount } from "@hellajs/dom";
+import { accordion } from "@hellajs/headless";
 
-`Root` arms roving tabindex over the trigger buttons it finds inside itself: the arrow keys move focus (wrapping at the ends) and Home/End jump to the first or last trigger. Moving focus never toggles an item; activation is a click. Disabled triggers leave the walk and block clicks.
+const Faq = () => {
+  const Accordion = accordion();
+
+  return (
+    <Accordion.Root>
+      <Accordion.Item value="shipping">
+        <Accordion.Trigger value="shipping">Shipping</Accordion.Trigger>
+        <Accordion.Content value="shipping">Two days.</Accordion.Content>
+      </Accordion.Item>
+      <Accordion.Item value="returns">
+        <Accordion.Trigger value="returns">Returns</Accordion.Trigger>
+        <Accordion.Content value="returns">Thirty days.</Accordion.Content>
+      </Accordion.Item>
+    </Accordion.Root>
+  );
+};
+
+mount(<Faq />, "#app");
+// Both triggers render aria-expanded="false"
+// Clicking Shipping opens it; clicking Returns then closes Shipping and opens Returns
+```
+
+Clicking the open item in single mode does nothing unless `collapsible` is `true`. With `type: "multiple"` each item toggles on its own and `onValueChange` reports every open value.
+
+### Arrow Keys Move Focus
+
+`Root` sets up roving focus over the trigger buttons inside it. The arrow keys move focus and Home and End jump to the first or last trigger.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { accordion } from "@hellajs/headless";
+
+const Faq = () => {
+  const Accordion = accordion();
+
+  return (
+    <Accordion.Root>
+      <Accordion.Item value="shipping">
+        <Accordion.Trigger value="shipping">Shipping</Accordion.Trigger>
+        <Accordion.Content value="shipping">Two days.</Accordion.Content>
+      </Accordion.Item>
+      <Accordion.Item value="returns">
+        <Accordion.Trigger value="returns">Returns</Accordion.Trigger>
+        <Accordion.Content value="returns">Thirty days.</Accordion.Content>
+      </Accordion.Item>
+    </Accordion.Root>
+  );
+};
+
+mount(<Faq />, "#app");
+// Tab lands on Shipping; ArrowDown moves focus to Returns and opens nothing
+// ArrowDown again wraps to Shipping; End jumps to the last trigger
+```
+
+Moving focus never toggles an item; a click does. A disabled trigger leaves the walk and blocks clicks.
 
 ### Content Stays Mounted
 
-Every `Content` region renders once and flips `data-state` between `open` and `closed`; closed regions stay in the DOM so the CSS grid collapse animates. A getter child keeps re-rendering while closed.
+Every `Content` region renders once and flips `data-state` between `open` and `closed`. A closed region stays in the DOM so CSS can animate the collapse.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { accordion } from "@hellajs/headless";
+
+const Faq = () => {
+  const Accordion = accordion();
+
+  return (
+    <Accordion.Root>
+      <Accordion.Item value="shipping">
+        <Accordion.Trigger value="shipping">Shipping</Accordion.Trigger>
+        <Accordion.Content value="shipping">Two days.</Accordion.Content>
+      </Accordion.Item>
+    </Accordion.Root>
+  );
+};
+
+mount(<Faq />, "#app"); // "Two days." is in the DOM inside a data-state="closed" region
+```
+
+A getter child keeps updating while the region is closed.
 
 ### Overrides for Manual Composition
 
-`Trigger` takes `active` (a boolean reads statically, an accessor stays reactive) and `onToggle` to compose against external state; `Item` and `Content` mirror with `active`. Without overrides, all three default from the factory's lookup for their `value`. The `isOpen` member reads the factory state for any value, so a custom root or row can mirror `data-state` without owning the state.
+`Trigger` takes `active` and `onToggle`, and `Item` and `Content` take `active`, to compose against your own state. A boolean `active` reads once at render and an accessor stays live. `isOpen` reads the factory state for any value.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { accordion } from "@hellajs/headless";
+
+const Faq = () => {
+  const Accordion = accordion({ defaultValue: "shipping" });
+
+  return (
+    <Accordion.Root>
+      <p>{() => (Accordion.isOpen("shipping") ? "Shipping is open" : "Shipping is closed")}</p>
+      <Accordion.Item value="shipping">
+        <Accordion.Trigger value="shipping">Shipping</Accordion.Trigger>
+        <Accordion.Content value="shipping">Two days.</Accordion.Content>
+      </Accordion.Item>
+    </Accordion.Root>
+  );
+};
+
+mount(<Faq />, "#app"); // The paragraph reads "Shipping is open" and follows the trigger's clicks
+```
 
 ## Important Considerations
 
-### Call the Factory in Component Scope
+### Call It in Component Scope
 
-`accordion()` creates the state signals that must dispose with the component that owns them. `Root` drains the roving wiring when it unmounts; a module-level factory call leaks the signals. Call the factory inside the component that renders the components.
+Call `accordion()` inside the component that renders its components, so the signals it creates dispose with it.
 
-### Ids Are Value-Derived
+```tsx
+import { mount } from "@hellajs/dom";
+import { accordion } from "@hellajs/headless";
 
-Trigger and region DOM ids derive from the value (`hella-accordion-trigger-<value>`, `hella-accordion-content-<value>`), so the aria cycle holds across reorders. Two accordions reusing the same values share ids; keep values unique per page.
+const Faq = () => {
+  const Accordion = accordion();
+
+  return (
+    <Accordion.Root>
+      <Accordion.Item value="shipping">
+        <Accordion.Trigger value="shipping">Shipping</Accordion.Trigger>
+        <Accordion.Content value="shipping">Two days.</Accordion.Content>
+      </Accordion.Item>
+    </Accordion.Root>
+  );
+};
+
+mount(<Faq />, "#app"); // Unmounting Faq disposes the accordion's signals
+```
+
+A call at module scope keeps those signals alive for the whole page, and every render shares that one instance.
+
+### Ids Come From Values
+
+Trigger and region ids derive from the value, so the `aria-controls` and `aria-labelledby` pair survives reorders. Two accordions that reuse a value share ids, so keep values unique per page.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { accordion } from "@hellajs/headless";
+
+const Faq = () => {
+  const Accordion = accordion();
+
+  return (
+    <Accordion.Root>
+      <Accordion.Item value="shipping">
+        <Accordion.Trigger value="shipping">Shipping</Accordion.Trigger>
+        <Accordion.Content value="shipping">Two days.</Accordion.Content>
+      </Accordion.Item>
+    </Accordion.Root>
+  );
+};
+
+mount(<Faq />, "#app");
+// The trigger id is hella-accordion-trigger-shipping; aria-controls names hella-accordion-content-shipping
+```

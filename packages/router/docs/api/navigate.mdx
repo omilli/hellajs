@@ -1,25 +1,22 @@
 # navigate
 
-Programmatically navigate to routes with dynamic parameters, query strings, scroll control, and metadata.
+Navigate to a route from code, with its params and query filled in.
 
 ## Basic Usage
 
-Use `navigate` to trigger navigation from event handlers, effects, or anywhere in your application logic.
+Call `navigate` from an event handler, an effect, or any other code.
 
 ```typescript
 import { navigate } from "@hellajs/router";
 
-// Navigate to a static path
-navigate("/dashboard");
+navigate("/dashboard"); // The URL and route() now read /dashboard
 
-// Substitute route parameters
-// Navigates to /posts/hello-world
-navigate("/posts/:slug", { params: { slug: "hello-world" } });
+navigate("/posts/:slug", { params: { slug: "hello-world" } }); // /posts/hello-world
 
-// Add query parameters
-// Navigates to /search?q=reactive
-navigate("/search", { query: { q: "reactive" } });
+navigate("/search", { query: { q: "reactive" } }); // /search?q=reactive
 ```
+
+The URL and [`route`](/reference/router/route) change before `navigate` returns. A `before` or `leave` hook that returns a `Promise` is the one exception; see [Pending State](/reference/router/route#pending-state).
 
 ## API
 
@@ -40,91 +37,80 @@ interface NavigateOptions<T extends string = string> {
 - `options.params`: Route parameters substituted into `:param` tokens with automatic URL encoding; the `"*"` key substitutes wildcards raw.
 - `options.query`: Query parameters appended to the URL, encoded.
 - `options.replace`: Replace the current history entry instead of pushing a new one. Default `false`.
-- `options.force`: Skip leave guards on this navigation; incoming `before` guards still run.
+- `options.force`: Skip the `leave` hooks of the route being left on this navigation; the target's `before` hooks still run.
 - `options.scroll`: Scroll behavior override for this navigation.
 - `options.meta`: Metadata attached to this navigation; merges over route-level meta.
-- **Returns**: `void`. Navigation is synchronous: `route()` is updated before `navigate()` returns (unless an async guard defers the commit).
+- **Returns**: `void`. Navigation is synchronous: `route()` is updated before `navigate()` returns, unless an async hook defers the commit.
+
 
 ## Key Concepts
 
-### params
+### Params
 
-Route parameters for `:param` pattern substitution with automatic URL encoding.
+A `:param` token takes its value from `params` and is URL-encoded. A key the pattern does not use is ignored, and a `:param` with no value is removed from the URL.
 
 ```typescript
+import { navigate } from '@hellajs/router';
+
 navigate('/users/:id/posts/:postId', {
   params: { id: '123', postId: 'hello-world' }
-}); // Results in: /users/123/posts/hello-world
+}); // /users/123/posts/hello-world
 
-// Special characters are automatically URL-encoded
 navigate('/search/:term', {
   params: { term: 'hello world & more!' }
-}); // Results in: /search/hello%20world%20%26%20more!
+}); // /search/hello%20world%20%26%20more!
 ```
 
-**Parameter Behavior:**
-- Parameters are **URL-encoded automatically**
-- **Unused parameters are ignored** (no error thrown)
-- **Missing parameters are removed from URL** (`:param` patterns cleaned)
-- **A missing optional `:param?` is removed with its preceding slash**: `navigate('/users/:id?')` results in `/users`
+### Optional Params
 
-### Optional Param Substitution
-
-A `:param?` token substitutes when the param is provided and strips (together with its preceding slash) when it is not. A missing required `:param` keeps the slash-less strip above.
+A `:param?` token takes its value when given and is removed with its slash when not. A missing `:param` keeps the slash.
 
 ```typescript
-// Id omitted; the token and its slash are stripped
-navigate('/users/:id?'); // Results in: /users
+navigate('/users/:id?'); // /users
 
-// Id provided; substituted like a required param
-navigate('/users/:id?', { params: { id: '7' } }); // Results in: /users/7
+navigate('/users/:id?', { params: { id: '7' } }); // /users/7
 
-// Mid-pattern optionals collapse cleanly
-navigate('/posts/:id?/edit'); // Results in: /posts/edit
+navigate('/posts/:id?/edit'); // /posts/edit
 ```
 
-### Wildcard Substitution
+### Wildcards
 
-Wildcard routes use the special `"*"` key for path substitution. Unlike `:param` values, wildcard values are inserted raw (not URL-encoded) because they represent path segments that may contain `/`.
+A `*` in the pattern takes the `"*"` key. The value is inserted as is, so it may contain `/`.
 
 ```typescript
-// Navigate to wildcard route
 navigate('/files/*', {
   params: { '*': 'docs/readme.md' }
-}); // Results in: /files/docs/readme.md
+}); // /files/docs/readme.md
 
-// Works with query parameters too
 navigate('/files/*', {
   params: { '*': 'images/photo.jpg' },
   query: { size: 'thumbnail' }
-}); // Results in: /files/images/photo.jpg?size=thumbnail
+}); // /files/images/photo.jpg?size=thumbnail
 ```
 
-### query
+### Query
 
-Query parameters serialized with URL encoding.
+`query` keys and values are encoded and joined after `?`.
 
 ```typescript
 navigate('/search', {
   query: { q: 'reactive', category: 'frameworks', page: '2' }
-}); // Results in: /search?q=reactive&category=frameworks&page=2
+}); // /search?q=reactive&category=frameworks&page=2
 ```
 
-### replace
+### Replace
 
-Replace current history entry instead of adding a new one.
+`replace: true` overwrites the current history entry, so Back skips the page it replaced.
 
 ```typescript
-// Normal navigation - can go back
-navigate('/dashboard');
+navigate('/dashboard'); // A new history entry; Back returns to the page before it
 
-// Replace - overwrites history entry, user cannot go back
-navigate('/login', { replace: true });
+navigate('/login', { replace: true }); // The /dashboard entry is replaced; Back skips it
 ```
 
-### force
+### Force
 
-Skip leave guards on this navigation: the route being left does not run its `leave` hooks (nor the global `hooks.leave`). The override path for unsaved-form flows; incoming `before` guards on the target still run.
+`force: true` skips the `leave` hooks of the route being left. The `before` hooks of the target still run.
 
 ```typescript
 import { router, navigate } from '@hellajs/router';
@@ -132,7 +118,7 @@ import { router, navigate } from '@hellajs/router';
 router({
   routes: {
     '/editor': {
-      leave: () => false, // blocks every departure, e.g. a dirty form
+      leave: () => false, // Blocks every departure, as for a form with unsaved changes
       handler: () => {}
     },
     '/dashboard': () => {}
@@ -140,121 +126,83 @@ router({
 });
 
 navigate('/editor');
+navigate('/dashboard'); // Cancelled; the URL and route() still read /editor
 
-navigate('/dashboard'); // cancelled; route and URL unchanged
-
-// Override it; leave guards skipped, target guards still run
-navigate('/dashboard', { force: true });
+navigate('/dashboard', { force: true }); // The leave hook is skipped; the URL now reads /dashboard
 ```
 
-### scroll
+### Scroll
 
-Override scroll behavior for this navigation. Takes precedence over both global and route-level scroll settings.
+`scroll` overrides the global and route-level scroll setting for this one navigation.
 
 ```typescript
-// Scroll to top for this navigation only
-navigate('/long-page', { scroll: 'top' });
+navigate('/long-page', { scroll: 'top' }); // Scrolls to the top after the navigation
 
-// Disable scroll handling for this navigation
-navigate('/chat', { scroll: false });
+navigate('/chat', { scroll: false }); // Leaves the scroll position alone
 
-// Custom scroll function
 navigate('/docs', {
   scroll: (to, from) => ({ top: 100, left: 0 })
-});
+}); // Scrolls to 100px from the top
 ```
 
-**Scroll Options:**
-- `'auto'` - Browser default (no intervention)
-- `'top'` - Scroll to top
-- `'preserve'` - Keep current scroll position
-- `false` - Disable scroll handling
-- `(to, from) => { top, left? } | null` - Custom function
+`'auto'` leaves scrolling to the browser and `'preserve'` keeps the position. A function receives `(to, from, savedPosition)` and returns `{ top, left? }`, or `null` to skip.
 
-### meta
+### Meta
 
-Attach metadata to this navigation. Inline meta **merges** with route-level meta (inline values take precedence on key conflicts).
+`meta` travels with the navigation and merges over the route's own `meta`.
 
 ```typescript
-// Set page title dynamically
-navigate('/dashboard', {
-  meta: { title: 'Dashboard', requiresAuth: true }
-});
-
-// Merge with route-level meta
-// If route has meta: { title: 'Profile', section: 'user' }
-// And you navigate with meta: { title: 'Edit Profile', editing: true }
-// Result: { title: 'Edit Profile', section: 'user', editing: true }
+// The /profile route declares meta: { title: 'Profile', section: 'user' }
 navigate('/profile', {
   meta: { title: 'Edit Profile', editing: true }
 });
-```
-
-## Combined Example
-
-Every option in one call.
-
-```typescript
-navigate('/users/:id', {
-  params: { id: '123' },
-  query: { tab: 'posts' },
-  replace: true,
-  scroll: 'top',
-  meta: { analytics: 'user-profile-view' }
-});
-// Results in: /users/123?tab=posts
-// With: replace=true, scroll to top, custom meta
+// route().meta is { title: 'Edit Profile', section: 'user', editing: true }
 ```
 
 ## Important Considerations
 
 ### Synchronous Navigation
 
-Navigation is synchronous: `navigate()` resolves the route and writes `route()` before returning. `router()` likewise resolves the initial route during the call (see [`router`](/reference/router/router#router-return-value)).
+`route()` is updated before `navigate` returns. `router` resolves the first route during its call the same way (see [`router`](/reference/router/router#router-return-value)).
 
 ```typescript
 import { effect } from '@hellajs/core';
-import { route } from '@hellajs/router';
+import { navigate, route } from '@hellajs/router';
 
-// ✅ Route is updated before navigate() returns
 navigate('/dashboard');
 console.log(route().path); // '/dashboard'
 
-// Effects remain the pattern for reactive rendering
 effect(() => {
   if (route().path === '/dashboard') {
-    console.log('Dashboard loaded');
+    console.log('Dashboard loaded'); // Logs "Dashboard loaded" on the first run
   }
 });
 ```
 
-The exception is an async guard: a `Promise`-returning `before`/`leave` defers the commit with `route().pending === true` until it settles ([Pending State](/reference/router/route#pending-state)).
-
 ### Input Validation
 
-`navigate()` throws if `path` is `null`, `undefined`, or not a string. The error message follows the shape `[router] navigate: path must be a string, received <value>`.
+`navigate` throws when `path` is not a string.
 
 ```typescript
-// ❌ Throws
-navigate(null); // [router] navigate: path must be a string, received null
+import { navigate } from '@hellajs/router';
 
-// ✅ Valid
-navigate("/dashboard");
+navigate(null); // ❌ Throws: [router] navigate: path must be a string, received null
 ```
 
-### Parameter Validation
+### Param Keys
 
-Parameter key validation is strictly compile-time (via TypeScript types). Invalid parameter keys are silently ignored at runtime.
+A key the pattern does not declare fails at compile time. At runtime it is ignored, and the `:param` token is removed from the URL.
 
 ```typescript
-// ✅ Validated at compile-time by TypeScript, works at runtime
-navigate('/users/:id', { params: { id: '123' } });
-
-// ❌ TypeScript compilation error, but silently ignored at runtime (param not substituted - gets removed)
+// ❌ Compile error; at runtime the URL would be /users/
 navigate('/users/:id', { params: { userId: '123' } });
-// Results in: /users/
+```
 
-// ✅ Best practice: validate parameters before navigation
+Check a value before navigating when it comes from user input:
+
+```typescript
+import { navigate } from '@hellajs/router';
+
 const navigateToUser = (userId: string) => {
   if (!userId) {
     console.error('User ID is required');
@@ -262,4 +210,7 @@ const navigateToUser = (userId: string) => {
   }
   navigate('/users/:id', { params: { id: userId } });
 };
+
+navigateToUser('123'); // Navigates to /users/123
+navigateToUser(''); // Logs "User ID is required"; no navigation
 ```

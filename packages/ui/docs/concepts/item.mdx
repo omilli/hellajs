@@ -1,10 +1,12 @@
 ## API
 
-Compose the components by hand; there is no context object and no schema prop. Anchors inside a row pick up its underline and hover treatment from the row's own selectors.
+Render a list row with media, a title, a description, and actions.
+
+Compose the parts by hand; there is no schema prop. An `a` inside a row picks up the row's underline and hover treatment from the row's own rules.
 
 ### Item
 
-The list row: carries `data-variant`, `data-size`, and the selection attributes the styles key off.
+The list row: a `div` carrying `data-variant`, `data-size`, and the selection attributes the styles key off.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -14,25 +16,23 @@ The list row: carries `data-variant`, `data-size`, and the selection attributes 
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
-
-`selected` marks the row interactively: pass a boolean or a reactive function and the row renders `data-selected` plus `aria-selected`, updating as the signal changes. Rows carry no click wiring of their own; pass `on:click` to the row directly, or delegate on a wrapping element, find the row through its `data-slot`, and flip the signal.
+Native `div` attributes pass through to the root element. `selected` marks the row: pass a boolean or a signal getter and the row renders `data-selected` plus `aria-selected`, updating as the signal changes. Rows carry no click wiring of their own, so pass `on:click` to the row and flip the signal yourself.
 
 ### ItemGroup
 
-The list container: a `role="list"` wrapper for related rows.
+The list container: a `div` carrying `role="list"` for related rows.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### ItemSeparator
 
-The rule between rows: a `role="separator"` div. Takes an optional `class`.
+The rule between rows: a `div` carrying `role="separator"`.
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### ItemMedia
 
@@ -43,7 +43,7 @@ The leading sizing box before the content stack; `variant="icon"` or `"image"` p
 | `variant` | `"default" \| "icon" \| "image"` | `"default"` |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### ItemContent
 
@@ -53,7 +53,7 @@ The title and description stack.
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### ItemTitle
 
@@ -63,7 +63,7 @@ The row heading: a `div` carrying `data-slot="item-title"`.
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### ItemDescription
 
@@ -73,7 +73,7 @@ The supporting line: a `p` clamped to two lines.
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `p` attributes (forwarded to the root element).
+Native `p` attributes pass through to the root element.
 
 ### ItemActions
 
@@ -83,26 +83,24 @@ The trailing action slot.
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### ItemHeader
 
-A full-width row that breaks out of the flex-wrap flow, for titled sections.
+A full-width row for titled sections; it breaks out of the flex-wrap flow.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### ItemFooter
 
-A full-width row that breaks out of the flex-wrap flow, for footer content.
+A full-width row for footer content; it breaks out of the flex-wrap flow.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
-
-Every component also takes a `class` string, landing last in its style composition.
+Native `div` attributes pass through to the root element.

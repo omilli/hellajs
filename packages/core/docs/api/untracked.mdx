@@ -1,10 +1,10 @@
 # untracked
 
-Read signals without creating reactive dependencies.
+Read a signal without it becoming a dependency of the [`computed`](/reference/core/computed) or [`effect`](/reference/core/effect) reading it.
 
 ## Basic Usage
 
-Access a [`signal`](/reference/core/signal) (like [`computed`](/reference/core/computed) or [`effect`](/reference/core/effect)) without creating a dependency.
+Wrap the read in `untracked`. The value is read as it stands, and later changes to it do not cause a re-run.
 
 ```typescript
 import { signal, computed, untracked } from '@hellajs/core';
@@ -13,22 +13,18 @@ const value = signal(5);
 const multiplier = signal(10);
 
 const result = computed(() => {
-  // `result` will update when `value` changes...
-  const currentValue = value();
-
-  // ...but it will NOT update when `multiplier` changes.
-  const currentMultiplier = untracked(() => multiplier());
-  
-  return currentValue * currentMultiplier;
+  const base = value(); // Tracked: result re-runs when value changes
+  const factor = untracked(() => multiplier()); // Not tracked: changes to multiplier never reach result
+  return base * factor;
 });
 
 console.log(result()); // 50
 
 value(6);
-console.log(result()); // 60 (recomputed because `value` is a dependency)
+console.log(result()); // 60
 
 multiplier(20);
-console.log(result()); // 60 (NOT recomputed because `multiplier` is untracked)
+console.log(result()); // 60: multiplier is not a dependency
 ```
 
 ## API
@@ -43,22 +39,22 @@ function untracked<T>(untrackedFn: () => T): T
 
 ### One-Time Reads in Templates
 
-In compiled dom templates (JSX), expressions that read signals are reactive by default. Use `untracked` to read a signal **once** without subscribing: a one-time snapshot in a template.
+A JSX expression that reads a signal updates on every change. Wrap the read in `untracked` to render the value once.
 
 ```jsx
 import { signal, untracked } from '@hellajs/core';
 
 const now = signal(Date.now());
 
-// Renders the mount-time timestamp and never updates
+// Renders the value at mount and never updates
 <div>{untracked(() => now())}</div>
 ```
 
-See the dom [Templates](/learn/concepts/templates) concept for the full static-vs-reactive model.
+See [Templates](/learn/concepts/templates) for how JSX expressions become reactive.
 
 ### Multiple Signals
 
-Reading multiple signals inside a single `untracked` call prevents tracking for all of them.
+One `untracked` call can read several signals. None of them become dependencies.
 
 ```typescript
 import { signal, computed, untracked } from '@hellajs/core';
@@ -67,13 +63,13 @@ const width = signal(1);
 const height = signal(2);
 const depth = signal(3);
 
-const result = computed(() => {
-  // Both width and height are read without tracking
-  const area = untracked(() => width() * height());
-  return area * depth();
-});
+const volume = computed(() => untracked(() => width() * height()) * depth());
 
-depth(10); // result recomputes (depth is tracked)
-width(5); // result does NOT recompute (width is untracked)
-height(10); // result does NOT recompute (height is untracked)
+console.log(volume()); // 6
+
+width(5);
+console.log(volume()); // 6: width is not a dependency
+
+depth(10); // depth is a dependency, so the function runs again
+console.log(volume()); // 100: the untracked read sees the current width
 ```

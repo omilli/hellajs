@@ -1,28 +1,30 @@
 # resource
 
-Reactive async data fetching with caching, deduplication, abort control, and mutations.
+Fetch async data and get the result, a loading flag, and an error as values that update on their own.
 
 ## Basic Usage
+
+Create a resource from a URL or a fetcher function, call `fetch()`, and read the state anywhere reactive.
 
 ```typescript
 import { effect } from '@hellajs/core';
 import { resource } from '@hellajs/resource';
 
-const userResource = resource(() => fetch('/api/user').then(r => r.json()));
-userResource.fetch();
+const user = resource(() => fetch('/api/user').then((r) => r.json()));
+user.fetch(); // isLoading() is true from here until the request settles
 
 effect(() => {
-  if (userResource.isLoading()) {
-    console.log('Loading user...');
-  } else if (userResource.error()) {
-    console.error('Failed:', userResource.error()?.message);
-  } else if (userResource.data()) {
-    console.log('User name:', userResource.data()?.name);
+  if (user.isLoading()) {
+    console.log('Loading...'); // Logs "Loading..." on the first run
+  } else if (user.error()) {
+    console.error('Failed:', user.error()?.message);
+  } else if (user.data()) {
+    console.log('Name:', user.data()?.name); // Logs "Name: <the user's name>" once loaded
   }
 });
 ```
 
-Resources never auto-fetch on creation: call `fetch()` explicitly, or opt into automatic fetching with `refetchOnKeyChange` (see [Manual vs Key-Change Fetching](#manual-vs-key-change-fetching)).
+A new resource fetches nothing until you call `fetch()`. Set `refetchOnKeyChange: true` to fetch when the `key` changes instead; see [Manual vs Key-Change Fetching](#manual-vs-key-change-fetching).
 
 ## API
 
@@ -128,7 +130,7 @@ interface ResourceOptions<T, K, TTransformed = T> {
 
 ### `data`
 
-Reactive getter for the fetched data, or `undefined` before the first successful fetch. With a `transform`, returns the transformed value.
+Holds the fetched data, or `undefined` before the first successful fetch. With a `transform` option, it returns the transformed value.
 
 ```typescript
 import { effect } from '@hellajs/core';
@@ -142,7 +144,7 @@ effect(() => {
 
 ### `error`
 
-Reactive getter for error details when a request fails. Aborts and timeouts never set it (see [AbortError Does Not Set Error State](#aborterror-does-not-set-error-state)).
+Holds the error of a failed request, with its `message`, `category`, and `statusCode` when the server sent one. An aborted request never sets it; see [Aborted Requests Set No Error](#aborted-requests-set-no-error).
 
 ```typescript
 const userResource = resource(() => fetch('/api/user').then(r => r.json()));
@@ -155,9 +157,11 @@ if (error) {
 }
 ```
 
+A URL resource fills `category` from the HTTP status: `404` is `not_found`, statuses from 500 up are `server`, and other 4xx statuses are `client`. An error with no HTTP status is `unknown`.
+
 ### `isLoading`
 
-True only while an **initial** fetch is in flight: no data at all (a non-`undefined` `initialData` keeps it `false`).
+True only while the first fetch is in flight and no data exists yet. A non-`undefined` `initialData` keeps it `false`.
 
 ```typescript
 const userResource = resource(() => fetch('/api/user').then(r => r.json()));
@@ -167,7 +171,7 @@ console.log(userResource.isLoading()); // true during the first load only
 
 ### `isFetching`
 
-True while **any** request is in flight, including background refetches and mutations.
+True while any request is in flight, including background refetches and mutations.
 
 ```typescript
 const userResource = resource(() => fetch('/api/user').then(r => r.json()));
@@ -178,7 +182,7 @@ userResource.invalidate(); // background refetch keeps isFetching() true
 
 ### `isIdle`
 
-True when no fetch has run yet, or after `abort()`/`reset()` returned the resource to its initial state.
+True before the first fetch, and again after `abort()` or `reset()` return the resource to its initial state.
 
 ```typescript
 const userResource = resource(() => fetch('/api/user').then(r => r.json()));
@@ -189,7 +193,7 @@ console.log(userResource.isIdle()); // false
 
 ### `isPaused`
 
-True while a fetch is deferred because the browser is offline. Requires the `pauseWhenOffline` option; without it, offline fetches attempt the network and fail into `error()` as usual.
+True while a fetch waits because the browser is offline. It needs the `pauseWhenOffline` option; without it, an offline fetch tries the network and fails into `error()`.
 
 ```typescript
 window.dispatchEvent(new Event('offline')); // The connection has dropped
@@ -201,11 +205,11 @@ window.dispatchEvent(new Event('online')); // The connection returns
 console.log(feed.isPaused()); // Logs: false; the deferred fetch runs
 ```
 
-The deferred fetch replays on reconnect with the force flag it was called with: a paused `fetch({ force: true })` resumes as a force fetch. The pause listener follows the focus/reconnect listener lifecycle: `abort()`, `reset()`, and `dispose()` clear it; `reset()` does not re-arm it. Mutations are never paused. See [Offline Pausing](/learn/concepts/resources#offline-pausing) for the pause/resume behavior and the `refetchOnReconnect` interplay.
+On reconnect the last waiting fetch runs with the `force` value it was called with. Mutations never wait, and `abort()`, `reset()`, or `dispose()` removes the pause listener for good. See [Offline Pausing](/learn/concepts/resources#offline-pausing) for how it combines with `refetchOnReconnect`.
 
 ### `status`
 
-Reactive getter for the combined status: `'idle'`, `'loading'`, `'success'`, or `'error'`.
+Holds one of `'idle'`, `'loading'`, `'success'`, or `'error'`.
 
 ```typescript
 const userResource = resource(() => fetch('/api/user').then(r => r.json()));
@@ -217,9 +221,7 @@ console.log(userResource.status()); // 'loading', then 'success' or 'error'
 
 ### `fetch`
 
-Fetches data with a cache-first strategy by default. Pass `{ force: true }` to bypass the cache lookup and skip joining in-flight requests; a force fetch still registers itself in the dedup map, so later non-force fetches can join it while it runs.
-
-`fetch()` is awaitable: it resolves with the fetched data (raw type, before `transform`) on success or cache hit, and `undefined` on error, skip, or abort; it never rejects. Errors surface through `error()` and `onError` as usual, so fire-and-forget callers stay source-compatible.
+`fetch()` checks the cache first. Pass `{ force: true }` to skip the cache and start a new request, even when one for the same key is in flight.
 
 ```typescript
 const user = resource(() => fetch('/api/user').then(r => r.json()), { cacheTime: 60000 });
@@ -232,11 +234,13 @@ await bad.fetch(); // Resolves undefined; the failure surfaces in bad.error()
 console.log(bad.error()?.category);
 ```
 
-On key-change refetches (`refetchOnKeyChange`), the previous key's data stays visible while the new fetch is in flight. Pass `keepPreviousData: false` for a loading-state transition instead; see [Keep Previous Data](#keep-previous-data).
+The call resolves with the data on success or a cache hit, and with `undefined` on error, skip, or abort. It never rejects: the error is in `error()` and reaches `onError`.
+
+On a key-change refetch the previous key's data stays visible while the new request runs; see [Keep Previous Data](#keep-previous-data).
 
 ### `invalidate`
 
-Clears this resource's cache entry for the current key, then triggers a fresh request.
+Deletes this resource's cache entry for the current key, then starts a fresh request.
 
 ```typescript
 const userResource = resource(() => fetch('/api/user').then(r => r.json()), { cacheTime: 300000 });
@@ -245,7 +249,7 @@ userResource.invalidate(); // Cache cleared - the fetch goes to the network
 
 ### `abort`
 
-Cancels the ongoing fetch and every in-flight mutation, and resets the resource to its initial state.
+Cancels the ongoing fetch and every in-flight mutation, and returns the resource to its initial state.
 
 ```typescript
 const userResource = resource(() => fetch('/api/slow-endpoint').then(r => r.json()), { initialData: null });
@@ -258,7 +262,7 @@ console.log(userResource.data()); // null - back to initialData
 
 ### `setData`
 
-Sets the resource data to a new value or updates it with an updater function (raw type, before `transform`). When `cacheTime` is greater than 0, also writes the cache entry.
+Sets the data to a new value, or to the result of an updater function that receives the current value. The value is the raw data, before any `transform`. When `cacheTime` is greater than `0`, the cache entry is written as well.
 
 ```typescript
 type User = { id: number; name: string; lastSeen?: number };
@@ -267,11 +271,11 @@ userResource.setData({ id: 1, name: 'Updated Name' });
 userResource.setData(old => ({ ...old, lastSeen: Date.now() }) as User);
 ```
 
-When `cacheTime` is `0` (the default), `setData` updates the reactive data but writes nothing to the cache. The updater receives the current data value; with a cache present it reads the cached value first.
+When `cacheTime` is `0`, the default, `setData` changes the data and writes nothing to the cache. The updater reads the cached value first when a cache entry exists.
 
 ### `cacheKey`
 
-Returns the current raw cache key: the resolved `key` option value, not its normalized cache form. Structurally-hashed object keys come back as the original object.
+Returns the current `key` value as written, not the form the cache compares it by. An object key comes back as the original object.
 
 ```typescript
 import { signal } from '@hellajs/core';
@@ -285,7 +289,7 @@ console.log(keyed.cacheKey()); // 2
 
 ### `mutate`
 
-Executes a mutation with the given variables, bypassing cache and deduplication. Supports optimistic updates via the `onMutate`/`onSettled` hooks; see [Resources](/learn/concepts/resources#mutations) for the optimistic-update lifecycle and rollback pattern.
+Runs the fetcher with the given variables, skipping the cache and request sharing. The result is not cached. Two hooks, `onMutate` and `onSettled`, wrap the call for optimistic updates; see [Mutations](/learn/concepts/resources#mutations) for the update and rollback pattern.
 
 ```typescript
 const saveUser = resource((data) =>
@@ -294,17 +298,17 @@ const saveUser = resource((data) =>
 await saveUser.mutate({ name: 'John Doe' });
 ```
 
-When a mutation succeeds, `onSuccess` fires with the result data, just like a regular fetch. If a mutation is aborted (via `abort()`, `timeout`, or an external signal), `onSettled` is **not** called, even if `onMutate` already ran.
+A successful mutation fires `onSuccess` with the result, like a fetch, and retries apply as they do to reads. An aborted mutation skips `onSettled`, even after `onMutate` ran.
 
-`mutate()` rejects where `fetch()` never does: with the mutation error on failure, with a `DOMException` (AbortError) on abort, or with the callback's own error when `onSettled` throws. A success-path `onSettled` throw keeps the committed data and `success` status: `onSettled` is not re-invoked, and `invalidates` is skipped on incomplete settlement. Fire-and-forget callers need `.catch` on the returned promise; without it the rejection goes unhandled.
+Unlike `fetch()`, `mutate()` rejects. It rejects with the mutation error on failure, with an `AbortError` on abort, and with the callback's own error when `onSettled` throws on the success path. Add a `catch` to the returned promise, or the rejection goes unhandled.
 
-Concurrent mutations run independently: each `mutate()` call owns its abort controller and `onMutate` context, so a second call never aborts the first; both settle individually with their own `(variables, context)` pair. Mutations honor `retry`/`retryDelay` just like reads, and reads never abort mutations; `abort()` is the cancel-all: it aborts the active read and every in-flight mutation. For operations that must not overlap, guard the trigger with `isFetching()` (see [Concurrent Mutations](/learn/concepts/resources#concurrent-mutations)).
+Concurrent mutations run on their own: a second call never cancels the first, and both settle with their own variables and context. Only `abort()` cancels everything, the active fetch and every mutation. Guard a trigger that must not overlap with `isFetching()`, as in [Concurrent Mutations](/learn/concepts/resources#concurrent-mutations).
 
 ### Lifecycle
 
 ### `reset`
 
-Returns the resource to its initial state: data back to `initialData`, error cleared, polling restarted at its interval. In-flight requests are not cancelled: unlike `abort()`, which stops polling permanently (recreate the resource to resume) and cancels the active fetch, a request that resolves after `reset()` still writes its data.
+Returns the resource to its initial state: `initialData` back in `data()`, no error, and polling restarted at its interval. In-flight requests keep running, and one that resolves after `reset()` still writes its data.
 
 ```typescript
 const userResource = resource(() => fetch('/api/user').then(r => r.json()), { initialData: null });
@@ -314,9 +318,11 @@ console.log(userResource.status()); // 'idle'
 console.log(userResource.data()); // null (initialData)
 ```
 
+Only `abort()` cancels a request, and it stops polling for good: create a new resource to poll again.
+
 ### `dispose`
 
-One-way teardown: clears the key-change effect, polling timers, and focus/reconnect/pause listeners. The resource cannot be reused. Call it when a polling or focus-refetching resource leaves the page to prevent leaks.
+Tears the resource down for good. It clears the key-change effect, the polling timers, and the focus, reconnect, and pause listeners. Call it when a polling or focus-refetching resource leaves the page.
 
 ```typescript
 const pollResource = resource(() => fetch('/api/user').then(r => r.json()),
@@ -325,135 +331,186 @@ pollResource.fetch();
 pollResource.dispose(); // Stops polling, cleans up timers and effects
 ```
 
-`dispose()` does not abort in-flight requests and does not touch the cache: a fetch that resolves after `dispose()` still writes its data. Use `abort()` to cancel.
+`dispose()` does not cancel in-flight requests and leaves the cache alone, so a request that resolves afterwards still writes its data. Use `abort()` to cancel.
 
 ## Key Concepts
 
 ### Cache Scope Is per Fetcher
 
-Cache and deduplication entries are scoped by the fetcher function: two resources share cache only when they use the *same fetcher reference*. Each `resource('/api/users')` call builds its own fetcher, so two URL resources never share cache. Share a named fetcher function when resources must see the same entries. See [Data Transformation](/learn/concepts/resources#data-transformation) for the pattern.
+Cache entries belong to the fetcher function that fetched them, so two resources share entries only when they hold the same function. Each `resource('/api/users')` call builds its own fetcher and never shares; see [Data Transformation](/learn/concepts/resources#data-transformation) for sharing one.
 
 ### Stale-While-Revalidate (SWR)
 
-Control data freshness with `staleTime`: stale-but-cached data returns immediately while a background fetch refreshes it. See [Resources](/learn/concepts/resources#stale-while-revalidate-swr) for options and refresh indicator patterns.
+`staleTime` sets how long fetched data stays fresh. A `fetch()` on stale data returns the cached data at once and refreshes it in the background.
+
+```typescript
+const user = resource(() => fetch('/api/user').then((r) => r.json()), { staleTime: 30000, cacheTime: 300000 });
+
+await user.fetch(); // Network request
+// 31 seconds later
+await user.fetch(); // Resolves with the cached user; isFetching() is true until the background request settles
+```
+
+While the background request runs, `isLoading()` stays `false` and `data()` keeps the previous value. See [Stale-While-Revalidate (SWR)](/learn/concepts/resources#stale-while-revalidate-swr) for the timing table and the options.
 
 ### Keep Previous Data
 
-On a key-change refetch, the previous key's data stays visible by default: `data()` returns the old value, `isLoading()` stays false, `isFetching()` flips true. With `keepPreviousData: false`, `data()` is `undefined`, `isLoading()` is `true`, and `status()` is `'loading'` until the new key's fetch settles: the transition pagination and search UIs need. `initialData` is not re-applied; a key change is a refetch, not a return to the never-fetched state.
+On a key-change refetch the previous key's data stays visible by default: `data()` holds it, `isLoading()` is `false`, and `isFetching()` is `true`.
 
 ```typescript
-const user = resource((id) => fetch(`/api/users/${id}`).then(r => r.json()),
-  { key: () => userId(), refetchOnKeyChange: true, keepPreviousData: false });
-userId(2); // data() undefined + isLoading() true until User 2 lands
+const user = resource((id) => fetch(`/api/users/${id}`).then((r) => r.json()), {
+  key: () => userId(),
+  refetchOnKeyChange: true,
+  keepPreviousData: false,
+});
+
+userId(2); // data() is undefined and isLoading() is true until user 2 arrives
 ```
 
-### Automatic Retry
-
-Configure retry with count, conditional logic, and custom delays; the `retry` predicate receives the failure count starting at `1`. Applies to reads and mutations alike. See [Resources](/learn/concepts/resources#automatic-retry) for configuration.
-
-### Polling / Interval Refetch
-
-Periodically refresh data for real-time updates. `refetchInterval` works standalone, with no auto-fetch opt-in. See [Resources](/learn/concepts/resources#polling--interval-refetch) for dynamic intervals and background polling.
-
-### Window Focus / Reconnect Refetch
-
-Automatically refetch when the user returns to the tab or window, or when the browser reconnects. See [Resources](/learn/concepts/resources#window-focus--reconnect-refetch) for setup details.
-
-### Data Transformation
-
-Transform data for `data()` reads while caching the original; `setData` and `mutate` keep operating on the raw shape. See [Resources](/learn/concepts/resources#data-transformation) for the shared-cache pattern.
+With `keepPreviousData: false`, `data()` is `undefined` and `status()` is `'loading'` until the new key's data arrives, which suits pagination and search. The `initialData` option is not applied again, because a key change is a refetch.
 
 ### Structural Sharing
 
-Preserve object/array references for structurally unchanged subtrees so dependent computeds and effects that shallow-compare references skip redundant re-evaluation; opt in with `structuralSharing: true`. See [Resources](/learn/concepts/resources#structural-sharing) for merge semantics and [Resource patterns](/learn/patterns/resource#structural-sharing) for a runnable example.
+With `structuralSharing: true`, parts of the data that did not change between two fetches keep their object references, so a `computed` on that part keeps its value and nothing reading it re-runs.
 
-### Request Deduplication
+```typescript
+import { computed } from '@hellajs/core';
 
-Identical concurrent requests share a single network call by default; disable with `deduplicate: false`. See [Resources](/learn/concepts/resources#request-deduplication) for the rules.
+const userResource = resource(() => fetch('/api/user').then((r) => r.json()), { structuralSharing: true });
+const profile = computed(() => userResource.data()?.profile);
 
-### Timeout and Abort Control
+await userResource.fetch(); // Network request
+const profileBefore = profile();
 
-Request timeout and external abort signals for coordinated cancellation. See [Resources](/learn/concepts/resources#timeout-and-abort-control) for external abort controller patterns.
+await userResource.fetch({ force: true }); // The server returned the same profile
+console.log(profile() === profileBefore); // true: the computed kept its value
+```
+
+See [Structural Sharing](/learn/concepts/resources#structural-sharing) for what compares and [a runnable recipe](/learn/patterns/resource#structural-sharing).
 
 ### Mutation Invalidation
 
-Declare cache entries to invalidate after a successful mutation with `invalidates`: string prefixes dispatch to [`invalidateByPrefix`](/reference/resource/resourcecache#invalidatebyprefix), `RegExp` patterns to [`invalidateByPattern`](/reference/resource/resourcecache#invalidatebypattern). Runs only on the success path: on error or abort nothing is invalidated. See [Resources](/learn/concepts/resources#batch-invalidation) for the seed example and the mounted-resources caveat.
+`invalidates` lists the cache entries to clear after a mutation succeeds: a string clears every key with that prefix, and a regular expression clears every match.
+
+```typescript
+import { resource, resourceCache } from '@hellajs/resource';
+
+resourceCache.set('user:1', { id: 1 }, 60000);
+resourceCache.set('posts:1', [{ id: 10 }], 60000);
+
+const saveUser = resource(async () => ({ ok: true }), { invalidates: ['user:', /^posts:\d+$/] });
+
+await saveUser.mutate({ action: 'save' });
+console.log(resourceCache.map.size); // 0: both entries were cleared on success
+```
+
+Nothing is cleared when the mutation fails or is aborted; see [Batch Invalidation](/learn/concepts/resources#batch-invalidation) for the mounted-resource caveat.
+
+### Retry, Polling, and Focus Refetch
+
+Failed requests can retry, data can refresh on an interval, and a returning tab or a reconnecting browser can refetch. Each option has its own section on the Resources page: [automatic retry](/learn/concepts/resources#automatic-retry), [polling](/learn/concepts/resources#polling--interval-refetch), and [window focus and reconnect refetch](/learn/concepts/resources#window-focus--reconnect-refetch).
+
+```typescript
+const notifications = resource(() => fetch('/api/notifications').then((r) => r.json()), {
+  retry: 2, // Up to three attempts per fetch
+  refetchInterval: 5000, // A fetch every 5 seconds
+  refetchOnWindowFocus: true, // A fetch when the tab or window regains focus
+});
+```
+
+### Timeouts and Shared Requests
+
+A `timeout` cancels a request that runs too long, and concurrent requests for the same key share one network call.
+
+```typescript
+const fetchUsers = () => fetch('/api/users').then((r) => r.json());
+const sidebar = resource(fetchUsers, { timeout: 5000 });
+const page = resource(fetchUsers);
+
+sidebar.fetch(); // Canceled after 5 seconds if the server does not answer
+page.fetch(); // Joins the first request: one network call
+```
+
+See [timeout and abort control](/learn/concepts/resources#timeout-and-abort-control) and [request deduplication](/learn/concepts/resources#request-deduplication).
 
 ## Important Considerations
 
 ### Never Mutate data() In Place
 
-`data()` returns the stored value directly. Mutating it in place keeps the same reference, so no signal fires and dependent UI never updates.
+`data()` returns the stored value itself. Changing it in place keeps the same reference, so nothing updates.
 
 ```typescript
-const todos = resource<string[]>(() => fetch('/api/todos').then(r => r.json()));
+const todos = resource<string[]>(() => fetch('/api/todos').then((r) => r.json()));
 todos.fetch();
 
-// ❌ Same reference; nothing re-renders
+// ❌ Same reference: nothing updates
 todos.data()?.push('New item');
 
-// ✅ New value through setData; the signal fires and the cache follows
-todos.setData(old => [...(old || []), 'New item']);
+// ✅ A new array through setData: readers update
+todos.setData((old) => [...(old || []), 'New item']);
 ```
 
-### AbortError Does Not Set Error State
+### Aborted Requests Set No Error
 
-When a request is aborted (via `abort()`, `timeout`, or an external `abortSignal`), the error state is **not** set. The resource returns to `idle` status with the original `initialData`, not `error` status.
+When `abort()`, `timeout`, or an external `abortSignal` cancels a request, `error()` stays unset. With no data before the request, the resource is back to `idle` with `initialData`.
 
 ```typescript
-// ❌ After abort, error() is NOT set
-const aborted = resource(() => fetch('/api/user').then(r => r.json()), { timeout: 5000 });
-aborted.fetch(); // ...timeout fires...
+const request = resource(() => fetch('/api/user').then((r) => r.json()), { timeout: 5000 });
+request.fetch(); // The timeout cancels the request after 5 seconds
 
-// ✅ Check status instead
-if (aborted.isIdle() && !aborted.isFetching()) {
-  console.log('Request was aborted or never started');
-}
+// 5 seconds later
+// ❌ error() is still undefined, so this branch never runs
+if (request.error()) console.log('failed');
+
+// ✅ An idle resource with nothing in flight was canceled or never started
+if (request.isIdle() && !request.isFetching()) console.log('canceled'); // Logs "canceled"
 ```
 
 ### Manual vs Key-Change Fetching
 
-By default, resources don't auto-fetch on creation. Call `.fetch()` explicitly, or set `refetchOnKeyChange: true` for automatic fetching when key dependencies change. With an explicit `key`, fetching is skipped while the key resolves to `null` or `undefined`; see [Reactive Keys](/learn/concepts/resources#reactive-keys).
+A new resource fetches nothing on its own. Call `fetch()` by hand, or set `refetchOnKeyChange: true` to fetch when the key changes. With an explicit `key`, the automatic fetch is skipped while the key is `null` or `undefined`; see [Reactive Keys](/learn/concepts/resources#reactive-keys).
 
 ```typescript
-// Manual: must call fetch() explicitly
-const manual = resource(() => fetch('/api/user').then(r => r.json()));
-manual.fetch();
-// Auto: refetch when key dependencies change
-const auto = resource(() => fetch('/api/user').then(r => r.json()), { refetchOnKeyChange: true });
+const manual = resource(() => fetch('/api/user').then((r) => r.json()));
+manual.fetch(); // The only fetch
+
+const automatic = resource(() => fetch('/api/user').then((r) => r.json()), { refetchOnKeyChange: true }); // Fetches at once
 ```
 
 ### enabled: Static vs Reactive
 
-A static `boolean` is captured once at creation and cannot be toggled; a static `enabled: false` blocks even manual `fetch()`. A getter `() => boolean` re-evaluates reactively inside the `refetchOnKeyChange` effect: `false`-to-`true` transitions trigger a fetch automatically, and manual `fetch()` bypasses the getter. For the toggling pattern, see [Conditional Fetching](/learn/patterns/resource#conditional-fetching).
+A static `enabled: false` blocks every fetch, manual ones included. A function is re-evaluated reactively: with `refetchOnKeyChange: true`, a change from `false` to `true` fetches at once, and a manual `fetch()` ignores it. See [Conditional Fetching](/learn/patterns/resource#conditional-fetching) for the toggling pattern.
 
 ```typescript
-const userId = signal<string | null>(null);
-const conditional = resource((id) => fetch(`/api/users/${id}`).then(r => r.json()),
-  { key: () => userId(), enabled: () => userId() !== null, refetchOnKeyChange: true });
+import { signal } from '@hellajs/core';
 
-userId("7"); // Getter re-evaluates to true -> fetch triggers automatically
-conditional.fetch(); // Manual fetch bypasses the getter, executes regardless
+const userId = signal<string | null>(null);
+const conditional = resource((id) => fetch(`/api/users/${id}`).then((r) => r.json()), {
+  key: () => userId(),
+  enabled: () => userId() !== null,
+  refetchOnKeyChange: true,
+});
+
+userId('7'); // enabled flips to true: fetches user 7
+conditional.fetch(); // Runs whatever enabled() returns
 ```
 
 ### Server-Side Rendering
 
-Reads are no-ops on the server: resources in a server-rendered tree never trigger network calls. Fetch server-side data with direct `fetch()` and pass it as `initialData`.
+Reads do nothing on the server, so a resource in a server-rendered tree never makes a network request. Fetch server data directly and pass it as `initialData`.
 
-`mutate()` is deliberately **not** guarded: calling it from a render path (a component body or an effect that runs during server rendering) fires a real network write from the server. Keep `mutate()` in event handlers and other client-only code paths.
+`mutate()` is not guarded. A call from a component body or an effect that runs during server rendering sends a real request, so keep `mutate()` in event handlers.
 
 ```typescript
-// ❌ Runs during server rendering; POSTs for real, once per render
 function NoteEditor() {
-  saveNote.mutate({ text: 'hello' });
+  saveNote.mutate({ text: 'hello' }); // ❌ Runs on the server too: a real POST per render
 }
 
-// ✅ Event handlers run client-side only
 function onSave() {
-  saveNote.mutate({ text: 'hello' }).catch(() => { /* handled in onSettled */ });
+  saveNote.mutate({ text: 'hello' }).catch(() => { /* handled in onSettled */ }); // ✅ Runs in the browser only
 }
 ```
 
-### Memory Management
+### Cache Keys and Memory
 
-Each unique key creates a separate cache entry within the resource's fetcher scope; favor stable, meaningful keys for large datasets. See [`resourceCache`](/reference/resource/resourcecache) for key-design patterns.
+Every distinct key keeps its own cache entry until it expires or is evicted, so keep keys few and stable for large data sets. See [`resourceCache`](/reference/resource/resourcecache) for key design.

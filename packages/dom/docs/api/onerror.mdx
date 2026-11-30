@@ -1,6 +1,6 @@
 # onError
 
-Catch errors anywhere in the rendered app: one global handler receives render, mount, update, event, and flush errors, and decides what to show instead.
+Catch every error the rendered app throws with one handler, and decide what to show instead.
 
 ## Basic Usage
 
@@ -10,20 +10,20 @@ Register a handler before mounting. Return a node to render fallback UI, or `nul
 import { mount, onError } from "@hellajs/dom";
 
 onError((error, context) => {
-  console.error(`[${context.phase}] ${error.message}`);
+  console.error(`[${context.phase}] ${error.message}`); // Logs: "[mount] boom"
   return <div class="error">Something went wrong</div>;
 });
 
-const RiskyChild = () => <div>risky content</div>;
-
 mount(
   <main>
-    <RiskyChild />
+    {() => {
+      throw new Error("boom");
+    }}
   </main>
-);
+); // #app holds <main><div class="error">Something went wrong</div></main>
 ```
 
-The returned function unregisters the handler:
+The returned function unregisters the handler. Several handlers run in registration order, and the first one to return a node wins.
 
 ```jsx
 const off = onError((error) => {
@@ -31,7 +31,7 @@ const off = onError((error) => {
   return null;
 });
 
-off(); // this handler no longer receives errors
+off(); // This handler no longer receives errors
 ```
 
 ## API
@@ -43,13 +43,11 @@ function onError(fn: ErrorFn | null): () => void
 - `fn`: Error handler function, or `null` to clear all handlers.
 - **Returns**: A function that unregisters this handler when called.
 
-Multiple handlers execute in registration order; the first non-null return wins.
-
 ## Key Concepts
 
 ### What the Handler Receives
 
-The second argument carries the error's origin: the phase it threw in, the element it threw on (when one exists), the triggering event (for event errors), and the element's `error:` config when one applies.
+The second argument describes where the error happened: the phase, the element when one exists, and the event for event errors. It also carries the element's `error:` config when one applies.
 
 ```typescript
 interface ErrorContext {
@@ -69,6 +67,8 @@ interface ErrorConfig {
 
 ### Return Values Decide the UI
 
+What the handler returns decides what changes on screen:
+
 | Return | Behavior |
 |--------|----------|
 | Node | Renders the returned node as fallback UI (errors from reactive children, bindings, and event handlers) |
@@ -78,6 +78,8 @@ Fallback UI only renders for errors from reactive children, function-ref binding
 
 ### Error Phases
 
+Each phase names where the error was thrown:
+
 | Phase | When it occurs | Has element | Fallback UI |
 |-------|----------------|-------------|-------------|
 | `render` | Component function throws | No | No |
@@ -86,11 +88,11 @@ Fallback UI only renders for errors from reactive children, function-ref binding
 | `event` | Error in event handler | Yes | Yes |
 | `flush` | A scheduled effect drain threw (a reconciler or effect error outside a manual flush) | No | No |
 
-The `flush` phase is reporting-only: core's scheduled drain dispatches through dom's registration (core's [`setFlushErrorHandler`](/reference/core/flush)), so no element is attached and no boundary fallback resolves.
+The `flush` phase is reporting only. No element is attached, so no fallback renders. Core's scheduled drain reports through its [`setFlushErrorHandler`](/reference/core/flush) registration.
 
 ### Categories Route by Region
 
-Tag elements with `error:category` and branch on `context.config?.category` to treat regions differently: report critical areas to a logging service while rendering inline messages elsewhere.
+Tag an element with `error:category` and branch on `context.config?.category` in the handler. A critical region can report to a logging service while other regions show an inline message.
 
 ```jsx
 const reportToService = (error: Error) => console.error(error);
@@ -109,13 +111,16 @@ const Sidebar = () => <div>Sidebar</div>;
 mount(
   <div error:category="critical">
     <Sidebar />
+    {() => {
+      throw new Error("boom");
+    }}
   </div>
-);
+); // "boom" is reported to the service, and the div shows "Critical error occurred"
 ```
 
-### Element-Level Fallbacks Come First
+### Element Fallbacks Come First
 
-An element's own [`error:fallback`](/reference/dom/error) handles its subtree's errors; reach it from the global handler through `context.config.fallback`. The full element-side contract (fallback, category, boundaries, config resolution) lives in the `error:` doc.
+An element's own [`error:fallback`](/reference/dom/error) is reached from the global handler through `context.config.fallback`. The `error:` page covers the element side.
 
 ```jsx
 onError((error, context) =>
@@ -128,22 +133,40 @@ onError((error, context) =>
 
 ### Nested Configs: Nearest Wins
 
-When nested elements carry `error:` configs, the innermost one around the failing subtree applies; child configs never merge with parent configs.
+With nested `error:` elements, the one closest to the failing child applies. Child configs never merge with parent configs.
 
 ```jsx
+import { mount, onError } from "@hellajs/dom";
+
 const outerFallback = (e: Error) => <div>Outer error: {e.message}</div>;
 const innerFallback = (e: Error) => <div>Inner error: {e.message}</div>;
+
+onError((error, context) => context.config?.fallback?.(error) ?? null);
 
 mount(
   <div error:category="outer" error:fallback={outerFallback}>
     <div error:category="inner" error:fallback={innerFallback}>
-      {() => { throw new Error("oops"); }}
+      {() => {
+        throw new Error("oops");
+      }}
     </div>
   </div>
-);
-// Result: innerFallback is used
+); // The inner div shows "Inner error: oops"
 ```
 
 ### No Handler Means console.error
 
 With no `onError` handler registered, errors log to `console.error` and the app keeps running where it can.
+
+```jsx
+import { mount } from "@hellajs/dom";
+
+// No handler is registered
+mount(
+  <main>
+    {() => {
+      throw new Error("boom");
+    }}
+  </main>
+); // Logs "[dom]" and the error to console.error; the page shows nothing for it
+```

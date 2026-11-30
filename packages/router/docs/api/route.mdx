@@ -1,27 +1,27 @@
 # route
 
-A reactive [`signal`](/reference/core/signal) containing current route information including path, parameters, query, and handler.
+Read the current path, params, query, and metadata of the matched route from one signal.
 
 ## Basic Usage
 
-Access the `route` signal inside a reactive context to get the current path, parameters, and query string.
+Call `route()` to read the current route. Read it inside an `effect` or a component to re-run on every navigation.
+
+```typescript
+import { router, navigate, route } from '@hellajs/router';
+
+router({ routes: { '/users/:id': () => {} } });
+navigate('/users/7');
+
+console.log(route().path); // "/users/7"
+console.log(route().params.id); // "7"
+```
 
 ```typescript
 import { effect } from '@hellajs/core';
 import { route } from '@hellajs/router';
 
 effect(() => {
-  const { path, params, query } = route();
-
-  console.log(`Current path: ${path}`);
-
-  if (params.id) {
-    console.log(`User ID from params: ${params.id}`);
-  }
-
-  if (query.sort) {
-    console.log(`Sort order from query: ${query.sort}`);
-  }
+  console.log(route().path); // Logs the current path, then again after every navigation
 });
 ```
 
@@ -48,46 +48,33 @@ interface Crumb {
 }
 ```
 
-- **Returns**: The current `RouteInfo`. Reading `route()` inside a reactive context (effect, computed, component body) subscribes it to later navigations.
+- **Returns**: The current `RouteInfo`. Reading `route()` inside an `effect`, a `computed`, or a component subscribes that code to later navigations.
+
 
 ## Key Concepts
 
-### Reactive Signal
+### Route Fields
 
-`route()` is a reactive signal that automatically updates when the current route changes, triggering any dependent computations or effects.
-
-```typescript
-effect(() => {
-  console.log('Route changed to:', route().path);
-  // This runs automatically when navigation occurs
-});
-```
-
-### Route Information
-
-Provides comprehensive route data including the current path, extracted parameters from route patterns, parsed query string values, and optional route metadata. Parameters automatically include inheritance from parent routes in nested structures.
+`path` carries the URL with its query string, and `params` and `query` hold the parsed values. A nested route passes its parents' params down to the deepest match.
 
 ```typescript
-// For URL: /users/123?sort=name&page=2 (flat route)
+import { router, navigate, route } from '@hellajs/router';
+
+router({ routes: { '/users/:id': () => {} } });
+navigate('/users/123?sort=name&page=2');
+
 const { path, params, query } = route();
-// path: "/users/123?sort=name&page=2"
-// params: { id: "123" }
-// query: { sort: "name", page: "2" }
-
-// For URL: /admin/users/123/edit (nested route with inheritance)
-// Router config: /admin -> /users -> /:id -> /edit
-const nested = route();
-// nested.path: "/admin/users/123/edit"
-// nested.params: { id: "123" } (inherited from parent route)
-// nested.query: {}
+console.log(path); // "/users/123?sort=name&page=2"
+console.log(params); // { id: "123" }
+console.log(query); // { sort: "name", page: "2" }
 ```
 
 ### Pending State
 
-`pending` is `true` while an async guard (a `Promise`-returning `before`/`leave`) defers a navigation commit. During the wait the signal keeps the previous match (`path`, `params`, `handler` all still describe the current route) and flips back to `false` when the navigation commits, cancels, or is superseded by a newer one. Always `false` on the server, where async guards proceed without blocking.
+`pending` is `true` while an async `before` or `leave` hook holds a navigation. Until it settles, the other fields still describe the route being left.
 
 ```typescript
-import { router, route, navigate } from '@hellajs/router';
+import { router, navigate, route } from '@hellajs/router';
 
 router({
   routes: {
@@ -100,58 +87,53 @@ router({
 });
 
 navigate('/dashboard');
-route().pending;  // true; the previous match is still current
-route().path;    // the path being left, until the guard settles
+console.log(route().pending); // true
+console.log(route().path); // The path being left, until the hook settles
 ```
 
-Use it to render a loading state for the incoming navigation without committing to it.
+It flips back to `false` when the navigation commits, is cancelled, or is replaced by a newer one. On the server it stays `false`, because an async hook cannot block there.
 
 ### Route Metadata
 
-Access metadata defined on the matched route via the `meta` property.
+`meta` holds the matched route's `meta`, with any `meta` passed to [`navigate`](/reference/router/navigate) merged over it.
 
 ```typescript
-import { router } from '@hellajs/router';
-
-// Router config with meta
-const showAbout = () => console.log('About');
+import { effect } from '@hellajs/core';
+import { router, route } from '@hellajs/router';
 
 router({
   routes: {
-    '/about': {
-      meta: { title: 'About Us', section: 'info' },
-      handler: () => showAbout()
-    }
+    '/about': { meta: { title: 'About Us' }, handler: () => {} }
   }
 });
 
-// Access in effects or components
 effect(() => {
   const { meta } = route();
-  document.title = typeof meta?.title === "string" ? meta.title : "My App";
+  document.title = typeof meta?.title === 'string' ? meta.title : 'My App';
 });
+// At /about the document title is "About Us"
 ```
 
-### Handler Reference
+### Handler
 
-Contains a reference to the active route handler function. The router executes handlers automatically during route resolution. Avoid calling it manually to prevent double execution.
+`handler` is the function of the matched route. The router already calls it during the navigation, so read it to tell routes apart and never call it again.
 
 ```typescript
-effect(() => {
-  const { handler } = route();
-  // Inspect which handler is active, but don't call it
-  if (handler) {
-    console.log('Active route handler:', handler.name);
-  }
-});
+import { router, navigate, route } from '@hellajs/router';
+
+const showAbout = () => console.log('About');
+router({ routes: { '/about': showAbout } });
+
+navigate('/about'); // Logs "About"
+console.log(route().handler === showAbout); // true
 ```
 
-### Active Link Matching
+### Active Links
 
-The `active` predicate tests whether a pattern matches the current route path using ancestor semantics. Pass an href-like path prefix; parent routes stay active when navigating to deeper children. Segment boundaries prevent false matches: `/admin` does not light up at `/administrators`. The root `/` is the one exception: it matches exactly, so a home link lights up only at `/` (under ancestor matching the zero-segment root would otherwise be a prefix of every path).
+`active(pattern)` tells whether a pattern matches the current path. A parent pattern stays `true` on deeper paths, and `/` matches only itself.
 
 ```typescript
-import { router, route, navigate } from '@hellajs/router';
+import { router, navigate, route } from '@hellajs/router';
 
 router({
   routes: {
@@ -166,21 +148,21 @@ router({
 
 navigate('/admin/users');
 
-route().active('/admin');          // true (ancestor)
-route().active('/admin/users');    // true (exact)
-route().active('/admin/settings'); // false
-route().active('/administrators'); // false (segment boundary)
-route().active('/');               // true only at '/' (root is exact, not ancestor)
+console.log(route().active('/admin')); // true; a parent of the current path
+console.log(route().active('/admin/users')); // true; the current path
+console.log(route().active('/admin/settings')); // false
+console.log(route().active('/administrators')); // false; the match is per path segment
+console.log(route().active('/')); // false; / matches only itself
 ```
 
-The predicate strips query strings before matching, so `route().active('/search')` returns true at `/search?q=hello`.
+The query string is ignored, so `route().active('/search')` is `true` at `/search?q=hello`.
 
-### Breadcrumb Chains
+### Breadcrumbs
 
-The `crumbs` array exposes the parent-to-leaf chain of matched route segments. Each crumb carries the route-map key (`segment`), the cumulative matched URL (`path`), and the inherited parameters through that level (`params`). The array is empty when no route matches (`notFound` resolution).
+`crumbs` lists the matched route segments from the parent to the deepest match. Each crumb carries the route-map key, the URL matched up to that level, and the params up to that level.
 
 ```typescript
-import { router, route, navigate } from '@hellajs/router';
+import { router, navigate, route } from '@hellajs/router';
 
 router({
   routes: {
@@ -194,89 +176,62 @@ router({
 
 navigate('/admin/users/123');
 
-route().crumbs;
+console.log(route().crumbs);
 // [
 //   { segment: '/admin',     path: '/admin',           params: {} },
 //   { segment: '/users/:id', path: '/admin/users/123', params: { id: '123' } }
 // ]
-
-route().crumbs[0]?.path;   // '/admin'; linkable href for the parent
-route().crumbs[1]?.params; // { id: '123' }; params at the leaf
 ```
 
-Use `path` for breadcrumb links (valid hrefs including dynamic segments) and `segment` for label lookup against a metadata dictionary.
+Use `path` for links and `segment` to look up a label. The array is empty when no route matches.
 
 ## Important Considerations
 
-### Destructuring for Clarity
+### String Values
 
-Destructure route data once at the start of effects for cleaner code.
-
-```typescript
-import { computed } from '@hellajs/core';
-
-// ✅ Destructure once for cleaner code
-effect(() => {
-  const { path, params, query } = route();
-  console.log('Route changed:', path);
-  console.log('Route params:', params);
-  console.log('Route query:', query);
-});
-
-// ✅ Use computed for derived values used in multiple places
-const currentPath = computed(() => route().path);
-const routeParams = computed(() => route().params);
-const hasQueryParams = computed(() => Object.keys(route().query).length > 0);
-```
-
-### Route Parsing
-
-Parameters and query values are always strings - cast to other types as needed.
+Params and query values are always strings. Convert them before comparing numbers.
 
 ```typescript
-// ✅ Cast values as needed
+import { router, navigate, route } from '@hellajs/router';
+
+router({ routes: { '/users/:id': () => {} } });
+navigate('/users/7?page=2');
+
 const { params, query } = route();
-const userId = parseInt(params.id ?? "0");
-const page = parseInt(query.page ?? "1") || 1;
+const userId = Number(params.id ?? '0'); // 7
+const page = Number(query.page ?? '1') || 1; // 2
 ```
 
-### Handler Availability
+### No Match
 
-The `handler` property is `null` when no route matches and no `notFound` handler is configured.
+`handler` is `null` when no route matches and no `notFound` handler is set.
 
 ```typescript
-// ✅ Check handler exists for inspection
-effect(() => {
-  const { handler } = route();
-  if (handler) {
-    console.log('Route matched:', handler.name);
-  }
-});
+import { router, navigate, route } from '@hellajs/router';
+
+router({ routes: { '/': () => {} } });
+navigate('/missing');
+
+console.log(route().handler); // null
+console.log(route().path); // "/missing"
 ```
 
 ### Atomic Updates
 
-Every navigation, programmatic ([`navigate`](/reference/router/navigate)), browser back/forward (`popstate`), or hash change (`hashchange`), writes the full resolved route into the `route` signal in a single update. `path`, `params`, `query`, `handler`, `meta`, and `crumbs` always describe the same matched route.
+Every navigation writes the whole route at once, so `path`, `params`, and `handler` always describe the same route. A call to `navigate`, browser Back and Forward, and a hash change all write it the same way.
 
 ```typescript
 import { effect } from '@hellajs/core';
-import { router, route, navigate } from '@hellajs/router';
+import { router, navigate, route } from '@hellajs/router';
 
-router({
-  routes: {
-    '/users/:id': () => {},
-    '/about': () => {}
-  }
-});
+router({ routes: { '/users/:id': () => {} } });
 
 effect(() => {
   const { path, params } = route();
-  // Runs once per navigation; never sees path='/users/456' with stale params={}
-  console.log(path, params.id);
+  console.log(path, params.id); // Never a new path with the previous params
 });
 
-navigate('/users/456');
-// Logs: "/users/456" "456"
+navigate('/users/456'); // Logs: "/users/456" "456"
 ```
 
-Init is synchronous: `route()` is fully resolved (`handler`/`params`/`query`/`path` set) the moment `router()` returns. There is no not-yet-resolved window.
+[`router`](/reference/router/router) resolves the first route during its call, so `route()` is complete the moment `router()` returns.

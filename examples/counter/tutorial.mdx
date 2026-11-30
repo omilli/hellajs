@@ -1,6 +1,6 @@
 # Build a Counter App
 
-Let's build an interactive counter app to learn the fundamentals of HellaJS step-by-step.
+Build a counter with increment, decrement, and reset buttons. Along the way you learn how a HellaJS app holds state, derives values, and reacts to clicks.
 
 Jump to the [Complete Code](#complete-code) for the finished application.
 
@@ -46,7 +46,7 @@ export default defineConfig({
 });
 ```
 
-If you're using TypeScript, add type definitions for HellaJS. Update your `tsconfig.json`.
+If you use TypeScript, add the HellaJS types to your `tsconfig.json`.
 
 ```json
 {
@@ -59,7 +59,7 @@ If you're using TypeScript, add type definitions for HellaJS. Update your `tscon
 }
 ```
 
-Finally, give the app a mount point. Replace the contents of `index.html` with a root element and a module script pointing at the entry file (the template's default `main.js` is replaced by `main.jsx` below).
+Finally, replace the contents of `index.html` with a root element and a module script pointing at the entry file. The [`mount`](/reference/dom/mount) call renders into the `#app` element, so the page needs that div. The entry file is `main.jsx` in place of the template's `main.js`.
 
 ```html
 <!-- index.html -->
@@ -79,7 +79,7 @@ Finally, give the app a mount point. Replace the contents of `index.html` with a
 
 ## Reactive Component
 
-[Components](/learn/concepts/components) are functions that return an element and [signals](/reference/core/signal) automatically update when their values change.
+A [component](/learn/concepts/components) is a function that returns markup. A [`signal`](/reference/core/signal) holds a value, and every place that shows the value updates when it changes.
 
 Replace the content of `main.jsx` with the component shell.
 
@@ -108,11 +108,11 @@ mount(Counter, "#app");
 
 **Code Explanation**
 
-- **`signal(0)`**:  Creates a reactive state with an initial value of 0
-- **`{count}`**:  Creates a reactive binding that updates automatically
-- **`increment`**:  A named handler that writes a new value to the signal on click
-- **[`mount`](/reference/dom/mount)`(Counter, "#app")`**:  Renders the component into the DOM
-- **`<>...</>`**:  A fragment groups sibling elements without adding an extra DOM node
+- **`signal(0)`**:  Holds the count, starting at 0
+- **`{count}`**:  Shows the signal's value in the heading and updates it when `count` changes
+- **`increment`**:  A named handler that writes a new value to the signal on each click
+- **`mount(Counter, "#app")`**:  Renders the component into the `#app` element
+- **`<>...</>`**:  A fragment groups sibling elements without adding a DOM node
 
 Start the development server to see your app in action.
 
@@ -120,11 +120,11 @@ Start the development server to see your app in action.
 npm run dev
 ```
 
-Your app will be running at `http://localhost:5173`. Click the button and watch the count update without any re-rendering code.
+Your app runs at `http://localhost:5173`. Click the button and watch the number update.
 
 ## Global Styles
 
-Define global styles with [`css`](/reference/css/css). Each top-level key is a raw CSS selector and the rules are injected into the document once.
+[`css`](/reference/css/css) applies styles to the whole page. Each top-level key is a CSS selector, and its object holds the rules.
 
 ```jsx
 //... add after the core import
@@ -142,15 +142,15 @@ css({
 
 **Code Explanation**
 
-- **`css``({ ... })`**:  Writes global CSS rules from the object; every top-level key is a raw CSS selector
-- **`body` / `button`**:  Tag selectors center the page and add breathing room between the buttons
-- **Module level**:  The call sits outside the component, so it runs once at startup instead of on every render
+- **`css`**:  Writes global CSS rules from the object. Every top-level key is a CSS selector
+- **`body` / `button`**:  Tag selectors center the page and add space between the buttons
+- **Module level**:  The call sits outside the component, so it runs once at startup
 
-For scoped, content-hashed styles, see [`style`](/reference/css/style).
+For styles that apply to one component only, see [`style`](/reference/css/style).
 
 ## Derived State
 
-What if you need a value that depends on the count? Like whether the decrement button should be disabled at zero? [`computed`](/reference/core/computed) creates a cached derived value that updates when its dependencies change.
+A value can depend on the count, such as whether the buttons should be disabled at zero. [`computed`](/reference/core/computed) creates a value that updates when the signals it reads change.
 
 Update the import to include `computed`:
 
@@ -167,7 +167,7 @@ const Counter = () => {
 
   const increment = () => count(count() + 1);
 
-  const isDisabled = computed(() => count() === 0);
+  const isDisabled = computed(() => count() === 0); // true while the count is 0
 
   return (
     <>
@@ -179,14 +179,10 @@ const Counter = () => {
 
 **Code Explanation**
 
-- **`computed``(() => count() === 0)`**:  Creates a cached derived value that updates when `count` changes
-- **`isDisabled`**:  Tracks whether the count is zero; the next section binds it to button `disabled` attributes
+- **`computed(() => count() === 0)`**:  Runs again when `count` changes and returns the new result
+- **`isDisabled`**:  True while the count is 0. The next section binds it to the buttons' `disabled` attribute
 
-Regular functions work fine for derived state, but `computed` caches the result and skips recomputation when the value has not changed.
-
-**Cached:** `const isDisabled = computed(() => count() === 0)` (skips recomputation when `count` is unchanged)
-
-**Uncached:** `const isDisabled = () => count() === 0` (re-executes on every call)
+A plain function works here too. `computed` keeps its result until a signal it reads changes. A plain function runs on every call.
 
 ## Counter Controls
 
@@ -222,25 +218,23 @@ const Counter = () => {
 };
 ```
 
-Try clicking the buttons: the count and both disabled states update reactively. When the count reaches zero, the - and Reset buttons switch themselves off.
+Try clicking the buttons. The count and both disabled states update together: at zero, the - and Reset buttons switch themselves off.
 
 **Code Explanation**
 
-- **Event handlers**:  Named functions that write new values to the signal
-- **`disabled={isDisabled}`**:  Binds the computed directly; no wrapper function, the attribute tracks the signal
-- **`on:click={decrement}`**:  Zero-argument handlers bind by name
+- **`on:click`**:  Each button calls its named handler, and the handler writes a new value to the signal
+- **`disabled={isDisabled}`**:  Binds the computed directly. The attribute tracks the count with no wrapper function
+- **`reset`**:  Writes 0, which disables both buttons again
 
 Your `main.jsx` now matches the [Complete Code](#complete-code).
 
 ## Next Steps
 
-Ready to level up? Here are your best next steps.
-
 - **[Build a Todo App](/learn/tutorials/todo)**:  Apply these skills to a more complex app
 - **[Understanding Reactivity](/learn/concepts/reactivity)**:  Deep dive into how the reactive system works
 - **[Components Guide](/learn/concepts/components)**:  Learn to build reusable, composable components
 
-The patterns you learned here are the foundation for any HellaJS application. You're ready to build amazing reactive web apps!
+Most HellaJS apps start with the same three pieces: a signal, a derived value, and handlers that write to the signal.
 
 ## Complete Code
 

@@ -1,10 +1,10 @@
 # Routing
 
-Short, copy-pasteable code patterns for common routing tasks with [`router`](/reference/router/router), [`navigate`](/reference/router/navigate), and [`route`](/reference/router/route), plus server-rendering recipes for routed apps.
+Copy-paste recipes for common routing tasks, from a first route map to server-rendered pages.
 
 ### Basic Route Setup
 
-Map URL patterns to handlers that update a signal. Each handler runs when its pattern matches the current path.
+Map URL patterns to handlers that write the view into a signal with [`router`](/reference/router/router).
 
 ```jsx
 import { router } from '@hellajs/router';
@@ -28,7 +28,7 @@ router({
 
 ### 404 Page
 
-The `notFound` handler runs when no route matches. Accepts a function or a redirect string.
+`notFound` runs when no route matches. Pass a handler or a redirect string.
 
 ```jsx
 import { router } from '@hellajs/router';
@@ -38,13 +38,11 @@ const HomePage = () => <div>Home</div>;
 const NotFound = () => <div>Not found</div>;
 const currentView = signal(<div>Loading…</div>);
 
-// Function handler
 router({
   routes: { '/': () => currentView(<HomePage />) },
   notFound: () => currentView(<NotFound />)
 });
 
-// String redirect
 router({
   routes: {
     '/': () => currentView(<HomePage />),
@@ -56,7 +54,7 @@ router({
 
 ### Auth Guard
 
-Use a `before` hook to block unauthenticated access by returning `false`. No handler-level guard needed for sync checks.
+A `before` hook that can block a route is a guard. Return `false` from it to block the route.
 
 ```jsx
 import { router } from '@hellajs/router';
@@ -75,50 +73,52 @@ router({
       before: () => {
         if (!user()) return false;
       },
-      handler: () => {
-        currentView(<Dashboard user={user()} />);
-      }
+      handler: () => currentView(<Dashboard user={user()} />)
     }
   }
 });
 ```
 
-To redirect to login instead:
+Return a path from the hook to redirect to the login page instead:
 
 ```jsx
 import { router } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
+const LoginPage = () => <div>Login</div>;
+const Dashboard = ({ user }: { user?: unknown }) => <div>Dashboard</div>;
+
 const user = signal<{ name: string } | null>(null);
 const currentView = signal(<div>Loading</div>);
-const Dashboard = ({ user }: { user?: unknown }) => <div>Dashboard</div>;
 
 router({
   routes: {
+    '/login': () => currentView(<LoginPage />),
     '/dashboard': {
       before: () => {
         if (!user()) return '/login';
       },
-      handler: () => {
-        currentView(<Dashboard user={user()} />);
-      }
+      handler: () => currentView(<Dashboard user={user()} />)
     }
   }
 });
 ```
 
-Async guards block; return the verdict from the guard itself:
+An async hook waits for its `Promise`, so return the verdict from the hook itself:
 
 ```jsx
 import { router } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
+const LoginPage = () => <div>Login</div>;
+const Dashboard = ({ user }: { user?: unknown }) => <div>Dashboard</div>;
+
 const user = signal<{ name: string } | null>(null);
 const currentView = signal(<div>Loading</div>);
-const Dashboard = ({ user }: { user?: unknown }) => <div>Dashboard</div>;
 
 router({
   routes: {
+    '/login': () => currentView(<LoginPage />),
     '/dashboard': {
       before: async () => {
         if (!user()) {
@@ -126,19 +126,17 @@ router({
           return res.ok ? undefined : '/login';
         }
       },
-      handler: () => {
-        currentView(<Dashboard user={user()} />);
-      }
+      handler: () => currentView(<Dashboard user={user()} />)
     }
   }
 });
 ```
 
-While the guard is in flight, `route``().pending` is `true`; render a loading state off it (see [Pending State](/reference/router/route#pending-state)); the handler runs only after the guard settles, so no handler-side revalidation is needed.
+While the hook waits, [`route`](/reference/router/route) holds the previous match with `pending` `true` (see [Pending State](/reference/router/route#pending-state)). The handler runs only after the hook passes, so it needs no check of its own.
 
 ### Nested Routes
 
-Organize routes hierarchically with `children`. Child routes inherit all parent parameters automatically.
+Organize routes hierarchically with `children`. Child routes inherit every parent param.
 
 ```jsx
 import { router } from '@hellajs/router';
@@ -160,14 +158,15 @@ router({
     }
   }
 });
-// /dashboard → DashboardLayout
-// /dashboard/overview → Overview
-// /dashboard/users/42 → UserDetail (params.id = '42')
+
+// /dashboard shows DashboardLayout
+// /dashboard/overview shows Overview
+// /dashboard/users/42 shows User 42
 ```
 
 ### Query Parameter Handling
 
-Query parameters are parsed automatically and passed as the second argument. Pass query strings with the `query` option in `navigate`.
+Read the query string from the handler's second argument, and pass it with `query` in [`navigate`](/reference/router/navigate).
 
 ```jsx
 import { router, navigate } from '@hellajs/router';
@@ -186,13 +185,12 @@ router({
   }
 });
 
-// Navigate with query → /search?q=hello&sort=date
-navigate('/search', { query: { q: 'hello', sort: 'date' } });
+navigate('/search', { query: { q: 'hello', sort: 'date' } }); // /search?q=hello&sort=date
 ```
 
 ### Redirect
 
-String values in the routes object act as redirects. Use the `redirects` array to map multiple sources to one destination.
+A string route entry redirects to that path. The `redirects` option maps several sources to one destination.
 
 ```jsx
 import { router } from '@hellajs/router';
@@ -205,8 +203,8 @@ const currentView = signal(<div>Loading…</div>);
 router({
   routes: {
     '/': () => currentView(<HomePage />),
-    '/home': '/',
-    '/old-about': '/about',
+    '/home': '/',            // /home lands on /
+    '/old-about': '/about',  // /old-about lands on /about
     '/about': () => currentView(<AboutPage />)
   },
   redirects: [
@@ -217,7 +215,7 @@ router({
 
 ### Scroll Behavior
 
-Control scroll position at three levels: global default, route-level override, and inline per-navigation. Priority: inline > route > global.
+Set the scroll position for the whole app, for one route, or for one navigation. The narrowest setting wins.
 
 ```jsx
 import { router, navigate } from '@hellajs/router';
@@ -246,13 +244,12 @@ router({
   }
 });
 
-// Inline override (highest priority)
-navigate('/long-page', { scroll: 'top' });
+navigate('/long-page', { scroll: 'top' }); // Scrolls to the top, whatever the route or global setting says
 ```
 
 ### SPA Link Interception
 
-Same-origin `<a href>` clicks are intercepted by default and routed through `navigate()`; no special handling needed.
+A same-origin `<a>` click goes through `navigate` with no click handler.
 
 ```jsx
 import { router } from '@hellajs/router';
@@ -262,7 +259,7 @@ const HomePage = () => <div>Home</div>;
 const AboutPage = () => <div>About</div>;
 const currentView = signal(<div>Loading…</div>);
 
-// Plain <a> tags work out of the box
+// <a href="/about">About</a> in the page is routed through navigate()
 router({
   routes: {
     '/': () => currentView(<HomePage />),
@@ -271,7 +268,7 @@ router({
 });
 ```
 
-For hybrid SPA + MPA apps, disable interception:
+For an app that mixes full page loads with routed pages, turn interception off:
 
 ```jsx
 import { router } from '@hellajs/router';
@@ -288,7 +285,7 @@ router({
 
 ### Active Links
 
-Use `route``().active()` to highlight the current section in a nav bar. The predicate reads route().path reactively and uses ancestor semantics: a parent link stays lit while a child route is active.
+`route().active(pattern)` lights a nav link for its section. A parent pattern stays active on deeper paths.
 
 ```jsx
 import { router, route } from '@hellajs/router';
@@ -324,11 +321,12 @@ const Nav = () => (
     ))}
   </nav>
 );
+// At /dashboard/users, the Dashboard and Users links carry the active class
 ```
 
 ### Breadcrumbs
 
-Render a breadcrumb trail from `route``().crumbs`. Each crumb's `path` is a linkable href; `segment` keys into a label dictionary.
+`route().crumbs` lists the matched segments from the parent to the deepest match. Each crumb's `path` is a link and `segment` keys into a label dictionary.
 
 ```jsx
 import { router, route } from '@hellajs/router';
@@ -336,7 +334,6 @@ import { signal } from '@hellajs/core';
 
 const Profile = ({ id }: { id?: string }) => <div>Profile {id}</div>;
 const currentView = signal(<div>Loading…</div>);
-// segment is the route-map key at each nesting level, so labels mirror the map
 const labels: Record<string, string> = {
   '/admin': 'Admin', '/users': 'Users', '/:id': 'Profile'
 };
@@ -349,7 +346,6 @@ router({
   }
 });
 
-// crumbs is parent-to-leaf; each crumb.path is a valid, intercepted href
 const Breadcrumbs = () => (
   <ol class="breadcrumbs">
     {route().crumbs.map(crumb => (
@@ -359,11 +355,12 @@ const Breadcrumbs = () => (
     ))}
   </ol>
 );
+// At /admin/users/7: Admin, Users, Profile, each linking to its crumb.path
 ```
 
 ### Shared App
 
-One isomorphic module defines the view signal, the route map, and the shell. Each handler is a pure state-setter, the view-signal pattern `() => currentView(...)`. Recipes author JSX; the compiler compiles the server entry the same way it compiles the client (see [Build Tools Plugins](/plugins)).
+One module defines the view signal, the route map, and the shell, for the server and the client to share. Each handler only sets the view signal: `() => currentView(<View />)`.
 
 ```jsx
 import { signal } from '@hellajs/core';
@@ -396,11 +393,11 @@ const App = () => (
 export { routes, App, notFound };
 ```
 
-The view-signal style is the isomorphic handler form: the same handlers fire on the server (driven by `router``({ url })`) and on the client (driven by `router``({ routes })` + [`hydrate`](/reference/dom/hydrate)). The `() => mount(...)` style is client-only: [`mount`](/reference/dom/mount) needs a document and throws on the server.
+The same handlers run on the server (driven by `router({ url })`) and on the client (driven by `router({ routes })` plus [`hydrate`](/reference/dom/hydrate)). A `() => mount(...)` handler needs a document and throws on the server, so keep [`mount`](/reference/dom/mount) out of shared handlers. The server entry is JSX too; the [build plugin](/plugins) treats both entries the same way.
 
 ### Server: ssr()
 
-[`ssr`](/reference/ssr/ssr) is synchronous, so resolve the route before stringifying: pass the request URL via the `url` option, the full request URL (`req.url`) or a path (`pathname + search`); see `router` for `url` semantics.
+[`ssr`](/reference/ssr/ssr) is synchronous, so resolve the route first. Pass the request URL through `url`, as the full `req.url` or as `pathname + search`.
 
 ```jsx
 import { createServer } from 'node:http';
@@ -423,7 +420,7 @@ createServer((req, res) => {
 
 ### Server: ssr.async()
 
-For server-fetched data, return a Promise from a getter child; [`ssr.async`](/reference/ssr/ssr#async) awaits it in tree order. Everything else is identical to the `ssr` recipe.
+[`ssr.async`](/reference/ssr/ssr#async) waits for any `Promise` that a function child returns. Everything else matches the `ssr` recipe.
 
 ```jsx
 import { signal } from '@hellajs/core';
@@ -432,7 +429,7 @@ import { router } from '@hellajs/router';
 import type { Params } from '@hellajs/router';
 import { ssr, doc } from '@hellajs/ssr';
 
-const loadName = (id: string) => fetch(`/api/users/${id}`).then((r) => r.text());
+const loadName = (id: string) => fetch(`/api/users/${id}`).then((res) => res.text());
 // A promise-getter child is awaited by ssr.async
 const Profile = ({ id }: { id: string }) => <h1>{() => loadName(id)}</h1>
 
@@ -455,7 +452,7 @@ createServer(async (req, res) => {
 
 ### Server: ssr.stream()
 
-[`ssr.stream`](/reference/ssr/ssr#stream) flushes the static shell before async values resolve: wrap an async subtree in [`<Suspense>`](/reference/dom/suspense) and the shell plus `fallback` flush immediately while the children resolve. Assemble the full document with [`doc`](/reference/ssr/doc)'s stream overload: the head and mount wrapper flush first, each body chunk pipes through as it renders, and the closing tags land only after the body closes.
+[`ssr.stream`](/reference/ssr/ssr#stream) sends the static shell before async values resolve. Wrap an async part of the page in [`<Suspense>`](/reference/dom/suspense) and the shell plus `fallback` flush at once while the children resolve. The stream overload of [`doc`](/reference/ssr/doc) flushes the head and the mount wrapper first, then each body chunk as it renders, and the closing tags last.
 
 ```jsx
 import { signal } from '@hellajs/core';
@@ -466,7 +463,7 @@ import { router } from '@hellajs/router';
 import type { Params } from '@hellajs/router';
 import { ssr, doc } from '@hellajs/ssr';
 
-const loadName = (id: string) => fetch(`/api/users/${id}`).then((r) => r.text());
+const loadName = (id: string) => fetch(`/api/users/${id}`).then((res) => res.text());
 const Profile = ({ id }: { id: string }) => (
   <Suspense fallback={<p>Loading…</p>}>
     {() => loadName(id).then((name) => <h1>{name}</h1>)}
@@ -495,14 +492,16 @@ createServer((req, res) => {
 }).listen(3000);
 ```
 
-Streamed `<Suspense>` regions stage their resolved children in `<template>` elements; `hydrate` swaps each staged template in automatically, so the streamed and sync paths share one client entry: `router({ routes })` (no `url` option) resolves `window.location` synchronously, and `hydrate` adopts the existing nodes instead of rebuilding them.
+The client entry stays the same for streamed and sync pages: `router({ routes })` resolves `window.location`, and `hydrate` adopts the server's nodes.
 
 ### Keep Handlers Pure
 
-Route handlers should be pure state-setters (`() => currentView(<View />)`). Put side effects (analytics, subscriptions, `localStorage`) in component [`effect`](/reference/core/effect) bodies, not in the handler: `ssr` walks the tree once and never flushes the scheduler, so effects do not run during the server render, only on the client after `hydrate`. The initial route's handler fires on both the server render and the client hydrate, harmless for a pure setter, visible for an impure one.
+Keep handlers to setting the view signal. The first route's handler runs on the server and again on the client, so a side effect there runs twice.
+
+Put side effects such as analytics or `localStorage` writes in a component [`effect`](/reference/core/effect). Effects run only in the browser, after `hydrate`.
 
 ### Concurrency
 
-Synchronous `ssr` is concurrency-safe: `router``({ url })` + the render is one synchronous block with no `await`, so no second request can interleave and overwrite the router's module-level signals mid-render. `ssr.async` and `ssr.stream` yield at each awaited Promise; they stay correct while every shared-signal read (the router's `route``()`, your `currentView`) happens before the first `await` in tree order. Full safety under arbitrary streaming concurrency needs a router instance per request; revisit it only when a real concurrent-streaming workload demands it.
+`router({ url })` and a synchronous `ssr` call run without any `await` between them, so a second request cannot change the route mid-render. Both `ssr.async` and `ssr.stream` pause at each `await`, so read `route()` and your view signal before the first `await`. A busy streaming server may need one router per request, which this module does not provide.
 
-One consequence of the synchronous server resolution: async guards cannot block on the server. A `Promise`-returning `before` proceeds immediately (only its rejection is logged), so `route``().pending` stays `false` (see [Pending State](/reference/router/route#pending-state)); keep server-gating guards synchronous and do async data work in `ssr.async` children instead.
+An async guard cannot block on the server: it proceeds at once and only a rejection is logged, so `route().pending` stays `false`. Keep server-side guards synchronous and do async data work in `ssr.async` children.

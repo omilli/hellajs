@@ -1,10 +1,10 @@
 # State
 
-Short, copy-pasteable patterns for common state management tasks using [`store`](/reference/store/store). Each pattern is self-contained with imports.
+Copy-paste recipes for common store tasks. Each pattern is self-contained with its imports.
 
 ### Store with Validation
 
-Use middleware to trim strings and clamp numbers before storing values. Middleware runs synchronously on every set operation and should return the transformed value.
+Trim strings and clamp numbers before they are stored. Middleware runs on every write of its property and returns the value to store.
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -15,22 +15,21 @@ const form = store({
   age: 0,
 }, {
   middleware: {
-    // Middleware for primitive values receives the new value and returns transformed value
-    // Type: (value: string) => string for name and email
-    // Type: (value: number) => number for age
     name: (v) => v.trim(),
     email: (v) => v.toLowerCase().trim(),
-    age: (v) => Math.min(150, Math.max(0, v)), // clamp between 0-150
+    age: (v) => Math.min(150, Math.max(0, v)), // Clamps to 0-150
   },
 });
 
-form.name('John');  // stored as 'John'
-// form.age(-5);   // stored as 0 (clamped by middleware)
+form.name('  John  ');     // stored as 'John'
+form.email('John@Example.com'); // stored as 'john@example.com'
+form.age(-5);             // stored as 0
+console.log(form.name(), form.email(), form.age()); // John john@example.com 0
 ```
 
 ### Partial Deep Updates
 
-Update nested properties without replacing the entire object using `$update()` with a partial. The update applies to properties of the initial object and materializes unknown keys, returning the store typed with them.
+Update nested properties without replacing the whole object. `$update()` merges the partial into the store and adds unknown keys, typed on the returned store.
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -41,20 +40,21 @@ const app = store({
 });
 
 app.$update({
-  user: { name: 'Bob' }, // Only updates the name property
+  user: { name: 'Bob' }, // Only name changes
   theme: 'dark',
 });
 
 app.user.name(); // 'Bob'
-app.user.role(); // 'viewer' (unchanged - not included in update)
+app.user.role(); // 'viewer': left out, so unchanged
 app.theme();     // 'dark'
-// Adding new properties works the same way: const grown = app.$update({ newProp: 'value' })
-// materializes newProp and types it on the returned store
+
+const grown = app.$update({ newProp: 'value' });
+grown.newProp(); // 'value': the returned store is typed with the added key
 ```
 
 ### Declaring Future Keys
 
-Grow a store on the same binding by declaring keys that arrive later as optional in the type parameter; the first `$update()` write materializes them.
+Declare keys that arrive later as optional in the type parameter. The store grows on the same binding, and the first `$update()` write adds the key.
 
 ```typescript
 import { effect } from '@hellajs/core';
@@ -63,20 +63,17 @@ import { store } from '@hellajs/store';
 const app = store<{ count: number; tags?: string[] }>({ count: 0 });
 
 effect(() => {
-  // Snapshot reads see the add; direct app.tags?.() reads track nothing
-  // until the key exists, so snapshot is the cross-materialization seam
   console.log('tags:', app.$snapshot().tags);
 });
+// Logs "tags: undefined"
 
-app.$update({ tags: ['a'] }); // materializes tags
-// Logs: "tags: undefined", then "tags: [ 'a' ]"
-
-app.tags?.(); // [ 'a' ] - optional-chained, typed string[] | undefined
+app.$update({ tags: ['a'] }); // Logs "tags: [ 'a' ]": the snapshot sees the added key
+app.tags?.(); // [ 'a' ], typed string[] | undefined
 ```
 
 ### Mutable Draft Updates
 
-Pass a function to `$update()` for ergonomic array operations and coordinated mutations. The function receives a mutable draft copy of the state, and changes are extracted via diff and applied per key: collection values reconcile through their containers, so changed positions patch their element stores and untouched positions write nothing. This is particularly useful for array operations. The extracted writes land on core's microtask drain, so subscribed effects run once with final values; call core's [`flush`](/reference/core/flush) when they must run before the next line.
+Pass a function to `$update()` to change a draft copy of the state. Array methods read as plain code, and inside a collection only the changed positions are written back.
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -90,21 +87,21 @@ const todos = store({
 });
 
 todos.$update(draft => {
-  // draft is a mutable copy - changes won't affect original until function completes
   draft.items.push({ id: 3, text: 'Refactor', done: false });
   draft.items = draft.items.filter(item => item.id !== 1);
-  draft.count = draft.items.length; // updates derived state
+  draft.count = draft.items.length;
 });
 
-todos.items.length();  // 2
-todos.count();         // 2
-todos.$snapshot().items; // deep-plain: [{ id: 2, ... }, { id: 3, ... }]
-// changes apply as individual writes; effects fire once at the microtask drain
+todos.items.length();    // 2
+todos.count();           // 2
+todos.$snapshot().items; // [{ id: 2, text: 'Ship it', done: false }, { id: 3, text: 'Refactor', done: false }]
 ```
+
+The writes land one signal at a time, so an effect that reads several of them runs once with the final values. Call [`flush`](/reference/core/flush) when it must run before the next line.
 
 ### Structural Array Equality
 
-Silence content-equal writes with the `'structural'` write-equality preset, useful when a big collection key is rewritten wholesale on every save and the content usually hasn't changed. For collection keys the comparator applies per element: equal elements write nothing and wake no one.
+Silence content-equal writes with the `'structural'` preset. It suits a large collection key that is rewritten wholesale on every save while its content rarely changes.
 
 ```typescript
 import { effect } from '@hellajs/core';
@@ -117,16 +114,18 @@ const board = store({
 });
 
 effect(() => {
-  console.log(board.columns().join(',')); // Logs: todo,doing,done
+  console.log(board.columns().join(',')); // Logs "todo,doing,done"
 });
 
-board.columns(['todo', 'doing', 'done']); // same content; no element write, effect stays asleep
-board.columns(['todo', 'blocked', 'done']); // changed; effect re-runs
+board.columns(['todo', 'doing', 'done']);   // nothing new: same content, write skipped
+board.columns(['todo', 'blocked', 'done']); // Logs "todo,blocked,done"
 ```
+
+For a collection key the comparator applies per element: an equal element writes nothing and wakes nobody.
 
 ### Deep Todo Lists
 
-Collection keys give the todo shape field-precise updates without the draft indirection: object elements are element stores, so a write to one field of one todo wakes only that field's readers.
+A collection key gives each todo its own store, so a write to one field of one todo wakes only that field's readers.
 
 ```typescript
 import { effect } from '@hellajs/core';
@@ -136,16 +135,16 @@ const todos = store({
   todos: [{ id: 1, text: 'write plans', completed: false }]
 });
 
-effect(() => todos.todos.get(0)!.completed());  // Subscribes to ONE field
-todos.todos.get(0)!.completed(true);            // Wakes only that effect
-todos.todos.set(0, { completed: true });        // Patch: text kept, completed-readers only
-todos.todos.push({ id: 2, text: 'ship', completed: false }); // Structural: positional readers wake
-console.log(todos.$snapshot().todos.length);     // 2, deep-plain
+effect(() => console.log(todos.todos.get(0)!.completed())); // Logs "false"
+
+todos.todos.get(0)!.completed(true);     // Logs "true": one field written
+todos.todos.push({ id: 2, text: 'ship', completed: false }); // nothing logged: the first todo's fields did not change
+console.log(todos.$snapshot().todos.length); // 2
 ```
 
 ### Collections in ForEach
 
-Pass the container callable to `ForEach` and close over the element stores for field-precise bindings: each row reads its own element store's fields, so a field write re-renders nothing but the bound text.
+Pass the collection to `ForEach` and close over the element store for field-level bindings. A field write then updates only the text bound to that field.
 
 ```tsx
 import { ForEach } from '@hellajs/dom';
@@ -168,11 +167,11 @@ const todos = store({
 </ul>;
 ```
 
-Element references are stable across calls (`todos.todos()[0] === todos.todos()[0]`), which is what the keyed reconciliation relies on.
+Element stores keep the same reference across reads (`todos.todos()[0] === todos.todos()[0]`), so a keyed list can key by the element.
 
-### Patch Semantics vs Whole-Array Reconcile
+### Patches vs Whole-Array Writes
 
-`set(i, partial)` patches the element store in place: untouched fields keep their values and their readers stay asleep. Writing the whole array through the callable reconciles position-wise with the same patch semantics, and equal positions write nothing. Only structural differences (length, Map membership, Set membership) wake positional readers.
+`set(i, partial)` patches one element in place: untouched fields keep their values and their readers stay asleep. A whole-array write does the same per position, and an equal position writes nothing. Only a length change wakes readers of positions.
 
 ```typescript
 import { effect } from '@hellajs/core';
@@ -182,15 +181,16 @@ const todos = store({
   todos: [{ id: 1, text: 'write plans', completed: false }]
 });
 
-effect(() => todos.todos.get(0)!.text());      // The text reader
-todos.todos.set(0, { completed: true });       // never re-runs: patch keeps text
-todos.todos([{ id: 1, text: 'write plans', completed: true }]); // Same: position 0 patches, no structural wake
-console.log(todos.todos.get(0)!.text());        // write plans, untouched
+effect(() => console.log(todos.todos.get(0)!.text())); // Logs "write plans"
+
+todos.todos.set(0, { completed: true }); // nothing logged: the patch keeps text
+todos.todos([{ id: 1, text: 'write plans', completed: true }]); // nothing logged: position 0 is equal
+todos.todos([{ id: 2, text: 'write tests', completed: false }]); // Logs "write tests"
 ```
 
 ### Nested Grids
 
-Collections inside collections recurse: each inner collection is its own container, fully granular.
+A collection inside a collection is a container of its own, so each inner cell updates alone.
 
 ```typescript
 import { effect } from '@hellajs/core';
@@ -198,14 +198,14 @@ import { store } from '@hellajs/store';
 
 const grid = store({ grid: [[1, 2], [3, 4]] });
 
-effect(() => grid.grid.get(0)!.get(0)); // Tracks one inner cell
-grid.grid.get(0)!.set(0, 9);            // Wakes only inner-index-0 readers
-console.log(grid.$snapshot().grid);      // [[9, 2], [3, 4]], deep-plain
+effect(() => console.log(grid.grid.get(0)!.get(0))); // Logs 1
+grid.grid.get(0)!.set(0, 9); // Logs 9: only the reader of that cell
+console.log(grid.$snapshot().grid); // [[9, 2], [3, 4]]
 ```
 
 ### Readonly Properties
 
-Lock specific keys to read-only access using the `readonly` option. Object keys lock their whole subtree: every nested level below a listed key is readonly too.
+Lock keys with the `readonly` option. An object key locks everything inside it.
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -218,16 +218,16 @@ const config = store({
   readonly: ['apiUrl', 'limits'] as const,
 });
 
-config.theme('dark');       // Updates normally
-// ❌ config.apiUrl('localhost'); throws: [store] readonly key "apiUrl"
-// ❌ config.limits.maxItems(50); throws: object keys lock their whole subtree
-config.limits.maxItems();   // 100
-config.apiUrl();            // 'https://api.example.com'
+config.theme('dark');     // Updates normally
+config.limits.maxItems(); // 100
+config.apiUrl();          // 'https://api.example.com'
+// ❌ config.apiUrl('localhost'); throws '[store] readonly key "apiUrl"'
+// ❌ config.limits.maxItems(50); throws '[store] readonly key "maxItems"'
 ```
 
 ### Store Composition
 
-Nest existing stores inside a parent store for hierarchical state with shared references.
+Nest existing stores inside a parent store. The parent and the child share the same signals, so a write through either one reaches every reader.
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -248,14 +248,14 @@ const appStore = store({
 });
 
 appStore.user.name('Bob');
-userStore.name(); // 'Bob': same signal reference
+userStore.name(); // 'Bob': the same signal
 
 appStore.ui.theme(); // 'dark'
 ```
 
 ### Subscribe to Property Changes
 
-Observe a single property with `$subscribe()` for logging, analytics, or any side effect that needs the previous value. The callback receives `(next, prev)`, does not fire on subscribe, and the returned function stops notifications.
+Observe one property when the side effect needs the previous value. The callback receives `(next, prev)`, does not fire on subscribe, and the returned function stops the notifications.
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -267,17 +267,16 @@ const cart = store({
 
 const trackDiscount = cart.$subscribe('discount', (next, prev) => {
   console.log(`discount: ${prev} → ${next}`);
-  // analytics: report(prev, next); reads here stay untracked
 });
 
-cart.discount(0.2); // Logs: discount: 0.1 → 0.2
+cart.discount(0.2); // Logs "discount: 0.1 → 0.2"
 trackDiscount();
-cart.discount(0.3); // silent; unsubscribed
+cart.discount(0.3); // nothing logged: unsubscribed
 ```
 
 ### Store Snapshot
 
-Get a plain object snapshot of the entire store. Snapshots are reactive: use them in [`computed`](/reference/core/computed) for derived state.
+Read the whole store as one plain object. A snapshot is reactive, so a [`computed`](/reference/core/computed) that reads it updates with any change.
 
 ```typescript
 import { computed } from '@hellajs/core';
@@ -301,7 +300,7 @@ total(); // 24
 
 ### Persist to localStorage
 
-The quickstart for [`persistStore`](/reference/store/persiststore) with [`localStorageAdaptor`](/reference/store/localstorageadaptor): one call, synchronous rehydration, write-through on every change.
+One call saves a store to `localStorage` and loads it back on the next visit. Every change writes through.
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -310,12 +309,12 @@ import { persistStore, localStorageAdaptor } from '@hellajs/store';
 const settings = store({ theme: 'light', fontSize: 12 });
 const persist = persistStore(settings, localStorageAdaptor('settings'));
 
-settings.theme('dark'); // localStorage: {"theme":"dark","fontSize":12}
+settings.theme('dark'); // localStorage "settings": {"theme":"dark","fontSize":12}
 ```
 
 ### Persist a Subset with partialize
 
-Keep volatile or non-serializable keys out of storage: only the projected keys are written, and changes to excluded keys never trigger writes.
+Keep volatile or non-serializable keys out of storage. Only the projected keys are written, and a change to any other key writes nothing.
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -330,13 +329,13 @@ const persist = persistStore(editor, localStorageAdaptor('editor'), {
   partialize: (s) => ({ document: s.document })
 });
 
-editor.autosaveDraft('tmp'); // excluded key; no storage write
-editor.$update({ document: { title: 'Draft', body: 'Hello' } }); // persisted
+editor.autosaveDraft('tmp'); // no write: the key is excluded
+editor.$update({ document: { title: 'Draft', body: 'Hello' } }); // localStorage "editor": {"document":{"title":"Draft","body":"Hello"}}
 ```
 
-### Sync Tabs via the Storage Event
+### Sync Tabs
 
-Cross-tab sync is not built in; the browser's `storage` event plus `$update()` covers it. The write-through dedupes the echo, so there is no feedback loop.
+Cross-tab sync is not built in. Listen to the browser's `storage` event and apply the other tab's value with `$update()`. This tab's own write-through then stores the same string, so the two tabs agree.
 
 ```typescript
 import { store } from '@hellajs/store';

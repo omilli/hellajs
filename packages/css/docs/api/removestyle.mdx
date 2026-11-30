@@ -1,8 +1,10 @@
 # removeStyle
 
-Removes a style registered by [`style`](/reference/css/style) and decrements its reference count. The rules leave the stylesheet when the count reaches zero; above it they stay injected.
+Remove a class registered by [`style`](/reference/css/style) once nothing uses it.
 
 ## Basic Usage
+
+Pass the same arguments the `style()` call used.
 
 ```jsx
 import { removeStyle, style } from '@hellajs/css';
@@ -22,6 +24,8 @@ removeStyle(buttonStyle, {
   label: 'btn',
 });
 ```
+
+The object does not have to be the same reference. An equal object in any key order matches.
 
 ## API
 
@@ -47,7 +51,7 @@ function removeStyle(objs: readonly StyleObject[], options?: StyleOptions): void
 
 ### Reference Counting
 
-Every `style()` call whose arguments derive the same rule text lands on one registration and increments its count; every matching `removeStyle` decrements it. The rule persists until the last reference drops.
+Every `style()` call whose arguments derive the same rules adds one reference, and every matching `removeStyle` takes one away. The rule stays until the last reference drops.
 
 ```jsx
 import { removeStyle, style } from '@hellajs/css';
@@ -57,27 +61,25 @@ const sharedStyle = {
   alignItems: 'center',
 };
 
-const classA = style(sharedStyle); // refCount = 1
-const classB = style(sharedStyle); // refCount = 2, same class
+const classA = style(sharedStyle); // One reference
+const classB = style(sharedStyle); // Two references; same class
 
-removeStyle(sharedStyle); // refCount = 1, rule stays
-removeStyle(sharedStyle); // refCount = 0, rule removed
+removeStyle(sharedStyle); // One reference; the rule stays
+removeStyle(sharedStyle); // Zero references; the rule is removed
 ```
 
-Removing a DOM node that used the class does not decrement anything: call `removeStyle` yourself for styles tied to a component's lifetime.
+Removing a DOM node that used the class changes nothing. Call `removeStyle` yourself for styles tied to a component's lifetime.
 
-### Deterministic Matching
-
-The class and rule text are re-derived from the arguments through the same transform `style` uses, so no cached reference is needed: structurally identical objects in any key order locate the registration. On the server (no DOM) the decrement still runs; only the sheet write is DOM-gated.
+The class and rules are derived from the arguments again, so an equal object in any key order finds the registration and nothing needs to be stored. The server runs the same check, and only the sheet write needs a browser.
 
 ## Important Considerations
 
 ### Mismatched Arguments Miss
 
-A removal that derives different text simply finds no entry: it is a no-op, never a throw. The `label` and every option (`host` included) must match the creating call.
+A call that derives different rules finds nothing and does nothing. It never throws. The `label` and every option, `host` included, must match the creating call.
 
 ```jsx
-// ✅ Matches; structurally identical objects derive the same text
+// ✅ Matches; an equal object derives the same rules
 removeStyle({
   color: 'red',
 }, {
@@ -94,6 +96,13 @@ removeStyle({
 
 ### Function Values Throw
 
-`removeStyle` re-derives the rule text through the same transform as `style`, so an object containing a function property value throws here too. Build reactive values with [`vars`](/reference/css/vars) instead.
+The same check as in `style()` runs here, so a function property value throws with the same error. Build reactive values with [`vars`](/reference/css/vars).
 
-For clearing every css-side registration at once, use [`resetCss`](/reference/css/resetcss).
+```jsx
+// ❌ Throws; the same rejection style() makes
+removeStyle({
+  padding: () => '1rem',
+});
+```
+
+To clear every css-side registration at once, use [`resetCss`](/reference/css/resetcss).

@@ -1,8 +1,10 @@
 # localStorageAdaptor
 
-Backs a store's persistence with `window.localStorage` under a key, creating the `StoreAdaptor` that [`persistStore`](/reference/store/persiststore) writes through.
+Save a persisted store to `window.localStorage` under one key.
 
 ## Basic Usage
+
+Pass the adaptor to [`persistStore`](/reference/store/persiststore) with the key to store under.
 
 ```typescript
 import { localStorageAdaptor, persistStore, store } from '@hellajs/store';
@@ -10,10 +12,10 @@ import { localStorageAdaptor, persistStore, store } from '@hellajs/store';
 const ui = store({ theme: 'light', fontSize: 12 });
 const persist = persistStore(ui, localStorageAdaptor('ui-preferences'));
 
-// Synchronous storage: persisted values are applied before this line runs.
-
 ui.theme('dark'); // localStorage "ui-preferences": {"theme":"dark","fontSize":12}
 ```
+
+Nothing is stored on the first run, so the initial state is written instead. Stored values load before `persistStore` returns, because `localStorage` reads are synchronous.
 
 ## API
 
@@ -23,11 +25,13 @@ import { localStorageAdaptor } from '@hellajs/store';
 function localStorageAdaptor(key: string): StoreAdaptor
 ```
 
-- `key`: the localStorage slot the persisted snapshot occupies
-- **Returns**: a `StoreAdaptor` reading and writing that slot
+- `key`: the `localStorage` slot that holds the stored state
+- **Returns**: a `StoreAdaptor` that reads, writes, and clears that slot
 
 ## Key Concepts
 
-### Lazy, Server-Safe Access
+### Server-Safe Access
 
-Storage is touched only when `persistStore` reads or writes, never at factory time, so calling `localStorageAdaptor` anywhere is safe and `persistStore` never touches it on the server. See `persistStore` for the full hydration contract: synchronous reads apply before `persistStore` returns, and corrupt stored state self-heals.
+The adaptor touches `localStorage` only when a method is called, never when the adaptor is created. Calling `localStorageAdaptor` at module level is safe on the server, and `persistStore` never calls it there.
+
+See `persistStore` for how stored values load and how corrupt state clears itself.

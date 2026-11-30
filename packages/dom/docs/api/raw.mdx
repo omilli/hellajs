@@ -1,10 +1,10 @@
 # raw
 
-Embed pre-rendered HTML in a tree exactly as-is: no escaping, and no reactivity inside the boundary.
+Put a string of ready-made HTML into the page as it is, with nothing inside escaped or made reactive.
 
 ## Basic Usage
 
-Wrap an HTML string with `raw()` and place it as a child. The typical source is a trusted renderer: slot HTML from a meta-framework, fragments a server produced.
+Wrap an HTML string with `raw()` and place it as a child. The HTML usually comes from a trusted renderer, such as slot HTML from a meta-framework or a fragment the server produced.
 
 ```jsx
 import { mount, raw } from "@hellajs/dom";
@@ -18,10 +18,10 @@ const Article = () => (
   </main>
 );
 
-mount(<Article />, "#app");
+mount(<Article />, "#app"); // #app holds the h2 and p from serverHtml, then the reactive paragraph
 ```
 
-On the server, [`ssr`](/reference/ssr/ssr) emits the wrapped HTML verbatim, and [`hydrate`](/reference/dom/hydrate) adopts the existing nodes on the client without wiring anything inside:
+On the server, [`ssr`](/reference/ssr/ssr) emits the wrapped HTML as it is. On the client, [`hydrate`](/reference/dom/hydrate) keeps the existing nodes and wires nothing inside them:
 
 ```jsx
 import { raw } from "@hellajs/dom";
@@ -31,7 +31,7 @@ const body = ssr(<main>{raw("<h1>Hi</h1><p>from a foreign renderer</p>")}</main>
 // => '<main><!--[--><h1>Hi</h1><p>from a foreign renderer</p><!--]--></main>'
 ```
 
-No reactive scope crosses the boundary: if the content must update, it is a component, not raw HTML.
+Nothing inside updates reactively. Content that must change is a component, not raw HTML.
 
 ## API
 
@@ -46,7 +46,7 @@ function raw(html: string): HellaRaw
 
 ### Bypasses HTML Escaping (XSS)
 
-`raw()` inserts its string with no escaping. **Never pass unsanitized user input**; it is an XSS vector, exactly like `dangerouslySetInnerHTML` / `set:html`. Sanitize with a policy-based sanitizer before wrapping:
+`raw()` inserts its string with no escaping, so never pass unsanitized user input. It is an XSS hole, the same as `dangerouslySetInnerHTML` or `set:html`. Sanitize the string before wrapping it:
 
 ```jsx
 import { raw } from "@hellajs/dom";

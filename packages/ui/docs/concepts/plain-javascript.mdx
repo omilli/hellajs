@@ -1,6 +1,8 @@
 # Plain JavaScript
 
-The registry's canonical source is TypeScript, and `--lang ts` (the default) copies it verbatim. `--lang js` strips the types at copy time: same components, same style declarations, plain `.jsx` and `.js` files on disk.
+Copy the registry's components as plain `.jsx` and `.js` files for a JavaScript-only toolchain.
+
+The registry's canonical source is TypeScript, and `--lang ts` (the default) copies it verbatim. The `--lang js` flag strips the types at copy time: same components, same style declarations, plain `.jsx` and `.js` files on disk.
 
 ## The Flag
 
@@ -20,11 +22,11 @@ Or make it the project default in `hella.ui.json`, where `add` picks it up like 
 }
 ```
 
-`init` writes `"lang": "ts"` into new configs, and a config written before the field existed keeps behaving as `ts`.
+The `init` command writes `"lang": "ts"` into new configs, and a config written before the field existed keeps behaving as `ts`.
 
 ## What Lands on Disk
 
-`--lang js` retargets every TypeScript file the entry copies; stylesheets pass through untouched.
+Every TypeScript file the entry copies is retargeted under `--lang js`; stylesheets pass through untouched.
 
 | Source | `--lang ts` (default) | `--lang js` |
 |---|---|---|
@@ -33,11 +35,11 @@ Or make it the project default in `hella.ui.json`, where `add` picks it up like 
 | `tokens.ts` | `tokens.ts` | `tokens.js` |
 | `theme.css` | unchanged | unchanged |
 
-The strip runs after the style splice, so the copied file still carries its full css or tailwind declarations. The strip is structural, not cosmetic: no `interface` or `import type` remains, and JSX survives verbatim in `.jsx` for the compile plugin to consume. Imports of `@hellajs/*` packages stay exactly as authored.
+The strip runs after the style splice, so the copied file still carries its full css or tailwind declarations. No `interface` or `import type` remains, and JSX survives verbatim in `.jsx` for the compile plugin to consume. Imports of `@hellajs/*` packages stay exactly as authored.
 
 ## JSX Projects Without TypeScript
 
-The `.jsx` copies are not browser-ready: HellaJS JSX compiles to vnode calls, not `React.createElement`, so the files need the HellaJS compiler, delivered as [`vite-plugin-hellajs`](/plugins/vite):
+The `.jsx` copies are not browser-ready. HellaJS JSX must be transformed at build time, so add the HellaJS build plugin, [`vite-plugin-hellajs`](/plugins/vite), to the project:
 
 ```js
 // vite.config.js
@@ -45,12 +47,12 @@ import { defineConfig } from "vite";
 import viteHellaJS from "vite-plugin-hellajs";
 
 export default defineConfig({
-  plugins: [viteHellaJS()],
+  plugins: [viteHellaJS()], // transforms HellaJS JSX at build time
 });
 ```
 
-A generic JSX transpiler is not a substitute: only the HellaJS compiler produces the vnode calls the runtime consumes.
+A generic JSX transpiler is not a substitute: only the HellaJS build plugin produces the calls the HellaJS runtime reads.
 
 ## Bun and Deno
 
-Bun and Deno execute TypeScript natively, so they need none of this: default `--lang ts` copies run as-is with no flag and no strip step. `--lang js` exists for toolchains that only speak JavaScript.
+Bun and Deno execute TypeScript natively, so they need none of this: default `--lang ts` copies run as-is with no flag and no strip step. The `--lang js` flag exists for toolchains that only speak JavaScript.

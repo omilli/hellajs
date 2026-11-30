@@ -1,25 +1,28 @@
 # scope
 
-Batch-collect multiple [`effect`](/reference/core/effect) functions for a single cleanup.
+Group the effects created in a callback, so one call stops them all.
 
 ## Basic Usage
 
-Run multiple `effect` cleanup functions at once.
+Create effects inside a `scope` callback, and the returned function disposes them all. The examples call [`flush`](/reference/core/flush) after each write, so the next line shows the result.
 
 ```typescript
-import { signal, effect, scope } from '@hellajs/core';
+import { signal, effect, scope, flush } from '@hellajs/core';
 
 const count = signal(0);
 
 const dispose = scope(() => {
-  effect(() => console.log(`Count: ${count()}`));
-  effect(() => console.log(`Doubled: ${count() * 2}`));
+  effect(() => console.log(`Count: ${count()}`)); // Initial run: "Count: 0"
+  effect(() => console.log(`Doubled: ${count() * 2}`)); // Initial run: "Doubled: 0"
 });
 
-count(5); // Logs: "Count: 5" and "Doubled: 10"
+count(5);
+flush(); // Logs: "Count: 5" and "Doubled: 10"
 
 dispose(); // Stops both effects
-count(10); // Nothing logged
+
+count(10);
+flush(); // Nothing logged
 ```
 
 ## API
@@ -34,33 +37,41 @@ function scope(fn: () => void): () => void
 
 ### Nested Scopes
 
-Scopes can be nested, with each scope managing its own set of `effect` functions independently.
+Scopes nest. Each one disposes only the effects created in its own callback.
+
 ```typescript
-import { signal, effect, scope } from '@hellajs/core';
+import { signal, effect, scope, flush } from '@hellajs/core';
 
 const value = signal(0);
 
 const disposeOuter = scope(() => {
-  effect(() => console.log(`Outer: ${value()}`));
+  effect(() => console.log(`Outer: ${value()}`)); // Initial run: "Outer: 0"
 
   const disposeInner = scope(() => {
-    effect(() => console.log(`Inner: ${value()}`));
+    effect(() => console.log(`Inner: ${value()}`)); // Initial run: "Inner: 0"
   });
 
-  // Inner scope can be disposed independently
-  value(1); // Logs: "Outer: 1" and "Inner: 1"
+  value(1);
+  flush(); // Logs: "Outer: 1" and "Inner: 1"
 
-  disposeInner();
-  value(2); // Logs: "Outer: 2" only (inner stopped)
+  disposeInner(); // Stops only the inner effect
+
+  value(2);
+  flush(); // Logs: "Outer: 2"
 });
 
-disposeOuter();
-value(3); // Nothing logged (both stopped)
+value(3);
+flush(); // Logs: "Outer: 3": the outer scope still runs
+
+disposeOuter(); // Stops the outer effect
+
+value(4);
+flush(); // Nothing logged
 ```
 
-### Lazy Scopes
+### Scopes Without Effects
 
-A scope without `effect` functions returns a cleanup function that does nothing.
+A scope callback that creates no effect still returns a function. Calling it does nothing.
 
 ```typescript
 import { scope } from '@hellajs/core';
@@ -70,74 +81,78 @@ const dispose = scope(() => {
   const value = 42;
 });
 
-dispose(); // Safe to call, does nothing
+dispose(); // Does nothing
 ```
 
 ## Important Considerations
 
-### Multiple Cleanup Calls
+### Calling Cleanup Twice
 
-Calling the cleanup function multiple times is safe.
+Calling the returned function again is safe. The second call does nothing.
 
 ```typescript
-import { signal, effect, scope } from '@hellajs/core';
+import { signal, effect, scope, flush } from '@hellajs/core';
 
 const count = signal(0);
 
 const dispose = scope(() => {
-  effect(() => console.log(count()));
+  effect(() => console.log(count())); // Initial run: 0
 });
 
-dispose(); // Stops effects
-dispose(); // Safe, does nothing
-dispose(); // Safe, does nothing
+dispose(); // Stops the effect
+count(1);
+flush(); // Nothing logged
+
+dispose(); // Nothing happens
+dispose(); // Nothing happens
 ```
 
 ### Effects Outside Scope
 
-Only `effect` functions created **within** the scope callback are collected.
+A scope collects only the effects created inside its callback.
 
 ```typescript
-import { signal, effect, scope } from '@hellajs/core';
+import { signal, effect, scope, flush } from '@hellajs/core';
 
 const count = signal(0);
 
-// Outside scope
-const cleanupUnscoped = effect(() => console.log(`Unscoped: ${count()}`));
+const cleanupUnscoped = effect(() => console.log(`Unscoped: ${count()}`)); // Initial run: "Unscoped: 0"
 
 const disposeScope = scope(() => {
-  effect(() => console.log(`Scoped: ${count()}`));
+  effect(() => console.log(`Scoped: ${count()}`)); // Initial run: "Scoped: 0"
 });
 
-count(1); // Both effects run
+count(1);
+flush(); // Logs: "Unscoped: 1" and "Scoped: 1"
 
-disposeScope();
-count(2); // Only unscoped effect runs
+disposeScope(); // Stops only the scoped effect
 
-cleanupUnscoped();
+count(2);
+flush(); // Logs: "Unscoped: 2"
+
+cleanupUnscoped(); // Stops the unscoped effect
 ```
 
-### Effect Only Cleanup
+### Only Effects Are Collected
 
-[`signal`](/reference/core/signal) and [`computed`](/reference/core/computed) values created within a scope are **not** disposed when the scope is cleaned up.
+A scope collects effects only. [`signal`](/reference/core/signal) and [`computed`](/reference/core/computed) values created inside it keep working after disposal.
 
 ```typescript
-import { signal, computed, effect, scope } from '@hellajs/core';
+import { signal, computed, effect, scope, flush } from '@hellajs/core';
 
 const count = signal(0);
 const doubled = computed(() => count() * 2);
 
 const dispose = scope(() => {
-  effect(() => console.log(`Doubled: ${doubled()}`));
+  effect(() => console.log(`Doubled: ${doubled()}`)); // Initial run: "Doubled: 0"
 });
 
-console.log(doubled()); // 0
+count(1);
+flush(); // Logs: "Doubled: 2"
 
-count(1); // Logs: "Doubled: 2"
+dispose(); // Stops the effect
 
-dispose();
-
-// Computed still works after scope disposal - only the effect is stopped
 count(5);
-console.log(doubled()); // 10 (computed value still accessible)
+flush(); // Nothing logged: the effect is gone
+console.log(doubled()); // 10: the computed still works
 ```

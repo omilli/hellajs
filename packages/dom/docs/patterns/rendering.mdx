@@ -1,10 +1,10 @@
 # Rendering
 
-Short patterns for common DOM rendering tasks using [`@hellajs/dom`](/reference/dom).
+Copy-paste patterns for common DOM rendering tasks with [`@hellajs/dom`](/reference/dom).
 
 ### Reactive Class Names
 
-A ternary that reads a signal keeps `class` reactive; no wrapper needed.
+A ternary that reads a signal keeps `class` reactive.
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -14,12 +14,12 @@ const isActive = signal(false);
 
 const template = <div class={isActive() ? "btn-active" : "btn-inactive"}>Toggle</div>;
 
-mount(template, "#app");
+mount(template, "#app"); // The div has class "btn-inactive"; isActive(true) swaps it to "btn-active"
 ```
 
 ### Conditional Class Arrays
 
-Use arrays for composable class lists: falsy values are filtered out.
+An array builds a class list from several values. Falsy values drop out.
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -35,7 +35,7 @@ const taskClasses = () => [
 
 const template = <div class={taskClasses}>Task</div>;
 
-mount(template, "#app");
+mount(template, "#app"); // The div has class "task-item task-active"
 ```
 
 ### Two-Way Input Binding
@@ -57,12 +57,12 @@ const template = <div>
   <p>Hello, {name}</p>
 </div>;
 
-mount(template, "#app");
+mount(template, "#app"); // Typing "Ada" makes the p read "Hello, Ada"
 ```
 
 ### Conditional Rendering
 
-A condition that reads a signal re-evaluates when it changes.
+A condition that reads a signal re-runs when the signal changes.
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -76,12 +76,12 @@ const template = <div>
   {showPanel() && <div class="panel">Panel content</div>}
 </div>;
 
-mount(template, "#app");
+mount(template, "#app"); // Clicking the button adds the panel; clicking again removes it
 ```
 
 ### Keyed List Rendering
 
-Use [`ForEach`](/reference/dom/foreach) for reactive lists with efficient reconciliation.
+Use [`ForEach`](/reference/dom/foreach) for a list that changes: the same key keeps its DOM node.
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -97,12 +97,12 @@ const template = <ul>
   <ForEach each={items} use={renderItem} />
 </ul>;
 
-mount(template, "#app");
+mount(template, "#app"); // The ul holds <li>First</li> and <li>Second</li>
 ```
 
 ### Dynamic Component
 
-A signal can hold a component, rendered with `{signal}`.
+A signal can hold a JSX element. Write the signal in braces and the page shows whichever element it holds.
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -121,5 +121,5 @@ const template = <div>
   {currentPage}
 </div>;
 
-mount(template, "#app");
+mount(template, "#app"); // Shows "Home"; clicking About swaps the h1 to "About"
 ```

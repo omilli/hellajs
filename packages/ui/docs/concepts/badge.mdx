@@ -1,12 +1,17 @@
 ## API
 
-The root is a `span` carrying `data-slot="badge"` and `data-variant`. Inside an anchor the hover styles activate: `default`, `secondary`, and `destructive` deepen their background, while `outline` and `ghost` pick up the accent surface.
+Render a small status label in six variants, also inside a link.
+
+The root is a `span` carrying `data-slot="badge"` and `data-variant`. Inside an `a`, the `default`, `secondary`, and `destructive` variants deepen their background on hover; `outline` and `ghost` take the accent surface. An `aria-invalid="true"` attribute turns the border destructive.
 
 ### Badge
+
+The styled `span`.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `variant` | `"default" \| "secondary" \| "destructive" \| "outline" \| "ghost" \| "link"` | `"default"` |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `span` attributes (forwarded to the root element).
+
+Native `span` attributes pass through to the root element.

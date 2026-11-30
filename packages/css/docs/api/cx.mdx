@@ -1,8 +1,10 @@
 # cx
 
-Joins class-name fragments into one space-separated string, clsx-compatible, with no styling side effects.
+Join class names, numbers, and conditional objects into one space-separated `class` string.
 
 ## Basic Usage
+
+Pass strings, numbers, objects, and arrays. Falsy values drop out.
 
 ```typescript
 import { cx } from '@hellajs/css';
@@ -16,6 +18,8 @@ cx('card', isHighlighted && 'card-highlight', {
 // "card card-highlight"
 ```
 
+Nothing is registered, and `cx` only builds the string.
+
 ## API
 
 ```typescript
@@ -28,10 +32,7 @@ function cx(...args: CXArg[]): string
 
 ### What Joins
 
-- Strings join verbatim; numbers stringify (`cx('col', 4)` gives `"col 4"`)
-- Falsy values drop: `false`, `null`, `undefined`, `0`, `""` never reach the output
-- Objects keep the keys whose values are truthy; only key names join, value shapes are ignored
-- Arrays recurse to any depth; falsy items and empty results contribute nothing
+Strings join as written, and numbers become strings, so `cx('col', 4)` gives `"col 4"`. Falsy values drop, objects keep the keys whose values are truthy, and arrays flatten to any depth.
 
 ```typescript
 import { cx } from '@hellajs/css';
@@ -43,9 +44,11 @@ cx('menu', ['item', ['selected', null]], {
 // "menu item selected active"
 ```
 
+`cx` registers nothing and never touches the style sheet. Every fragment must already exist as a recipe class, a `style` class, or an external class.
+
 ### Composing Recipes and Styles
 
-[`cva`](/reference/css/cva) recipes and [`style`](/reference/css/style) classes are plain strings; `cx` is the join point when several sources feed one `class` attribute.
+[`cva`](/reference/css/cva) recipes and [`style`](/reference/css/style) classes are plain strings, so `cx` is the join point when several sources feed one `class` attribute.
 
 ```jsx
 import { cx, cva } from '@hellajs/css';
@@ -77,14 +80,25 @@ const isFullWidth = true;
 </div>
 ```
 
-The `class` attribute also accepts an array of fragments, so inside a template the two overlap: both re-derive when the signals they read change. `cx` earns its call when you need the keyed object form, nested arrays, or the string outside a template, as a recipe `base`, a stored value, or a class for another framework.
+The `class` attribute also accepts an array of fragments, and both forms re-derive when the signals they read change. Reach for `cx` for the keyed object form, nested arrays, or a string needed outside a template.
 
 ## Important Considerations
 
-### No Styling Side Effects
+### A Saved Call Freezes
 
-`cx` generates and registers nothing; it never touches the stylesheet. Every fragment it joins must already exist: a recipe class from `cva`, a hashed class from `style`, or an external class.
+`cx` returns a plain string, not a live binding. Keep the call inside the `class` attribute so it re-runs when a signal changes:
 
-### A Hoisted Result Never Updates
+```jsx
+import { signal } from '@hellajs/core';
+import { cx } from '@hellajs/css';
 
-`cx` returns a plain string, not a live binding. Resolving it into a variable and binding that variable freezes the class at its first value; keep the `cx()` call inside the `class` attribute so it re-derives on change. The [Styling concept](/learn/concepts/styling#joining-classes) shows both forms.
+const isComplete = signal(false);
+
+const frozen = cx('todo', isComplete() && 'done'); // "todo"
+isComplete(true); // frozen is still "todo": a string, not a binding
+
+// Inside the attribute the call re-runs with the signal
+<li class={cx('todo', isComplete() && 'done')}>Milk</li> // "todo done"
+```
+
+The [Styling concept](/learn/concepts/styling#joining-classes) shows both forms.

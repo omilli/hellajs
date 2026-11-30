@@ -1,12 +1,16 @@
 ## API
 
-A side panel sliding in from one of the four screen edges: the caller owns an `open` accessor and an `onClose` callback, and the component wires the slide animations, close button, title, description, focus trap, and escape/outside dismissal around them.
+Render a panel that slides in from a screen edge.
 
-Opening portals the overlay and panel into `document.body` under `data-state="open"`; closing keeps the panel mounted under `data-state="closed"` until its exit slide ends, with the dismissal wirings down while it leaves. The panel carries `role="dialog"` with `aria-labelledby` and `aria-describedby` pointing at the generated title and description ids - the wiring screen readers announce.
+You own an `open` accessor and an `onClose` callback; the component wires the slide animations, close button, title, description, focus trap, and escape/outside dismissal around them.
+
+Opening portals the overlay and panel into `document.body` under `data-state="open"`. Closing keeps the panel mounted under `data-state="closed"` until its exit slide ends, with the dismissal wiring down while it leaves. The panel carries `role="dialog"`, and its `aria-labelledby` and `aria-describedby` point at the generated title and description ids.
 
 The composed `Sheet` ships beside four content-vocabulary components: `SheetHeader`, `SheetFooter`, `SheetTitle`, and `SheetDescription` compose inside the root's children slot.
 
 ### Sheet
+
+The composed root: an overlay plus a panel on one screen edge.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -20,9 +24,10 @@ The composed `Sheet` ships beside four content-vocabulary components: `SheetHead
 | `closeOnOutside` | `boolean` | `true` |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-`side` is the edge the panel mounts on; it sets `data-side` and the slide variant. `title` renders as a wired `SheetTitle` (the panel's `aria-labelledby` target) and `description` as a wired `SheetDescription` (the `aria-describedby` target).
+Native `div` attributes pass through to the root element.
+
+The `side` prop is the edge the panel mounts on; it sets `data-side` and the slide variant. A `title` prop renders as a wired `SheetTitle` (the panel's `aria-labelledby` target) and a `description` prop as a wired `SheetDescription` (the `aria-describedby` target).
 
 ### SheetHeader
 
@@ -31,7 +36,8 @@ The top grouping `div` carrying `data-slot="sheet-header"`.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### SheetFooter
 
@@ -40,7 +46,8 @@ The bottom grouping `div` carrying `data-slot="sheet-footer"`.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### SheetTitle
 
@@ -50,7 +57,8 @@ The heading: an `h2` carrying `data-slot="sheet-title"` whose `id` the panel's `
 | ---- | ---- | ------- |
 | `id` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `h2` attributes (forwarded to the root element).
+
+Native `h2` attributes pass through to the root element.
 
 ### SheetDescription
 
@@ -60,13 +68,14 @@ The supporting line: a `p` carrying `data-slot="sheet-description"` whose `id` t
 | ---- | ---- | ------- |
 | `id` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `p` attributes (forwarded to the root element).
 
-Every component also takes a `class` string, landing last in its style composition.
+Native `p` attributes pass through to the root element.
+
+Every component also takes a `class` string for your own classes.
 
 ## Sides
 
-`side` picks the edge the panel mounts on and carries both the geometry and the slide direction:
+The `side` prop picks the edge the panel mounts on and carries both the geometry and the slide direction.
 
 | Side | Geometry | Slide |
 |---|---|---|

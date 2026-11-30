@@ -1,10 +1,10 @@
 # Attribute Prefixes
 
-Attributes that carry behavior instead of values: `on:` and `e:` for events, `hook:` for lifecycle, `error:` for error handling. Plain attributes stay reactive without any prefix.
+Give an attribute behavior instead of a value by adding a prefix to its name. `on:` and `e:` handle events, `hook:` covers lifecycle, and `error:` configures error handling.
 
 ## Delegated Events: on:
 
-One shared listener per event type, automatic cleanup. Reach for it by default: 1,000 buttons still cost one click listener.
+One shared listener per event type, with automatic cleanup. Reach for it by default: 1,000 buttons still cost one click listener.
 
 ```jsx
 import { mount } from "@hellajs/dom";
@@ -14,13 +14,16 @@ const App = () => (
 );
 
 mount(App, "#app");
+// Clicking the button logs "Clicked"
 ```
 
-Handlers fire innermost-first, and `stopPropagation()` works as expected. One limit: delegated `touchstart`/`touchmove`/`wheel` handlers are passive, so `event.preventDefault()` silently fails; use `e:` with `{ passive: false }` for cancelable gestures. See [`on:`](/reference/dom/on).
+Handlers fire innermost first, and `stopPropagation()` works as usual.
+
+Delegated `touchstart`, `touchmove`, and `wheel` handlers are passive, so `event.preventDefault()` does nothing. Use `e:` with `{ passive: false }` for a cancelable gesture. See [`on:`](/reference/dom/on).
 
 ## Direct Events: e:
 
-A real listener on the element itself, in the bubble phase. Use it for non-bubbling events (`focus`, `blur`), cancelable gestures, or third-party code that expects direct listeners.
+A real listener on the element itself, in the bubble phase. Use it for events that do not bubble (`focus`, `blur`), cancelable gestures, or third-party code that expects direct listeners.
 
 ```jsx
 import { mount } from "@hellajs/dom";
@@ -33,13 +36,14 @@ const App = () => (
 );
 
 mount(App, "#app");
+// Clicking the button logs "Direct click"
 ```
 
-The value may also be a `{ handler, options }` spec forwarding native listener options (`once`/`passive`/`capture`) to `addEventListener`. See [`e:`](/reference/dom/e).
+The value may also be a `{ handler, options }` object that forwards native listener options (`once`, `passive`, `capture`) to `addEventListener`. See [`e:`](/reference/dom/e).
 
-## Reactive Attributes: No Prefix
+## Reactive Attributes
 
-Any attribute whose value is a function or signal is reactive: the DOM updates when the value's dependencies change.
+Any attribute whose value is a function or signal updates on its own when the value changes.
 
 ```jsx
 import { mount } from "@hellajs/dom";
@@ -54,9 +58,10 @@ const App = () => (
 );
 
 mount(App, "#app");
+// Clicking Toggle flips the div's class between "active" and "inactive"
 ```
 
-The `style` attribute also accepts an object of CSS declarations: camelCase keys serialize to kebab-case, falsy declarations are skipped, and numbers carry no automatic units (write `"12px"`, not `12`).
+`style` also takes an object of CSS declarations. camelCase keys become kebab-case, falsy values are skipped, and numbers get no unit (write `"12px"`, not `12`).
 
 ```jsx
 import { mount } from "@hellajs/dom";
@@ -67,14 +72,14 @@ const theme = signal("light");
 mount(
   <div style={{ color: theme() === "dark" ? "#fff" : "#000", fontSize: "12px" }}>hi</div>,
   "#app"
-);
+); // The div's style is "color: #000; font-size: 12px"
 ```
 
-A reactive style object re-serializes when its dependencies change; a static one serializes once.
+A style object built from signals updates when they change.
 
-## Lifecycle Hooks: hook:
+## Hooks: hook:
 
-Run code at points in an element's life: entering the DOM, around updates, at removal. Hooks attach to elements directly, and multiple hooks of the same type all run in registration order.
+Run code when an element enters or leaves the DOM, or around its updates. Hooks attach to the element directly, and hooks of the same type all run in registration order.
 
 ```jsx
 import { mount } from "@hellajs/dom";
@@ -89,35 +94,37 @@ const App = () => (
 );
 
 mount(App, "#app");
+// Logs "Element is in DOM"
 ```
 
 The full timing table (`beforeMount` through `afterDestroy`) lives in [`hook:`](/reference/dom/hook).
 
-## Error Configuration: error:
+## Errors: error:
 
-Handle a subtree's errors where it sits: fallback UI, a category for filtering, or a boundary that stops propagation. Fallback UI renders through the global [`onError`](/reference/dom/onerror) handler delegating to `context.config.fallback`.
+Handle an element's errors on the element: fallback UI, a category for grouping, or a boundary that stops errors here. Fallback UI renders through the global [`onError`](/reference/dom/onerror) handler, which hands the error back to `context.config.fallback`.
 
 ```jsx
 import { mount, onError } from "@hellajs/dom";
 
 onError((error, context) => context.config?.fallback?.(error) ?? null);
 
-const FlakyComponent = () => <div>Flaky content</div>;
-
 const App = () => (
   <div error:fallback={(e: Error) => <span>Error: {e.message}</span>} error:category="sidebar">
-    <FlakyComponent />
+    {() => {
+      throw new Error("boom");
+    }}
   </div>
 );
 
 mount(App, "#app");
+// The div shows "Error: boom"
 ```
 
 See [`error:`](/reference/dom/error) for the full contract.
 
 ## Prefixes Pass Through Components
 
-A prefixed attribute on a component arrives in its props verbatim (`props["on:click"]`, `props["hook:afterMount"]`). Forward it by re-emitting the same attribute on an element in the component's template; the wiring activates on the element.
+A prefixed attribute on a component arrives in its props as written, such as `props["on:click"]`. Forward it by writing the same attribute on an element inside the component.
 
 ```jsx
 type SubmitButtonProps = { "on:click"?: () => void };
@@ -125,4 +132,6 @@ type SubmitButtonProps = { "on:click"?: () => void };
 const SubmitButton = (props: SubmitButtonProps) => (
   <button on:click={props["on:click"] ?? (() => {})}>Submit</button>
 );
+
+// <SubmitButton on:click={save} />: clicking the button runs save
 ```

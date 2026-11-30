@@ -1,8 +1,10 @@
 # keyframes
 
-Creates a `@keyframes` rule from a step-keyed object and returns its content-hashed animation name, the same string on client and server.
+Define an animation's keyframes in an object and get a name for the `animation` property.
 
 ## Basic Usage
+
+Map step keys to declaration objects, then drop the returned name into any `animation` value.
 
 ```typescript
 import { keyframes, style } from '@hellajs/css';
@@ -15,8 +17,8 @@ const spin = keyframes({
     transform: 'rotate(360deg)',
   },
 });
+// spin === 'kf-uwtnhf'
 
-// spin === 'kf-uwtnhf'; compose it into any animation declaration
 const loader = style({
   animation: `${spin} 1s linear infinite`,
 });
@@ -28,7 +30,7 @@ const loader = style({
 // }
 ```
 
-Step keys are `from`, `to`, or any percentage stop (`'50%'`); mix them freely.
+Step keys are `from`, `to`, or any percentage stop such as `'50%'`.
 
 ## API
 
@@ -48,9 +50,9 @@ type KeyframesObject = Record<string, StyleObject>;
 
 ## Key Concepts
 
-### Hashed Names Are Collision-Free
+### Same Steps, Same Name
 
-The name is derived from the definition's content (`kf-` + hash), never hand-authored: two different definitions can never collide on one name, and the same steps always derive the same name regardless of key order. A repeat call with a structurally equal object returns the same name and bumps the reference count instead of injecting a second rule.
+The name comes from the steps alone, so the same steps always get the same name whatever the key order. A repeat call with equal steps returns that name and adds a reference instead of a second rule.
 
 ```typescript
 import { keyframes } from '@hellajs/css';
@@ -73,12 +75,12 @@ const fadeInAgain = keyframes({
   },
 });
 
-// fadeInAgain === fadeIn; one rule in the stylesheet, refCount 2
+console.log(fadeInAgain === fadeIn); // true; one rule in the stylesheet
 ```
 
-### Composing with style() and css()
+### Composing with Styles
 
-The name is a plain string: interpolate it into `animation` shorthands or `animation-name` declarations in [`style`](/reference/css/style), [`css`](/reference/css/css), or [`cva`](/reference/css/cva) recipes.
+The name is a plain string. Interpolate it into `animation` or `animation-name` in [`style`](/reference/css/style), [`css`](/reference/css/css), or [`cva`](/reference/css/cva) recipes.
 
 ```typescript
 import { css, keyframes, style } from '@hellajs/css';
@@ -102,9 +104,11 @@ css({
 });
 ```
 
-### Identical on Both Platforms
+`@keyframes` rules are always global. The name is what keeps two animations apart.
 
-Registration runs without a DOM: on the client the rule is injected into the CSSOM; on the server it is state-only and [`cssText`](/reference/css/csstext) carries the text for the `<style>` tag. The returned name is the same string everywhere, safe in isomorphic style modules.
+### Same Name on Both Platforms
+
+The name is the same string on the server and in the browser, so one style module serves both. On the server [`cssText`](/reference/css/csstext) carries the rule for the `<style>` tag.
 
 ```typescript
 import { cssText, keyframes } from '@hellajs/css';
@@ -121,7 +125,7 @@ const bounce = keyframes({
   },
 });
 
-// Client: rule injected into the hella-css sheet
+// Browser: the rule lands in the hella-css sheet
 // Server: cssText() carries the @keyframes text for the response
 ```
 
@@ -129,7 +133,7 @@ const bounce = keyframes({
 
 ### Function Values Throw
 
-Value semantics match `css`: a function passed as a declaration value throws on both platforms. Animate between stable states and drive timing through the `animation` shorthand instead; reactive values belong to [`vars`](/reference/css/vars).
+A function as a declaration value throws, the same as in `css()`. Animate between fixed steps and set the timing through the `animation` shorthand:
 
 ```typescript
 // ❌ Throws; keyframes evaluate values eagerly
@@ -150,10 +154,32 @@ const fade = keyframes({
 });
 ```
 
-### Keyframes Stay Global
+Reactive values belong in [`vars`](/reference/css/vars).
 
-A `@keyframes` rule is a definitional at-rule: it never nests under a class scope, matching `css`'s treatment of `@keyframes` bodies. The hashed name makes hand-named global keyframes and their collision risk unnecessary.
+### Removal
 
-### Memory Management
+Each call adds a reference. [`removeKeyframes`](/reference/css/removekeyframes) drops one and removes the rule at zero, and [`resetCss`](/reference/css/resetcss) clears keyframes with every other rule.
 
-Each call increments a reference count; [`removeKeyframes`](/reference/css/removekeyframes) decrements it and drops the rule at zero. [`resetCss`](/reference/css/resetcss) clears keyframes together with every other css-side registration.
+```typescript
+import { keyframes, removeKeyframes } from '@hellajs/css';
+
+const spin = keyframes({
+  from: {
+    transform: 'rotate(0deg)',
+  },
+  to: {
+    transform: 'rotate(360deg)',
+  },
+});
+// 'kf-uwtnhf'; one reference
+
+removeKeyframes({
+  from: {
+    transform: 'rotate(0deg)',
+  },
+  to: {
+    transform: 'rotate(360deg)',
+  },
+});
+// Zero references: the @keyframes rule leaves the sheet
+```

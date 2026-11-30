@@ -1,14 +1,13 @@
 # Hydration
 
-Make server-rendered HTML interactive without rebuilding it. The user sees the page immediately; `hydrate` attaches event handlers and reactivity to the elements already on screen.
+Make server-rendered HTML interactive without rebuilding it. The user sees the page at once, and [`hydrate`](/reference/dom/hydrate) attaches handlers and effects to the elements already on screen.
 
-## Hydrate a Server-Rendered Page
+## Hydrate a Page
 
-Render the app on the server, then run the same component on the client with [`hydrate`](/reference/dom/hydrate) instead of [`mount`](/reference/dom/mount):
+Render the app on the server. Then run the same component on the client with `hydrate` instead of [`mount`](/reference/dom/mount):
 
 ```jsx
 import { signal } from "@hellajs/core";
-import { hydrate } from "@hellajs/dom";
 import { ssr } from "@hellajs/ssr";
 
 const App = () => {
@@ -21,29 +20,47 @@ const body = ssr(<App />);
 ```
 
 ```jsx
+import { hydrate } from "@hellajs/dom";
+
 // Client: attach the click handler to the existing button
 hydrate(<App />, "#app");
 ```
 
-Component bodies run again on the client (they create signals and effects that cannot be serialized), but the DOM is reused: the button the server rendered is the exact node the client binds `on:click` to. Nothing is wiped or rebuilt when the HTML matches.
+The component body runs again on the client, because signals and effects cannot be serialized. The DOM is reused: the button the server rendered is the exact node the client binds `on:click` to. Nothing is rebuilt when the HTML matches.
 
-## Rules for a Clean Hydrate
+## Same Tree, Same State
 
-- **Pass the same tree.** The component you hydrate must be the same component the server rendered, with the same structure of elements.
-- **Start from the same state.** Signals must initialize to the values the server rendered. A signal that starts elsewhere is a mismatch.
-- **Mismatches stay usable.** When the HTML and the tree disagree, `hydrate` warns and rebuilds just the mismatched subtree; the rest of the page keeps working.
+Hydrate the component the server rendered, with the same elements. Start every signal with the value the server rendered:
 
-## When to Hydrate, Enhance, or Mount an Island
+```jsx
+import { signal } from "@hellajs/core";
 
-- `hydrate`: the right tool when you want a fully interactive app from server-rendered HTML.
-- [`$ref`](/reference/dom/$ref) / [`$collection`](/reference/dom/$collection): bind a few existing elements into reactivity, no component tree at all. Lightest option.
-- Island `mount`: mount a reactive component into an empty placeholder the server left. Use it when most of the page is static and only one region is interactive.
+const App = () => {
+  const count = signal(0); // The server rendered "Clicked 0 times": start at 0
+  return <button on:click={() => count(count() + 1)}>Clicked {count} times</button>;
+};
+```
 
-Do not run a full-tree `mount` over the server container: `mount` replaces the container's children, discarding the server HTML.
+HTML that differs from the client tree throws `[dom] hydrate: unmatched server DOM for imperative root`. A reactive child with no server markers logs a warning and renders fresh.
+
+## Hydrate, Enhance, or Mount
+
+`hydrate` fits a fully interactive app rendered on the server. For a few existing elements, [`$ref`](/reference/dom/$ref) and [`$collection`](/reference/dom/$collection) add reactivity with no component tree at all. An island `mount` fills an empty placeholder the server left, for pages where one region is interactive.
+
+```jsx
+import { mount } from "@hellajs/dom";
+
+const Widget = () => <button on:click={() => console.log("clicked")}>Click</button>;
+
+// The server left <div id="widget"></div> in the page
+mount(<Widget />, "#widget"); // Only the widget becomes interactive
+```
+
+Do not run a full-tree `mount` over the server container: `mount` replaces the container's children and discards the server HTML.
 
 ## Server-Rendered Lists
 
-[`ForEach`](/reference/dom/foreach) items the server rendered are picked up directly: after `hydrate`, pushing, removing, and reordering items works normally. Keys are re-derived from the same `each` and `use` calls the server made, so keep keys stable between server and client.
+Items that [`ForEach`](/reference/dom/foreach) rendered on the server are kept as they are. After `hydrate`, pushing, removing, and reordering items works normally. Keep keys stable between server and client.
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -60,23 +77,20 @@ const ItemList = () => (
   </ul>
 );
 
-// Server emits the two <li>s; after hydrate, list updates work normally
+// The server emits the two <li>s; after hydrate, list updates work normally
 hydrate(<ItemList />, "#app");
 ```
 
 ## Hydrating a Streaming Page
 
-When the page streams ( [`ssr`](/reference/ssr/ssr) with suspense regions), the hydrate script can run before all content has arrived. Regions whose content is still streaming are deferred: the loading fallback stays on screen, and everything else becomes interactive immediately. When the content lands, the region adopts it and goes interactive too, no reload needed.
+A page rendered with [`ssr`](/reference/ssr/ssr) streaming can run the hydrate script before all content has arrived. Regions still streaming keep their fallback on screen while everything else becomes interactive at once. When a region's content lands, it goes interactive too, with no reload.
 
 ```js
 // client; placed mid-stream, so the script runs before all content arrives
 import { hydrate } from "@hellajs/dom";
 
 hydrate(page(), "#app");
-// Regions still streaming stay on their fallback; they adopt when the content lands
+// Regions still streaming keep their fallback; they adopt when the content lands
 ```
 
-Two behaviors to rely on:
-
-- **Clicks on a pending region are replayed.** A click on a loading fallback is buffered and delivered to the resolved content once it arrives, so early interactions are not lost. Events elsewhere on the page fire normally right away.
-- **A dead stream recovers.** If the stream ends before a region's content arrives, that region renders on the client instead: the fallback stays until the content is ready, then swaps in.
+Two behaviors make this safe. A click on a pending region is buffered and delivered to the resolved content once it arrives, so early interactions are not lost. If the stream ends before a region's content arrived, that region renders on the client instead: the fallback stays until the content is ready, then swaps in.

@@ -1,4 +1,4 @@
-Dismiss stacked overlays one at a time: Escape or an outside click closes only the top layer, so a gesture never collapses a whole stack.
+Dismiss stacked overlays one at a time: Escape or an outside press closes only the top layer.
 
 ## API
 
@@ -17,18 +17,91 @@ function layerDismissal(
 
 ### One Layer per Dismissal
 
-Every wiring pushes onto a shared module-level stack. Escape (document, capture phase) and outside pointerdowns fire only the top layer's `onDismiss`: a submenu wired over a menu over a popover dismisses one surface per gesture, and the layer beneath absorbs the next one.
+Every call pushes its layer onto one shared stack. Escape and outside presses fire only the top layer's `onDismiss`, so a gesture never closes a whole stack at once.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { layerDismissal } from "@hellajs/headless/utils";
+
+let disposeLayer: (() => void) | undefined;
+
+const Submenu = () => (
+  <div
+    class="submenu"
+    hook:afterMount={(node) => {
+      if (!(node instanceof HTMLElement)) return;
+      disposeLayer = layerDismissal(() => [node], () => node.remove());
+    }}
+  >
+    <button>Rename</button>
+  </div>
+);
+
+mount(<Submenu />, "#app"); // Escape or an outside press removes the submenu
+```
+
+A submenu wired over a menu dismisses first. The menu beneath absorbs the next gesture.
 
 ### Outside Means Outside Every Node
 
-Like `onOutside`, the `nodes` getter re-resolves per event, so portal content and swapped panels stay current without rewiring. A pointerdown inside any of the layer's own resolved nodes never dismisses it.
+Like [`onOutside`](/headless/onoutside), the `nodes` getter runs again on every event, so content rendered at the end of `document.body` and swapped panels stay current without a new call. A press inside any resolved node never dismisses the layer.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { layerDismissal } from "@hellajs/headless/utils";
+
+let layer: HTMLElement | null = null;
+
+const Panel = () => (
+  <div
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) layer = node;
+    }}
+  >
+    <p>Inside the layer</p>
+  </div>
+);
+
+mount(<Panel />, "#app");
+const dispose = layerDismissal(() => [layer], () => console.log("dismissed"));
+// A press on the paragraph logs nothing; a press elsewhere logs "dismissed"
+```
 
 ## Important Considerations
 
 ### The Handler Must Dispose
 
-Firing `onDismiss` does not pop the stack. The dismissal callback closes the overlay and disposes the layer in the same path (a `hook:beforeDestroy` cleanup, for example); otherwise the dismissed layer stays top and absorbs every later gesture.
+Firing `onDismiss` does not pop the stack. The callback closes the overlay and disposes the layer in the same path, or the dismissed layer stays on top and absorbs every later gesture.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { layerDismissal } from "@hellajs/headless/utils";
+
+const open = signal(false);
+let disposeLayer: (() => void) | undefined;
+
+const Popover = () => (
+  <div
+    hook:afterMount={(node) => {
+      if (!(node instanceof HTMLElement)) return;
+      disposeLayer = layerDismissal(() => [node], () => open(false));
+    }}
+    hook:beforeDestroy={() => disposeLayer?.()}
+  >
+    Panel
+  </div>
+);
+
+mount(<div>{() => (open() ? <Popover /> : null)}</div>, "#app");
+open(true); // Escape sets open to false; the unmount pops the layer off the stack
+```
 
 ### Input Validation
 
 `layerDismissal()` throws when `nodes` or `onDismiss` is `null` or `undefined`: `[headless] layerDismissal: nodes is required`, `[headless] layerDismissal: onDismiss is required`.
+
+```typescript
+// ❌ Throws
+layerDismissal(null, () => {}); // [headless] layerDismissal: nodes is required
+```

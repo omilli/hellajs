@@ -2,18 +2,18 @@ import Callout from "@components/Callout.astro";
 
 # Build an SSR Islands App
 
-Render a static HTML shell on the server with [`ssr`](/reference/ssr/ssr), then make it interactive on the client without a full re-render: mount a reactive island into an empty slot the server left open. No router, no full-tree [`hydrate`](/reference/dom/hydrate) (the lightest server-rendered mode).
+Render a static page shell on the server with [`ssr`](/reference/ssr/ssr), then make one part of it interactive in the browser. The server leaves an empty slot in the HTML, and the client mounts a reactive island into that slot.
 
 Jump to the [Complete Code](#complete-code) for the finished application.
 
 ## What You'll Learn
 
-- **`ssr`**: Serialize a view tree to an HTML string on the server
-- **[`doc`](/reference/ssr/doc)**: Wrap rendered HTML into a full document with a stylesheet and script tag
-- **[`css`](/reference/css/css)**: Register styles on both platforms, collected by [`cssText`](/reference/css/csstext) for `doc()` to emit
-- **[`mount`](/reference/dom/mount)**: Mount a reactive island into an empty slot the server left open
+- **`ssr`**:  Turn a view into an HTML string on the server
+- **[`doc`](/reference/ssr/doc)**:  Wrap the HTML into a full document with a stylesheet and a script tag
+- **[`css`](/reference/css/css)**:  Register styles on the server, collected by [`cssText`](/reference/css/csstext) for `doc()` to emit
+- **[`mount`](/reference/dom/mount)**:  Mount a reactive island into the empty slot
 
-This example runs on [Node](https://nodejs.org) with [Hono](https://hono.dev): `@hono/node-server` serves the shell, and an esbuild build step compiles both entries (the client for the browser, the server for node) through `hellajs-compiler`, the same compile pass every HellaJS app uses to turn JSX into [`HellaNode`](/reference/dom) objects.
+This example runs on [Node](https://nodejs.org) with [Hono](https://hono.dev): `@hono/node-server` serves the page, and a build step turns JSX into JavaScript for both the browser entry and the server entry.
 
 ## Project Setup
 
@@ -30,7 +30,7 @@ npm install -D hono @hono/node-server esbuild hellajs-compiler
 
 ### Configuration
 
-`package.json` marks the project as an ES module and adds the run scripts. `dev` runs the build in watch mode (it also restarts the built server on change); `start` builds once and boots.
+The `package.json` file marks the project as an ES module and adds the run scripts. The `dev` script runs the build in watch mode and restarts the built server on change. The `start` script builds once and boots the server.
 
 ```json
 {
@@ -52,7 +52,7 @@ npm install -D hono @hono/node-server esbuild hellajs-compiler
 }
 ```
 
-JSX cannot run under raw `node`, so both entries compile up front. Create `build.mjs`:
+`node` cannot run JSX, so both entries compile up front. Create `build.mjs`:
 
 ```js
 // build.mjs
@@ -115,15 +115,15 @@ if (watch) {
 
 **Code Explanation**
 
-- **`hellajsJsx`**: An esbuild plugin whose `onLoad` runs every `.tsx` file through `hellajs-compiler`'s `transform`, the compiler that turns JSX into HellaNode objects for the server and imperative `@hellajs/dom/runtime` construction for the client. TypeScript strips natively in the same pass; a JSX-free file transforms to `null` and falls through to esbuild's own `tsx` loader
-- **`client`**: Bundles `src/client.tsx` for the browser. esbuild resolves the bare `@hellajs/*` specifiers itself and inlines the runtime into `dist/client.js`
-- **`server`**: Bundles `src/server.tsx` for node (`platform: "node"`) but keeps `@hellajs/*` and hono `external`, so the built server resolves them from `node_modules` at runtime and stays current with your installed versions
-- **`--watch`**: Switches both entries to esbuild's incremental `context().watch()` and spawns `node --watch` on the built server, so a source edit rebuilds and restarts in one step
-- **`build()` vs `context()`**: The one-shot branch uses `build()`, which tears esbuild's service down when done; `context()` would keep the process alive for incremental rebuilds
+- **`hellajsJsx`**:  An esbuild plugin. Its `onLoad` hook runs each `.tsx` file through `transform` from `hellajs-compiler`, the package that turns JSX and TypeScript into plain JavaScript. The server build gets HellaNode objects, the plain-object trees `ssr` turns into HTML, and the client build gets `@hellajs/dom/runtime` calls. A file without JSX returns `null`, so esbuild's own `tsx` loader handles it
+- **`client`**:  Bundles `src/client.tsx` for the browser into `dist/client.js`, `@hellajs/*` included
+- **`server`**:  Bundles `src/server.tsx` for `node` into `dist/server.mjs`. `@hellajs/*` and hono stay `external`, so the server loads them from `node_modules` at runtime
+- **`--watch`**:  Switches both entries to esbuild's incremental `context().watch()` and spawns `node --watch` on the built server, so a source edit rebuilds and restarts in one step
+- **`build()` vs `context()`**:  The one-shot branch uses `build()`, which ends esbuild's service when done. `context()` keeps the process alive for incremental rebuilds
 
 ## The App Template
 
-The shared module is pure data, no DOM: a global button rule and a static shell (a heading plus an empty `#app` slot for the island). The server renders the view with `ssr`; the client mounts an island into the slot by selector.
+The shared module holds the page: a global button rule and a static shell with a heading and an empty `#app` slot. The server renders it with `ssr`, and the client mounts the island into the slot.
 
 Create `src/app.tsx`:
 
@@ -148,13 +148,15 @@ export const App = () => (
 
 **Code Explanation**
 
-- **`<div id="app"></div>`**: An empty placeholder. The client mounts a reactive island here
-- **`css``({ button: { ... } })`**: Registers the rules on both platforms (state-only on the server); the server entry later collects the text with `cssText``()`
-- **`App`**: A component returning JSX. The build step compiles it to a HellaNode tree; nothing parses at runtime
+- **`<div id="app"></div>`**:  An empty placeholder. The client mounts the reactive island here
+- **`css({ button: { ... } })`**:  Registers the rules wherever the module runs, server or client. The server entry collects the text with `cssText()` for the page's `<style>` tag
+- **`App`**:  A component that returns JSX. The build step turns it into code the server can run
 
 ## Server Rendering
 
-The server stringifies the view with `ssr` and wraps it into a full document with `doc`. Importing `./app` runs the module's `css()` registration; the server then calls `cssText``()` and delivers the collected text through `doc()`'s `head.raw`, inside a `<style>` carrying the `hella-css` id: the adoption contract that keeps a hydrating client from re-registering the same rules into a second tag. A [Hono](https://hono.dev) app serves the document plus the client bundle `build.mjs` emitted.
+The server turns the view into HTML with `ssr` and wraps it into a full document with `doc`.
+
+Importing `./app` runs its `css()` call, so the styles are registered by the time `cssText()` runs. Give the `<style>` tag the id `hella-css`: the HellaJS client recognizes that id and does not register the same rules a second time. A [Hono](https://hono.dev) app serves the document and the client bundle from `build.mjs`.
 
 Create `src/server.tsx`:
 
@@ -194,17 +196,17 @@ serve({ fetch: app.fetch, port: Number(process.env.PORT) || 3000 });
 
 **Code Explanation**
 
-- **`import { App } from "./app"`**: Pulls the view from the shared module; the import also runs its `css()` registration on the server
-- **`cssText``()`**: Collects the registered CSS text at call time (after the `./app` import ran the registrations) into the `hella-css`-tagged `<style>`
-- **`readFileSync(new URL('../dist/client.js', import.meta.url))`**: Loads the client bundle `build.mjs` emitted, relative to this file inside `dist/`
-- **`app.get(path, handler)`**: Registers a Hono route. `/client.js` serves the bundle from disk; the catch-all renders the document
-- **`ssr``(App())`**: Walks the view tree to an HTML string. `App()` runs server-side; the compiled output is DOM-free
-- **[`serve`](https://hono.dev/docs/getting-started/nodejs)`({ fetch: app.fetch, port: Number(process.env.PORT) || 3000 })`**: Runs the Hono app on Node's HTTP server
-- **`doc``({ head, body })`**: Assembles a full document. `head.raw` carries the `hella-css`-tagged `<style>` verbatim; `scripts` emits each tag
+- **`import { App } from "./app"`**:  Pulls the view from the shared module. The import also runs its `css()` call on the server
+- **`cssText()`**:  Returns the registered CSS text at call time, after the `./app` import ran. It goes into the `<style>` tag with id `hella-css`
+- **`readFileSync(new URL('../dist/client.js', import.meta.url))`**:  Loads the client bundle `build.mjs` emitted, next to this file inside `dist/`
+- **`app.get(path, handler)`**:  Registers a Hono route. `/client.js` serves the bundle, and the catch-all route renders the document
+- **`ssr(App())`**:  Turns the view into an HTML string. `App()` runs on the server
+- **[`serve`](https://hono.dev/docs/getting-started/nodejs)`({ fetch: app.fetch, port })`**:  Runs the Hono app on Node's HTTP server, on port 3000 unless `PORT` is set
+- **`doc({ head, body })`**:  Assembles a full document. `head.raw` carries the `<style>` tag verbatim, and `scripts` emits the script tag
 
 ## Client Enhancement
 
-The client mounts a reactive `Counter` island into the empty `#app` slot the server left open. The island owns the count (a `<p>` bound to the signal plus an Increment button), so the server shell needs no full re-render.
+The client mounts a reactive `Counter` island into the empty `#app` slot. The island owns its count, a `<p>` bound to the signal plus an Increment button, and the server shell stays as it is.
 
 Create `src/client.tsx`:
 
@@ -227,47 +229,49 @@ mount(Counter, "#app");
 
 **Code Explanation**
 
-- **[`signal`](/reference/core/signal)`(0)`**: Holds the click count
-- **`<p>Count: {count}</p>`**: A reactive text binding. Interpolating the signal creates a node that updates automatically when `count` changes
-- **`on:click={() => count(count() + 1)}`**: Updates the signal value on click
-- **`mount``(Counter, "#app")`**: Renders the island into the empty slot. The server left `#app` empty, so nothing is wiped
+- **[`signal`](/reference/core/signal)`(0)`**:  Holds the click count
+- **`<p>Count: {count}</p>`**:  Shows the signal's value and updates when `count` changes
+- **`on:click={() => count(count() + 1)}`**:  Writes the next count on each click
+- **`mount(Counter, "#app")`**:  Renders the island into the empty slot. The server left `#app` empty, so nothing is replaced
 
-<Callout variant="error">mount calls replaceChildren on its target: pointing it at any element the server already populated wipes that HTML. Always mount into an empty slot.</Callout>
+<Callout variant="error">`mount` replaces the content of its target. Pointing it at an element the server already filled wipes that HTML. Always mount into an empty slot.</Callout>
 
 **Good:** Target the empty server slot
+
 ```tsx
-mount(Counter, "#app");
+mount(Counter, "#app"); // Renders into the empty slot
 ```
 
-**Bad:** Target a populated container (wipes its contents)
+**Bad:** Target a populated container
+
 ```tsx
-mount(Counter, "body");
+mount(Counter, "body"); // Wipes the server-rendered body
 ```
 
 ## Run the App
 
-Start the dev build. `build.mjs` compiles both entries, watches them, and restarts the built server when a rebuild lands.
+Start the dev build. `build.mjs` builds both entries, watches for changes, and restarts the built server after each rebuild.
 
 ```bash
 npm run dev
 ```
 
-The server renders at `http://localhost:3000`. The initial HTML contains the server-rendered shell with an empty slot:
+The server renders at `http://localhost:3000`. The initial HTML carries the server-rendered shell with an empty slot:
 
 ```bash
 curl -s localhost:3000
 # <!DOCTYPE html>...<h1>SSR Islands</h1>...<div id="app"></div>...
 ```
 
-After the client script loads, the `Counter` island mounts into `#app`. Clicking Increment updates the count reactively, without replacing the server-rendered shell.
+After the client script loads, the `Counter` island mounts into `#app`. Clicking Increment updates the count, and the server-rendered shell stays in place.
 
 ## Next Steps
 
-- **[SSR Routing](/learn/tutorials/ssr-routing)**: Resolve the request URL on the server and hydrate the full tree on the client
-- **[Reactive Refs](/learn/concepts/reactive-refs)**: `$ref` and `$collection` for binding existing DOM nodes
-- **[Server-Side Rendering](/learn/concepts/ssr)**: The SSR concept and the stringifier contract
+- **[SSR Routing](/learn/tutorials/ssr-routing)**:  Resolve the request URL on the server and hydrate the full tree on the client
+- **[Reactive Refs](/learn/concepts/reactive-refs)**:  Bind reactive state to existing DOM nodes with `$ref` and `$collection`
+- **[Server-Side Rendering](/learn/concepts/ssr)**:  The SSR concept and the stringifier contract
 
-The island-mount pattern (server HTML plus one reactive slot) is the baseline. The routing tutorial adds full-tree hydration for apps that need the whole page interactive.
+Server HTML plus one reactive slot is the starting point. The routing tutorial adds full-page hydration for apps where the whole page must be interactive.
 
 ## Complete Code
 

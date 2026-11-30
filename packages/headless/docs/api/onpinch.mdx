@@ -1,4 +1,4 @@
-Track a two-finger pinch: every move reports zoom scale and pan offset from the gesture's start, and your code owns the transform.
+Track a two-finger pinch: every move reports the zoom scale and the pan offset from the gesture's start.
 
 ## API
 
@@ -29,24 +29,112 @@ interface PinchHandlers {
 
 ## Key Concepts
 
-### Scale and Pan From the Baseline Pair
+### Scale and Pan
 
-The gesture starts when the second pointer lands, and the baseline is the pair's distance and centroid at that moment. Each tracked move reports `scale` as the current two-pointer distance over the baseline distance (spreading reads above 1, pinching below 1) and `dx`/`dy` as the centroid's offset from the baseline centroid, so one callback drives zoom and pan together. Consumers own all transform math, such as clamping the scale range or snapping the transform back on end.
+The gesture starts when the second pointer lands. Each move reports `scale` as the current distance between the two pointers over the starting distance, and `dx` and `dy` as the midpoint's offset from its start.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { onPinch } from "@hellajs/headless/utils";
+
+let disposePinch: (() => void) | undefined;
+
+const Zoom = () => (
+  <div
+    style="touch-action: none"
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) {
+        disposePinch = onPinch(node, {
+          onMove: ({ scale, dx, dy }) => console.log(scale.toFixed(2), dx, dy),
+        });
+      }
+    }}
+    hook:beforeDestroy={() => disposePinch?.()}
+  >
+    Pinch me
+  </div>
+);
+
+mount(<Zoom />, "#app"); // Two fingers twice as far apart as at the start log "2.00 0 0"
+```
+
+Spreading the fingers reads above `1` and pinching below `1`. Your code owns the transform, such as clamping the scale or snapping back on end.
 
 ### The First Two Pointers Win
 
-A third concurrent pointer is ignored: only the first two primary-button presses join the tracked pair. When either tracked pointer ends (`pointerup`, `pointercancel`, or `lostpointercapture`), `onEnd` fires once and the wiring resets: the remaining pointer stays tracked, and a fresh second pointer starts a new gesture with a fresh baseline.
+A third concurrent pointer is ignored. When either tracked pointer ends, `onEnd` fires once and the next second pointer starts a new gesture with a new baseline.
 
-### Pointer Guards and Capture
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { onPinch } from "@hellajs/headless/utils";
 
-A pointer joins the pair only on a primary-button press (button `0`) and never on a `[disabled]` descendant of the press target. Each accepted pointer is captured with `el.setPointerCapture()` when the environment provides it, so moves outside the element keep reporting.
+const pinching = signal(false);
+let disposePinch: (() => void) | undefined;
+
+const Canvas = () => (
+  <div
+    style="touch-action: none"
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) {
+        disposePinch = onPinch(node, {
+          onStart: () => pinching(true),
+          onMove: () => {},
+          onEnd: () => pinching(false),
+        });
+      }
+    }}
+    hook:beforeDestroy={() => disposePinch?.()}
+  >
+    {() => (pinching() ? "Pinching" : "Idle")}
+  </div>
+);
+
+mount(<Canvas />, "#app"); // Two fingers down reads "Pinching"; lifting either reads "Idle"
+```
+
+### Start Guards and Capture
+
+A pointer joins the pair only on a primary-button press (button `0`) and never on a `[disabled]` descendant of the element. Each accepted pointer is captured when the browser supports it, so moves outside the element keep reporting.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { onPinch } from "@hellajs/headless/utils";
+
+let disposePinch: (() => void) | undefined;
+
+const Map = () => (
+  <div
+    style="touch-action: none"
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) disposePinch = onPinch(node, { onMove: () => {} });
+    }}
+    hook:beforeDestroy={() => disposePinch?.()}
+  >
+    <button disabled>Blocked</button>
+  </div>
+);
+
+mount(<Map />, "#app"); // A press on Blocked never joins the pair
+```
 
 ## Important Considerations
 
 ### Touch Needs touch-action: none
 
-The wiring never touches styles. Give the pinchable element `touch-action: none` (the style module carries it in registry components), or two-finger touches scroll or zoom the page instead.
+The util never touches styles. Give the pinchable element `touch-action: none`, or a two-finger touch scrolls or zooms the page instead.
+
+```css
+.map {
+  touch-action: none;
+}
+```
 
 ### Input Validation
 
 `onPinch()` throws when `el` or `handlers` is `null` or `undefined`, or when `handlers.onMove` is missing: `[headless] onPinch: el is required`, `[headless] onPinch: handlers is required`, `[headless] onPinch: onMove is required`.
+
+```typescript
+// ❌ Throws
+onPinch(null, { onMove: () => {} }); // [headless] onPinch: el is required
+```

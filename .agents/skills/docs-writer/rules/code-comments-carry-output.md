@@ -48,6 +48,6 @@ items([9, 2, 3, 4]); // Equal elements write nothing; nothing wakes
 ```
 ````
 
-Exceptions: signature blocks and prop tables carry no results; `//...` context markers in tutorials and long blocks (guide §Code Block Length) are placement, not results.
+Exceptions: signature blocks and prop tables carry no results; `//...` context markers in tutorials and long blocks (guide §Code Block Length) are placement, not results. A multi-line JSX element's result comment sits on its own line after the closing tag: a trailing comment on the closing-tag line defeats doc-snippets' statement terminator (TS2657 on the next element).
 
 Reference: `packages/core/docs/concepts/reactivity.mdx ### Signal Collections` and `guides/docs.md §Code Examples → Comment Style & No Test Assertions`

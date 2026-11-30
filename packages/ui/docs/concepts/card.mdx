@@ -1,6 +1,8 @@
 ## API
 
-Every component takes `{ children?, class? }`, and the header automatically switches to a two-column grid when a `CardAction` is present.
+Render a panel with header, title, description, action, content, and footer parts, composed in any arrangement.
+
+Every component takes `children` and `class`. The header switches to a two-column grid when a `CardAction` joins its children, so the action sits beside the title.
 
 ### Card
 
@@ -10,16 +12,18 @@ The panel root: a `div` carrying `data-slot="card"`.
 | ---- | ---- | ------- |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### CardHeader
 
-The top row: a `div` carrying `data-slot="card-header"`, switching to a two-column grid when a `CardAction` joins its children.
+The top row: a `div` carrying `data-slot="card-header"`.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### CardTitle
 
@@ -28,7 +32,8 @@ The heading: a `div` carrying `data-slot="card-title"`.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### CardDescription
 
@@ -37,7 +42,8 @@ The supporting line: a `div` carrying `data-slot="card-description"`.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### CardAction
 
@@ -46,7 +52,8 @@ The header's side slot: a `div` carrying `data-slot="card-action"`, aligned oppo
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### CardContent
 
@@ -55,7 +62,8 @@ The body: a `div` carrying `data-slot="card-content"`.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### CardFooter
 
@@ -64,6 +72,5 @@ The bottom row: a `div` carrying `data-slot="card-footer"`.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-Every component also takes a `class` string, landing last in its style composition.
+Native `div` attributes pass through to the root element.

@@ -1,73 +1,75 @@
 ---
 layout: ../../layouts/MainLayout.astro
 title: Learn HellaJS
-description: Master HellaJS fundamentals through practical tutorials and comprehensive guides covering reactive programming, state management, and modern web development patterns.
+description: Run the quick start, then read a concept page or build a tutorial app. Each page teaches one HellaJS idea with code you can copy.
 ---
 
 # Learn HellaJS
 
-HellaJS is a set of composable packages for building reactive web applications.
+Run the quick start, then read a concept page or build a tutorial app. Each page teaches one HellaJS idea with code you can copy.
 
-## Package Overview
+## Packages
 
-Each package ships independently. Install only what you need.
+HellaJS ships as separate packages. Install the ones your app uses.
 
-- **[@hellajs/core](/reference/core)**: Reactive Primitives
-- **[@hellajs/dom](/reference/dom)**: Granular DOM Updates
-- **[@hellajs/css](/reference/css)**: Dynamic Styling
-- **[@hellajs/store](/reference/store)**: Composable State
-- **[@hellajs/router](/reference/router)**: Routing and Navigation
-- **[@hellajs/resource](/reference/resource)**: Async Data Fetching
-- **[@hellajs/ssr](/reference/ssr)**: Server-Side Rendering
+- **[@hellajs/core](/reference/core)**: signals, computed values, and effects
+- **[@hellajs/dom](/reference/dom)**: rendering JSX to the page
+- **[@hellajs/css](/reference/css)**: styles written as JavaScript objects
+- **[@hellajs/store](/reference/store)**: reactive state objects
+- **[@hellajs/router](/reference/router)**: URL routes
+- **[@hellajs/resource](/reference/resource)**: fetching data
+- **[@hellajs/ssr](/reference/ssr)**: HTML rendered on the server
 
 ## Concepts
 
-- [Quick Start](/learn/quick-start): Get a project running in under a minute.
-- [Reactivity](/learn/concepts/reactivity): Understand signals, computed values, and effects.
-- [Templates](/learn/concepts/templates): Learn JSX template syntax.
-- [Attribute Prefixes](/learn/concepts/attribute-prefixes): Event handling, bindings, lifecycle hooks, and error configuration.
-- [Components](/learn/concepts/components): Function syntax, composition, props, and scope.
-- [Control Flow](/learn/concepts/control-flow): Conditional rendering, lists, portals, lazy loading, and transitions.
-- [Styling](/learn/concepts/styling): Style components with CSS-in-JS.
-- [State](/learn/concepts/state): Manage local and global state, plus store middleware, write equality, readonly, subscriptions, and persistence.
-- [Routing](/learn/concepts/routing): Client-side navigation with lifecycle hooks, guards, and redirects.
-- [Resources](/learn/concepts/resources): Fetch, cache and mutate async data.
-- [Error Handling](/learn/concepts/error-handling): Global and element-level error boundaries.
-- [Reactive Refs](/learn/concepts/reactive-refs): Bind to existing DOM elements with `$ref` and `$collection`.
+Each concept page explains one idea with a runnable example.
+
+- [Quick Start](/learn/quick-start): a HellaJS app running in a new Vite project.
+- [Reactivity](/learn/concepts/reactivity): signals, computed values, and effects.
+- [Templates](/learn/concepts/templates): the JSX syntax for elements.
+- [Attribute Prefixes](/learn/concepts/attribute-prefixes): events, lifecycle hooks, and error handling on an element.
+- [Components](/learn/concepts/components): functions that return JSX, their props, and their cleanup.
+- [Control Flow](/learn/concepts/control-flow): conditionals, lists, portals, lazy loading, and transitions.
+- [Styling](/learn/concepts/styling): component and global styles written as JavaScript objects.
+- [State](/learn/concepts/state): local and shared state, then stores for nested objects.
+- [Routing](/learn/concepts/routing): URL routes, guards, redirects, and lifecycle hooks.
+- [Resources](/learn/concepts/resources): fetching with loading states, caching, and error handling.
+- [Error Handling](/learn/concepts/error-handling): one handler for the whole app, plus fallbacks per element.
+- [Reactive Refs](/learn/concepts/reactive-refs): making elements already on the page reactive.
 - [Custom Elements](/learn/concepts/custom-elements): Web Components with reactive props and slots.
-- [Server-Side Rendering](/learn/concepts/ssr): Render templates to HTML strings on the server.
-- [Hydration](/learn/concepts/hydration): Attach reactivity to server-rendered HTML in place.
-- [Headless Utils](/learn/concepts/headless-utils): Focus traps, escape and outside wiring, and roving tabindex as pure dispose-handle functions.
-- [Headless Components](/learn/concepts/headless-components): Component factories that return the full component set in one call, with controlled-or-internal state.
+- [Server-Side Rendering](/learn/concepts/ssr): rendering components to HTML strings on the server.
+- [Hydration](/learn/concepts/hydration): attaching events to server-rendered HTML in place.
+- [Headless Utils](/learn/concepts/headless-utils): focus traps, dismissal, positioning, and pointer gestures.
+- [Headless Components](/learn/concepts/headless-components): menus, dialogs, and other components whose markup stays yours.
 
 ## Tutorials
 
-Step-by-step guides that build real applications from scratch.
+Each tutorial builds one app step by step, from an empty project to the finished code.
 
-- [Counter](/learn/tutorials/counter): Learn reactive fundamentals, event handling, and component structure.
-- [Theme Switcher](/learn/tutorials/theme-switcher): Signals, reactive CSS variables, and global styles.
-- [Todo](/learn/tutorials/todo): State management, data persistence, and complex interactions.
-- [Blog](/learn/tutorials/blog): Router-driven views, store state, resource fetching, search and pagination.
-- [SSR Islands](/learn/tutorials/ssr-islands): Server-render a shell, enhance it on the client with $ref and an island mount.
-- [SSR Routing](/learn/tutorials/ssr-routing): Server-render a routed app where the client hydrates the same tree.
-- [SSR Streaming](/learn/tutorials/ssr-streaming): Stream a shell, defer async children behind a Suspense boundary, and hydrate the result.
-- [Astro Islands](/learn/tutorials/astro-islands): Server-render JSX, add a client-only island, and update the DOM reactively.
+- [Counter](/learn/tutorials/counter): a counter with increment, decrement, and reset buttons.
+- [Theme Switcher](/learn/tutorials/theme-switcher): a light and dark theme driven by CSS variables.
+- [Todo](/learn/tutorials/todo): a to-do list with filters, counts, and saved state.
+- [Blog](/learn/tutorials/blog): a post browser with routing, search, and pagination.
+- [SSR Islands](/learn/tutorials/ssr-islands): a server-rendered shell with an island mounted on the client.
+- [SSR Routing](/learn/tutorials/ssr-routing): a routed app rendered on the server and hydrated on the client.
+- [SSR Streaming](/learn/tutorials/ssr-streaming): a streamed page whose slow parts arrive after the shell.
+- [Astro Islands](/learn/tutorials/astro-islands): HellaJS components as Astro islands in three modes.
 
 ## Patterns
 
-Short, copy-paste code snippets organized by concept.
+Each pattern is a short snippet to copy for one task.
 
-- [Reactivity](/learn/patterns/reactivity): Debounced inputs, validation gates, persistence, and more.
-- [Rendering](/learn/patterns/rendering): Class binding, conditional rendering, list rendering.
-- [Styling](/learn/patterns/styling): Scoped styles, CSS variables, theme switching, animations.
-- [State](/learn/patterns/state): Store validation, draft updates, readonly properties, persistence.
-- [Routing](/learn/patterns/routing): Auth guards, nested routes, query parameters, server-rendered routes.
-- [Resources](/learn/patterns/resource): Fetching, caching, polling, optimistic updates.
-- [Testing](/learn/patterns/testing): Test patterns for reactive code.
-- [SSR](/learn/patterns/ssr): Server rendering, styled output, client enhancement.
+- [Reactivity](/learn/patterns/reactivity): debounced inputs, validation, and saving state.
+- [Rendering](/learn/patterns/rendering): class names, conditionals, lists, and two-way inputs.
+- [Styling](/learn/patterns/styling): scoped styles, theming, and animations.
+- [State](/learn/patterns/state): validation, draft updates, and persistence.
+- [Routing](/learn/patterns/routing): guards, nested routes, query parameters, and server-rendered routes.
+- [Resources](/learn/patterns/resource): fetching, caching, polling, and optimistic updates.
+- [Testing](/learn/patterns/testing): writing and driving tests for reactive code.
+- [SSR](/learn/patterns/ssr): rendering to HTML and enhancing it on the client.
 
 ## Next Steps
 
-- **New to HellaJS?** Follow the [Concepts](#concepts) above for a structured learning experience.
-- **Prefer hands-on?** Jump into the [Counter](/learn/tutorials/counter) tutorial to learn by building.
-- **Looking for specifics?** Browse the [API Reference](/reference) for detailed documentation.
+- New to HellaJS: read the [concepts](#concepts) above in order.
+- Prefer to build: start the [Counter](/learn/tutorials/counter) tutorial.
+- Need one API now: browse the [API Reference](/reference).

@@ -1,11 +1,15 @@
 ## API
 
-The input carries `data-slot="input"` for targeting. `value` accepts a plain string or an accessor: an accessor keeps the field in sync after mount, and typed input flows back through `on:input`, where the handler reads `(e.target as HTMLInputElement).value`.
+Render a single-line text field with a focus ring and an invalid state.
+
+The root carries `data-slot="input"`. The native `aria-invalid="true"` attribute turns the border and the focus ring destructive, so a failed validation can restyle the field.
 
 ### Input
+
+The styled `input` element.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `class` | `string` | `-` |
 
-Accepts all native `input` attributes (forwarded to the root element): `type`, `placeholder`, `id`, `value`, `aria-label`, and friends ride the spread, and `value` binds as the element's value property so a plain string or a bare signal stays in sync after mount. The invalid state is driven by the native `aria-invalid` attribute, which recolors the destructive border and ring on failed validation.
+Native `input` attributes pass through to the root element. Pass `value` a string or a signal getter and the field stays in sync after mount. Typed input arrives through `on:input`; read it with `(e.target as HTMLInputElement).value`.

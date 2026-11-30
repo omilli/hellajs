@@ -1,6 +1,6 @@
 ## Router
 
-Client-side routing with nested routes, lifecycle hooks, and automatic parameter inheritance. Declarative route configuration with strict resolution order and History API integration.
+Give each URL a handler that updates your signals. Read the current path, params, and query anywhere in the app.
 
 ### Installation
 
@@ -9,6 +9,8 @@ npm install @hellajs/core @hellajs/router
 ```
 
 ### Example
+
+Each handler mounts its page into `#app`. A route can carry a `before` hook that checks a condition before the page shows.
 
 ```jsx
 import { mount } from '@hellajs/dom';
@@ -22,22 +24,21 @@ const checkAuth = () => true;
 
 mount(<>Loading...</>);
 
-// router() resolves synchronously; the matched handler's mount() replaces Loading before paint
+// At /users/123, #app shows <div>User 123</div> once router() returns
 router({
   routes: {
     '/': () => mount(<HomePage />),
     '/users/:id': (params) => mount(<UserProfile id={params.id} />),
     '/settings': {
-      before: () => checkAuth(), // Guard route with authentication
+      before: () => checkAuth(), // false cancels the navigation; true lets it commit
       handler: () => mount(<Settings />)
     }
   },
   notFound: () => mount(<NotFoundPage />)
 });
 
-// Programmatic navigation
-navigate('/users/123');
-navigate('/settings');
+navigate('/users/123'); // #app shows <div>User 123</div>
+navigate('/settings'); // #app shows <div>Settings</div>
 ```
 
 ### API
@@ -46,7 +47,7 @@ navigate('/settings');
 - **[route](/reference/router/route)**: Read current route state (path, params, query)
 - **[navigate](/reference/router/navigate)**: Programmatic navigation between routes
 - **[href](/reference/router/href)**: Build typed, URL-encoded href strings for plain anchors
-- **[resetRouter](/reference/router/resetrouter)**: Factory-reset router state and detach listeners
+- **[resetRouter](/reference/router/resetrouter)**: Reset router state and detach listeners
 
 ### Concepts
 

@@ -1,4 +1,4 @@
-Creates the checkbox components in one call: a `role="checkbox"` button and its indicator. The closure owns the checked and mixed (indeterminate) states; the mixed flag wins for rendering and clears on an uncontrolled toggle.
+Build a checkbox in one call: a tri-state button and its indicator, with a mixed state when you need it.
 
 ## API
 
@@ -30,24 +30,126 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ## Key Concepts
 
-### The Mixed Flag Wins for Rendering
+### Toggle on Click
 
-While `indeterminate` resolves true, the box renders `data-state="indeterminate"` and `aria-checked="mixed"` regardless of the checked value. A click still reports the next checked boolean; an uncontrolled mixed flag clears on that click so the box lands checked.
+`Root` is a button that flips its state on click. `Indicator` renders the check icon while the state is not `unchecked`.
 
-### The Indicator Composes Explicitly
+```tsx
+import { mount } from "@hellajs/dom";
+import { checkbox } from "@hellajs/headless";
 
-`Indicator` renders inside `Root` where you place it, so the label content stays outside the indicator. It renders the check icon by default; pass children to replace the icon with your own mark.
+const Options = () => {
+  const Check = checkbox({ onCheckedChange: (next) => console.log(next) });
 
-### Controlled Getters Notify One Direction
+  return (
+    <Check.Root>
+      <Check.Indicator />
+      Email me
+    </Check.Root>
+  );
+};
 
-`onCheckedChange` reports toggles the factory drives. Changing a controlled `checked` signal directly is the controller's own move and notifies no one.
+mount(<Options />, "#app");
+// The root renders aria-checked="false" and data-state="unchecked"; the icon is hidden
+// A click logs true; the root now reads aria-checked="true" and the icon shows
+```
+
+### The Mixed Flag Wins
+
+While `indeterminate` reads true, the box renders `data-state="indeterminate"` and `aria-checked="mixed"` whatever the checked value. A click still reports the next checked boolean, and an uncontrolled mixed flag clears on that click.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { checkbox } from "@hellajs/headless";
+
+const SelectAll = () => {
+  const Check = checkbox({ indeterminate: true });
+
+  return (
+    <Check.Root>
+      <Check.Indicator />
+      Select all
+    </Check.Root>
+  );
+};
+
+mount(<SelectAll />, "#app"); // aria-checked="mixed" and data-state="indeterminate"
+// A click clears the mixed flag: the box lands on aria-checked="true"
+```
+
+### Controlled or Internal State
+
+Pass `checked` as a getter and the factory reports toggles through `onCheckedChange` without writing state. A boolean `checked` seeds the internal signal instead.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { checkbox } from "@hellajs/headless";
+
+const agreed = signal(false);
+
+const Consent = () => {
+  const Check = checkbox({
+    checked: () => agreed(),
+    onCheckedChange: (next) => agreed(next),
+  });
+
+  return (
+    <Check.Root>
+      <Check.Indicator />
+      I agree
+    </Check.Root>
+  );
+};
+
+mount(<Consent />, "#app"); // aria-checked="false"
+agreed(true); // aria-checked="true"; no click needed
+```
 
 ## Important Considerations
 
-### Call the Factory in Component Scope
+### Call It in Component Scope
 
-`checkbox()` creates state signals that must dispose with the component that owns it. Mounting the tree unmounts their wiring; module-level calls leak it. Call the factory inside the component that renders the components.
+Call `checkbox()` inside the component that renders its components, so the signals it creates dispose with it.
 
-### Keyboard Activation Is Native
+```tsx
+import { mount } from "@hellajs/dom";
+import { checkbox } from "@hellajs/headless";
 
-The root is a `button`, so Space toggles it without extra key wiring. `disabled` blocks pointer and keyboard activation alike, and `aria-invalid` rides the attribute passthrough for form styling.
+const Options = () => {
+  const Check = checkbox();
+
+  return (
+    <Check.Root>
+      <Check.Indicator />
+      Email me
+    </Check.Root>
+  );
+};
+
+mount(<Options />, "#app"); // Unmounting Options disposes the checkbox's signals
+```
+
+A call at module scope keeps those signals alive for the whole page, and every render shares that one instance.
+
+### Space Toggles Natively
+
+The root is a `button`, so Space toggles it with no extra key handling. `disabled` blocks pointer and keyboard activation alike, and `aria-invalid` passes through for form styling.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { checkbox } from "@hellajs/headless";
+
+const Options = () => {
+  const Check = checkbox();
+
+  return (
+    <Check.Root disabled aria-invalid="true">
+      <Check.Indicator />
+      Email me
+    </Check.Root>
+  );
+};
+
+mount(<Options />, "#app"); // The root carries disabled and aria-invalid="true"; clicks and Space do nothing
+```

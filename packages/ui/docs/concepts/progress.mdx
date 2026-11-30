@@ -1,13 +1,18 @@
 ## API
 
-A `role="progressbar"` track with a primary-colored indicator: the value accepts a number or a bare signal, the indicator's inline transform drives the fill, and the aria values mirror it between the fixed 0 to 100 min and max. The transform is `translateX(-{100 - value}%)`, so 0 hides the fill and 100 fills the track; `aria-valuenow` follows the same number.
+Render a progress bar that fills as a `value` moves from 0 to 100.
 
-A null value (or a reactive reading one) drives the indeterminate state: the root and indicator carry `data-state="indeterminate"` and `aria-valuenow` drops from the DOM. Values of 100 and above report `data-state="complete"`.
+The root is a `role="progressbar"` track, and the indicator's inline transform sets the fill. `aria-valuenow` follows the same number. A value of `0` hides the fill and `100` fills the track.
+
+A `null` value shows the indeterminate state: the root and the indicator carry `data-state="indeterminate"` and `aria-valuenow` leaves the DOM. A value of 100 or more reports `data-state="complete"`.
 
 ### Progress
+
+The track and its indicator.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `value` | `number \| null \| (() => number \| null)` | `-` |
 | `class` | `string` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.

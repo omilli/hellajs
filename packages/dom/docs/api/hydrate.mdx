@@ -1,10 +1,10 @@
 # hydrate
 
-Attach reactivity to HTML the server rendered: the existing DOM stays on screen, and handlers, effects, and state wire onto it in place.
+Attach handlers and effects to HTML the server already rendered, without rebuilding the page.
 
 ## Basic Usage
 
-Render the tree to HTML on the server with [`ssr`](/reference/ssr/ssr), ship it inside the target element, then call `hydrate` on the client with the **same** tree. The [hydration concept](/learn/concepts/hydration) walks the full workflow.
+Render the tree to HTML on the server with [`ssr`](/reference/ssr/ssr) and ship it inside the target element. Then call `hydrate` on the client with the same tree. The [hydration concept](/learn/concepts/hydration) page walks through the full workflow.
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -12,15 +12,10 @@ import { ssr } from "@hellajs/ssr";
 
 const App = () => {
   const count = signal(0);
-  return (
-    <div id="app-root">
-      <span>Count: {count}</span>
-      <button on:click={() => count(count() + 1)}>Increment</button>
-    </div>
-  );
+  return <button on:click={() => count(count() + 1)}>Clicked {count} times</button>;
 };
 
-// Server: ship the serialized tree inside the target element
+// Server: ship the rendered button inside the target element
 const body = ssr(<App />);
 const page = `<div id="app">${body}</div>`;
 ```
@@ -28,11 +23,13 @@ const page = `<div id="app">${body}</div>`;
 ```jsx
 import { hydrate } from "@hellajs/dom";
 
-// Client: wire handlers and effects onto the existing DOM; nothing is rebuilt
+// Client: wire the click handler onto the existing button; nothing is rebuilt
 hydrate(<App />, "#app");
 ```
 
-`afterMount` hooks fire during `hydrate`, same as during `mount`.
+`afterMount` hooks fire during `hydrate`, exactly as during [`mount`](/reference/dom/mount).
+
+Use `mount` for apps rendered only on the client; it replaces the container's content. For a few elements, [`$ref`](/reference/dom/$ref) and [`$collection`](/reference/dom/$collection) add reactivity without running a component tree.
 
 ## API
 
@@ -45,7 +42,7 @@ function hydrate(
   target?: string | Element
 ): MountHandle
 ```
-- `node`: The same compiled component build the server rendered: a flagged build function, a function returning one, or an async function resolving to one. Hand-built tree objects throw the documented rejection.
+- `node`: The same component the server rendered: its JSX element, a function returning one, or an async function resolving to one. Hand-built tree objects throw.
 - `target`: A CSS selector string or DOM Element whose existing children are the server output. Defaults to `"#app"`.
 - **Returns**: A [`MountHandle`](/reference/dom/mount#mounthandle) with `flush()` and `unmount()` methods. `unmount()` removes every adopted root.
 
@@ -53,18 +50,56 @@ function hydrate(
 
 ### Adopt, Don't Re-Render
 
-Unlike [`mount`](/reference/dom/mount), which replaces the container's content and rebuilds, `hydrate` keeps the server's elements: a button the server rendered is the exact node the client binds `on:click` to. Static markup is left untouched; only handlers, hooks, effects, and reactive children are wired up.
+`hydrate` keeps the server's elements instead of rebuilding them. The button the server rendered is the exact node the client binds `on:click` to. Static markup stays as it is; handlers, hooks, effects, and reactive children attach to it.
 
-### Server HTML Must Match
+```jsx
+import { hydrate } from "@hellajs/dom";
 
-`hydrate` expects the target's children to be exactly what `ssr` produced from the same tree with the same initial state: signals must initialize to the values the server rendered. When the DOM and the tree disagree, `hydrate` warns and rebuilds just the mismatched subtree; the page still works. Compiled roots (the compiler's `target: "dom"` client build) are stricter: a server output that disagrees with the compiled templates throws instead of warning.
+// The server rendered <button>Clicked 0 times</button> inside #app
+const before = document.querySelector("#app button");
+
+hydrate(<App />, "#app"); // The click handler is attached to the existing button
+console.log(document.querySelector("#app button") === before); // true: the same button
+```
 
 ### Server-Rendered Lists
 
-[`ForEach`](/reference/dom/foreach) items the server rendered are adopted directly: after `hydrate`, pushing, removing, and reordering items works normally. Keep keys stable between server and client; the list reads the same `each` and `use` calls on both sides.
+Items that [`ForEach`](/reference/dom/foreach) rendered on the server are kept as they are. After `hydrate`, pushing, removing, and reordering items works normally. Keep keys stable between server and client.
+
+```jsx
+import { signal } from "@hellajs/core";
+import { ForEach } from "@hellajs/dom";
+
+const items = signal([{ id: 1, label: "a" }, { id: 2, label: "b" }]);
+
+// The server rendered <ul><li>a</li><li>b</li></ul> inside #app
+hydrate(
+  <ul>
+    <ForEach
+      each={items}
+      use={(item: { id: number; label: string }) => <li key={item.id}>{item.label}</li>}
+    />
+  </ul>,
+  "#app"
+); // The two <li>s are kept
+
+items([...items(), { id: 3, label: "c" }]); // A third <li> appears after them
+```
 
 ## Important Considerations
 
-### mount vs hydrate
+### Server HTML Must Match
 
-Use `mount` for purely client-rendered apps; it replaces the container's content. Use `hydrate` when the server shipped HTML you want to keep. For lighter needs, [`$ref`](/reference/dom/$ref), [`$collection`](/reference/dom/$collection), and island `mount`s bind reactivity to existing or placeholder nodes without re-executing a component tree.
+`hydrate` expects the target's children to be exactly what `ssr` produced from the same tree with the same initial state. Start every signal with the value the server rendered.
+
+```jsx
+import { hydrate } from "@hellajs/dom";
+
+// The server rendered <button>Clicked 0 times</button> inside #app
+
+// ❌ A different element throws
+const WrongApp = () => <a>Clicked 0 times</a>;
+hydrate(<WrongApp />, "#app"); // Throws: [dom] hydrate: unmatched server DOM for imperative root
+```
+
+A reactive child with no server markers logs a warning and renders fresh instead.

@@ -1,8 +1,14 @@
 ## API
 
-Pair `MessageContent` with the `bubble` entry's `Bubble` to get the message surface itself; the avatar well takes any small element (an image, an initial).
+Render a chat row from an avatar, a content column, and header and footer rows.
 
-All six exports are named; each renders its `data-slot`, and the components coordinate through data attributes rather than context. A footer lifts the avatar 2rem, a ghost-variant bubble (from the bubble entry) removes the header and footer side padding, and end alignment slides every direct content child to the inline end; all three conditions read `data-slot`/`data-align`/`data-variant` ancestors, so the wiring survives re-ordering components.
+Pair `MessageContent` with a `Bubble` from the [bubble](/ui/bubble) entry to get the message surface. The avatar well takes any small element, such as an image or an initial.
+
+Each of the six parts renders its `data-slot`, and the parts read one another through those attributes.
+
+A footer lifts the avatar 2rem. A `ghost` bubble removes the header and footer side padding. An `align="end"` row slides every direct content child to the inline end.
+
+All three follow the attributes on their ancestors, so the wiring survives reordering the parts.
 
 ### MessageGroup
 
@@ -11,7 +17,8 @@ The stack: a `div` carrying `data-slot="message-group"` that spaces its rows.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### Message
 
@@ -21,9 +28,10 @@ The row: a `div` carrying `data-align`, which the descendant conditions read.
 | ---- | ---- | ------- |
 | `align` | `"start" \| "end"` | `"start"` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-`align="end"` flips the row with `flex-row-reverse`, pushes the content column to the inline end, and right-aligns the footer, so sent messages mirror received ones without extra classes on the components.
+Native `div` attributes pass through to the root element.
+
+An `align="end"` prop flips the row with `flex-row-reverse`, pushes the content column to the inline end, and right-aligns the footer. Sent messages mirror received ones without extra classes.
 
 ### MessageAvatar
 
@@ -32,7 +40,8 @@ The avatar well: a `div` carrying `data-slot="message-avatar"`; a footer in the 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### MessageContent
 
@@ -41,7 +50,8 @@ The content column: a `div` carrying `data-slot="message-content"`.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### MessageHeader
 
@@ -50,7 +60,8 @@ The header meta row: a `div` carrying `data-slot="message-header"`.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### MessageFooter
 
@@ -59,6 +70,7 @@ The footer meta row: a `div` carrying `data-slot="message-footer"`, right-aligne
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-Every component also takes a `class` string, landing last in its style composition.
+Native `div` attributes pass through to the root element.
+
+Every component also takes a `class` string for your own classes.

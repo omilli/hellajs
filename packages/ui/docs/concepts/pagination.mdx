@@ -1,8 +1,8 @@
 ## API
 
-Compose the components by hand: `Pagination` is the landmark, `PaginationContent` the list, `PaginationItem` one list entry, and `PaginationLink` an anchor styled like the button's ghost (inactive) or outline (active) variant. The root renders the `role="navigation"` landmark with `aria-label="pagination"`.
+Render previous, next, and page links for paged content.
 
-Six named components ship beside the default `Pagination`: `PaginationContent`, `PaginationItem`, `PaginationLink`, `PaginationPrevious`, `PaginationNext`, and `PaginationEllipsis`.
+Compose the parts by hand. `Pagination` is the landmark, `PaginationContent` the list, `PaginationItem` one list entry, and `PaginationLink` an anchor styled like the button's ghost (inactive) or outline (active) variant. The root renders the `role="navigation"` landmark with `aria-label="pagination"`.
 
 ### Pagination
 
@@ -13,7 +13,7 @@ The landmark `nav` wrapper.
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `nav` attributes (forwarded to the root element).
+Native `nav` attributes pass through to the root element.
 
 ### PaginationContent
 
@@ -23,7 +23,7 @@ The list: a `ul` wrapping one `PaginationItem` per entry.
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `ul` attributes (forwarded to the root element).
+Native `ul` attributes pass through to the root element.
 
 ### PaginationItem
 
@@ -33,7 +33,7 @@ One list slot: an `li` holding a link, the ellipsis, or a nav control.
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `li` attributes (forwarded to the root element).
+Native `li` attributes pass through to the root element.
 
 ### PaginationLink
 
@@ -45,34 +45,34 @@ The page anchor, styled through the button vocabulary: ghost inactive, outline a
 | `size` | `"default" \| "xs" \| "sm" \| "lg" \| "icon" \| "icon-xs" \| "icon-sm" \| "icon-lg"` | `"icon"` |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `a` attributes (forwarded to the root element).
+Native `a` attributes pass through to the root element.
 
-`isActive` renders `aria-current="page"`, `data-active`, and swaps the ghost variant for the outline one. `href` forwards natively with no router coupling; pass `on:click` instead of a URL for signal-driven paging.
+An `isActive` prop renders `aria-current="page"` and `data-active`, and swaps the ghost variant for the outline one. The `href` attribute forwards natively with no router coupling; pass `on:click` instead of a URL for signal-driven paging.
 
 ### PaginationPrevious
 
-The previous-page anchor: an `aria-label="Go to previous page"` link with the left chevron and a screen-reader-adjacent label hidden below the `sm` breakpoint.
+The previous-page anchor: an `aria-label="Go to previous page"` link with the left chevron. Its "Previous" label hides below the `sm` breakpoint.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `isActive` | `boolean` | `-` |
 
-Accepts all native `a` attributes (forwarded to the root element).
+Native `a` attributes pass through to the root element.
 
 ### PaginationNext
 
-The next-page anchor: an `aria-label="Go to next page"` link with the right chevron and the same responsive label treatment as `PaginationPrevious`.
+The next-page anchor: an `aria-label="Go to next page"` link with the right chevron and the same responsive label as `PaginationPrevious`.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `isActive` | `boolean` | `-` |
 
-Accepts all native `a` attributes (forwarded to the root element).
+Native `a` attributes pass through to the root element.
 
 ### PaginationEllipsis
 
-The overflow marker: an `aria-hidden` span with the ellipsis icon and a screen-reader-only "More pages" label.
+The overflow marker: an `aria-hidden` `span` with the ellipsis icon and a screen-reader-only "More pages" label.
 
-Accepts all native `span` attributes (forwarded to the root element).
+Native `span` attributes pass through to the root element.
 
-Every component also takes a `class` string, landing last in its style composition.
+Every component also takes a `class` string for your own classes.

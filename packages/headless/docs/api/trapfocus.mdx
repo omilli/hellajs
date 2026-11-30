@@ -1,4 +1,4 @@
-Keep Tab navigation inside a container: focus wraps from the last focusable to the first (and back) until you release the trap.
+Keep Tab and Shift+Tab inside a container until you release the trap.
 
 ## API
 
@@ -16,23 +16,111 @@ function trapFocus(
 
 ## Key Concepts
 
+### Trap a Panel
+
+Call `trapFocus` with the panel and store the dispose handle it returns. The first focusable child receives focus at once.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { trapFocus } from "@hellajs/headless/utils";
+
+let release: (() => void) | undefined;
+
+const Panel = () => (
+  <div
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) release = trapFocus(node);
+    }}
+    hook:beforeDestroy={() => release?.()}
+  >
+    <input placeholder="First focusable" />
+    <button>Submit</button>
+  </div>
+);
+
+mount(<Panel />, "#app"); // Focus lands on the input
+```
+
+Tab from the last focusable child moves focus to the first, and Shift+Tab from the first moves to the last.
+
 ### What Counts as Focusable
 
-The trap resolves focusables with the shared collector: `a[href]` links, enabled `button`, `input`, `select`, and `textarea` controls, and elements carrying a `tabindex` other than `-1`. The set is re-queried on every keypress, so focusables rendered later join the trap without rewiring.
+The trap finds links, enabled `button`, `input`, `select`, and `textarea` controls, and any element with a `tabindex` other than `-1`. The list is read again on every keypress, so a focusable rendered later joins the trap.
 
-### Edge Wrapping
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { trapFocus } from "@hellajs/headless/utils";
 
-`Tab` from the last focusable moves focus to the first; `Shift+Tab` from the first moves to the last. The keydown listener sits on `document` in the capture phase, so the wrap wins over element-level handlers wherever focus sits inside the container.
+const showExtra = signal(false);
+let release: (() => void) | undefined;
+
+const Panel = () => (
+  <div
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) release = trapFocus(node);
+    }}
+    hook:beforeDestroy={() => release?.()}
+  >
+    <button>Submit</button>
+    {() => (showExtra() ? <button>Cancel</button> : null)}
+  </div>
+);
+
+mount(<Panel />, "#app"); // Tab from Submit wraps to Submit
+showExtra(true); // Now Tab from Submit lands on Cancel
+```
 
 ### Focus Restoration
 
-`document.activeElement` is captured before the initial focus lands. Releasing the trap focuses it again, so a dialog opened from a button returns focus to that button on close.
+The focused element before the trap is remembered. Releasing the trap focuses it again, so a dialog opened from a button returns focus to that button on close.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { trapFocus } from "@hellajs/headless/utils";
+
+const open = signal(false);
+let release: (() => void) | undefined;
+
+const Dialog = () => (
+  <div
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) release = trapFocus(node);
+    }}
+    hook:beforeDestroy={() => release?.()}
+  >
+    <button on:click={() => open(false)}>Close</button>
+  </div>
+);
+
+const App = () => (
+  <main>
+    <button on:click={() => open(true)}>Open</button>
+    {() => (open() ? <Dialog /> : null)}
+  </main>
+);
+
+mount(<App />, "#app");
+// After Open, then Close: focus returns to the Open button
+```
 
 ## Important Considerations
 
 ### Release in Every Close Path
 
-The listener lives on `document`, so it outlives the panel element. A panel removed from the DOM while the trap is active keeps the keydown listener wired to the detached container; call the dispose handle in the same code path that closes or destroys the panel.
+The listener lives on `document`, so it outlives the panel element. A panel removed while the trap is active keeps the listener wired, so call the dispose handle in the same code that closes or removes the panel.
+
+```tsx
+import { trapFocus } from "@hellajs/headless/utils";
+
+const panel = document.querySelector<HTMLElement>(".panel");
+
+if (panel) {
+  const release = trapFocus(panel);
+  release(); // Removes the keydown listener and restores the previous focus
+}
+```
 
 ### Input Validation
 

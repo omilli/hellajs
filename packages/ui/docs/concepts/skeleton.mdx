@@ -1,11 +1,16 @@
 ## API
 
-The element has no intrinsic size, so `h-*` and `w-*` classes come from you; stack a few strips to stand in for text. The root carries `data-slot="skeleton"`.
+Render a pulsing placeholder that stands in for loading content.
+
+The root carries `data-slot="skeleton"` and has no size of its own; set `h-*` and `w-*` classes yourself. Stack a few strips to stand in for text.
 
 ### Skeleton
+
+The placeholder `div`.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.

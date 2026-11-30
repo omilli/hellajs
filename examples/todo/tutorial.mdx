@@ -1,20 +1,18 @@
-import Callout from "@components/Callout.astro";
-
 # Build a Todo App
- 
-Let's create a feature-rich todo application using advanced HellaJS patterns.
+
+Build a todo app that adds, completes, filters, and deletes tasks. The list survives a page reload, and the browser tab title follows the open tasks.
 
 Jump to the [Complete Code](#complete-code) for the finished application.
 
 ## What You'll Learn
 
-- **Complex state management**:  Managing multiple related pieces of state
-- **Array manipulation**:  Working with lists of data reactively
-- **Form handling**:  Capturing and validating user input
-- **Conditional rendering**:  Showing different UI based on state
-- **Computed filtering**:  Deriving filtered views from data
-- **Data persistence**:  Saving state across browser sessions
-- **Effects for side actions**:  Document title updates and more
+- **[Complex state management](/reference/core/signal)**:  Managing multiple related pieces of state
+- **[Array manipulation](/reference/dom/foreach)**:  Working with lists of data reactively
+- **[Form handling](/learn/concepts/attribute-prefixes)**:  Capturing and validating user input
+- **[Conditional rendering](/learn/concepts/control-flow)**:  Showing different UI based on state
+- **[Computed filtering](/reference/core/computed)**:  Deriving filtered views from data
+- **[Data persistence](/learn/concepts/state)**:  Saving state across browser sessions
+- **[Effects for side actions](/reference/core/effect)**:  Document title updates and more
 
 We'll start simple and add complexity step by step, so you see how each concept builds on the previous ones.
 
@@ -63,9 +61,11 @@ Update your `tsconfig.json` to add HellaJS type definitions.
 }
 ```
 
+Then give the app a mount point. The [`mount`](/reference/dom/mount) call renders into the `#app` element, so `index.html` needs that div and a module script pointing at `src/main.tsx`.
+
 ## App State
 
-Every todo app starts with defining what a "todo" looks like and setting up [reactive state](/reference/core/signal).
+Every todo app starts with the shape of a todo and some [reactive state](/reference/core/signal).
 
 Replace the content of `main.tsx` with the component shell.
 
@@ -97,14 +97,14 @@ mount(TodoApp, "#app");
 **Code Explanation**
 
 - **`interface Todo`**:  Defines the shape of each todo item
-- **[`signal`](/reference/core/signal)`<Todo[]>([...])`**:  Creates reactive state for the todo list with initial data
-- **`signal("")`**:  Creates reactive state for the new todo input field
-- **`return <h1>Todo App</h1>`**:  A placeholder view standing in until the full list lands in a later section
-- **[`mount`](/reference/dom/mount)`(TodoApp, "#app")`**:  Renders the component into the DOM
+- **[`signal`](/reference/core/signal)`<Todo[]>([...])`**:  Holds the todo list, starting with two items
+- **`signal("")`**:  Holds the text of the new todo input
+- **`return <h1>Todo App</h1>`**:  A placeholder view. The full list arrives in a later section
+- **`mount(TodoApp, "#app")`**:  Renders the component into the `#app` element
 
 ## Styles
 
-Define styles using [`css`](/reference/css/css) for global selectors and [`style`](/reference/css/style) for scoped styles: each `style()` call returns a hashed class name you consume with `class={...}`.
+[`css`](/reference/css/css) styles global selectors, and [`style`](/reference/css/style) returns a class name for one component. Apply each returned class with `class={...}`.
 
 ```tsx
 //... add after the core import
@@ -146,14 +146,15 @@ const done = style({
 ```
 
 **Code Explanation**
+
 - **`css({ body: { ... } })`**:  Registers global element selectors
-- **`style()`**:  Scopes the styles under a generated class and returns it for `class={app}`
+- **`style()`**:  Scopes the styles under a generated class name and returns it for `class={app}`
 - **`alignItems: "center"`**:  Vertically centers the children of every `row` flex container
-- **`class={[flex, todo.completed && done]}`**:  Combines class names in an array: `done` applies only when the todo is completed
+- **`class={[flex, todo.completed && done]}`**:  Combines class names in an array. `done` applies only when the todo is completed
 
 ## Todo Actions
 
-Now let's add the functions that modify our state. All state updates create new arrays to trigger reactivity, and same-tick writes coalesce automatically so every effect observes the action once.
+Now add the functions that change the state. Each one writes a new array to the signal, and a signal updates only when its value is replaced. When a handler writes a signal twice, effects run once with both changes.
 
 ```tsx
 import { signal } from "@hellajs/core";
@@ -166,16 +167,16 @@ const TodoApp = () => {
     const text = newTodoText().trim();
     if (!text) return;
 
-    todos([...todos(), { id: Date.now(), text, completed: false }]);
-    newTodoText("");
+    todos([...todos(), { id: Date.now(), text, completed: false }]); // New array: the list updates
+    newTodoText(""); // Clears the input
   };
 
   const toggleTodo = (id: number) => {
-    todos(todos().map((todo) => (todo.id === id ? { ...todo, completed: !todo.completed } : todo)));
+    todos(todos().map((todo) => (todo.id === id ? { ...todo, completed: !todo.completed } : todo))); // New array with the todo toggled
   };
 
   const removeTodo = (id: number) => {
-    todos(todos().filter((todo) => todo.id !== id));
+    todos(todos().filter((todo) => todo.id !== id)); // New array without the todo
   };
   
   //...
@@ -184,27 +185,29 @@ const TodoApp = () => {
 
 **Code Explanation**
 
-- **`todos([...todos(), newTodo])`**:  Creates a new array with spread to trigger reactive updates
-- **`Date.now()`**:  Generates unique IDs for new todos
-- **Two writes in one tick**:  The list update and input clear coalesce on core's microtask drain: effects run once with both changes applied
-- **`todos().map(...)`**:  Creates a new array with the toggled todo
-- **`todos().filter(...)`**:  Creates a new array without the removed todo
+- **`todos([...todos(), newTodo])`**:  Writes a new array, which triggers the update
+- **`Date.now()`**:  Generates an id for each new todo
+- **`todos().map(...)`**:  Writes a new array with the toggled todo
+- **`todos().filter(...)`**:  Writes a new array without the removed todo
+- **`addTodo`**:  Writes the list and then clears the input. Effects see both changes in one run
 
 <Callout variant="error">Always create new arrays when updating signals. Mutating existing arrays won't trigger updates.</Callout>
 
 **Good:** Creates a new array
+
 ```jsx
-todos([...todos(), newTodo]);
+todos([...todos(), newTodo]); // New array: the list updates
 ```
 
 **Bad:** Mutates an existing array
+
 ```jsx
-todos().push(newTodo);
+todos().push(newTodo); // Same array: no update
 ```
 
 ## The View
 
-Now let's add the JSX that renders our todo list. Add the `return` statement inside `TodoApp`.
+Now add the JSX that renders the todo list. Add the `return` statement inside `TodoApp`.
 
 ```tsx
 //... add ForEach to the dom import
@@ -262,19 +265,20 @@ Start the development server to see your app in action.
 npm run dev
 ```
 
-Your app will be running at `http://localhost:5173`. Add some todos and watch them update automatically!
+Your app runs at `http://localhost:5173`. Add some todos and watch them update automatically!
 
 **Code Explanation**
 
-- **`value={newTodoText}`**:  Two-way binding for the input field
-- **[`<ForEach>`](/reference/dom/foreach) `each={todos} use={(todo) => ...}`**:  Renders the list with optimized diffing
-- **`class={row}` on `<li>`**:  Reuses the flex row style so each todo item lays out like the form rows
-- **`class={['flex', todo.completed && 'done']}`**:  Conditionally adds the `done` class when completed
-- **`{todos().length === 0 && (...)}`**:  Conditional empty state
+- **`value={newTodoText}`**:  Shows the signal's value in the input. The `on:input` handler writes edits back
+- **[`<ForEach>`](/reference/dom/foreach) `each={todos} use={(todo) => ...}`**:  Renders one `<li>` per todo and updates the list when `todos` changes
+- **`class={row}` on `<li>`**:  Reuses the flex row style, so each todo lays out like the form rows
+- **`class={[flex, todo.completed && done]}`**:  Adds the `done` class when the todo is completed
+- **`{todos().length === 0 && (...)}`**:  Shows the empty message when no todo exists
 
 <Callout variant="error">Always use `<ForEach>` for signal lists or they won't be reactive.</Callout>
 
 **Good:** Reactive lists
+
 ```jsx
 <ForEach each={todos} use={(todo) => (
   <li key={todo.id}>
@@ -284,6 +288,7 @@ Your app will be running at `http://localhost:5173`. Add some todos and watch th
 ```
 
 **Bad:** Only rendered once
+
 ```jsx
 todos().map(todo => (
   <li key={todo.id}>
@@ -294,7 +299,7 @@ todos().map(todo => (
 
 ## Filtering and Statistics
 
-Let's add filtering and live statistics using [`computed`](/reference/core/computed) values. We need a filter signal, two computed values, filter buttons in the JSX, and updated list/empty-state rendering.
+Now add filtering and live counts with [`computed`](/reference/core/computed). Add a filter signal, two computed values, filter buttons, and a list that reads the filtered view.
 
 ```tsx
 //... import computed at the top
@@ -386,13 +391,12 @@ Update `<ForEach>` to use `filteredTodos` instead of `todos`, and update the emp
 
 **Code Explanation**
 
-- **`computed(() => { ... })`**:  Creates filtered view that updates when `todos` or `filter` changes
-- **`stats` computed**:  Calculates live statistics (total, active, completed counts)
-- **Multiple dependencies**:  Computed values automatically track both `todos()` and `filter()` signals
-- **Dynamic counts**:  `{stats().total}` shows live counts in button text
-- **Contextual empty states**:  Different messages based on current filter state
+- **`filteredTodos`**:  A computed list that updates when `todos` or `filter` changes
+- **`stats`**:  A computed object with the total, active, and completed counts
+- **`{stats().total}`**:  Shows a live count in the button text
+- **`filteredTodos().length === 0 && (...)`**:  Shows the message that matches the current filter
 
-[Computed](/reference/core/computed) values are automatically cached and only recalculate when their dependencies actually change.
+A `computed` keeps its result until a signal it reads changes, so the filtered list and the counts recompute only after a write.
 
 **Efficient:** `const filtered = computed(() => todos().filter(...))`
 
@@ -400,7 +404,7 @@ Update `<ForEach>` to use `filteredTodos` instead of `todos`, and update the emp
 
 ## State Persistence
 
-Now let's make the app production-ready by adding data persistence and user experience enhancements. This showcases how effects handle side actions elegantly.
+Now save the list to `localStorage` and keep the tab title in sync. Both are side effects, and an [`effect`](/reference/core/effect) re-runs its function when a signal it reads changes.
 
 Update the import to include `effect`:
 
@@ -431,7 +435,7 @@ const TodoApp = () => {
 }
 ```
 
-Use `loadTodos()` as the initial value and add effects at the top of the component:
+Use `loadTodos()` as the initial value and add the effects at the top of the component:
 
 ```tsx
 //... previous code unchanged, updating
@@ -457,8 +461,9 @@ const TodoApp = () => {
 
 **Code Explanation**
 
-- **[`effect`](/reference/core/effect)`(() => localStorage.setItem(...))`**:  Re-runs after every `todos` write, persisting the current list to localStorage
-- **`document.title`**:  The second effect derives the active count and keeps the tab title in sync
+- **`loadTodos()`**:  Reads the saved list from `localStorage`. No saved entry gives the two starter todos, and an unreadable one gives an empty list
+- **`effect(() => localStorage.setItem(...))`**:  Re-runs after every `todos` write and saves the current list
+- **`document.title`**:  The second effect counts the open todos and keeps the tab title in sync
 
 Add a `clearCompleted` function and a "Clear Done" button:
 
@@ -468,7 +473,7 @@ const clearCompleted = () => {
 };
 ```
 
-Update the return to show stats in the header and add the clear button:
+Update the return to show the counts in the header and add the clear button:
 
 ```tsx
 const TodoApp = () => {
@@ -496,22 +501,17 @@ const TodoApp = () => {
 
 **Code Explanation**
 
-- **`loadTodos()` function**:  Loads persisted todos from localStorage with error handling
-- **Persistence effect**:  `effect(() => { localStorage.setItem(...) })` saves todos automatically
-- **Title effect**:  `effect(() => { document.title = ... })` updates browser tab title
-- **Progressive disclosure**:  `{stats().completed > 0 && (...)}` shows "Clear Done" conditionally
-- **Error handling**:  Try/catch blocks prevent localStorage errors from breaking the app
-- **Enhanced UX**:  Live statistics in header, bulk operations, and visual feedback
+- **`clearCompleted`**:  Writes a new array without the completed todos
+- **`{stats().active} active, {stats().completed} done`**:  Shows the live counts in the header
+- **`{stats().completed > 0 && (...)}`**:  Shows "Clear Done" only when a completed todo exists
 
 ## Next Steps
 
-Ready to level up even further? Here are your best next steps.
-
-- **[State Management](/learn/concepts/state)**:  Learn advanced state patterns and organization
+- **[State Management](/learn/concepts/state)**:  Learn state patterns and organization
 - **[Components Guide](/learn/concepts/components)**:  Build reusable, composable components
-- **[Styling Guide](/learn/concepts/styling)**:  Add beautiful, dynamic CSS to your applications
+- **[Styling Guide](/learn/concepts/styling)**:  Add dynamic CSS to your applications
 
-The patterns you learned here - complex state management, computed derivations, effects, and clean architecture - are the foundation for any modern reactive application. You're ready to build amazing apps with HellaJS!
+This app combines the pieces every larger HellaJS app uses: signals for state, computed values for derived views, and effects for work outside the DOM.
 
 ## Complete Code
 

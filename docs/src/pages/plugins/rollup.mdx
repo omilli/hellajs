@@ -1,12 +1,12 @@
 ---
 title: Rollup Plugin
-description: Transform HellaJS JSX with Rollup
+description: "Add rollup-plugin-hellajs to a Rollup build to compile HellaJS JSX."
 layout: ../../layouts/MainLayout.astro
 ---
 
 # Rollup Plugin
 
-The Rollup plugin provides JSX transformation for HellaJS with fine-grained bundling control and optimal tree-shaking capabilities.
+Add `rollup-plugin-hellajs` to a Rollup build to compile HellaJS JSX. Your `.jsx` and `.tsx` files then bundle like any other module.
 
 ## Installation
 
@@ -16,7 +16,7 @@ npm install --save-dev rollup-plugin-hellajs
 
 ## Configuration
 
-Add the plugin to your `rollup.config.js`.
+Add the plugin to the `plugins` array in `rollup.config.js`.
 
 ```js
 import rollupHellaJS from 'rollup-plugin-hellajs';
@@ -28,24 +28,24 @@ export default {
     format: 'es'
   },
   plugins: [
-    rollupHellaJS()
+    rollupHellaJS() // Emits code for the browser by default
   ]
 };
 ```
 
 ## Build Target
 
-Rollup bundles clients, so the plugin emits imperative DOM construction through `@hellajs/dom/runtime` by default. Pass `{ target: "ast" }` when the bundle runs server-side and feeds `@hellajs/ssr`.
+Pass `{ target: "ast" }` when the bundle runs on the server with `@hellajs/ssr`. That output is HellaNode objects, the tree that `@hellajs/ssr` turns into HTML.
 
 ## TypeScript
 
-The plugin includes built-in TypeScript support. No additional configuration is needed beyond ensuring your `tsconfig.json` is properly configured.
+The plugin strips TypeScript syntax from `.ts` and `.tsx` files itself, so Rollup needs no other plugin for it. Add two settings to `tsconfig.json` for your editor and type checker.
 
 ```json
 {
   "compilerOptions": {
     "jsx": "preserve",
-    "types": ["@hellajs/dom"] // Important
+    "types": ["@hellajs/dom"]
   }
 }
 ```

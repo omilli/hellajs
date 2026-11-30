@@ -12,7 +12,7 @@ One or two short sentences directly under the `#` title (under `## {Package}` in
 **Incorrect (what is wrong):**
 
 ````mdx
-<!-- packages/router/docs/concepts/routing.mdx # Routing -->
+<!-- packages/router/docs/concepts/routing.mdx # Routing (pre-overhaul) -->
 Reactive client-side routing that integrates seamlessly with the reactivity system, with lifecycle hooks, guards, and redirects for controlling navigation.
 
 <!-- packages/dom/docs/concepts/templates.mdx # Templates -->

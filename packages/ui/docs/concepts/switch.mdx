@@ -1,6 +1,10 @@
 ## API
 
+Render an on/off toggle whose checked state lives in a signal.
+
 ### Switch
+
+A `button` element carrying `role="switch"`, with a thumb that slides on each toggle.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -8,15 +12,15 @@
 | `onCheckedChange` | `(checked: boolean) => void` | `-` |
 | `class` | `string` | `-` |
 
-Accepts all native `button` attributes (forwarded to the root element): `disabled` gates the toggle and dims the control.
+Native `button` attributes pass through to the root element. The `disabled` attribute turns the toggle off and dims the control.
 
-Without `checked`, the root owns a signal seeded by a boolean `checked` prop and flips it on click. Pass an accessor and the switch becomes controlled: clicks turn into `onCheckedChange` requests without writing state, so a parent signal that ignores the request keeps the switch unchanged.
+A boolean `checked` seeds an internal signal and the switch flips it on click. A getter makes the switch controlled: clicks report through `onCheckedChange` and never write state. A parent signal that ignores the request keeps the switch unchanged.
 
-There is no `size` prop: the root always carries `data-size="default"`, and the `sm` classes riding along in the tailwind module can never match. Resizing a switch means editing the copied file.
+There is no `size` prop. The root always carries `data-size="default"`, so resize a switch by editing the copied file.
 
 ## Accessibility
 
-The root is a `button` element, so Space toggles it through native activation and it participates in tab order.
+The root is a `button`, so Space toggles it and it joins the tab order.
 
 | Aspect | Value |
 |---|---|

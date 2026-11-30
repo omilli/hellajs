@@ -1,6 +1,6 @@
 ## Store
 
-Deeply reactive state management through automatic conversion of plain objects into granular reactive primitives. Primitives become signals, nested objects recursively become stores, and Array/Map/Set values become granular collection containers with element stores.
+Keep app state in one plain object and read or write any property as a signal. Nested objects become stores of their own, and arrays, maps, and sets update per element.
 
 ### Installation
 
@@ -9,6 +9,8 @@ npm install @hellajs/core @hellajs/store
 ```
 
 ### Example
+
+Create a store, react to a nested property, and update a nested object without touching its other keys.
 
 ```typescript
 import { effect } from '@hellajs/core';
@@ -19,32 +21,28 @@ const userStore = store({
   settings: { theme: 'dark', notifications: true }
 });
 
-// React to nested property changes
 effect(() => {
   console.log(`${userStore.profile.name()} prefers ${userStore.settings.theme()} theme`);
 });
 
-// Update nested properties
-userStore.profile.name('Jane Doe');
-userStore.settings.theme('light');
+userStore.profile.name('Jane Doe'); // Logs "Jane Doe prefers dark theme": only profile.name changed
 
-// Partial deep updates
 userStore.$update({
-  settings: { theme: 'auto' } // Only updates theme, keeps notifications
+  settings: { theme: 'auto' } // Logs "Jane Doe prefers auto theme"; notifications stays true
 });
 ```
 
 ### API
 
-- **[store](/reference/store/store)**: Create a deeply reactive store from a plain object with granular property reactivity, draft-based updates, and readonly controls
-- **[persistStore](/reference/store/persiststore)**: Persist a store to localStorage, sessionStorage, or a custom adaptor with reactive hydration, partial persistence, and debounced writes
-- **[localStorageAdaptor](/reference/store/localstorageadaptor)**: Back a persisted store with `window.localStorage` under a key, accessed lazily so the factory is safe to call anywhere
-- **[sessionStorageAdaptor](/reference/store/sessionstorageadaptor)**: Back a persisted store with `window.sessionStorage` under a key, scoped to the current tab session
+- **[store](/reference/store/store)**: Turn a plain object into a store where every property is a signal, with partial updates, draft updates, and readonly keys
+- **[persistStore](/reference/store/persiststore)**: Save a store to storage and load it back on the next visit
+- **[localStorageAdaptor](/reference/store/localstorageadaptor)**: Save a persisted store to `window.localStorage` under one key
+- **[sessionStorageAdaptor](/reference/store/sessionstorageadaptor)**: Save a persisted store to `window.sessionStorage` under one key, cleared when the tab closes
 
 ### Concepts
 
-- **[State](/learn/concepts/state)**: Signals as state, deeply reactive application stores, and store control: middleware, write equality, readonly, subscriptions, and persistence
+- **[State](/learn/concepts/state)**: Stores, nested stores, collections, updates, middleware, write equality, readonly keys, subscriptions, and persistence
 
 ### Patterns
 
-- **[State](/learn/patterns/state)**: Store validation, partial and draft updates, collection patterns, store composition, and persistence
+- **[State](/learn/patterns/state)**: Copy-paste recipes for validation, updates, collections, composition, snapshots, and persistence

@@ -1,7 +1,7 @@
 
 ## Core
 
-Reactive primitives using a directed acyclic graph. Signals hold state, computed values derive from dependencies, and effects run side effects, all with glitch-free execution guarantees.
+Keep app state in signals, derive values from them, and run code when they change.
 
 ### Installation
 
@@ -14,7 +14,7 @@ npm install @hellajs/core
 ```typescript
 import { signal, computed, effect, flush, untracked, scope } from "@hellajs/core";
 
-// Simple pricing with member discount
+// A price with a member discount, and an id used only for logging
 const quantity = signal(1);
 const price = signal(49.99);
 const discount = signal(0); // 0..1 (e.g., 0.15 = 15%)
@@ -23,51 +23,51 @@ const userId = signal("guest-123"); // logging-only context
 const total = computed(() => quantity() * price() * (1 - discount()));
 
 const cleanup = effect(() => {
-  // Read userId without tracking it so changing it won't retrigger this effect
+  // userId is read without tracking it, so changing it never re-runs the effect
   const uid = untracked(() => userId());
   console.log(`[${uid}] qty=${quantity()} price=$${price().toFixed(2)} -> total=$${total().toFixed(2)}`);
-});
+}); // Initial run: "[guest-123] qty=1 price=$49.99 -> total=$49.99"
 
-// Two writes in one tick: the effect drains once at the microtask boundary
+// Two writes in one go: both land before the effect re-runs
 quantity(3);
 discount(0.10);
 
-// Need the effect before the next line? flush() drains synchronously
-flush();
+// flush() runs the effect now, before the next line
+flush(); // Logs: "[guest-123] qty=3 price=$49.99 -> total=$134.97"
 
-// Independent change: effect runs once
+// total is 121.47 from the next read on: 3 * 44.99 * 0.9
 price(44.99);
 
-// Change logging-only context without retriggering the effect
+// No re-run: userId is not tracked
 userId("member-777");
 
-// Collect effects for grouped disposal
+// Effects created in the scope are stopped together
 const stopAll = scope(() => {
-  effect(() => console.log(`qty: ${quantity()}`));
+  effect(() => console.log(`qty: ${quantity()}`)); // Initial run: "qty: 3"
 });
-stopAll(); // Disposes all scoped effects at once
+stopAll(); // Stops the scoped effect
 
-// Later, stop reacting if needed
+// Stop the first effect when it is no longer needed
 cleanup();
 ```
 
 ### API
 
-- **[computed](/reference/core/computed)**: Derived value that auto-updates from dependencies
-- **[effect](/reference/core/effect)**: Side effect that re-runs when dependencies change
-- **[flush](/reference/core/flush)**: Drain the effect queue synchronously; writes coalesce per microtask
-- **[scope](/reference/core/scope)**: Collect effects for grouped disposal
-- **[signal](/reference/core/signal)**: Writable reactive state container
-- **[signalArray](/reference/core/signalarray)**: Granular array signal with one child signal per element plus a structural version
-- **[signalMap](/reference/core/signalmap)**: Granular map signal with one value signal per key plus a structural version
-- **[signalSet](/reference/core/signalset)**: Granular set signal with one membership signal per value plus a structural version
-- **[untracked](/reference/core/untracked)**: Read reactive state without creating dependencies
+- **[computed](/reference/core/computed)**: Derive a value from signals, and read the fresh result whenever one of them changes
+- **[effect](/reference/core/effect)**: Run a function now, and again whenever a signal it reads changes
+- **[flush](/reference/core/flush)**: Run every effect that is waiting after signal writes, before the next line
+- **[scope](/reference/core/scope)**: Group the effects created in a callback, so one call stops them all
+- **[signal](/reference/core/signal)**: Store a value, and everything that reads it updates when the value changes
+- **[signalArray](/reference/core/signalarray)**: Array signal where writing one element updates only the code reading that element
+- **[signalMap](/reference/core/signalmap)**: Map signal where writing one key updates only the code reading that key
+- **[signalSet](/reference/core/signalset)**: Set signal where adding or removing a value updates only the code checking that value
+- **[untracked](/reference/core/untracked)**: Read a signal without it becoming a dependency of the `computed` or `effect` reading it
 
 ### Concepts
 
-- **[Reactivity](/learn/concepts/reactivity)**: Reactive primitives, dependency tracking, and computation chains
+- **[Reactivity](/learn/concepts/reactivity)**: How signals, computed values, and effects track and update each other
 - **[State](/learn/concepts/state)**: Signals as component and shared state, flowing into store-based state
 
 ### Patterns
 
-- **[Reactivity](/learn/patterns/reactivity)**: Debounced inputs, validation gates, async fetching, persistence, undo history, feature teardown
+- **[Reactivity](/learn/patterns/reactivity)**: Recipes for debouncing, validation, fetching, persistence, undo history, and teardown

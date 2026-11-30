@@ -1,8 +1,12 @@
 ## API
 
-`variant` switches the bubble surface: `default` (primary fill), `secondary`, `muted`, `tinted` (primary-tinted in light and dark), `outline`, `ghost` (borderless, padding-free), and `destructive`. `align="end"` floats the bubble to the inline end, and the same shift applies automatically to any bubble inside an end-aligned message row.
+Render a chat message bubble in seven surface variants, with a group stack and floating reaction chips.
 
-All four exports are presentational. `BubbleContent` renders the element or node you hand it as is; there is no slot-rendering indirection, so render the element you want directly and pass its classes through `class`. The bubble's content hover styles key on `:is(button, a)`, so an anchor or button as the content keeps the interactive affordances.
+The `variant` prop switches the bubble surface: `default` (primary fill), `secondary`, `muted`, `tinted` (primary-tinted in light and dark), `outline`, `ghost` (borderless, padding-free), and `destructive`.
+
+An `align="end"` prop floats the bubble to the inline end, and the same shift applies to any bubble inside an end-aligned message row.
+
+All four exports are presentational. `BubbleContent` renders the element or node you hand it as is, so render what you want directly and pass its classes through `class`. The content hover styles key on `:is(button, a)`, so an anchor or button as the content keeps its interactive look.
 
 ### BubbleGroup
 
@@ -11,7 +15,8 @@ The stack: a `div` carrying `data-slot="bubble-group"` that spaces its bubbles v
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### Bubble
 
@@ -22,7 +27,8 @@ The bubble: a `div` carrying `data-variant` and `data-align`; end alignment floa
 | `variant` | `"default" \| "secondary" \| "muted" \| "tinted" \| "outline" \| "ghost" \| "destructive"` | `"default"` |
 | `align` | `"start" \| "end"` | `"start"` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### BubbleContent
 
@@ -31,7 +37,8 @@ The content shell: a `div` carrying `data-slot="bubble-content"` with the asymme
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### BubbleReactions
 
@@ -42,6 +49,7 @@ The floating chip row positioned against its bubble, carrying `data-side` and `d
 | `side` | `"top" \| "bottom"` | `"bottom"` |
 | `align` | `"start" \| "end"` | `"end"` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-Every component also takes a `class` string, landing last in its style composition.
+Native `div` attributes pass through to the root element.
+
+Every component also takes a `class` string for your own classes.

@@ -1,24 +1,24 @@
 # signal
 
-Holds a value and notifies dependents when the value changes.
+Store a value, and everything that reads it updates when the value changes.
 
 ## Basic Usage
 
-Create signals and read values.
+Call a `signal` with no argument to read the current value, or call it with an argument to write a new one.
 
 ```typescript
 import { signal } from '@hellajs/core';
 
-// Create a signal with an initial value
 const count = signal(0);
 
-// Read the current value
 console.log(count()); // 0
 
-// Update the value
-count(5);
+count(5); // Write a new value
+
 console.log(count()); // 5
 ```
+
+Every [`computed`](/reference/core/computed) or [`effect`](/reference/core/effect) that reads the signal re-runs after the write.
 
 ## API
 
@@ -44,115 +44,100 @@ function signal<T>(initialValue: T, options: EqualsOptions<T>): Signal<T>;
 
 ## Key Concepts
 
-### Reactive Links
-Signals create reactive links when accessed inside other reactive contexts like [`computed`](/reference/core/computed) or [`effect`](/reference/core/effect).
+### Automatic Tracking
+
+A `computed` or `effect` re-runs when a `signal` it read changes. Reading the signal is what tracks it, and nothing is registered by hand.
 
 ```typescript
 import { signal, computed, effect } from '@hellajs/core';
 
 const count = signal(0);
-
-// The computed automatically tracks the signal
 const doubled = computed(() => count() * 2);
 
-// The effect runs when count changes
 effect(() => {
   console.log(`Count is: ${count()}, Doubled: ${doubled()}`);
-});
+}); // Initial run: "Count is: 0, Doubled: 0"
 
-count(5); // Triggers both the computed and effect
+count(5); // Logs: "Count is: 5, Doubled: 10"
 ```
 
 ### Value Comparison
 
-Reference equality (`===`) prevents propagation when a value is the same.
+An equal value is not a change. The default check is `===`, so writing `'Alice'` over `'Alice'` updates nothing.
 
 ```typescript
 import { signal, effect } from '@hellajs/core';
 
 const name = signal('Alice');
 
-effect(() => console.log('Effect triggered:', name()));
+effect(() => console.log('Effect triggered:', name())); // Initial run: "Effect triggered: Alice"
 
-name('Alice'); // No effect triggered - same value
-name('Bob');   // Effect triggered - different value
+name('Alice'); // Nothing logged: the value is equal
+name('Bob'); // Logs: "Effect triggered: Bob"
 ```
 
-`NaN` is self-equal under the default equality: writing `NaN` to a signal that already holds `NaN` is treated as unchanged and skips propagation. Transitions to or from `NaN` still propagate.
-
-```typescript
-import { signal, effect } from '@hellajs/core';
-
-const count = signal(NaN);
-
-effect(() => console.log('Effect triggered:', count()));
-
-count(NaN); // No effect triggered - NaN is self-equal
-count(1);   // Effect triggered - different value
-```
+`NaN` equals itself under the default check. Writing `NaN` over `NaN` updates nothing, and writing `1` over `NaN` does.
 
 ### Custom Equality
 
-The `equals` option replaces the default reference check. When it returns `true`, the write is skipped entirely: the value, the old reference, and all subscriptions stay untouched.
+Pass an `equals` function to decide what counts as a change. When it returns `true`, the write is skipped and the old value stays.
 
 ```typescript
 import { signal, effect } from '@hellajs/core';
 
-const todos = signal([{ id: 1, done: false }], {
-  equals: (previous, next) =>
-    previous.length === next.length &&
-    previous.every((todo, index) => todo.id === next[index]?.id)
+const name = signal('Ada', {
+  equals: (previous, next) => previous.toLowerCase() === next.toLowerCase(),
 });
 
-const stable = todos();
-todos([{ id: 1, done: false }]); // Content-equal by id: write skipped
-console.log(todos() === stable); // true - the old reference is kept
+const original = name();
+name('ADA'); // Equal by the comparator: the write is skipped
+console.log(name() === original); // true: the old value stays
 
-effect(() => console.log('Todos changed:', todos()));
+effect(() => console.log('Name:', name())); // Initial run: "Name: Ada"
 
-todos([{ id: 1, done: true }]); // Different content: effect triggered
+name('Grace'); // Logs: "Name: Grace"
 ```
 
-An equal write keeps the old reference, so consumers comparing by identity never see a rejected value.
+Each write compares against the latest value, and passing `{ equals: undefined }` is the same as passing no options.
 
-`NaN` needs no comparator; the default already treats it as self-equal. Use `Object.is` as `equals` only to also distinguish `+0` from `-0`; under the default they compare equal.
-
-The comparator runs against the most recent value, so sequential writes compare against the last write, not the initial value. `{ equals: undefined }` behaves as no options.
+Use `Object.is` as `equals` to tell `+0` from `-0`. The default check treats them as equal.
 
 ## Important Considerations
 
 ### Direct Mutation
 
-Mutating objects or arrays stored in signals prevents reactivity. Create a new reference instead.
+Changing an object or array in place changes no reference, so nothing updates. Write a new reference instead.
 
 ```typescript
-import { signal } from '@hellajs/core';
+import { signal, effect } from '@hellajs/core';
 
-const todos = signal([{ id: 1, text: 'Learn HellaJS' }]);
+const todos = signal([{ id: 1, text: 'Learn HellaJS', done: false }]);
 
-// ❌ Direct mutation - no updates triggered
-todos()[0].text = 'Learn Signals';
+effect(() => console.log('First todo done:', todos()[0].done)); // Initial run: "First todo done: false"
 
-// ✅ Create new reference to trigger updates
-todos(todos().map(todo => 
-  todo.id === 1 ? { ...todo, text: 'Learn Signals' } : todo
-));
+// ❌ In-place change: the reference is the same, so nothing updates
+todos()[0].done = true; // Nothing logged
+
+// ✅ New array: readers update
+todos(todos().map(todo => ({ ...todo, done: true }))); // Logs: "First todo done: true"
 ```
 
 ### Writing undefined Clears the Value
 
-Whether a call reads or writes depends on the argument count, not the value: calling the signal with `undefined` is a write, not a read. A signal created without an initial value legitimately holds `undefined`, so a stored `undefined` is indistinguishable from never-set. Put fallbacks at read sites.
+The call counts arguments, not values: `count(undefined)` is a write. A signal with no initial value holds `undefined` until the first write, so read with a fallback: `count() ?? 0`.
 
 ```typescript
 import { signal } from '@hellajs/core';
 
-const userId = signal<number>(); // undefined until first set
+const userId = signal<number>(); // undefined until the first write
 
-// ❌ Not a read with a default: a write that stores undefined
-userId(undefined);
+// ❌ Not a read with a default: any argument makes the call a write
+userId(undefined); // Stores undefined
 
-// ✅ Read, with the fallback at the read site
-const currentId = userId() ?? 0;
+// ✅ Read with no argument, and put the fallback at the read
+const currentId = userId() ?? 0; // 0
+
+console.log(currentId); // 0
 ```
 
-Call the setter with `undefined` only when deliberately clearing the value back to unset.
+Call the setter with `undefined` only to clear the value back to unset on purpose.

@@ -1,4 +1,4 @@
-Creates the two hover-card components in one call: a hover trigger and the ported content panel. The factory closure owns the open state, the 200ms/300ms timings, and the crossing contract - moving the pointer from the trigger into the panel never closes it.
+Build a hover card in one call: a hover trigger and a floating panel you can move the pointer into.
 
 ## API
 
@@ -34,20 +34,134 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ## Key Concepts
 
-### The Crossing Contract
+### Open on Hover
 
-Pointer-ownership flags track which region holds the pointer. Entering the content re-arms the open state with zero delays and cancels the trigger's pending close; returning to the trigger cancels the content's own close in turn. Crossing between the two regions in either direction never flickers.
+`Trigger` opens the panel after `openDelay` and closes it after `closeDelay`. Hover and focus share one open path.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { hoverCard } from "@hellajs/headless";
+
+const Profile = () => {
+  const Card = hoverCard();
+
+  return (
+    <div>
+      <Card.Trigger>@hellajs</Card.Trigger>
+      <Card.Content side="bottom">
+        <p>HellaJS builds fast user interfaces.</p>
+      </Card.Content>
+    </div>
+  );
+};
+
+mount(<Profile />, "#app");
+// No panel is rendered yet
+// Hovering @hellajs for 200ms renders the panel in document.body with data-side="bottom"
+```
+
+### Crossing Keeps It Open
+
+Moving the pointer from the trigger into the panel does not close it. Entering the panel holds it open with no delay, and returning to the trigger cancels the panel's own close.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { hoverCard } from "@hellajs/headless";
+
+const Profile = () => {
+  const Card = hoverCard({ openDelay: 200, closeDelay: 300 });
+
+  return (
+    <div>
+      <Card.Trigger>@hellajs</Card.Trigger>
+      <Card.Content>
+        <a href="/hellajs">Read more</a>
+      </Card.Content>
+    </div>
+  );
+};
+
+mount(<Profile />, "#app");
+// Hover the trigger, then move down into the panel within 300ms: it stays open
+// Move back to the trigger: it still stays open; only leaving both closes it
+```
 
 ### Anchoring and Dismissal
 
-While open, the panel is positioned against the trigger through [`anchorPosition`](/headless/anchorposition) (fixed coordinates, collision flipping, repositioning on scroll and resize) at a 4px gap, and dismissed through [`layerDismissal`](/headless/layerdismissal): Escape and an outside pointerdown close only the top layer. Focus never moves - the engine refocuses whatever already holds it, so hovering never steals focus from the trigger.
+While open, the panel is positioned against the trigger through [`anchorPosition`](/headless/anchorposition) at a 4px gap. Escape and an outside press close it through [`layerDismissal`](/headless/layerdismissal), one layer at a time.
 
-### The Exit Machine
+```tsx
+import { mount } from "@hellajs/dom";
+import { hoverCard } from "@hellajs/headless";
 
-Flipping to closed starts the exit: the panel stays mounted under `data-state="closed"` until its `animationend` (or a 250ms budget when no animation runs) unmounts it. Call the factory in component scope so the machine's effect disposes with the component.
+const Profile = () => {
+  const Card = hoverCard({ onOpenChange: (next) => console.log(next) });
+
+  return (
+    <div>
+      <Card.Trigger>@hellajs</Card.Trigger>
+      <Card.Content side="top">HellaJS</Card.Content>
+    </div>
+  );
+};
+
+mount(<Profile />, "#app");
+// After the panel opens it carries data-side="top"; an outside press logs false and closes it
+```
+
+Focus never moves, so hovering never takes focus from the trigger.
+
+### Closing Waits for the Animation
+
+On close, the panel stays mounted under `data-state="closed"` until its exit animation ends, then it unmounts. Reopening during the exit keeps it mounted.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { hoverCard } from "@hellajs/headless";
+
+const open = signal(false);
+
+const Profile = () => {
+  const Card = hoverCard({ open: () => open(), onOpenChange: (next) => open(next) });
+
+  return (
+    <div>
+      <Card.Trigger>@hellajs</Card.Trigger>
+      <Card.Content onExited={() => console.log("removed")}>HellaJS</Card.Content>
+    </div>
+  );
+};
+
+mount(<Profile />, "#app");
+open(true); // The panel mounts with data-state="open"
+open(false); // data-state flips to "closed"; the panel stays until the exit animation ends, then logs "removed"
+```
+
+With no exit animation, a 250ms limit unmounts the panel instead.
 
 ## Important Considerations
 
-### Call the Factory in Component Scope
+### Call It in Component Scope
 
-`hoverCard()` starts a state machine whose effect must dispose with the component that owns it. Module-level calls with an internal signal leak that effect; module-level calls are safe only with a controlled `open` getter, where the machine never subscribes to factory state.
+Call `hoverCard()` inside the component that renders its components, so the signals and the effect it creates dispose with it.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { hoverCard } from "@hellajs/headless";
+
+const Profile = () => {
+  const Card = hoverCard();
+
+  return (
+    <div>
+      <Card.Trigger>@hellajs</Card.Trigger>
+      <Card.Content>HellaJS</Card.Content>
+    </div>
+  );
+};
+
+mount(<Profile />, "#app"); // Unmounting Profile disposes the hover card's state
+```
+
+A call at module scope keeps that state alive for the whole page, and every render shares that one instance.

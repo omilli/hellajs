@@ -1,15 +1,22 @@
 ## API
 
-The root carries `data-slot="label"`, and `for` lands directly on the element so clicking the caption focuses the input without extra wiring.
+Render the caption for a form field that focuses its control on click.
+
+The root carries `data-slot="label"`, and `for` lands on the element, so clicking the caption focuses the input.
 
 ### Label
+
+The `label` element.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `label` attributes (forwarded to the root element).
+
+Native `label` attributes pass through to the root element.
 
 ## Disabled States
 
-Two disabled states are style-driven and need no props: a label inside an element marked `.group` with `data-disabled="true"` dims and drops pointer events, and a label following a disabled `.peer` sibling shows the not-allowed cursor.
+Two disabled states are styled and need no props.
+
+A label inside an element with the `group` class and `data-disabled="true"` dims and ignores pointer events. A label after a disabled `.peer` control shows the not-allowed cursor.

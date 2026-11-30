@@ -1,10 +1,10 @@
 # Styling
 
-Copy-paste recipes for common styling tasks with [`@hellajs/css`](/reference/css/style).
+Copy-paste recipes for the common styling tasks with `@hellajs/css`.
 
 ### Preflight Reset
 
-Register the shipped preflight once at the app entry to normalize browser defaults; component styles win over it by specificity.
+Register the shipped preflight once at the app entry. Browser defaults go, and component styles win over it.
 
 ```typescript
 import { css, reset, style } from '@hellajs/css';
@@ -21,7 +21,7 @@ const card = style('card', {
 
 ### Scoped Component Styles
 
-Use `style` for isolated styles with nested selectors and pseudo-states; pass the returned class straight to `class`.
+Use [`style`](/reference/css/style) for one component's styles, with nested selectors and pseudo-states. Pass the returned class straight to `class`.
 
 ```jsx
 import { style } from '@hellajs/css';
@@ -46,7 +46,7 @@ const card = style('card', {
 
 ### Class Composition
 
-Join class strings from any source with [`cx`](/reference/css/cx): hashed classes, recipe output, conditional fragments.
+Join class strings from any source with [`cx`](/reference/css/cx): `style` classes, recipe output, conditional fragments.
 
 ```jsx
 import { cx, style } from '@hellajs/css';
@@ -72,10 +72,6 @@ Drive conditional classes from typed variant props with [`cva`](/reference/css/c
 import { cva } from '@hellajs/css';
 
 const button = cva({
-  base: {
-    borderRadius: '0.5rem',
-    cursor: 'pointer',
-  },
   variants: {
     size: {
       sm: {
@@ -118,7 +114,7 @@ const button = cva({
 
 ### Responsive Variants
 
-Declare breakpoints once in the recipe's `media` map and select per breakpoint; the emitted classes live under media conditions, pure CSS, no listeners.
+Declare breakpoints once in the recipe's `media` map and select per breakpoint. The classes sit under media conditions, so no listeners are involved.
 
 ```jsx
 import { cva } from '@hellajs/css';
@@ -154,7 +150,7 @@ const layout = cva({
 
 ### Signal-Driven Theming
 
-Use [`vars`](/reference/css/vars) with signals for theme tokens; every consumer updates through one custom-property write.
+Use [`vars`](/reference/css/vars) with signals for theme tokens. Every consumer updates through one custom property write.
 
 ```jsx
 import { signal } from '@hellajs/core';
@@ -182,7 +178,7 @@ const box = style('box', {
 
 ### Multi-Scope Theming
 
-Register light and dark token sets under different scopes and let the cascade pick the winner: one attribute write re-themes every consumer, no per-token effects.
+Register light and dark token sets under different scopes and let the cascade pick the winner. One attribute write re-themes every consumer.
 
 ```jsx
 import { effect, signal } from '@hellajs/core';
@@ -212,7 +208,7 @@ effect(() => {
 
 ### OS-Driven Dark Mode
 
-For a theme that follows the system setting instead of app state, pass `media` to `vars`: the declarations live under a media condition and the browser picks the winner.
+For a theme that follows the system setting, pass `media` to `vars`. The declarations sit under a media condition, and the browser picks the winner.
 
 ```jsx
 import { vars } from '@hellajs/css';
@@ -234,7 +230,7 @@ vars({
 
 ### Responsive Styles
 
-Use `@media` inside `style`; the condition inherits the generated class.
+Use `@media` inside `style`. The condition inherits the generated class.
 
 ```jsx
 import { style } from '@hellajs/css';
@@ -254,7 +250,7 @@ const grid = style('grid', {
 
 ### Keyframe Animations
 
-Use [`keyframes`](/reference/css/keyframes) for animation definitions; the returned name is content-hashed and cannot collide.
+Use [`keyframes`](/reference/css/keyframes) for animation definitions. The returned name cannot collide with another animation's.
 
 ```jsx
 import { keyframes, style } from '@hellajs/css';
@@ -280,7 +276,7 @@ const spinner = style('spinner', {
 
 ### Conditional Styles
 
-Use `undefined` to omit properties from the output. Style objects are static; resolve conditions before the call.
+Use `undefined` to omit a property from the output. Style objects are static, so resolve conditions before the call.
 
 ```jsx
 import { style } from '@hellajs/css';
@@ -293,11 +289,11 @@ const tab = style('tab', {
 });
 ```
 
-For classes that change at runtime, resolve a `cva` recipe at the call site; for style values that track signals, author the value as a `vars` token.
+For classes that change at runtime, resolve a `cva` recipe at the call site. For style values that track signals, author the value as a `vars` token.
 
 ### Style Cleanup
 
-Use [`removeStyle`](/reference/css/removestyle) with the same arguments to drop styles tied to a component's lifetime. Rules are reference-counted: removing a DOM node does not decrement the count, so call it yourself.
+Use [`removeStyle`](/reference/css/removestyle) with the same arguments to drop styles tied to a component's lifetime. Removing the DOM node does not remove the rules, so call it yourself.
 
 ```jsx
 import { removeStyle, style } from '@hellajs/css';
@@ -328,16 +324,16 @@ const tokens = {
   primary: color,
 };
 
-vars(tokens);  // refCount = 1
+vars(tokens);  // One reference, one effect
 
-removeVars(tokens);  // refCount = 0, effect disposed, declaration dropped
+removeVars(tokens);  // Zero references; the effect is disposed, the declaration dropped
 
-color('blue');  // No stylesheet update; no longer tracked
+color('blue');  // No style sheet update; no longer tracked
 ```
 
 ### SSR Critical CSS
 
-On the server, collect everything registered into one `<style>` embed per response with [`cssText`](/reference/css/csstext). The id lets hydration adopt the delivered rules instead of duplicating them.
+On the server, collect everything registered into one `<style>` embed per response with [`cssText`](/reference/css/csstext). The id lets the client reuse the delivered rules instead of duplicating them.
 
 ```typescript
 import { css, cssText, style, vars } from '@hellajs/css';
@@ -360,4 +356,4 @@ const card = style('card', {
 const page = `<!DOCTYPE html><html><head><style id="hella-css">${cssText()}</style></head><body>…</body></html>`;
 ```
 
-To mirror the client's two-element split, embed `cssText.css()` and `cssText.vars()` into their own `hella-css` / `hella-vars` tags (`cssText`).
+To mirror the client's two elements, embed `cssText.css()` and `cssText.vars()` into their own `hella-css` and `hella-vars` tags.

@@ -1,8 +1,10 @@
 # style
 
-Creates a scoped style from a declarations-first object and returns a content-hashed class name, the same string on client and server.
+Write a component's styles as one object and get back a class name for the element.
 
 ## Basic Usage
+
+Pass the declarations and put the returned class on the element. The optional leading string is a label that keeps the class readable in DevTools.
 
 ```jsx
 import { style } from '@hellajs/css';
@@ -10,18 +12,8 @@ import { style } from '@hellajs/css';
 const card = style('card', {
   padding: '1rem',
   borderRadius: '0.5rem',
-  backgroundColor: '#f8f9fa',
-  'h2': {
-    margin: '0 0 0.5rem 0',
-  },
-  '&:hover': {
-    backgroundColor: '#e9ecef',
-  },
-  '@media (max-width: 768px)': {
-    padding: '0.5rem',
-  },
 });
-// "card-izfpuyv"; client AND server derive the same class
+// "card-drokihk"; the server derives the same name
 
 const Card = ({ title }: { title: string }) => (
   <div class={card}>
@@ -30,7 +22,7 @@ const Card = ({ title }: { title: string }) => (
 );
 ```
 
-The string argument is a label for readable class names. The equivalent options-bag form:
+The same call takes an options bag instead of the leading string:
 
 ```jsx
 import { style } from '@hellajs/css';
@@ -41,6 +33,7 @@ const card = style({
 }, {
   label: 'card',
 });
+// "card-drokihk": the same class as the label-first form
 ```
 
 ## API
@@ -66,9 +59,9 @@ function style(objs: readonly StyleObject[], options?: StyleOptions): string;
 
 ## Key Concepts
 
-### Content-Hashed Class Names
+### Same Object, Same Class
 
-The class is a hash of the object's contents, never a name you invent: no collisions between components, no coordination between server and client. The same object always produces the same class, and key order never matters.
+The class name comes from the object's content, so the same object always gets the same class on the server and the client, whatever the key order. Two components writing the same style share one rule.
 
 ```jsx
 import { style } from '@hellajs/css';
@@ -83,14 +76,14 @@ const again = style({
 }, {
   label: 'text',
 });
-// primary === again; identical content, identical class
+console.log(primary === again); // true: identical content, identical class
 ```
 
-The label rides in front of the hash for humans; it does not affect which rule the class points at (see [Same Object, Different Labels](#same-object-different-labels)).
+The label sits in front of the hash for readability. It does not change which rule the class points at (see [Same Object, Different Labels](#same-object-different-labels)).
 
 ### Nested Selectors
 
-Nested keys compose against the generated class: `&` refers to it at every occurrence, plain keys become descendants, and conditional at-rules (`@media`, `@container`, `@supports`, `@starting-style`) inherit it. Definitional at-rules (`@keyframes`, `@font-face`, `@layer`) stay global.
+Nested keys compose against the class. `&` is the class itself, a plain key is a descendant, and conditional at-rules such as `@media` inherit the class. `@keyframes`, `@font-face`, and `@layer` blocks stay global.
 
 ```jsx
 import { style } from '@hellajs/css';
@@ -112,11 +105,11 @@ const article = style('article', {
 // .article-… h2, .article-… h3 { … }
 ```
 
-Every part of a comma group composes on its own, so no part escapes the scope. Value rules match [`css`](/reference/css/css) exactly: numbers append `px` (unitless properties excepted), array values join with commas, `content` auto-quotes strings, and `null`/`undefined` values drop.
+Every part of a comma group composes on its own, so no part escapes the scope. Values follow [`css`](/reference/css/css): numbers append `px` except on unitless properties, arrays join with commas, and `null` drops.
 
 ### Merging Style Objects
 
-An array of style objects deep-merges left to right into a single class: later entries win, nested selector blocks merge key by key, and arrays replace. Two shapes cover the common cases: a base object authored once plus a small override, and a recipe base that merges the defaults with overrides.
+Pass an array of objects to deep-merge them into one class. Later entries win, nested blocks merge key by key, and arrays replace.
 
 ```typescript
 import { cva, style } from '@hellajs/css';
@@ -124,15 +117,7 @@ import { cva, style } from '@hellajs/css';
 // Authored once, never registered on its own
 const fieldBase = {
   padding: '0.75rem',
-  borderRadius: '0.5rem',
   border: '1px solid #d1d5db',
-  '&:focus': {
-    borderColor: '#3b82f6',
-  },
-};
-
-const overrides = {
-  padding: '0.5rem',
 };
 
 // One class, one rule; the red border wins over the base's
@@ -142,9 +127,11 @@ const errorField = style([fieldBase, {
   label: 'field-error',
 });
 
-// The recipe's base class merges the same defaults with overrides
+// A recipe base merges the same defaults with overrides
 const field = cva({
-  base: style([fieldBase, overrides]),
+  base: style([fieldBase, {
+    padding: '0.5rem',
+  }]),
   variants: {
     state: {
       invalid: {
@@ -155,9 +142,9 @@ const field = cva({
 });
 ```
 
-The result is one class and one rule. Nothing registers the base on its own, so keep it a plain object and register only the merged results.
+The result is one class and one rule. Keep the base a plain object and register only the merged results.
 
-The second shape is a style utility: a helper that returns a style object, which the caller merges into one class. The override can add a key inside one of the base's nested blocks, which a spread cannot do.
+A style utility returns a style object that the caller merges into one class. An override can then add a key inside one of the base's nested blocks, which a spread cannot do.
 
 ```typescript
 import { style } from '@hellajs/css';
@@ -180,11 +167,11 @@ const tile = style([surface('1rem'), {
 }]);
 ```
 
-Variants of one design are not merges: compose them as `cx` base plus modifier classes or as a [`cva`](/reference/css/cva) recipe, never one merge per variant.
+Variants of one design are not merges. Compose them as `cx` base plus modifier classes or as a [`cva`](/reference/css/cva) recipe.
 
-### Identical on Both Platforms
+### Same Class on Both Platforms
 
-`style()` returns the class string everywhere. On the client the rules are injected into the CSSOM; on the server the registration is state-only and [`cssText`](/reference/css/csstext) collects the rule text for the response's `<style>` tag.
+`style()` returns the class string everywhere. In the browser the rules are injected into the style sheet. On the server [`cssText`](/reference/css/csstext) collects them for the response.
 
 ```typescript
 import { cssText, style } from '@hellajs/css';
@@ -203,7 +190,7 @@ const head = `<style id="hella-css">${cssText()}</style>`;
 
 ### Function Values Throw
 
-Style objects are static: a function passed as a property value throws, at any nesting depth, on both platforms. Reactive values belong in [`vars`](/reference/css/vars); for classes that change with state, resolve the condition before the call.
+A function passed as a property value throws, at any nesting depth, on both platforms. Resolve the condition before the call and pick between classes at the attribute:
 
 ```jsx
 // ❌ Throws; functions are not CSS values
@@ -220,9 +207,11 @@ const compactBtn = style({
 // class={isCompact() ? compactBtn : regularBtn}
 ```
 
+For values that follow signals, use [`vars`](/reference/css/vars).
+
 ### Same Object, Different Labels
 
-The hash covers the object only, never the label: the same object with different labels produces two classes whose rule bodies are identical. Each registers its own rule; use one label per distinct style.
+The label does not change the rule. The same object under two labels gives two classes with identical rules, so use one label per distinct style.
 
 ```jsx
 import { style } from '@hellajs/css';
@@ -237,9 +226,27 @@ const info = style({
 }, {
   label: 'info',
 });
-// Two classes, two identical rules
+// primary-lbdwxtq and info-lbdwxtq: two classes, two identical rules
 ```
 
 ### Removal
 
-Every registration holds a reference count. [`removeStyle`](/reference/css/removestyle) with the same arguments decrements it and drops the rule at zero; [`resetCss`](/reference/css/resetcss) clears every css-side registration at once. Removing a DOM node that used the class does not decrement anything: call `removeStyle` for styles tied to a component's lifetime.
+Every registration holds a reference count. [`removeStyle`](/reference/css/removestyle) with the same arguments drops one and removes the rule at zero, and [`resetCss`](/reference/css/resetcss) clears every rule at once.
+
+```jsx
+import { removeStyle, style } from '@hellajs/css';
+
+const primary = style({
+  color: 'blue',
+}, {
+  label: 'primary',
+}); // One reference
+
+removeStyle({
+  color: 'blue',
+}, {
+  label: 'primary',
+}); // Zero references: the rule leaves the sheet
+```
+
+Removing a DOM node that used the class changes nothing. Call `removeStyle` yourself for styles tied to a component's lifetime.

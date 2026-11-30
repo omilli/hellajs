@@ -1,16 +1,16 @@
 ---
 layout: ../../layouts/MainLayout.astro
 title: Quick Start
-description: Get started with HellaJS in minutes using Vite.
+description: Create a Vite project, add the HellaJS plugin, and mount a counter component. You get a page with a button that counts its clicks.
 ---
 
-# Get Started with HellaJS
+# Quick Start
 
-Get up and running with HellaJS and Vite in just a few minutes.
+Create a Vite project, add the HellaJS plugin, and mount a counter component. You get a page with a button that counts its clicks.
 
 ## Create a Vite Project
 
-Use your favorite package manager to scaffold a new Vite project.
+Scaffold a Vite project from the vanilla template.
 
 ```bash
 npm create vite@latest my-hella-app -- --template vanilla
@@ -18,7 +18,7 @@ npm create vite@latest my-hella-app -- --template vanilla
 
 ## Install HellaJS
 
-Navigate into your new project directory and install the necessary packages and the Vite plugin.
+Install the two packages the app needs, then the Vite plugin as a dev dependency.
 
 ```bash
 cd my-hella-app
@@ -28,7 +28,7 @@ npm install -D vite-plugin-hellajs
 
 ## Configuration
 
-Update your `vite.config.js` to use the HellaJS plugin.
+Register the plugin in `vite.config.js`.
 
 ```js
 // vite.config.js
@@ -36,11 +36,11 @@ import { defineConfig } from 'vite';
 import viteHellaJS from 'vite-plugin-hellajs';
 
 export default defineConfig({
-  plugins: [viteHellaJS()],
+  plugins: [viteHellaJS()], // Compiles JSX in every .jsx and .tsx file
 });
 ```
 
-If you're using TypeScript, add type definitions. Update your `tsconfig.json`.
+Using TypeScript takes two settings in `tsconfig.json`.
 
 ```json
 {
@@ -53,12 +53,32 @@ If you're using TypeScript, add type definitions. Update your `tsconfig.json`.
 }
 ```
 
+`jsx` set to `preserve` leaves the JSX for the plugin to compile. `types` loads the JSX types from `@hellajs/dom`.
+
 ## Create Your App
 
-Replace the content of `main.jsx` with your first app.
+Give the app an element to mount into. Replace the contents of `index.html`.
+
+```html
+<!-- index.html -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HellaJS App</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
+```
+
+[`mount`](/reference/dom/mount) renders a component into `#app`. Write `src/main.jsx` with a component that keeps its count in a [`signal`](/reference/core/signal).
 
 ```jsx
-// main.jsx
+// src/main.jsx
 import { signal } from "@hellajs/core";
 import { mount } from "@hellajs/dom";
 
@@ -69,30 +89,29 @@ const App = () => {
     <>
       <h1>Hello, HellaJS!</h1>
       <button on:click={() => count(count() + 1)}>
+        {/* After one click: "Clicked 1 times" */}
         Clicked {count} times
       </button>
     </>
   );
 };
 
-mount(App, '#app');
+mount(App, '#app'); // Renders the heading and the button inside #app
 ```
 
 ## Dev Server
 
-Start the development server to see your app in action.
+Start the development server.
 
 ```bash
-npm run dev
+npm run dev # Serves the app at http://localhost:5173
 ```
 
-Your app will be running at `http://localhost:5173`.
+Open the page and click the button.
 
 ---
 
 ## Next Steps
 
-Now that you have a basic HellaJS app running, you can:
-
-- Explore core concepts like [Reactivity](/learn/concepts/reactivity).
-- Check out the [API Reference](/reference/core/signal).
+- [Reactivity](/learn/concepts/reactivity): how signals update the page.
+- [API Reference](/reference/core/signal): every export with its signature.

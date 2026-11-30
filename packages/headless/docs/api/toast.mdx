@@ -1,4 +1,4 @@
-The module-level toast queue: `toast()` enqueues a card from anywhere in the app, and `Toaster` renders the stack. Timers, the visible cap, hover pausing, and swipe dismissal are built in.
+Show toast cards from anywhere in the app: call `toast()` and mount one `Toaster` to render the stack.
 
 ## API
 
@@ -16,14 +16,15 @@ function toast(message: string, options?: ToastOptions): ToastHandle
 Two members hang off the same callable:
 
 ```typescript
-// Sticky loading toast that swaps to the settled flavor and message
-toast.promise<T>(promise: Promise<T>, messages: PromiseMessages<T>): ToastHandle;
-
-// Retires one toast by id, or every toast when called without one
-toast.dismiss(id?: number): void;
+declare namespace toast {
+  // Sticky loading toast that swaps to the settled flavor and message
+  function promise<T>(promise: Promise<T>, messages: PromiseMessages<T>): ToastHandle;
+  // Retires one toast by id, or every toast when called without one
+  function dismiss(id?: number): void;
+}
 ```
 
-`PromiseMessages` takes `loading`, `success`, and `error`; the settle phases accept a plain string or a function of the settled value, and an optional `duration` overrides the settle budget.
+The `PromiseMessages` object takes `loading`, `success`, and `error`. The settle phases accept a plain string or a function of the settled value, and an optional `duration` overrides the settle budget.
 
 ### Toaster
 
@@ -38,7 +39,7 @@ function Toaster(props: ToasterProps): JSX.Element
 | `children` | `(record: ToastRecord) => HellaChild` | default card |
 | `class`, native attributes | forwarded to the portaled `ol` | `-` |
 
-The stack portals into `document.body` as an `ol` carrying `data-position` and `aria-live="polite"`. `richColors` tints each card per flavor through `data-rich-colors`.
+The stack renders at the end of `document.body` as an `ol` carrying `data-position` and `aria-live="polite"`. The `richColors` prop tints each card through `data-rich-colors`.
 
 ### ToastItem
 
@@ -46,49 +47,128 @@ The stack portals into `document.body` as an `ol` carrying `data-position` and `
 function ToastItem(props: ToastItemProps): JSX.Element
 ```
 
-The util-bearing card the wiring targets: a stacked `li` carrying `data-type`, `data-toast-id`, `data-depth`, `data-removed`, and `data-dragging`. `record` is the queue entry from the `Toaster` children function, `richColors` tints the card, and children replace the default content (message, description, action button, close button). Styling stays in the wrapper.
+`ToastItem` is the card: a stacked `li` carrying `data-type`, `data-toast-id`, `data-depth`, `data-removed`, and `data-dragging`. Its `record` prop is the queue entry from the `Toaster` children function, and `richColors` tints the card. Children replace the default content, and styling stays in the wrapper.
 
 ## Key Concepts
 
 ### One Queue per App
 
-The queue is a module-level singleton: `toast()` reaches the stack without threading state through the tree, so enqueueing is safe at module scope and inside event handlers alike. Mount one `Toaster` high in the app; every call site that imports the module shares the same queue.
+The queue is a module-level singleton. Call `toast()` from anywhere, and mount one `Toaster` high in the app to render every card.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { toast, Toaster } from "@hellajs/headless";
+
+const App = () => (
+  <div>
+    <button on:click={() => toast("Saved")}>Save</button>
+    <Toaster />
+  </div>
+);
+
+mount(<App />, "#app"); // The stack renders in document.body; clicking Save adds a card titled "Saved"
+```
+
+Every call site that imports the module shares the same queue.
 
 ### Auto-Dismiss, Hover Pause, and Swipe
 
-Each card arms a countdown on mount. Hovering freezes it and folds the elapsed time into the remainder; leaving resumes from there, and an exhausted budget fires immediately. A horizontal drag follows the pointer (drags starting on buttons, links, and inputs are ignored), and releasing past 45% of the card width dismisses; under it, the card springs back. Every dismissal path (timeout, swipe, `dismiss()`, action, close) runs the same exit: `data-removed="true"` starts the collapse, and the card unmounts after the 200ms exit budget.
+Each card counts down from its `duration` on mount. Hovering pauses the countdown and leaving resumes it.
+
+```tsx
+import { toast } from "@hellajs/headless";
+
+toast("Uploading", { duration: 2000 }); // Dismisses two seconds after it mounts; hovering pauses the countdown
+toast("Pinned", { duration: Infinity }); // Stays until dismissed
+toast("Saved", { type: "success" }); // Default: dismisses after four seconds, with data-type="success"
+```
+
+A horizontal drag follows the pointer, and releasing past 45% of the card width dismisses the card. Every dismissal runs the same exit, whether by timeout, swipe, `dismiss()`, the action, or the close button. `data-removed="true"` starts the collapse and the card unmounts 200ms later.
 
 ### Stack Limits and Depth
 
-Three toasts stay visible; a fourth retires the oldest immediately. Each card renders its position in the stack as `data-depth` (`0` at the front), so CSS can shrink and shift the cards behind the newest.
+Three toasts stay visible. A fourth retires the oldest at once.
+
+```tsx
+import { toast } from "@hellajs/headless";
+
+toast("One");
+toast("Two");
+toast("Three");
+toast("Four"); // "One" starts its exit at once: three cards stay visible
+```
+
+Each card renders its position as `data-depth`, `0` at the front, so CSS can shrink and shift the cards behind the newest.
 
 ### Promise Toasts
 
-`toast.promise` shows a sticky loading card (no countdown), then swaps the flavor and message when the promise settles and arms the normal duration. Dismissing before the settle keeps the toast retired: a late settle never revives it.
+`toast.promise` shows a sticky loading card with no countdown, then swaps the message and the `data-type` when the promise settles and starts the normal duration.
+
+```tsx
+import { toast } from "@hellajs/headless";
+
+const save = () => fetch("/api/save").then((response) => response.json());
+
+const handle = toast.promise(save(), {
+  loading: "Saving",
+  success: (data) => `Saved as ${data.id}`,
+  error: () => "Save failed",
+});
+// A sticky "Saving" card shows now; when the request resolves it reads "Saved as <id>" and starts its countdown
+handle.dismiss(); // Dismissing now keeps the card retired; a late settle never revives it
+```
 
 ### Custom Cards via Children
 
-Pass a render function as the `Toaster` children to replace the default card. Return a `ToastItem` composition so the li keeps `data-toast-id`: the timers, hover pause, and swipe wiring ride that attribute.
+Pass a render function as the `Toaster` children to replace the default card. Return a `ToastItem` so the card keeps `data-toast-id`. The timers, hover pause, and swipe use that attribute.
 
 ```tsx
+import { mount } from "@hellajs/dom";
 import { ToastItem, Toaster } from "@hellajs/headless";
 import type { ToastRecord } from "@hellajs/headless";
 
-<Toaster>
-  {(record: ToastRecord) => (
-    <ToastItem record={record} class="card">
-      <strong>{record.data().message}</strong>
-    </ToastItem>
-  )}
-</Toaster>;
+const App = () => (
+  <Toaster>
+    {(record: ToastRecord) => (
+      <ToastItem record={record} class="card">
+        <strong>{record.data().message}</strong>
+      </ToastItem>
+    )}
+  </Toaster>
+);
+
+mount(<App />, "#app"); // Each card renders only its message in bold; timers, hover pause, and swipe still work
 ```
 
 ## Important Considerations
 
-### Enqueue Before Mount Is Safe
+### Enqueue Before Mount
 
-`toast()` calls made before the `Toaster` mounts hold in the queue and render when the stack mounts. The live wiring attaches when each card appears, so pre-mount enqueues arm their countdowns on render.
+`toast()` calls made before the `Toaster` mounts wait in the queue and render when the stack mounts. Each card's countdown starts when it appears.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { toast, Toaster } from "@hellajs/headless";
+
+toast("Welcome"); // Held in the queue; it renders once a Toaster mounts, then starts its countdown
+
+const App = () => <Toaster />;
+
+mount(<App />, "#app"); // The "Welcome" card appears now
+```
 
 ### One Toaster per App
 
-The queue renders wherever a `Toaster` is mounted. Mounting a second `Toaster` renders the same queue twice; keep one mounted per app.
+The queue renders wherever a `Toaster` is mounted. A second `Toaster` renders the same queue twice, so keep one mounted per app.
+
+```tsx
+// ❌ Two stacks: every toast renders twice
+import { Toaster } from "@hellajs/headless";
+
+const Doubled = () => (
+  <>
+    <Toaster />
+    <Toaster />
+  </>
+);
+```

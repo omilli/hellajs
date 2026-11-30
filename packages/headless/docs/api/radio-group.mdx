@@ -1,4 +1,4 @@
-Creates the radio-group components in one call: a `role="radiogroup"` container, its `role="radio"` items, and the selection-dot indicator. The closure owns the selection; radios never unset, so activating the active value is a no-op. Arrows move focus and select the landed radio.
+Build a radio group in one call: buttons with one selected value, where the arrow keys move focus and select.
 
 ## API
 
@@ -33,24 +33,131 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ## Key Concepts
 
+### Select One Value
+
+An `Item` reads its checked state and click action from the group. Selecting a value replaces the previous one.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { radioGroup } from "@hellajs/headless";
+
+const Plan = () => {
+  const Radio = radioGroup({ onValueChange: (next) => console.log(next) });
+
+  return (
+    <Radio.Root>
+      <Radio.Item value="free">
+        <Radio.Indicator value="free" />
+        Free
+      </Radio.Item>
+      <Radio.Item value="pro">
+        <Radio.Indicator value="pro" />
+        Pro
+      </Radio.Item>
+    </Radio.Root>
+  );
+};
+
+mount(<Plan />, "#app");
+// Both items render aria-checked="false" and data-state="unchecked"
+// Clicking Pro logs "pro"; Pro reads aria-checked="true" and its indicator shows the dot
+```
+
+`Indicator` takes the item's `value` to resolve the dot. The `checked` and `onSelect` props on an `Item` replace both for an item composed outside a group.
+
 ### Radios Never Unset
 
-Selecting a value replaces the previous one and reports it once; activating the active value notifies no one. There is no deselect path, matching native radio semantics.
+Selecting the active value again reports nothing and changes nothing. There is no deselect path, the same as a native radio.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { radioGroup } from "@hellajs/headless";
+
+const Plan = () => {
+  const Radio = radioGroup({ onValueChange: (next) => console.log(next) });
+
+  return (
+    <Radio.Root>
+      <Radio.Item value="free">Free</Radio.Item>
+    </Radio.Root>
+  );
+};
+
+mount(<Plan />, "#app");
+// Clicking Free logs "free"; clicking it again logs nothing
+```
 
 ### Arrows Move and Select
 
-Arrow keys move focus and select the landed radio through the focus wiring, wrapping at both ends and skipping disabled items. The tabindex walk lands on the selection at mount, so tabbing into the group reaches the checked radio. Hidden native inputs for form submission are not rendered; `name` only labels the buttons.
+Arrow keys move focus and select the item they land on, wrapping at both ends and skipping disabled items. The Tab stop sits on the selected item, so Tab into the group reaches it.
 
-### Items Default From the Group
+```tsx
+import { mount } from "@hellajs/dom";
+import { radioGroup } from "@hellajs/headless";
 
-An `Item` resolves its checked state and click action from the owning factory, and its `Indicator` resolves the dot by `value`. The `checked` and `onSelect` props override both for manual composition outside a group.
+const Plan = () => {
+  const Radio = radioGroup({ orientation: "vertical" });
+
+  return (
+    <Radio.Root>
+      <Radio.Item value="free">Free</Radio.Item>
+      <Radio.Item value="pro">Pro</Radio.Item>
+    </Radio.Root>
+  );
+};
+
+mount(<Plan />, "#app");
+// Tab lands on Free; ArrowDown moves focus to Pro and selects it
+```
+
+Hidden native inputs for form submission are not rendered; `name` only labels the buttons.
 
 ## Important Considerations
 
-### Call the Factory in Component Scope
+### Call It in Component Scope
 
-`radioGroup()` creates a state signal that must dispose with the component that owns it. Mounting the tree unmounts the signal's wiring; module-level calls leak it. Call the factory inside the component that renders the components.
+Call `radioGroup()` inside the component that renders its components, so the signal it creates disposes with it.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { radioGroup } from "@hellajs/headless";
+
+const Plan = () => {
+  const Radio = radioGroup();
+
+  return (
+    <Radio.Root>
+      <Radio.Item value="free">Free</Radio.Item>
+    </Radio.Root>
+  );
+};
+
+mount(<Plan />, "#app"); // Unmounting Plan disposes the group's signal
+```
+
+A call at module scope keeps that signal alive for the whole page, and every render shares that one instance.
 
 ### Controlled Getters Notify One Direction
 
-`onValueChange` reports selections the factory drives. Changing a controlled `value` signal directly is the controller's own move and notifies no one.
+`onValueChange` reports selections the factory drives. Writing a controlled `value` signal directly notifies no one.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { radioGroup } from "@hellajs/headless";
+
+const plan = signal("");
+
+const Picker = () => {
+  const Radio = radioGroup({ value: () => plan(), onValueChange: (next) => plan(next) });
+
+  return (
+    <Radio.Root>
+      <Radio.Item value="free">Free</Radio.Item>
+    </Radio.Root>
+  );
+};
+
+mount(<Picker />, "#app"); // Free renders aria-checked="false"
+plan("free"); // Free renders aria-checked="true"; onValueChange was not called
+```

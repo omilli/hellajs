@@ -1,10 +1,10 @@
 # $ref
 
-Bind reactivity to one existing DOM element: reactive text and attributes, event handlers, and lifecycle hooks, all chained off a single reference.
+Bind reactive text, attributes, event handlers, and hooks to one existing DOM element.
 
 ## Basic Usage
 
-Use `$ref` to select and manipulate a single existing DOM element.
+Pass a CSS selector to `$ref` and chain bindings on the result.
 
 ```js
 import { signal } from "@hellajs/core";
@@ -15,14 +15,13 @@ const count = signal(0);
 // Select the first button with class "btn"
 const button = $ref(".btn");
 
-// Bind reactive text content
-button.text(() => `Count: ${count}`);
+button.text(() => `Count: ${count()}`); // The button reads "Count: 0"
+button.on("click", () => count(count() + 1)); // Clicking it updates the text
 
-// Add event handler
-button.on("click", () => count(count() + 1));
+count(5); // The button reads "Count: 5"
 ```
 
-The reference is reactive: when `count` changes, the button text updates on its own.
+When `count` changes, the text updates on its own.
 
 ## API
 
@@ -43,22 +42,22 @@ For multiple elements with auto-watching, see [`$collection`](/reference/dom/$co
 
 ### Callable Reference
 
-The returned reference is callable - invoke it to get the raw DOM node.
+Call the reference to get the raw DOM node. `.node` returns the same value.
 
 ```js
 const ref = $ref("#app");
 
-ref()      // The matched element or null
-ref.node   // Same as above (property access)
+ref(); // The matched element, or null
+ref.node; // The same element
 ```
 
 ### Method Chaining
 
-All methods return the reference for fluent chaining.
+Every method returns the reference, so calls chain:
 
 ```js
 $ref(".counter")
-  .text(() => `Count: ${count}`)
+  .text(() => `Count: ${count()}`)
   .attr({ class: () => count() > 10 ? "high" : "low" })
   .on("click", () => count(count() + 1))
   .hooks({ afterMount: () => console.log("ready") });
@@ -66,55 +65,40 @@ $ref(".counter")
 
 ### Reactive Bindings
 
-Use `.text()` for text content and `.attr()` for attributes.
-
-**Text/value binding** - pass a string or reactive function:
+`.text()` sets the text and takes a string or a function. Form elements (`INPUT`, `TEXTAREA`, `SELECT`) get their `.value` set instead.
 
 ```js
 const status = signal("idle");
 
-// Static text
-$ref(".label").text("Hello");
-
-// Reactive text (updates when signal changes)
-$ref(".status").text(() => status());
-$ref(".status").text(status); // Signal directly also works
-```
-
-Form elements (INPUT, TEXTAREA, SELECT) automatically use `.value` instead of `.textContent`.
-
-```js
+$ref(".label").text("Hello"); // Static text
+$ref(".status").text(() => status()); // Updates when status changes
 $ref("#username").text("default value"); // Sets input.value
 ```
 
-**Attribute binding** - pass an object:
+`.attr()` takes an object of attributes. A function value updates the attribute when its signals change.
 
 ```js
 const isLoading = signal(false);
 
 $ref(".btn").attr({
-  disabled: () => isLoading(),
-  class: ["btn", "primary"],           // Array joined with spaces
-  "data-count": () => count()
+  disabled: () => isLoading(), // Removed when false, set when true
+  class: ["btn", "primary"], // Joined with spaces
+  "data-count": () => count(),
 });
 ```
 
-Attribute behavior:
-- `false`, `null`, `undefined` → removes attribute
-- `true` → sets empty string attribute
-- Arrays → filtered for falsy values, joined with spaces
+`false`, `null`, and `undefined` remove the attribute. `true` sets it to an empty string. Arrays drop falsy entries and join with spaces.
 
 ### Event Handlers
 
-Attach delegated event handlers with `.on()`: one shared capture-phase body listener per event type dispatches to every matching element.
+`.on()` attaches a delegated handler: one listener per event type on `document.body` dispatches to the element. `this` is the element inside the handler.
 
 ```js
-$ref(".btn").on("click", function(event) {
-  console.log("Clicked:", this);  // "this" is the element
+$ref(".btn").on("click", function (event) {
+  console.log("Clicked:", this); // "this" is the element
   console.log("Event:", event);
 });
 
-// Multiple event types via chaining
 $ref(".input")
   .on("focus", () => console.log("focused"))
   .on("blur", () => console.log("blurred"));
@@ -122,39 +106,35 @@ $ref(".input")
 
 ### Direct Event Handlers
 
-Attach non-delegated handlers with `.e()`. Unlike `.on()`, `.e()` calls `addEventListener` on the element itself. The plain form takes a handler; the spec form forwards native listener options (`once`, `passive`, `capture`) verbatim.
+`.e()` calls `addEventListener` on the element itself. The plain form takes a handler. The spec form forwards native listener options (`once`, `passive`, `capture`) as written.
 
 ```js
-// Plain handler; the wrapper types the event per DOMEventMap
 $ref(".btn").e("focus", (event) => console.log("focused directly"));
 
-// Spec form with native listener options
 $ref(".slider").e("pointerdown", {
   handler: (event) => event.preventDefault(), // cancelable gesture
   options: { passive: false },
 });
 ```
 
-Prefer delegated `.on()` for most events. Reach for `.e()` when you need native listener options or a cancelable gesture: browsers treat body-level touch/wheel listeners as passive by default, so `preventDefault()` silently no-ops in `on:` handlers. A second `.e()` for the same event type replaces the first.
+Use `.on()` for most events. Use `.e()` for native listener options or a cancelable gesture: browsers treat body-level touch and wheel listeners as passive, so `preventDefault()` does nothing in `on:` handlers. A second `.e()` for the same event type replaces the first.
 
-### Lifecycle Hooks
+### Hooks
 
-Add lifecycle hooks with `.hooks()`.
+Add lifecycle hooks with `.hooks()`. The six hooks are `beforeMount`, `afterMount`, `beforeUpdate`, `afterUpdate`, `beforeDestroy`, and `afterDestroy`.
 
 ```js
 $ref(".card").hooks({
   afterMount: () => console.log("Card mounted"),
-  afterDestroy: () => console.log("Card removed")
+  afterDestroy: () => console.log("Card removed"),
 });
 ```
 
-Available hooks: `beforeMount`, `afterMount`, `beforeUpdate`, `afterUpdate`, `beforeDestroy`, `afterDestroy`
-
-If the element is already mounted, `afterMount` hooks execute immediately.
+If the element is already mounted, `afterMount` runs immediately.
 
 ### Wrapping an Element Directly
 
-Pass an element instead of a selector when you already hold a reference. Operations apply immediately, no watching is started.
+Pass an element instead of a selector when you already hold it. The bindings apply immediately and no watcher starts.
 
 ```js
 import { signal } from "@hellajs/core";
@@ -166,7 +146,7 @@ const button = document.createElement("button");
 document.body.appendChild(button);
 
 $ref(button)
-  .text(() => `Count: ${count}`)
+  .text(() => `Count: ${count()}`)
   .on("click", () => count(count() + 1));
 ```
 
@@ -174,34 +154,42 @@ $ref(button)
 
 ### Detached Elements
 
-When the passed element is detached (not in the document yet), `text`, `attr`, `on`, and `e` still apply immediately. `afterMount` waits until the element is inserted into a mounted container, and never fires for elements inserted outside one.
+A detached element accepts `text`, `attr`, `on`, and `e` at once:
+
+```js
+import { $ref } from "@hellajs/dom";
+
+const detached = document.createElement("button");
+
+$ref(detached).text("Ready"); // Applies now, before the element is in the page
+$ref(detached).hooks({ afterMount: () => console.log("mounted") }); // Waits
+```
+
+`afterMount` waits until the element is inserted into a mounted container. It never fires for an element inserted outside one.
 
 ### Single Element Only
 
-`$ref` returns the **first** matching element. For multiple elements with auto-watching for dynamically added nodes, use `$collection`.
+`$ref` wraps the first matching element only. Use `$collection` for every match and for elements added later.
 
 ```js
-// Only selects the FIRST .item
-const ref = $ref(".item");
-
-// For all .item elements, use $collection
 import { $collection } from "@hellajs/dom";
-const refs = $collection(".item");
+
+const ref = $ref(".item"); // The first .item only
+const refs = $collection(".item"); // Every .item, now and later
 ```
 
 ### Missing Elements Are Safe
 
-If the selector matches nothing yet, `$ref` watches for a matching element: operations are queued and applied when it appears, and every method is a safe no-op until then. `$ref` stops watching once it finds its element.
+A selector that matches nothing starts a watcher. Calls queue up and apply when a matching element appears, and nothing throws meanwhile. The watcher stops once the element is found.
 
 ```js
 const ref = $ref(".not-in-yet");
 
-ref()   // null
-ref()   // still null; nothing throws
+ref(); // null
+ref(); // Still null; nothing throws
 
-// Queued; applies automatically when a matching element is added to the DOM
-ref.text("Hello");
-ref.on("click", () => console.log("clicked"));
+ref.text("Hello"); // Queued; applied when a matching element is added to the DOM
+ref.on("click", () => console.log("clicked")); // Queued the same way
 ```
 
-An element passed directly is always resolved, so it never starts watching. This differs from `$collection`, which continuously watches for all matching elements.
+An element passed directly never starts a watcher. `$collection` keeps watching for new matches.

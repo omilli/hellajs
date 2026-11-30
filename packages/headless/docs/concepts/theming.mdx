@@ -1,33 +1,36 @@
 # Theming
 
-Headless renders structure, never styles: there is no theme object, no variant prop, and no CSS shipped from this package. Styling is bring-your-own, and two hooks carry it.
+Style headless components yourself. The package ships no CSS, no theme object, and no variant prop, and two hooks carry your styles.
 
 ## The Class Hook
 
-Every factory member accepts a `class` string, landed as the member's own class attribute:
+Every factory member accepts a `class` string and lands it as the member's own class attribute.
 
 ```tsx
 import { mount } from "@hellajs/dom";
 import { popover, PopoverRows } from "@hellajs/headless";
 
-const Popover = popover();
+const Settings = () => {
+  const Popover = popover();
 
-mount(
-  <div>
-    <Popover.Trigger class="trigger">Settings</Popover.Trigger>
-    <Popover.Content class="panel" side="bottom">
-      <PopoverRows.Title class="panel-title">Dimensions</PopoverRows.Title>
-    </Popover.Content>
-  </div>,
-  "#app",
-);
+  return (
+    <div>
+      <Popover.Trigger class="trigger">Settings</Popover.Trigger>
+      <Popover.Content class="panel" side="bottom">
+        <PopoverRows.Title class="panel-title">Dimensions</PopoverRows.Title>
+      </Popover.Content>
+    </div>
+  );
+};
+
+mount(<Settings />, "#app"); // Each element carries only the class you passed: trigger, panel, panel-title
 ```
 
-The `class` prop composes with nothing: the factory sets no classes of its own, so the string you pass is the whole class list. Style those classes with whatever your project uses: plain CSS, [`@hellajs/css`](/reference/css) (`css()` for a class recipe, `style()` for a scoped class), or a utility framework.
+The factory sets no classes of its own, so the string you pass is the whole class list. Style those classes with plain CSS, a utility framework, or [`@hellajs/css`](/reference/css): `css()` for a class recipe and `style()` for a scoped class.
 
 ## State and Slot Attributes
 
-Structure you did not write still needs selecting: members render `data-state="open"`/`"closed"` on their state-carrying roots and `data-slot="<member>"` names, so styles can target the wiring without extra props:
+Members render `data-state="open"` or `"closed"` on the roots that carry state, and `data-slot="<member>"` names, so styles can target them without extra props.
 
 ```css
 .panel[data-state="open"] {
@@ -37,6 +40,7 @@ Structure you did not write still needs selecting: members render `data-state="o
 .panel[data-state="closed"] {
   animation: fade-out 120ms ease-in;
 }
+/* Opening the popover fades the panel in; closing fades it out before it unmounts */
 ```
 
 That is the whole contract. The [ui registry](/ui) is this page at scale: each registry component is a styled wrapper that calls one factory, passes classes through these hooks, and owns nothing else.

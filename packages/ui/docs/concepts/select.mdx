@@ -1,10 +1,14 @@
 ## API
 
-The composed `Select` takes its options as data and renders the trigger plus the portaled listbox; the copied file composes the [`select`](/headless/select) components factory from `@hellajs/headless`, which owns the open state, the positioning, the dismissal, and the listbox keyboard model.
+Render a dropdown list of options, chosen with the keyboard or the mouse.
+
+The composed `Select` takes its options as data and renders the trigger plus the portaled listbox. The copied file composes the [`select`](/headless/select) components factory from `@hellajs/headless`, which owns the open state, the positioning, the dismissal, and the listbox keyboard model.
 
 The select renders only the button and listbox: no hidden native form control, so it submits nothing by itself. Pair it with `native-select` when a form needs a submittable field.
 
 ### Select
+
+The composed root: a trigger button plus a portaled listbox.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -16,9 +20,12 @@ The select renders only the button and listbox: no hidden native form control, s
 | `size` | `"sm" \| "default"` | `"default"` |
 | `clearable` | `boolean` | `-` |
 | `class` | `string` | `-` |
-Accepts all native `button` attributes (forwarded to the root element).
 
-A controlled `value` stops the root from writing its internal signal; `onValueChange` reports the requested selection, including the empty string when cleared. `placeholder` shows in the trigger with `data-placeholder` while nothing is selected. `size="sm"` renders the compact `data-size="sm"` trigger variant. `clearable` renders an inline clear affordance on the trigger while a value is selected.
+Native `button` attributes pass through to the root element.
+
+A controlled `value` stops the root from writing its internal signal; `onValueChange` reports the requested selection, including the empty string when cleared. A `placeholder` shows in the trigger with `data-placeholder` while nothing is selected.
+
+A `size` of `"sm"` renders the compact `data-size="sm"` trigger variant. A `clearable` prop renders an inline clear affordance on the trigger while a value is selected.
 
 ### SelectEntry
 
@@ -30,15 +37,17 @@ Each entry in the `items` array is one option row.
 | `label` | `HellaChildren` | `-` |
 | `disabled` | `boolean` | `-` |
 
-`value` is the selection identity (reported through `onValueChange`, matched against the controlled `value`, rendered as `data-value`); `label` is the option's text node, echoed by the trigger; `disabled` skips the row in roving and typeahead, blocks commit, and renders `aria-disabled` plus `data-disabled`.
+The `value` field is the selection identity: it is reported through `onValueChange`, matched against the controlled `value`, and rendered as `data-value`. The `label` field is the option's text node, echoed by the trigger. A `disabled` entry is skipped by roving and typeahead, blocks commit, and renders `aria-disabled` plus `data-disabled`.
 
-Every component also takes a `class` string, landing last in its style composition.
+Every component also takes a `class` string for your own classes.
 
 ## Keyboard and Dismissal
 
-The trigger opens on click and on ArrowDown/ArrowUp. Inside the listbox, arrows rove the options with wrap, Home and End jump to the edges, Enter and Space commit the highlighted option, and Tab closes. Typing buffers a typeahead query (reset after 500ms) and highlights the first match: prefix matches win, then a wrapping substring scan. The highlighted option carries `data-highlighted`; the selected option carries `aria-selected="true"`, `data-state="checked"`, and the check icon, and scrolls into view on open.
+The trigger opens on click and on ArrowDown/ArrowUp. Inside the listbox, arrows rove the options with wrap, Home and End jump to the edges, Enter and Space commit the highlighted option, and Tab closes. Typing buffers a typeahead query (reset after 500ms) and highlights the first match: prefix matches win, then a wrapping substring scan.
 
-Dismissal runs through [`layerDismissal`](/headless/layerdismissal): Escape and a pointerdown outside the listbox close it, and focus returns to the trigger. Closing starts the exit - the listbox stays mounted under `data-state="closed"` until its animation ends, with dismissal wiring down while it leaves.
+The highlighted option carries `data-highlighted`; the selected option carries `aria-selected="true"`, `data-state="checked"`, and the check icon, and scrolls into view on open.
+
+Dismissal runs through [`layerDismissal`](/headless/layerdismissal): Escape and a pointerdown outside the listbox close it, and focus returns to the trigger. The listbox stays mounted under `data-state="closed"` until its animation ends, with the dismissal wiring down while it leaves.
 
 The panel positions itself through [`anchorPosition`](/headless/anchorposition) with `matchAnchorWidth`: the listbox always anchors below the trigger (flipped on viewport collision) and stretches to its width. Scroll buttons render at the listbox edges; they repeat-scroll while hovered and hide at their scroll bounds.
 
@@ -46,7 +55,7 @@ The clear affordance is pointer-only: it lives inside the trigger button, so it 
 
 ## Dynamic items
 
-`items` reads once at mount when passed a plain array; pass a signal accessor and the options re-render as the array grows, shrinks, or reorders:
+The `items` prop reads once at mount when passed a plain array. Pass a signal getter and the options re-render as the array grows, shrinks, or reorders:
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -58,8 +67,9 @@ const options = signal([
 
 <Select items={options} keyBy="value" />;
 
-// Appends a live option without remounting the existing ones.
-options([...options(), { value: "b", label: "Beta" }]);
+options([...options(), { value: "b", label: "Beta" }]); // A "Beta" option appears; the "Alpha" option stays mounted
 ```
 
-By default options key by array index: a reorder rebuilds them, losing transient state such as focus or the highlight ring (rendered state like `data-state` re-derives from the selected value either way). `keyBy="value"` reuses each option's DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. Order always follows the array, never the key history. An option reused under the same `value` keeps its rendered children, so swapping an entry's `label` under a repeated value needs a getter for that label to reach the DOM.
+By default each option keys by array index, so a reorder rebuilds the options and loses transient state such as focus or the highlight ring. With `keyBy="value"`, each option keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. Rendered state like `data-state` follows the selected value either way.
+
+Order always follows the array, never the key history. An option reused under the same `value` keeps its rendered children, so a changed `label` under a repeated `value` needs a getter to reach the DOM.

@@ -12,7 +12,7 @@ Every heading names its topic or its action in one to five words: a noun phrase 
 **Incorrect (what is wrong):**
 
 ````mdx
-<!-- packages/router/docs/concepts/routing.mdx line 5 -->
+<!-- packages/router/docs/concepts/routing.mdx line 5 (pre-overhaul) -->
 ## Mental Model
 
 <!-- packages/dom/docs/concepts/templates.mdx line 5 -->

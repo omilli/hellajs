@@ -1,4 +1,4 @@
-Creates the toggle component in one call: a pressed-state button whose closure owns the pressed state. Clicks flip the state and report through `onPressedChange`; Space and Enter toggle through native button activation.
+Build a toggle button in one call: a pressed-state button that flips on click and reports the change.
 
 ## API
 
@@ -27,20 +27,101 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ## Key Concepts
 
-### Seeding the Uncontrolled State
+### Pressed or Not
 
-A boolean `pressed` seeds the internal signal: the toggle starts pressed and flips off on the first click. Omitting it starts unpressed.
+`Root` is a button that flips its pressed state on click. `aria-pressed` and `data-state` follow the state.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { toggle } from "@hellajs/headless";
+
+const Editor = () => {
+  const Bold = toggle({ onPressedChange: (next) => console.log(next) });
+
+  return <Bold.Root>Bold</Bold.Root>;
+};
+
+mount(<Editor />, "#app");
+// The root renders aria-pressed="false" and data-state="off"
+// A click logs true; the root now reads aria-pressed="true" and data-state="on"
+```
+
+### Seeding the Internal State
+
+A boolean `pressed` seeds the internal signal, so the toggle starts pressed and flips off on the first click. Omit it and the toggle starts unpressed.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { toggle } from "@hellajs/headless";
+
+const Editor = () => {
+  const Bold = toggle({ pressed: true });
+
+  return <Bold.Root>Bold</Bold.Root>;
+};
+
+mount(<Editor />, "#app"); // aria-pressed="true"; the first click flips it to "false"
+```
 
 ### Controlled Getters Notify One Direction
 
-`onPressedChange` reports flips the factory drives. Changing a controlled `pressed` signal directly is the controller's own move and notifies no one; the rendered state follows the accessor on the next evaluation.
+`onPressedChange` reports flips the factory drives. Writing a controlled `pressed` signal directly notifies no one, and the rendered state follows the accessor.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { toggle } from "@hellajs/headless";
+
+const bold = signal(false);
+
+const Editor = () => {
+  const Bold = toggle({ pressed: () => bold(), onPressedChange: (next) => bold(next) });
+
+  return <Bold.Root>Bold</Bold.Root>;
+};
+
+mount(<Editor />, "#app"); // aria-pressed="false"
+bold(true); // aria-pressed="true"; onPressedChange was not called
+```
 
 ## Important Considerations
 
-### Call the Factory in Component Scope
+### Call It in Component Scope
 
-`toggle()` creates a state signal that must dispose with the component that owns it. Mounting the tree unmounts the signal's wiring; module-level calls leak it. Call the factory inside the component that renders the components.
+Call `toggle()` inside the component that renders its components, so the signal it creates disposes with it.
 
-### Keyboard Activation Is Native
+```tsx
+import { mount } from "@hellajs/dom";
+import { toggle } from "@hellajs/headless";
 
-The root is a `button`, so Space and Enter activate it without extra key wiring, and the button participates in tab order. `disabled` blocks pointer and keyboard activation alike.
+const Editor = () => {
+  const Bold = toggle();
+
+  return <Bold.Root>Bold</Bold.Root>;
+};
+
+mount(<Editor />, "#app"); // Unmounting Editor disposes the toggle's signal
+```
+
+A call at module scope keeps that signal alive for the whole page, and every render shares that one instance.
+
+### Space and Enter Are Native
+
+The root is a `button`, so Space and Enter activate it with no extra key handling, and it sits in the tab order. `disabled` blocks pointer and keyboard activation alike.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { toggle } from "@hellajs/headless";
+
+const Editor = () => {
+  const Bold = toggle();
+
+  return (
+    <Bold.Root disabled on:click={() => console.log("clicked")}>
+      Bold
+    </Bold.Root>
+  );
+};
+
+mount(<Editor />, "#app"); // The root carries disabled; clicks and Space do nothing
+```

@@ -1,10 +1,10 @@
 # Headless Components
 
-Component factories turn headless util systems into composed components: one call returns the full component set, and your markup keeps the styling.
+Call a component factory once and it returns a full set of unstyled components that share one state. Your markup keeps the styling.
 
 ## One Call Returns the Components
 
-Call [`menu`](/headless/menu) and bind the result: the returned object composes as dotted JSX.
+Call [`menu`](/headless/menu) and bind the result. The returned object composes as dotted JSX.
 
 ```jsx
 import { mount } from "@hellajs/dom";
@@ -13,31 +13,35 @@ import { menu, MenuRows } from "@hellajs/headless";
 const save = () => console.log("saved");
 const remove = () => console.log("deleted");
 
-const Menu = menu();
+const Actions = () => {
+  const Menu = menu();
 
-mount(
-  <div>
-    <Menu.Trigger>Actions</Menu.Trigger>
-    <Menu.Content side="bottom" align="start">
-      <MenuRows.Item onSelect={save} shortcut="⌘S">Save</MenuRows.Item>
-      <MenuRows.Separator />
-      <MenuRows.Item onSelect={remove}>Delete</MenuRows.Item>
-    </Menu.Content>
-  </div>,
-  "#app",
-);
-// The trigger toggles the open state and carries data-state plus
-// aria-expanded. Content portals to the body, anchors to the trigger,
-// and closes on Escape, an outside press, or an item selection.
+  return (
+    <div>
+      <Menu.Trigger>Actions</Menu.Trigger>
+      <Menu.Content side="bottom" align="start">
+        <MenuRows.Item onSelect={save} shortcut="⌘S">Save</MenuRows.Item>
+        <MenuRows.Separator />
+        <MenuRows.Item onSelect={remove}>Delete</MenuRows.Item>
+      </Menu.Content>
+    </div>
+  );
+};
+
+mount(<Actions />, "#app");
+// The trigger reads aria-expanded="false"; clicking it opens the panel in document.body
+// Choosing Save logs "saved" and closes the menu
 ```
 
-The naming convention is camelCase factory, TitleCase binding: `const Menu = menu()` composes as `<Menu.Trigger>`. Every factory follows it: [`popover`](/headless/popover), [`tabs`](/headless/tabs), [`slider`](/headless/slider), [`calendar`](/headless/calendar), and the rest of the reference.
+The naming rule is camelCase factory, TitleCase binding: `const Menu = menu()` composes as `<Menu.Trigger>`. Every factory follows it: [`popover`](/headless/popover), [`tabs`](/headless/tabs), [`slider`](/headless/slider), [`calendar`](/headless/calendar), and the rest of the reference.
 
-The factory closure owns everything the components share: the open or selected state, the exit timing, the roving focus, the generated aria ids. A component renders structure, never styles: it carries `data-slot` and `data-state` hooks for your CSS and spreads your `class` and attributes onto its element, so the same components style identically in a registry paste or your own component tree.
+The factory call owns everything the components share: the open or selected state, the exit timing, the arrow-key focus, and the generated aria ids.
+
+A component renders structure, never styles. It carries `data-slot` and `data-state` attributes for your CSS and spreads your `class` and attributes onto its element. The same components style the same way in a registry paste or your own tree.
 
 ## Controlled or Internal
 
-State is controlled-or-internal, the same contract as the registry's `value`/`onValueChange` pairing. Pass a getter and the factory treats it as the single source of truth: it never writes, and it reports every factory-driven change through the change callback. Omit the getter and the factory keeps its own signal.
+State is controlled or internal, the same contract as the registry's `value`/`onValueChange` pairing. Pass a getter and the factory treats it as the single source of truth: it never writes, and it reports every factory-driven change through the change callback. Omit the getter and the factory keeps its own signal.
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -46,34 +50,80 @@ import { tabs } from "@hellajs/headless";
 
 const value = signal("account");
 
-const Tabs = tabs({
-  value: () => value(),
-  onValueChange: (next) => value(next),
-});
+const Settings = () => {
+  const Tabs = tabs({
+    value: () => value(),
+    onValueChange: (next) => value(next),
+  });
 
-mount(
-  <div>
-    <Tabs.List>
-      <Tabs.Trigger value="account">Account</Tabs.Trigger>
-      <Tabs.Trigger value="password">Password</Tabs.Trigger>
-    </Tabs.List>
-    <Tabs.Content value="account">Account panel</Tabs.Content>
-    <Tabs.Content value="password">Password panel</Tabs.Content>
-  </div>,
-  "#app",
-);
-// Clicking or focusing a trigger reports through onValueChange; the
-// controller's write back through the getter is the only state change.
+  return (
+    <div>
+      <Tabs.List>
+        <Tabs.Trigger value="account">Account</Tabs.Trigger>
+        <Tabs.Trigger value="password">Password</Tabs.Trigger>
+      </Tabs.List>
+      <Tabs.Content value="account">Account panel</Tabs.Content>
+      <Tabs.Content value="password">Password panel</Tabs.Content>
+    </div>
+  );
+};
+
+mount(<Settings />, "#app");
+// Account reads aria-selected="true"; clicking Password reports "password" through onValueChange
+value("account"); // The write comes from the controller: onValueChange is not called
 ```
 
-The pairing is uniform across the package: `open`/`onOpenChange` on the layer factories, `value`/`onValueChange` on selection factories, `checked`/`onCheckedChange` on checkbox and switch, `pressed`/`onPressedChange` on toggle. A controlled accessor's external change notifies no one: the render follows the getter, so a re-select of the active value reports nothing. Uncontrolled factories seed through `defaultValue` (or `defaultValues` where the shape is an array), and a component rendered outside the factory's own composition still rides the closure: the trigger toggles the same signal whether it sits in the factory's intended tree or in yours.
+The pairing is uniform across the package: `open`/`onOpenChange` on the layer factories, `value`/`onValueChange` on selection factories, `checked`/`onCheckedChange` on checkbox and switch, and `pressed`/`onPressedChange` on toggle. A controlled accessor's own change notifies no one, and re-selecting the active value reports nothing. Uncontrolled factories seed through `defaultValue` or `defaultValues`.
 
 ## Compose Past the Defaults
 
-Each component takes the override props for its role, so a partially composed tree stays consistent. A `tabs` trigger accepts `active` and `onActivate` to replace the factory's defaults; a menu checkbox item takes a controlled `checked`; a select's `Content` accepts `side`, `align`, and an `anchor` override. Unspecified util falls back to the closure, so you compose only the piece you need to change.
+Each component takes override props for its role, so a partially composed tree stays consistent. A `tabs` trigger accepts `active` and `onActivate`, and a menu checkbox item takes a controlled `checked`. A select's `Content` accepts `side`, `align`, and an `anchor` override.
 
-Attribute forwarding is uniform: every component spreads rest attributes onto its root element, and a component that owns a handler chains yours, so an `on:click` on a trigger fires before the internal toggle.
+```jsx
+import { mount } from "@hellajs/dom";
+import { tabs } from "@hellajs/headless";
+
+const Settings = () => {
+  const Tabs = tabs({ defaultValue: "account" });
+
+  return (
+    <Tabs.List>
+      <Tabs.Trigger value="account">Account</Tabs.Trigger>
+      <Tabs.Trigger value="password" active={false} onActivate={() => console.log("custom")}>
+        Password
+      </Tabs.Trigger>
+    </Tabs.List>
+  );
+};
+
+mount(<Settings />, "#app"); // Password reads aria-selected="false" whatever the factory holds; a click logs "custom"
+```
+
+Whatever you leave out falls back to the factory's own state. Every component spreads the rest of its attributes onto its root element. A component that owns a handler runs yours first, so an `on:click` on a trigger fires before the internal toggle.
 
 ## The Utils Tier Below
 
-A factory is the right size when components coordinate. When a component needs exactly one wiring with no shared state, skip the tier and call the util function directly: [`onDrag`](/headless/ondrag) for a resize handle, [`hoverIntent`](/headless/hoverintent) for a hover rail, [`modal`](/headless/modal) to arm a dialog panel. The utils return a dispose handle and take plain DOM nodes, so they compose with any renderer. The decision rule and the registry's deliberate raw users are documented in [Headless Utils](/learn/concepts/headless-utils).
+A factory is the right size when components coordinate. When a component needs one behavior and no shared state, skip the factory and call the util directly. Use [`onDrag`](/headless/ondrag) for a resize handle, [`hoverIntent`](/headless/hoverintent) for a hover rail, or [`modal`](/headless/modal) to set up a dialog panel.
+
+```jsx
+import { mount } from "@hellajs/dom";
+import { onDrag } from "@hellajs/headless/utils";
+
+let disposeDrag: (() => void) | undefined;
+
+const Handle = () => (
+  <div
+    style="touch-action: none"
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) disposeDrag = onDrag(node, { onMove: ({ dx }) => console.log(dx) });
+    }}
+    hook:beforeDestroy={() => disposeDrag?.()}
+  >
+    Drag
+  </div>
+);
+
+mount(<Handle />, "#app"); // Dragging logs the pointer's distance from the press; no factory involved
+```
+
+The utils take plain DOM nodes and return a dispose handle, so they work with any renderer. The decision rule and the registry's direct users are in [Headless Utils](/learn/concepts/headless-utils).

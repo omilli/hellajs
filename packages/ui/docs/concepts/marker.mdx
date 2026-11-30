@@ -1,28 +1,30 @@
 ## API
 
-`Marker` renders the strip, `MarkerIcon` an optional leading icon box, and `MarkerContent` the label. Anchors inside a marker inherit the underline and hover-to-foreground treatment from its selectors.
+Render a divider row that carries a short label, with an optional leading icon.
+
+`Marker` renders the strip, `MarkerIcon` an optional leading icon box, and `MarkerContent` the label. An `a` inside a marker inherits the underline and the hover color from the marker's own rules.
 
 ### Marker
 
-The labeled divider strip: carries `data-variant` for the treatment selectors.
+The labeled divider strip: a `div` carrying `data-variant` for the treatment selectors.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `variant` | `"default" \| "separator" \| "border"` | `"default"` |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-`default` renders the bare strip, `separator` adds flex-filling rules before and after the content, and `border` adds a bottom border.
+Native `div` attributes pass through to the root element. `default` renders the bare strip, `separator` adds flex-filling rules before and after the content, and `border` adds a bottom border.
 
 ### MarkerIcon
 
-The leading icon box: an `aria-hidden` span, sized by the style layer.
+The leading icon box: an `aria-hidden` `span`, sized by the style layer.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `span` attributes (forwarded to the root element).
+
+Native `span` attributes pass through to the root element.
 
 ### MarkerContent
 
@@ -31,6 +33,7 @@ The label: a `span` centered by the separator variant's selectors.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `span` attributes (forwarded to the root element).
 
-Every component also takes a `class` string, landing last in its style composition.
+Native `span` attributes pass through to the root element.
+
+Every component also takes a `class` string for your own classes.

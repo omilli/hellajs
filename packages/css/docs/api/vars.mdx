@@ -1,8 +1,10 @@
 # vars
 
-Creates CSS custom properties from an object of tokens and returns a same-shaped proxy of `var()` references. Function leaves (signals, getters) make the declarations reactive: when they change, the custom property updates without rebuilding any rule.
+Define theme tokens as CSS custom properties and get `var()` references back.
 
 ## Basic Usage
+
+Pass an object of tokens. The result has the same shape with every value replaced by its `var()` reference, and nested objects flatten into hyphenated names.
 
 ```jsx
 import { style, vars } from '@hellajs/css';
@@ -27,7 +29,7 @@ const card = style('card', {
 });
 ```
 
-Nested objects flatten into hyphenated names (`color.primary` registers `--color-primary`); the proxy keeps the authored shape.
+Put the references in any [`style`](/reference/css/style) object. A token written as a function tracks its signals, so the custom property updates without rebuilding a rule.
 
 ## API
 
@@ -76,7 +78,7 @@ type CSSVars<T> = {
 
 ### Reactive Values
 
-A function leaf re-resolves when its dependencies change and the custom property updates in place. No rule is rebuilt, no component re-renders: every style consuming the `var()` reference follows along.
+A function value re-runs when the signals it reads change, and the custom property updates in place. Every style that uses the `var()` reference follows along, with no rule rebuilt and no component re-rendered.
 
 ```jsx
 import { signal } from '@hellajs/core';
@@ -87,7 +89,7 @@ const isDark = signal(false);
 const tokens = vars({
   background: () => isDark() ? '#1a1a1a' : '#ffffff',
   text: () => isDark() ? '#e5e7eb' : '#111827',
-  primary: '#3b82f6',  // static leaves mix in freely
+  primary: '#3b82f6',  // static values mix in freely
 });
 
 const panel = style('panel', {
@@ -101,9 +103,9 @@ const panel = style('panel', {
 </button>
 ```
 
-Multiple signal updates in one tick drain together; the sheet updates once at the microtask boundary (core's [`flush`](/reference/core/flush) forces it synchronously).
+Writes made together reach the style sheet in one update, after the current synchronous code ends. Core's [`flush`](/reference/core/flush) forces it synchronously.
 
-The function wrapper is what makes a leaf reactive: without it, the expression evaluates once at registration and the token freezes at that value, silently. A signal passed bare stays reactive because a signal is itself a function; any composed expression needs the wrapper:
+Without the function wrapper the expression runs once, and the token freezes at that value. A signal passed bare still tracks, because a signal is a function. Any composed expression needs the wrapper:
 
 ```jsx
 import { signal } from '@hellajs/core';
@@ -113,7 +115,7 @@ const theme = signal('light');
 const accent = signal('#3b82f6');
 const isDark = () => theme() === 'dark';
 
-// ❌ Frozen: the ternary runs once; the leaf is the string '#ffffff'
+// ❌ Frozen: the ternary runs once; the token is the string '#ffffff'
 vars({
   bg: isDark() ? '#1a1a1a' : '#ffffff',
 });
@@ -131,7 +133,7 @@ vars({
 
 ### Name Conversion
 
-Flat keys convert at emission: dots fold to hyphens, camelCase and letter-digit boundaries insert a hyphen, then the name lowercases. Proxy access keeps the authored key shape.
+Keys convert when the name is written. Dots become hyphens, camelCase and letter-digit boundaries gain a hyphen, and the name lowercases. The result keeps the keys as you wrote them.
 
 ```jsx
 import { cssText, vars } from '@hellajs/css';
@@ -143,20 +145,20 @@ const tokens = vars({
 
 // tokens.primaryForeground === 'var(--primary-foreground)'
 // tokens.base50 === 'var(--base-50)'
-// cssText() collects:
+// cssText.vars() collects:
 // :root {
 //   --primary-foreground: oklch(0.985 0 0);
 //   --base-50: #f9fafb;
 // }
 ```
 
-An authored kebab key such as `'primary-foreground'` passes through byte-identically, and `prefix` prepends before the conversion: `vars({ primaryForeground: 'x' }, { prefix: 'hj' })` writes `--hj-primary-foreground`.
+An authored kebab key such as `'primary-foreground'` passes through unchanged. `prefix` goes in front of the converted name, so `prefix: 'hj'` turns `--primary-foreground` into `--hj-primary-foreground`.
 
 ### Static and Reactive Registration
 
-Objects with no function leaves are static: they register by a hash of the object and its options, so structurally equal objects share one registration regardless of reference identity. Objects with any function leaf are reactive: they register by object reference, so each object owns exactly one reactive effect.
+An object with no function values is static, so equal objects share one registration even when they are different objects. An object with any function value is reactive, so it registers by reference and owns one effect.
 
-A reactive object registered a second time with different `scoped`/`prefix`/`media`/`layer`/`host` options throws; use a separate object per scope so each gets its own effect.
+A reactive object registered again with different `scoped`, `prefix`, `media`, `layer`, or `host` options throws. Use a separate object per scope so each gets its own effect:
 
 ```jsx
 import { signal } from '@hellajs/core';
@@ -168,7 +170,7 @@ const theme = {
 };
 
 vars(theme);  // ok; :root, reactive
-vars(theme);  // ok; same options, reference count bumps
+vars(theme);  // ok; same options, one more reference
 
 vars(theme, {
   scoped: '.dark',
@@ -183,7 +185,7 @@ vars({
 
 ### Scoping and Prefixing
 
-`scoped` limits where the variables apply; `prefix` namespaces the names. The two combine.
+`scoped` limits where the variables apply, and `prefix` namespaces their names. The two combine.
 
 ```jsx
 import { vars } from '@hellajs/css';
@@ -205,11 +207,11 @@ const themeVars = vars({
 // }
 ```
 
-Values only apply within `.theme-container`; consumers outside it fall back to whatever else defines those names.
+Outside `.theme-container` the variables fall back to whatever else defines those names.
 
 ### Media-Scoped Variables
 
-The `media` option places the declarations under a media condition: variables that follow the environment instead of JavaScript state. The canonical case is system-driven dark mode with zero reactivity:
+`media` places the declarations under a media condition, so the variables follow the environment instead of app state. System dark mode needs no reactivity:
 
 ```jsx
 import { vars } from '@hellajs/css';
@@ -229,11 +231,11 @@ vars({
 });
 ```
 
-`media` composes with `scoped` and `prefix`, and the same scope under different conditions coexists as separate rules. For JS-driven theming (a toggle signal), use reactive leaves; the two modes combine freely.
+`media` composes with `scoped` and `prefix`, and the same scope under different conditions coexists as separate rules. For a toggle driven by app state, use function values. The two modes combine freely.
 
 ### Shadow DOM Hosts
 
-`host` redirects the declarations into a shadow root. The default `:root` scope does not match inside one; `scoped: ':host'` targets the host element itself.
+`host` redirects the declarations into a shadow root. The default `:root` scope does not match inside one, so pair it with `scoped: ':host'`:
 
 ```typescript
 import { vars } from '@hellajs/css';
@@ -256,11 +258,11 @@ const theme = vars({
 // }
 ```
 
-Sheets are per host, and [`removeVars`](/reference/css/removevars) with the same `host` removes from that host's bucket. See [Shadow DOM Hosts](/reference/css/css#shadow-dom-hosts) for the full web-components example.
+Each host owns its sheets, and [`removeVars`](/reference/css/removevars) with the same `host` removes from that host. See [Shadow DOM Hosts](/reference/css/css#shadow-dom-hosts) for the full web-components example.
 
 ### Server Behavior
 
-The proxy and the registration are identical on both platforms. On the server no effects are created: function leaves resolve once to their initial values, and [`cssText`](/reference/css/csstext) carries the declarations for the `<style>` tag. Hydration re-registers reactively from the same object.
+On the server no effects are created. Function values resolve once to their initial values, and [`cssText`](/reference/css/csstext) carries the declarations. The client re-registers reactively from the same object.
 
 ```typescript
 import { signal } from '@hellajs/core';
@@ -272,12 +274,12 @@ const theme = vars({
 });
 
 // Client: injects ":root { --accent: red; }" and tracks the signal
-// Server: same proxy, same cssText() text, no effect created
+// Server: same references, same cssText() text, no effect created
 ```
 
-### Accepted Leaf Values
+### Accepted Values
 
-Leaves are typed at compile time: `string`, `number`, or a function returning `string | number`. Booleans and class instances fail to compile; convert them explicitly.
+A value is a string, a number, or a function returning either, and the types are checked at compile time. Booleans and class instances do not compile, so convert them:
 
 ```typescript
 import { signal } from '@hellajs/core';
@@ -295,13 +297,13 @@ const flags = vars({
 // flags.flag === 'var(--flag)'
 ```
 
-Replace class instances (`Date`, ...) with plain values before passing them in: serialize what the CSS needs, keep the object out.
+Serialize what the CSS needs and keep objects such as `Date` instances out.
 
 ## Important Considerations
 
 ### Scopes Accumulate
 
-Multiple `vars()` calls writing the same scope merge rather than overwrite: each call adds its own keys to the bucket. `removeVars` removes only the keys of the call it matches, so other calls' contributions survive.
+Several `vars()` calls writing the same scope merge their keys instead of replacing each other. `removeVars` removes only the keys of the call it matches, so other calls' contributions survive.
 
 ```jsx
 import { removeVars, vars } from '@hellajs/css';
@@ -325,6 +327,4 @@ removeVars({
 // --spacing-small remains registered
 ```
 
-### Memory Management
-
-`removeVars` decrements one registration (reactive entries dispose their effect at zero references); [`resetVars`](/reference/css/resetvars) clears every registration, cache, and reactive effect at once. Reach for `removeVars` for component-lifetime tokens and `resetVars` for teardown between test runs or app instances.
+`removeVars` drops one registration and disposes a reactive effect at zero references. [`resetVars`](/reference/css/resetvars) clears every registration, cache, and effect at once.

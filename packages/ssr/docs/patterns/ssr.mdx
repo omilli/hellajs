@@ -1,10 +1,10 @@
 # SSR
 
-Copy-paste recipes for server rendering with [`@hellajs/ssr`](/reference/ssr/ssr); for URL→view routing on the server (a request URL driving the rendered view, with shared client [`hydrate`](/reference/dom/hydrate)), see the [Routing](/learn/patterns/routing) SSR recipes.
+Copy-paste recipes for server rendering with [`@hellajs/ssr`](/reference/ssr/ssr). For routing on the server, see the [Routing](/learn/patterns/routing) recipes.
 
 ### Plain HTML with node:http
 
-Render a template to a string and return a full document via [`doc`](/reference/ssr/doc).
+Render a template to a string and return it inside a full document from [`doc`](/reference/ssr/doc).
 
 ```jsx
 import { createServer } from 'node:http';
@@ -20,21 +20,20 @@ createServer((req, res) => {
 
 ### Render from JSX
 
-`ssr` consumes the [`HellaNode`](/reference/dom) AST the plugin compiles JSX to, so render a JSX component exactly like any template.
+`ssr` takes the tree that JSX builds, so render a JSX component like any template.
 
 ```jsx
 import { ssr } from '@hellajs/ssr';
 
 const App = ({ name }: { name: string }) => <div><h1>Hello {name}</h1></div>;
-const body = ssr(<App name="World" />);
-// body: "<div><h1>Hello World</h1></div>"
+const body = ssr(<App name="World" />); // "<div><h1>Hello World</h1></div>"
 ```
 
-The compiler (via the vite/rollup wrappers) must run on the **server** entry; without the compile-time transform JSX is not a `HellaNode` (see [Build Tools Plugins](/plugins)).
+Register `vite-plugin-hellajs` or `rollup-plugin-hellajs` on the server entry too. Without the plugin, JSX never becomes a tree `ssr` can read (see [Build Tools Plugins](/plugins)).
 
 ### Styled output
 
-[`@hellajs/css`](/reference/css) registers styles on both platforms; collect the generated text with [`cssText`](/reference/css/csstext) and deliver it through a `<style>` tag carrying the `hella-css` id, so hydration adopts the delivered rules instead of duplicating them.
+[`@hellajs/css`](/reference/css) works on the server too. Collect the CSS text with [`cssText`](/reference/css/csstext) and send it in a `<style>` element with id `hella-css`, so hydration adopts the delivered rules instead of adding them again.
 
 ```jsx
 import { style, cssText } from '@hellajs/css';
@@ -45,12 +44,11 @@ const card = style({
 }, {
   label: 'card',
 });
-const body = ssr(<div class={card}>Content</div>);
-// The hella-css id lets hydration adopt the delivered rules
+const body = ssr(<div class={card}>Content</div>); // "<div class=\"card-…\">Content</div>"
 const page = doc({
   head: {
     title: 'Card',
-    raw: `<style id="hella-css">${cssText()}</style>`,
+    raw: `<style id="hella-css">${cssText()}</style>`, // the hella-css id lets hydration adopt the delivered rules
   },
   body,
 });
@@ -58,7 +56,7 @@ const page = doc({
 
 ### Express handler
 
-Use `ssr` inside any Node framework; the stringifier is framework-agnostic, with the document assembled via `doc`.
+`ssr` returns a plain string, so it works inside any Node framework. Wrap it with `doc` to get a full document.
 
 ```jsx
 import express from 'express';
@@ -74,7 +72,7 @@ app.listen(3000);
 
 ### Hono handler
 
-Use `ssr` with Hono: the app is a fetch handler, so the same code serves under Bun, Node, Deno, workers, and edge runtimes unchanged.
+A Hono app is a fetch handler, so the same code serves under Bun, Node, Deno, workers, and edge runtimes.
 
 ```jsx
 import { Hono } from 'hono';
@@ -88,9 +86,9 @@ app.get('/', (c) => {
 export default app; // mount anywhere: @hono/node-server, Deno, workers
 ```
 
-### Bind an existing node with $ref
+### Bind a Node with $ref
 
-Enhance server-rendered HTML by binding an existing node into reactivity on the client.
+Bind an existing server-rendered node into reactivity on the client.
 
 ```jsx
 import { ssr } from '@hellajs/ssr';
@@ -108,7 +106,7 @@ const span = $ref('#count');
 span.text(() => String(count()));
 ```
 
-### Mount an island into an empty slot
+### Mount a Client Island
 
 Leave an empty placeholder on the server and mount a reactive island into it on the client.
 
@@ -132,7 +130,7 @@ mount(Counter, '#slot');
 
 ### Hydrate server-rendered HTML
 
-Re-execute the full component tree against the existing server DOM to make the entire page interactive without replacing any nodes.
+Run the full component tree against the existing server DOM to make the whole page interactive without replacing any nodes.
 
 ```jsx
 import { ssr, doc } from '@hellajs/ssr';
@@ -152,20 +150,19 @@ hydrate(<App />, '#app');
 
 ### Async data fetching
 
-Fetch server-side data directly in the tree with [`ssr.async`](/reference/ssr/ssr#async): a getter that returns a Promise is awaited.
+Return a Promise from a getter and [`ssr.async`](/reference/ssr/ssr#async) waits for it.
 
 ```jsx
 import { ssr } from '@hellajs/ssr';
 
 const user = (id: string) => fetch(`/api/users/${id}`).then(r => r.text());
 const view = (id: string) => <p>Hello {() => user(id)}</p>;
-const body = await ssr.async(view("1"));
-// body: "<p><!--[-->Ada<!--]--></p>"
+const body = await ssr.async(view("1")); // "<p><!--[-->Ada<!--]--></p>"
 ```
 
-### Ship server data to the client
+### Ship Data to the Client
 
-Fetch on the server, render it, and send the data with the markup: `doc`'s `data` option serializes it into a JSON payload script the client reads back to seed [`resource`](/reference/resource/resource) with `initialData`, so the server's fetch is the fetch.
+Fetch on the server, render it, and send the data with the markup. The `data` option of `doc` puts it in a JSON script. The client reads it back to seed a [`resource`](/reference/resource/resource) with `initialData`, so the server's fetch is the only fetch.
 
 ```jsx
 import { ssr, doc } from '@hellajs/ssr';
@@ -173,8 +170,7 @@ import { ssr, doc } from '@hellajs/ssr';
 // Server: one fetch feeds both the markup and the payload
 const user = await fetch('/api/users/1').then(r => r.json());
 const body = ssr(<h1>Hello {user.name}</h1>);
-const page = doc({ mount: '#app', data: { user }, body });
-// <body><div id="app">…</div><script type="application/json" id="hella-data">{"user":…}</script></body>
+const page = doc({ mount: '#app', data: { user }, body }); // <body><div id="app">…</div><script type="application/json" id="hella-data">{"user":…}</script></body>
 ```
 
 ```js
@@ -188,7 +184,7 @@ userResource.isLoading(); // false; initialData counts as data
 
 ### Per-route head entries
 
-Let each route component carry its own `<title>`/`<meta>` instead of assembling the head at the handler: [`ssr.head()`](/reference/ssr/ssr#head) creates the bag, the walk hoists the tree's head tags into it, and `doc` emits them.
+Let each route component carry its own `<title>` and `<meta>`. [`ssr.head`](/reference/ssr/ssr#head) creates the bag, the walk fills it with the tree's head tags, and `doc` emits them.
 
 ```jsx
 import { createServer } from 'node:http';
@@ -214,7 +210,7 @@ createServer(async (req, res) => {
 }).listen(3000);
 ```
 
-With the [Routing](/learn/patterns/routing) SSR recipes, each route view owns its entries the same way. Under [`ssr.stream`](/reference/ssr/ssr#stream) the head must be known up front (a streamed document emits its `<head>` before the body): fill the bag with one non-streaming pass first, then stream the same tree.
+Each route view owns its entries the same way in the [Routing](/learn/patterns/routing) SSR recipes. Under [`ssr.stream`](/reference/ssr/ssr#stream) the head must be known up front, because a streamed document sends its `<head>` before the body. Fill the bag with one non-streaming pass first, then stream the same tree.
 
 ```jsx
 import { ssr, doc } from '@hellajs/ssr';
@@ -234,7 +230,7 @@ const page = doc({ body: ssr.stream(Page()), head, mount: '#app' });
 
 ### Streaming responses
 
-Stream HTML to the client as it renders with `ssr.stream`: the static shell flushes before async values resolve.
+Stream HTML to the client as it renders. `ssr.stream` sends the static shell before async values resolve.
 
 ```jsx
 import { createServer } from 'node:http';
@@ -249,7 +245,7 @@ createServer((req, res) => {
 }).listen(3000);
 ```
 
-Wrap the stream in a full document with `doc`: the shell (head, `lang`, the `mount` wrapper) flushes first and the closing tags land only after the body closes, so nothing is collected:
+Wrap the stream in a full document with `doc`. The shell (head, `lang`, and the `mount` wrapper) is sent first, and the closing tags land only after the body closes. Nothing is collected.
 
 ```jsx
 import { createServer } from 'node:http';
@@ -273,7 +269,7 @@ createServer((req, res) => {
 
 ### Out-of-order streaming with Suspense
 
-Wrap async data in [`<Suspense>`](/reference/dom/suspense) so the shell and a `fallback` flush immediately while the children resolve; a slow fetch no longer blocks the rest of the page.
+Wrap async data in [`<Suspense>`](/reference/dom/suspense) so the shell and a `fallback` are sent at once while the children resolve. A slow fetch no longer blocks the rest of the page.
 
 ```jsx
 import { Suspense } from '@hellajs/dom';
@@ -288,13 +284,13 @@ const App = () => (
   </div>
 );
 
-// Shell + fallback flush first; each resolved region streams in as a <template> + an inline $hs swap script; hydrate later adopts
+// Shell and fallback first; each resolved region follows as a <template> plus a $hs swap script
 const stream = ssr.stream(<App />);
 ```
 
 ### Error handling
 
-`ssr`, `ssr.async`, and `ssr.stream` propagate render failures instead of swallowing them: a throwing child, function-ref prop getter, or `use` callback surfaces to the caller (see [Errors Propagate](/reference/ssr/ssr#errors-propagate)). Catch the failure at the server handler: render a fallback page for the sync/async renderers (`await` the render inside the `try` for `ssr.async`), or catch at the stream consumer for `ssr.stream`.
+`ssr`, `ssr.async`, and `ssr.stream` pass render failures to the caller instead of hiding them (see [Errors Propagate](/reference/ssr/ssr#errors-propagate)). Catch the failure at the server handler. Render a fallback page for `ssr` and `ssr.async`, and catch at the stream consumer for `ssr.stream`.
 
 ```jsx
 import { ssr } from '@hellajs/ssr';
@@ -309,7 +305,7 @@ function render(user: { name: string }) {
   }
 }
 render({ name: 'Ada' });        // "<h1><!--[-->ADA<!--]--></h1>"
-render({} as { name: string });  // a runtime shape lie: toUpperCase throws; the catch renders the fallback
+render({} as { name: string }); // name is missing: toUpperCase throws, the catch renders the fallback
 ```
 
 ```jsx

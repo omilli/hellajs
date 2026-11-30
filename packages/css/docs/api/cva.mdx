@@ -1,26 +1,19 @@
 # cva
 
-Creates a variant recipe from a config object and returns a callable that resolves props into a composed class string, the same string on client and server.
+Define a component's variants once, then call the recipe with props to get a class string.
 
 ## Basic Usage
+
+Pass `base` styles and a `variants` map. The returned function takes the selected variants as props.
 
 ```jsx
 import { cva } from '@hellajs/css';
 
 const button = cva({
   base: {
-    borderRadius: '0.5rem',
     cursor: 'pointer',
   },
   variants: {
-    size: {
-      sm: {
-        padding: '0.25rem 0.5rem',
-      },
-      lg: {
-        padding: '0.75rem 1.5rem',
-      },
-    },
     tone: {
       primary: {
         background: '#3b82f6',
@@ -31,7 +24,7 @@ const button = cva({
     },
   },
   defaultVariants: {
-    size: 'sm',
+    tone: 'primary',
   },
 });
 
@@ -40,8 +33,12 @@ const button = cva({
 })}>
   Delete
 </button>
-// "base-… size-sm-… tone-danger-…"; size falls back to its default
+// "base-… tone-danger-…"
+
+button(); // "base-… tone-primary-…": the omitted prop falls back to defaultVariants
 ```
+
+The string is the same on the server and the client.
 
 ## API
 
@@ -66,7 +63,7 @@ function cva<V extends CVAVariants, M extends CVAMedia>(config: {
 
 ### Resolution Order
 
-The callable joins fragments with single spaces, in this order: `base` first, then each selected variant in config order, then every matching `compoundVariants` entry in config order. Each selection owns its own hashed class (`size-lg-…`, `tone-danger-…`), so variants compose on the element instead of competing in one rule. Selecting the same value at `initial` and a breakpoint contributes one class entry while registering both rules.
+The class string lists `base` first, then each selected variant in config order, then every matching compound. Each selection owns its own class, so variants stack on one element instead of competing in one rule.
 
 ```jsx
 import { cva } from '@hellajs/css';
@@ -101,7 +98,7 @@ badge({
 
 ### Compound Variants
 
-A compound emits its `css` only when every stated selection matches the resolved props; a partial match emits nothing. Compound keys absent from `variants` are compile-time errors.
+A compound adds its `css` only when every selection it states matches the props. A partial match adds nothing, and a compound key missing from `variants` fails at compile time.
 
 ```jsx
 import { cva } from '@hellajs/css';
@@ -109,17 +106,11 @@ import { cva } from '@hellajs/css';
 const button = cva({
   variants: {
     size: {
-      sm: {
-        padding: '0.25rem 0.5rem',
-      },
       lg: {
         padding: '0.75rem 1.5rem',
       },
     },
     tone: {
-      primary: {
-        background: '#3b82f6',
-      },
       danger: {
         background: '#dc2626',
       },
@@ -146,7 +137,9 @@ button({
 
 ### Responsive Variants
 
-A prop value can be a responsive object: `initial` is the un-wrapped base selection, breakpoint keys select under their media conditions. The recipe's `media` map defines which breakpoints exist, so the type system rejects unknown breakpoint keys. Share one breakpoint const across recipes instead of repeating queries:
+A prop can be an object. Its `initial` key is the base selection, and breakpoint keys select under their media conditions.
+
+The `media` map names the breakpoints, so a typo in a breakpoint key fails at compile time. Share one breakpoint const across recipes:
 
 ```jsx
 import { cva } from '@hellajs/css';
@@ -154,7 +147,6 @@ import { cva } from '@hellajs/css';
 // App-wide breakpoint consts; one source of truth, shared by every recipe
 const MEDIA = {
   md: '(min-width: 768px)',
-  lg: '(min-width: 1024px)',
 };
 
 const layout = cva({
@@ -182,7 +174,9 @@ layout({
 // no resize listeners
 ```
 
-`defaultVariants` fills the `initial` slot when a responsive object omits it; the mobile-first pattern needs one default, not one per breakpoint. Compounds match breakpoint selections with the same object shape:
+`defaultVariants` fills the `initial` slot when the object omits it, so a mobile-first recipe needs one default. Selecting the same value at `initial` and a breakpoint adds one class entry while registering both rules.
+
+Compounds match breakpoint selections with the same object shape:
 
 ```jsx
 import { cva } from '@hellajs/css';
@@ -217,9 +211,9 @@ const grid = cva({
 });
 ```
 
-### Lazy Generation and Critical CSS
+### Classes Generate on First Use
 
-Creating a recipe registers nothing. Each variant value, breakpoint selection, and compound generates its class on first resolution and caches it per recipe, so the CSS that ships is exactly the CSS a render resolved. Uncalled variants cost nothing, and [`cssText`](/reference/css/csstext) collects exactly the called styles on the server.
+Creating a recipe registers nothing. Each value, breakpoint selection, and compound gets its class the first time a render resolves it, so [`cssText`](/reference/css/csstext) collects only the styles a render used.
 
 ```jsx
 import { cssText, cva } from '@hellajs/css';
@@ -248,11 +242,13 @@ button({
 const head = `<style id="hella-css">${cssText()}</style>`;
 ```
 
-The callable returns the class string (never CSS text) on both platforms; hydration derives the same classes from the same props and re-registers them.
+The callable returns class strings, never CSS text, on both platforms. The client derives the same classes from the same props.
 
-### Verbatim Strings Bypass Generation
+Config mistakes surface in two places. A bad config shape throws when `cva()` runs, and an unknown value or breakpoint throws at the render that resolves it.
 
-String values in `base`, variant, and compound slots pass through with no rule generated, for composing external classes (Tailwind utilities, third-party class contracts):
+### Strings Pass Through
+
+A string in `base`, a variant value, or a compound's `css` joins the result as is, and no rule is generated. Use it to mix in classes from elsewhere, such as utility frameworks:
 
 ```jsx
 import { cva } from '@hellajs/css';
@@ -274,9 +270,9 @@ input({
 
 ## Important Considerations
 
-### Reactivity Lives at the Call Site
+### Reactivity at the Attribute
 
-Variant props are plain values, not signals; recipes stay static like [`style`](/reference/css/style). For state-driven variants, call the recipe inside the reactive expression and let the class re-derive when the signal changes:
+Props are plain values, so a recipe stays static like [`style`](/reference/css/style). Call it inside the `class` attribute and the class re-derives when the signal changes:
 
 ```jsx
 import { signal } from '@hellajs/core';
@@ -307,11 +303,11 @@ const button = cva({
 </button>
 ```
 
-Reactive values inside declarations belong to [`vars`](/reference/css/vars); combine a recipe for structure with vars for reactive theming.
+For reactive values inside declarations, use [`vars`](/reference/css/vars).
 
-### Composition Happens at the Attribute
+### Joining Recipes
 
-Recipes return class strings, so composition is a join at the `class` attribute with [`cx`](/reference/css/cx), never a second recipe argument:
+A recipe returns a class string, so combine recipes by joining strings with [`cx`](/reference/css/cx) at the `class` attribute. There is no second recipe argument:
 
 ```jsx
 import { cx, cva } from '@hellajs/css';
@@ -339,7 +335,3 @@ const isFullWidth = true;
   Content
 </div>
 ```
-
-### Invalid Configs and Unknown Values Throw
-
-Config shape errors (`variants` missing, `base` a number, `media` a string) throw at `cva()` call time. Unknown variant values and unknown breakpoints throw when the recipe resolves them; lazy generation surfaces config mistakes on first use, at the render that hit them.

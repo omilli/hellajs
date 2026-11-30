@@ -1,8 +1,10 @@
 # removeVars
 
-Removes CSS custom properties registered by [`vars`](/reference/css/vars) and decrements the reference count. The declarations leave the stylesheet when the count reaches zero; above it they stay.
+Remove CSS variables registered by [`vars`](/reference/css/vars) once nothing uses them.
 
 ## Basic Usage
+
+Pass the object the `vars()` call used. An equal object matches when the original has no function values.
 
 ```jsx
 import { removeVars, vars } from '@hellajs/css';
@@ -14,7 +16,7 @@ vars({
   },
 });
 
-// Later, when the tokens are no longer needed; structurally equal object
+// Later, when the tokens are no longer needed
 removeVars({
   colors: {
     primary: 'red',
@@ -34,9 +36,9 @@ function removeVars<T extends CSSVarInputObject>(vars: T, options?: VarsOptions)
 
 ## Key Concepts
 
-### Static Removal Matches by Structure
+### Static Objects Match by Content
 
-Static vars (no function leaves) register by a hash of the object and its options, so a structurally equal object removes them regardless of reference identity. The `options` must match the creating call (`scoped`, `prefix`, `host` all feed the hash):
+An object with no function values registers by its content and options, so an equal object removes it. The options must match the creating call. The `scoped`, `prefix`, and `host` options all count:
 
 ```jsx
 import { removeVars, vars } from '@hellajs/css';
@@ -53,16 +55,16 @@ removeVars({
 }, {
   scoped: '.card',
   prefix: 'ui',
-}); // ✅ same hash; matches
+}); // ✅ Same content and options: matches
 
 removeVars({
   color: 'red',
-}); // ❌ different hash; no-op
+}); // ❌ Different options: no-op
 ```
 
-### Reactive Removal Matches by Reference
+### Reactive Objects Match by Reference
 
-Reactive vars (any function leaf) register by object reference. Hold the original object and pass that same reference to remove; a structurally equal copy locates nothing.
+An object with any function value registers by reference. Pass the same object to remove it. An equal copy finds nothing.
 
 ```jsx
 import { signal } from '@hellajs/core';
@@ -73,18 +75,18 @@ const tokens = {
   primary: color,
 };
 
-vars(tokens); // refCount = 1, one reactive effect
+vars(tokens); // One reference, one reactive effect
 
-removeVars(tokens); // refCount = 0, effect disposed, declaration dropped
+removeVars(tokens); // Zero references; the effect is disposed, the declaration dropped
 
-color('blue'); // No stylesheet update; no longer tracked
+color('blue'); // No style sheet update; no longer tracked
 ```
 
-Disposal stops the stylesheet updates; the signals themselves keep their values and every other consumer.
+Disposal stops the style sheet updates. The signals keep their values and every other reader.
 
 ### Scopes Keep Their Remainder
 
-Multiple `vars()` calls writing the same scope merge their keys. `removeVars` removes only the keys of the registration it matches; other calls' contributions survive.
+Several `vars()` calls can write the same scope. `removeVars` removes only the keys of the registration it matches:
 
 ```jsx
 import { removeVars, vars } from '@hellajs/css';
@@ -112,8 +114,15 @@ removeVars({
 
 ### Unknown Input
 
-`removeVars` is a no-op for inputs not previously registered by a `vars` call: no throw, no stylesheet change.
+`removeVars` is a no-op for input that no `vars()` call registered. Nothing throws and the style sheet does not change.
 
-### Bulk Reset
+```jsx
+import { removeVars } from '@hellajs/css';
 
-[`resetVars`](/reference/css/resetvars) is the nuclear option: it clears all variables, caches, and reactive effects in one go. `removeVars` is the granular alternative for per-call cleanup.
+// Nothing registered these tokens: no throw, no style sheet change
+removeVars({
+  accent: '#3b82f6',
+});
+```
+
+[`resetVars`](/reference/css/resetvars) clears every registration, cache, and reactive effect at once. Use `removeVars` for one call's cleanup.

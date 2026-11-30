@@ -1,24 +1,23 @@
 # on:
 
-Delegated event handlers: one shared listener per event type, automatic cleanup, and innermost-first dispatch.
+Attach event handlers with one shared listener per event type and automatic cleanup.
 
 ## Usage
+
+Write `on:` plus the event name on an element. The handler runs when the event reaches it.
 
 ```jsx
 import { mount } from "@hellajs/dom";
 
-const App = () => {
-  const handleClick = () => console.log("clicked");
-
-  return (
-    <button on:click={handleClick}>Click Me</button>
-  );
-};
+const App = () => (
+  <button on:click={() => console.log("clicked")}>Click Me</button>
+);
 
 mount(App, "#app");
+// Clicking the button logs "clicked"
 ```
 
-Handlers receive the event and can be stacked on one element:
+One element takes several handlers:
 
 ```jsx
 const handleClick = () => console.log("clicked");
@@ -26,18 +25,19 @@ const handleChange = (event: Event) => console.log(event.target);
 const handleFocus = () => console.log("focused");
 
 <button on:click={handleClick}>Click Me</button>
+// Clicking logs "clicked"
+
 <input on:input={handleChange} on:focus={handleFocus} />
+// Typing logs the input element; focusing logs "focused"
 ```
+
+`on:` registers one listener per event type on `document.body`, however many elements use it, so a thousand buttons share one click listener. A handler is removed together with its element.
 
 ## Key Concepts
 
-### Delegation, Not per Element
-
-`on:` registers one listener per event type on `document.body`, no matter how many elements use it. Handlers are cleaned up automatically when their element is removed from the DOM.
-
 ### Innermost Handler First
 
-Handlers fire from the event's target outward: the innermost element's handler runs first, then each ancestor's in turn.
+Handlers run from the event's target outward: the innermost element's handler first, then each ancestor's in turn.
 
 ```jsx
 const parentHandler = () => console.log("parent");
@@ -46,13 +46,12 @@ const childHandler = () => console.log("child");
 <div on:click={parentHandler}>
   <button on:click={childHandler}>Click</button>
 </div>
-
 // Clicking the button logs "child", then "parent"
 ```
 
-### Propagation
+### Stopping Propagation
 
-Every `on:` handler on the event path runs by default. Calling `event.stopPropagation()` (or `stopImmediatePropagation()`) halts the walk: handlers further out do not fire.
+Every `on:` handler on the event path runs unless one stops it. A call to `event.stopPropagation()` or `stopImmediatePropagation()` halts the walk, and handlers further out do not fire.
 
 ```jsx
 const handler1 = () => console.log("one");
@@ -64,6 +63,7 @@ const handler2 = (e?: Event) => console.log("two");
     <button>Click Me</button>
   </div>
 </div>
+// Clicking the button logs "two", then "one"
 
 // handler2 fires, handler1 does not
 <div on:click={handler1}>
@@ -74,17 +74,20 @@ const handler2 = (e?: Event) => console.log("two");
     <button>Click Me</button>
   </div>
 </div>
+// Clicking the button logs "two" only
 ```
 
 ## Important Considerations
 
-### Touch and Wheel Are Passive by Default
+### Passive Touch and Wheel
 
-Browsers treat body-level `touchstart`, `touchmove`, and `wheel` listeners as passive by default, and delegated `on:` handlers live on `document.body`. Calling `event.preventDefault()` inside a delegated handler for these events silently does nothing; the scroll cannot be canceled.
-
-For cancelable gestures, attach a direct listener and opt out explicitly:
+Browsers treat `touchstart`, `touchmove`, and `wheel` listeners on `document.body` as passive. A delegated `on:` handler cannot cancel them, so `event.preventDefault()` in it does nothing and the page keeps scrolling.
 
 ```jsx
+// ❌ preventDefault() is ignored: the page still scrolls
+<div on:touchmove={(event) => event.preventDefault()}>Drag to reorder</div>
+
+// ✅ A direct listener opts out with passive: false
 <div
   e:touchmove={{ handler: (event) => event.preventDefault(), options: { passive: false } }}
 >
@@ -92,4 +95,4 @@ For cancelable gestures, attach a direct listener and opt out explicitly:
 </div>
 ```
 
-See [`e:`](/reference/dom/e) for the full direct-listener contract.
+See [`e:`](/reference/dom/e) for the direct-listener contract.

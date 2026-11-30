@@ -1,8 +1,8 @@
 # Components
 
-Components are plain functions that return elements. They compose through props and children, keep reactivity across boundaries, and clean up their effects when they leave the DOM.
+Write a component as a plain function that returns JSX. Components nest through props and children, share reactivity across boundaries, and clean up their effects when they leave the DOM.
 
-## Defining and Using
+## Define a Component
 
 A component is a function with an uppercase name in JSX.
 
@@ -18,13 +18,13 @@ const Card = ({ title, children }: CardProps) => (
   </div>
 );
 
-// JSX
+// Renders a card whose h2 reads "Hi" and whose body reads "Content"
 <Card title="Hi">Content</Card>
 ```
 
 ## Composition
 
-Components nest like ordinary functions. Extract multi-prop types to a named `type` and pass handlers as plain props the component wires itself.
+Components nest like ordinary functions. Declare a named `type` for a component with several props, and pass handlers as plain props.
 
 ```jsx
 import { mount } from "@hellajs/dom";
@@ -48,11 +48,12 @@ const MyPage = ({ title }: PageProps) => (
 );
 
 mount(<MyPage title="Welcome" />, "#app");
+// Clicking "Get Started" logs "Hello!"
 ```
 
-Prefixed attrs at a call site also pass through verbatim: `<Button on:click={fn}>` arrives as `props["on:click"]`, and the component forwards it back onto its root element. See [attribute prefixes](/learn/concepts/attribute-prefixes).
+A prefixed attribute at the call site arrives in props as written: `<Button on:click={fn}>` lands in `props["on:click"]`. Forward it back onto an element in the component. See [attribute prefixes](/learn/concepts/attribute-prefixes).
 
-To forward the whole set, type the component with `HTMLAttributes` and spread the rest props onto the root:
+To forward every attribute, type the props with `HTMLAttributes` and spread the rest onto the root:
 
 ```jsx
 import type { HTMLAttributes } from "@hellajs/dom";
@@ -63,15 +64,15 @@ const SpreadButton = ({ variant = "primary", ...rest }: SpreadButtonProps) => (
   <button class={`btn btn-${variant}`} {...rest} />
 );
 
-// Every prefixed key arrives verbatim and forwards:
 // <SpreadButton disabled on:click={fn} on:focusin={fn} />
+// The button is disabled, and both handlers are attached
 ```
 
-Caller attributes override the component's own defaults: `{...rest}` spreads last, so a caller's `disabled` or `on:click` wins.
+Spread `{...rest}` last, so a caller's `disabled` or `on:click` overrides the component's own default.
 
-## Data Flow: Pass Signals as Props
+## Pass Signals as Props
 
-Hand a signal to a child component and read it inside the child's template expressions; the binding stays reactive across the boundary.
+Pass a signal to a child component and read it in the child's template. The binding stays reactive.
 
 ```jsx
 import { mount } from "@hellajs/dom";
@@ -115,11 +116,26 @@ const TodoApp = () => {
 };
 
 mount(TodoApp, "#app");
+// Clicking "Switch Todo" swaps the card to "Build awesome app"
 ```
 
-### Component props and children are not auto-wrapped
+### Props Are Not Auto-Wrapped
 
-Automatic reactive wiring applies to **element** children. Component props and component children pass through as-is: `<Comp>{expr}</Comp>` passes the eager-evaluated value. To keep a component child reactive, pass a signal reference (`<Comp>{mySignal}</Comp>`) or an explicit function (`<Comp>{() => expr}</Comp>`).
+Only element children and attributes get automatic reactivity. A component's props and children arrive as plain values, so `<Comp>{expr}</Comp>` passes the value once:
+
+```jsx
+import { signal } from "@hellajs/core";
+
+const label = signal("Hi");
+
+// ❌ Evaluated once: the card keeps "Hi" after label changes
+<Card title={label()}>Count: {label()}</Card>
+
+// ✅ A signal child: the card updates when label changes
+<Card title="Count">{label}</Card>
+```
+
+To keep a component child reactive, pass a signal (`<Comp>{mySignal}</Comp>`) or a function (`<Comp>{() => expr}</Comp>`).
 
 ## Scope and Cleanup
 
@@ -132,7 +148,7 @@ import { signal, effect } from "@hellajs/core";
 const Timer = () => {
   const count = signal(0);
 
-  effect(() => console.log(`Count: ${count}`));
+  effect(() => console.log(`Count: ${count()}`)); // Logs "Count: 0"
 
   return <h1>{count}</h1>;
 };
@@ -141,4 +157,4 @@ mount(Timer, "#app");
 // When Timer leaves the DOM, its effect is disposed automatically
 ```
 
-JSX wraps every component with this scope automatically. Render errors dispatch through the error system and render an empty fragment; see [Error Handling](/learn/concepts/error-handling).
+JSX gives every component this scope. A render error leaves an empty spot and goes to the error system; see [Error Handling](/learn/concepts/error-handling).

@@ -1,30 +1,28 @@
 # Resource
 
-Short patterns for common async data tasks using [`@hellajs/resource`](/reference/resource).
+Copy-paste recipes for the common async data tasks with [`@hellajs/resource`](/reference/resource).
 
 ### Basic Data Fetching
 
-Create a resource, trigger the fetch, and access reactive state.
+Create a resource, call `fetch()`, and read its state anywhere reactive.
 
 ```typescript
-import { resource } from '@hellajs/resource';
 import { effect } from '@hellajs/core';
+import { resource } from '@hellajs/resource';
 
-const users = resource(
-  () => fetch('/api/users').then(r => r.json())
-);
+const users = resource(() => fetch('/api/users').then((r) => r.json()));
+
+users.fetch();
 
 effect(() => {
-  if (users.isLoading()) console.log('Loading...');
-  if (users.data()) console.log('Users:', users.data());
+  if (users.isLoading()) console.log('Loading...'); // Logs "Loading..." until the request settles
+  if (users.data()) console.log('Users:', users.data()); // Logs "Users: [<the users>]" once loaded
 });
-
-users.fetch({ force: true });
 ```
 
 ### Reactive Key Fetching
 
-Refetch automatically when a key dependency changes.
+Fetch again whenever a key value changes.
 
 ```typescript
 import { signal } from '@hellajs/core';
@@ -33,36 +31,38 @@ import { resource } from '@hellajs/resource';
 const userId = signal(1);
 
 const posts = resource(
-  id => fetch(`/api/users/${id}/posts`).then(r => r.json()),
-  { key: () => userId(), refetchOnKeyChange: true }
+  (id) => fetch(`/api/users/${id}/posts`).then((r) => r.json()),
+  {
+    key: () => userId(),
+    refetchOnKeyChange: true,
+  },
 );
 
-// Changing userId automatically triggers a refetch
-userId(2);
+userId(2); // Fetches the posts of user 2
 ```
 
 ### Cached Fetching
 
-Control data freshness with `staleTime` and `cacheTime`.
+Serve repeated requests from the cache for a set time.
 
 ```typescript
 import { resource } from '@hellajs/resource';
 
 const config = resource(
-  () => fetch('/api/config').then(r => r.json()),
+  () => fetch('/api/config').then((r) => r.json()),
   {
-    staleTime: 30000,  // Fresh for 30s
-    cacheTime: 300000,  // Cached for 5min
-  }
+    staleTime: 30000, // Fresh for 30s
+    cacheTime: 300000, // Kept for 5min
+  },
 );
 
-config.fetch(); // First call: network request
-config.fetch(); // Within 30s: instant cache hit
+await config.fetch(); // Network request
+await config.fetch(); // Within 30s: cache hit, no request
 ```
 
 ### Cache Prefetching
 
-Warm the cache before the user navigates; share a named fetcher so the resource hits the prefetched entry.
+Fill the cache before the user asks for the data, with a named fetcher the resource can share.
 
 ```typescript
 import { signal } from '@hellajs/core';
@@ -71,33 +71,35 @@ import { resource, resourceCache } from '@hellajs/resource';
 const userId = signal(1);
 const fetchUser = async (id: number) => (await fetch(`/api/users/${id}`)).json();
 
-// Same fetcher reference -> the resource reuses the prefetched entry
 const userResource = resource(fetchUser, { key: () => userId(), cacheTime: 60000 });
 
 // Call on link hover, or ahead of navigation
 const prefetchUser = () =>
   resourceCache.prefetch({ fetcher: fetchUser, key: userId(), cacheTime: 60000 });
+
+await prefetchUser(); // Fetched and cached under fetchUser
+await userResource.fetch(); // Cache hit: same fetcher, same key
 ```
 
 ### Polling
 
-Refresh data at regular intervals for real-time updates; `refetchInterval` works on its own, no `refetchOnKeyChange` needed.
+Refresh data on an interval, with no `refetchOnKeyChange` needed.
 
 ```typescript
 import { resource } from '@hellajs/resource';
 
 const notifications = resource(
-  () => fetch('/api/notifications').then(r => r.json()),
+  () => fetch('/api/notifications').then((r) => r.json()),
   { refetchInterval: 5000 }
 );
 
-notifications.fetch(); // Initial load; polling keeps it fresh every 5s
-// Call dispose() to stop polling
+notifications.fetch(); // Loads once, then fetches again every 5s
+notifications.dispose(); // Stops the polling when the resource leaves the page
 ```
 
 ### Optimistic Update
 
-Update UI immediately, then sync with the server using `onMutate`/`onSettled`.
+Show the change at once with `onMutate`, then confirm or roll it back with `onSettled`.
 
 ```typescript
 import { resource } from '@hellajs/resource';
@@ -105,7 +107,7 @@ import { resource } from '@hellajs/resource';
 type Todo = { id: number; text: string; done: boolean };
 
 const todos = resource<Todo[]>(
-  () => fetch('/api/todos').then(r => r.json())
+  () => fetch('/api/todos').then((r) => r.json())
 );
 
 const addTodo = resource(
@@ -119,7 +121,7 @@ const addTodo = resource(
   {
     onMutate: (text) => {
       const temp: Todo = { id: Date.now(), text: String(text), done: false };
-      todos.setData(old => [...(old || []), temp]);
+      todos.setData(old => [...(old || []), temp]); // The new todo shows at once
       return { temp };
     },
     onSettled: (data, err, vars, ctx) => {
@@ -128,7 +130,7 @@ const addTodo = resource(
         // Roll back on failure
         todos.setData(old => (old || []).filter(t => t.id !== temp.id));
       }
-      todos.invalidate();
+      todos.invalidate(); // Refetches the list from the server
     }
   }
 );
@@ -138,17 +140,16 @@ addTodo.mutate('Build something awesome').catch(() => { /* handled in onSettled 
 
 ### Invalidate After Mutations
 
-Declare cache entries to clear on mutation success with `invalidates`; string prefixes and regex patterns combine in one list.
+List the cache entries to clear when a mutation succeeds, by key prefix or by pattern.
 
 ```typescript
 import { resource, resourceCache } from '@hellajs/resource';
 
-// Seed the entries the mutation will invalidate
 resourceCache.set('user:1', { id: 1 }, 60000);
 resourceCache.set('posts:1', [{ id: 10 }], 60000);
 
 const saveUser = resource(
-  (data) => fetch('/api/user', { method: 'PUT', body: JSON.stringify(data) }).then(r => r.json()),
+  (data) => fetch('/api/user', { method: 'PUT', body: JSON.stringify(data) }).then((r) => r.json()),
   { invalidates: ['user:', /^posts:\d+$/] }
 );
 
@@ -158,36 +159,36 @@ await saveUser.mutate({ name: 'John Doe' });
 
 ### Error Recovery
 
-Retry failed requests with a configurable count and delay.
+Retry a failed request a set number of times, with a delay between attempts.
 
 ```typescript
 import { resource } from '@hellajs/resource';
 
 const data = resource(
-  () => fetch('/api/data').then(r => r.json()),
+  () => fetch('/api/data').then((r) => r.json()),
   {
     retry: 3,
     retryDelay: 1000,
   }
 );
 
-data.fetch({ force: true });
+data.fetch({ force: true }); // Up to four attempts in all, one second apart
 ```
 
 ### Data Transformation
 
-Transform raw API responses while caching the original data.
+Map the response for `data()` while the cache keeps the original.
 
 ```typescript
 import { resource } from '@hellajs/resource';
 
 const stats = resource<{ total: number; completed: number }, undefined, number>(
-  () => fetch('/api/todos').then(r => r.json()),
+  () => fetch('/api/todos').then((r) => r.json()),
   { transform: (data) => data.completed / data.total * 100 }
 );
 
 stats.fetch({ force: true });
-// stats.data() returns a percentage number, cache stores the full object
+// data() returns the completion percentage; the cache stores the full object
 ```
 
 ### Conditional Fetching
@@ -200,56 +201,53 @@ import { resource } from '@hellajs/resource';
 
 // Static; permanently disabled, no network request will ever be made
 const dormant = resource(
-  () => fetch('/api/data').then(r => r.json()),
+  () => fetch('/api/data').then((r) => r.json()),
   { enabled: false }
 );
 
 // Reactive; auto-fetches only when the gate signal is true
 const gate = signal(false);
 const conditional = resource(
-  () => fetch('/api/data').then(r => r.json()),
+  () => fetch('/api/data').then((r) => r.json()),
   { enabled: () => gate(), refetchOnKeyChange: true }
 );
 
-gate(true); // enabled transitions to true -> fetch triggers automatically
-conditional.fetch(); // manual fetch bypasses the enabled check
+gate(true); // enabled flips to true: fetches at once
+conditional.fetch(); // Runs whatever enabled() returns
 ```
 
 ### Offline-Aware Fetching
 
-Defer fetches while the browser is offline instead of letting them fail; the deferred fetch replays on reconnect.
+Wait while the browser is offline instead of failing, and run the waiting fetch on reconnect.
 
 ```typescript
 import { resource } from '@hellajs/resource';
 
 const feed = resource(
-  () => fetch('/api/feed').then(r => r.json()),
+  () => fetch('/api/feed').then((r) => r.json()),
   { pauseWhenOffline: true, refetchOnKeyChange: true }
 );
 
 feed.fetch();
 // While offline: isPaused() is true, no request attempted, no error state
-// On reconnect: the deferred fetch runs and isPaused() flips back to false
+// On reconnect: the waiting fetch runs and isPaused() is false
 ```
 
 ### Structural Sharing
 
-Reuse subtree references across refetches so dependent computeds skip re-evaluation.
+Keep the references of unchanged data across refetches, so a `computed` on that part keeps its value.
 
 ```typescript
 import { resource } from '@hellajs/resource';
 
 const userResource = resource(
-  () => fetch('/api/user').then(r => r.json()),
+  () => fetch('/api/user').then((r) => r.json()),
   { structuralSharing: true }
 );
 
-userResource.fetch({ force: true });
-// ...wait for the fetch to resolve...
-const firstProfile = userResource.data()?.profile;
+const first = await userResource.fetch({ force: true }); // Network request
+const profileBefore = first.profile;
 
-userResource.fetch({ force: true });
-// ...after the second fetch resolves, an unchanged profile subtree
-// keeps its reference; dependent computeds skip re-evaluation
-console.log(userResource.data()?.profile === firstProfile); // true
+const second = await userResource.fetch({ force: true }); // The server returned the same profile
+console.log(second.profile === profileBefore); // true: the unchanged profile keeps its object
 ```

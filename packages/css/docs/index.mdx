@@ -1,6 +1,6 @@
 ## CSS
 
-Type-safe CSS-in-JS with a tiny runtime: [`style`](/reference/css/style) scopes declarations under a content-hashed class, [`css`](/reference/css/css) registers globals, [`cva`](/reference/css/cva) builds typed variant recipes, [`vars`](/reference/css/vars) drives reactive theming, and [`keyframes`](/reference/css/keyframes) hashes animation names. Every creator returns the same value on client and server, so server-rendered HTML and hydrated markup agree without coordination. [`cssText`](/reference/css/csstext) collects the registered rules for server rendering.
+Write app styles as JavaScript objects and get scoped classes, global rules, theme variables, and animations. Every call returns the same value on the server and the client, so server HTML and client markup agree.
 
 ### Installation
 
@@ -10,7 +10,7 @@ npm install @hellajs/core @hellajs/css
 
 ### Example
 
-A themed button in three moves: tokens live in [`vars`](/reference/css/vars), declarations in [`style`](/reference/css/style), and the returned class lands straight on the element.
+Build a themed button with two calls. [`vars`](/reference/css/vars) holds the tokens, and [`style`](/reference/css/style) returns the class for the element.
 
 ```jsx
 import { signal } from '@hellajs/core';
@@ -18,22 +18,17 @@ import { style, vars } from '@hellajs/css';
 
 const darkMode = signal(false);
 
-// A var() proxy; values re-resolve when their signals change
+// tokens.accent === 'var(--accent)', and its value follows the signal
 const tokens = vars({
   accent: () => darkMode() ? '#93c5fd' : '#3b82f6',
 });
 
-// A class name derived from the object's content: "button-{hash}"
 const button = style('button', {
   padding: '0.5rem 1rem',
-  borderRadius: '0.5rem',
   border: 'none',
   background: tokens.accent,
   color: 'white',
   cursor: 'pointer',
-  '&:hover': {
-    opacity: 0.9,
-  },
 });
 
 const ThemeToggle = () => (
@@ -43,7 +38,7 @@ const ThemeToggle = () => (
 );
 ```
 
-Clicking the button rewrites one custom property on `:root`; no rule is rebuilt and no component re-renders.
+Clicking the button rewrites one custom property on `:root`. No rule is rebuilt and no component re-renders.
 
 ### API
 

@@ -1,8 +1,10 @@
 # resetCss
 
-Clears every css-side registration and resets the rules system to its initial state: all `css()`, `style()`, and `keyframes()` registrations, on both platforms. `vars()` registrations are untouched.
+Clear every rule registered by [`css`](/reference/css/css), [`style`](/reference/css/style), and [`keyframes`](/reference/css/keyframes) at once.
 
 ## Basic Usage
+
+Call `resetCss()` when every css-side registration should go at once.
 
 ```jsx
 import { resetCss, style } from '@hellajs/css';
@@ -13,15 +15,12 @@ const button = style({
 }, {
   label: 'btn',
 });
-const card = style({
-  padding: '1rem',
-}, {
-  label: 'card',
-});
 
 // Later: everything css-side goes at once
 resetCss();
 ```
+
+The `hella-css` style element stays in the DOM, emptied. [`vars`](/reference/css/vars) registrations stay.
 
 ## API
 
@@ -34,10 +33,7 @@ function resetCss(): void
 
 ### What the Reset Covers
 
-`resetCss()` clears the css side only: the registration map (including `keyframes()` registrations and their reference counts) and the `hella-css` style element. Two isolation rules hold:
-
-- [`vars`](/reference/css/vars) registrations and the `hella-vars` sheet are untouched; call [`resetVars`](/reference/css/resetvars) for those
-- Hosted sheets (a `host` option, e.g. a shadow root) are abandoned, not cleared: their `<style>` elements keep their rules, and re-registering into the same host creates fresh sheets
+The rules, the keyframes, and their reference counts all go. `vars` registrations and the `hella-vars` sheet stay. Call [`resetVars`](/reference/css/resetvars) for those.
 
 ```jsx
 import { css, resetCss, style } from '@hellajs/css';
@@ -55,17 +51,29 @@ css({
 
 resetCss();
 
-// The hella-css element stays in the DOM, emptied; nothing css-side remains
+// Nothing css-side remains; the hella-css element stays, emptied
 ```
 
-The sheet reset itself is DOM-only (a no-op without a document); the registration state clears on both platforms.
+Sheets created with a `host` option are abandoned rather than cleared, and their `<style>` elements keep their rules. The sheet reset needs a browser. The registration state clears on both platforms.
 
 ## Important Considerations
 
-### When to Reach for It
+### When to Use It
 
-Use `resetCss()` when every css-side registration should go at once: between test runs, during hot-module replacement in development, or when tearing down an app instance that owned its styles. For removing one registration while the rest live on, use [`removeCss`](/reference/css/removecss) / [`removeStyle`](/reference/css/removestyle) / [`removeKeyframes`](/reference/css/removekeyframes); for a complete reset of both sides, pair it with `resetVars`.
+Use `resetCss()` between test runs, during hot-module replacement, or when tearing down an app instance that owned its styles. The next test starts from an empty css side:
 
-### Safety
+```jsx
+import { cssText, resetCss, style } from '@hellajs/css';
 
-Only HellaJS-generated CSS is affected: the reset never touches external stylesheets or hand-authored `<style>` elements. The `hella-css` element itself stays in the DOM, emptied.
+const button = style({
+  color: 'white',
+}, {
+  label: 'btn',
+});
+
+resetCss();
+
+console.log(cssText()); // "": nothing css-side remains
+```
+
+For one registration while the rest live on, use [`removeCss`](/reference/css/removecss), [`removeStyle`](/reference/css/removestyle), or [`removeKeyframes`](/reference/css/removekeyframes). Only HellaJS-generated rules are affected; external style sheets and hand-written `<style>` elements stay.

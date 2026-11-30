@@ -1,25 +1,25 @@
 # flush
 
-Drains the scheduled-effect queue synchronously: every queued [`effect`](/reference/core/effect) runs before the call returns.
+Run every effect that is waiting after signal writes, before the next line.
 
 ## Basic Usage
 
-Signal writes schedule one microtask drain, so consecutive writes coalesce and effects observe final state. Call `flush()` when the effects must run before the next line:
+Signal writes do not run effects at once. They wait until the current code finishes, so several writes cause one run. Call `flush()` when the next line needs the effect run first.
 
 ```typescript
 import { signal, effect, flush } from '@hellajs/core';
 
 const count = signal(0);
 const filter = signal('all');
-effect(() => console.log(`count=${count()} filter=${filter()}`)); // subscriber
 
-count(1); // No effect run yet
-filter('done'); // Still none
-// At the microtask boundary the effect runs once, observing count=1, filter='done'
+effect(() => console.log(`count=${count()} filter=${filter()}`)); // Initial run: "count=0 filter=all"
 
-count(2); // Scheduled
-flush(); // Synchronous drain: the effect runs now, before the microtask fires
-// (the pending microtask then drains an empty queue: no double run)
+count(1); // Nothing logged yet
+filter('done'); // Nothing logged yet
+flush(); // Logs: "count=1 filter=done": one run for both writes
+
+count(2);
+flush(); // Logs: "count=2 filter=done"
 ```
 
 ## API
@@ -33,29 +33,44 @@ function flush(): void
 
 ### Automatic Draining
 
-The queue drains without an explicit call: signal writes share one microtask drain, so consecutive synchronous writes (event handlers, loops, store updates) coalesce into a single effect pass observing final state. At rest the queue is empty, so an explicit `flush()` is a no-op; it earns its keep in tests and integration code that need effects run before the next line, or that catch effect errors and need the leftover queue drained deterministically.
-
-### Same-Pass Scheduling
-
-Effects scheduled while a drain is running are appended to the queue and run in the same pass; no second flush needed.
+You rarely need to call `flush()`. Waiting effects run once the current code finishes, so several writes in a row cause one run.
 
 ```typescript
 import { signal, effect } from '@hellajs/core';
+
+const count = signal(0);
+effect(() => console.log('count is', count())); // Initial run: "count is 0"
+
+count(1);
+console.log('sync code ends'); // "sync code ends": printed first
+
+await new Promise(resolve => setTimeout(resolve, 0)); // Logs: "count is 1"
+```
+
+With nothing waiting, `flush()` does nothing. Call it in tests, or when the next line must see an effect's result.
+
+### Same-Pass Scheduling
+
+An effect that writes a signal during its run wakes the readers of that signal. They run before `flush()` returns, so no second call is needed.
+
+```typescript
+import { signal, effect, flush } from '@hellajs/core';
 
 const src = signal(0);
 const trigger = signal(0);
 const events: string[] = [];
 
-effect(() => trigger(src()));
-effect(() => events.push(`trigger is ${trigger()}`));
+effect(() => trigger(src())); // Writes trigger whenever src changes
+effect(() => events.push(`trigger is ${trigger()}`)); // Initial run: events is ["trigger is 0"]
 
-flush(); // First effect writes trigger mid-drain; the second is appended and runs in the same pass
-console.log(events); // Logs: ["trigger is 0", "trigger is 1"]
+src(1);
+flush(); // The first effect writes trigger, and the second runs in the same pass
+console.log(events); // ["trigger is 0", "trigger is 1"]
 ```
 
 ### Error Recovery
 
-A throw inside an effect unwinds out of the `flush()` call that triggered it, keeping the remaining queue entries intact. Reactive state is never corrupted, and the next flush picks up where the drain stopped. Call `flush()` again to run the leftover effects at a known point:
+An error thrown inside an effect unwinds out of `flush()`. The effects still waiting stay waiting, and the next `flush()` runs them.
 
 ```typescript
 import { signal, effect, flush } from '@hellajs/core';
@@ -78,18 +93,18 @@ effect(() => {
 
 try {
   count(1);
-  flush(); // First effect runs, the second throws: the drain aborts
+  flush(); // The first effect runs, the second throws, and the drain stops
 } catch {
   // The error surfaces at the flush call
 }
 
-flush(); // Runs the third effect left queued by the aborted drain
-console.log(events); // Logs: ["first: 0", "third effect ran", "first: 1", "third effect ran"]
+flush(); // Runs the third effect left waiting by the stopped drain
+console.log(events); // ["first: 0", "third effect ran", "first: 1", "third effect ran"]
 ```
 
 See [error propagation](/reference/core/effect#error-propagation) for the full effect error rules.
 
-A scheduled drain has no caller to receive a throw, so its errors route through a settable handler instead: register one with `setFlushErrorHandler`, and every scheduled-drain error dispatches there while the surviving queue stays intact for the next flush. Passing `null` unregisters; with no handler registered the error surfaces as an unhandled microtask rejection. Manual `flush()` drains never dispatch: they always throw to their caller.
+A scheduled run has no caller to throw to. Register a handler with `setFlushErrorHandler` to receive those errors.
 
 ```typescript
 function setFlushErrorHandler(handler: FlushErrorHandler | null): void
@@ -97,9 +112,11 @@ function setFlushErrorHandler(handler: FlushErrorHandler | null): void
 
 - **`handler`**: Called with the thrown error when a scheduled drain aborts; `null` unregisters.
 
-[`onError`](/reference/dom/onerror) pairs with this hook automatically: `@hellajs/dom`'s errors feature registers itself as the core handler at load (importing `onError` or using `error:` JSX loads it), so a scheduled-drain error arrives at your handlers with `context.phase` of `'flush'`, no element attached and no boundary fallback:
+Pass `null` to remove the handler. With no handler, the error surfaces as an unhandled promise rejection. A manual `flush()` never calls the handler, and always throws to its caller.
 
-```jsx
+In a `@hellajs/dom` app, [`onError`](/reference/dom/onerror) receives those errors with `context.phase` set to `'flush'`. It carries no element, and no error boundary applies.
+
+```typescript
 import { onError } from '@hellajs/dom';
 
 onError((error, context) => {

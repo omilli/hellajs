@@ -1,6 +1,10 @@
 ## API
 
+Render a checkbox whose checked state lives in a signal, including the mixed state.
+
 ### Checkbox
+
+A `button` element carrying `role="checkbox"`, with an indicator that shows the check icon when checked or mixed.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -9,19 +13,19 @@
 | `onCheckedChange` | `(checked: boolean) => void` | `-` |
 | `class` | `string` | `-` |
 
-Accepts all native `button` attributes (forwarded to the root element): `disabled` gates the toggle, `id` lands on the button for label pairing, and `aria-invalid` drives the invalid ring styles.
+Native `button` attributes pass through to the root element. The `disabled` attribute turns the checkbox off, `id` pairs it with a label, and `aria-invalid` draws the invalid ring.
 
-`indeterminate` wins over `checked` for rendering: `aria-checked="mixed"` and `data-state="indeterminate"`.
+`indeterminate` wins over `checked` for rendering: the root carries `aria-checked="mixed"` and `data-state="indeterminate"`.
 
 ## Controlled and Uncontrolled
 
-Without `checked`, the root owns a signal seeded by a boolean `checked` prop and flips it on click. Pass an accessor and the checkbox becomes controlled: clicks turn into `onCheckedChange` requests without writing state, so a parent signal that ignores the request keeps the box unchanged.
+A boolean `checked` seeds an internal signal and the checkbox flips it on click. A getter makes the checkbox controlled: clicks report through `onCheckedChange` and never write state. A parent signal that ignores the request keeps the box unchanged.
 
-`indeterminate` follows the same shape: a boolean seeds it, an accessor controls it. Clicking a mixed box reports `true` and clears an uncontrolled mixed state; a controlled mixed state clears only when the parent says so. The icon stays the check glyph in every state: only `aria-checked` and `data-state` distinguish mixed from checked.
+`indeterminate` follows the same shape: a boolean seeds it and a getter controls it. Clicking a mixed box reports `true` and clears an uncontrolled mixed state; a controlled mixed state clears only when the parent says so. The icon stays the check glyph in every state; only `aria-checked` and `data-state` tell mixed from checked.
 
 ## Accessibility
 
-The root is a `button` element, so Space toggles it through native activation and it participates in tab order.
+The root is a `button`, so Space toggles it and it joins the tab order.
 
 | Aspect | Value |
 |---|---|

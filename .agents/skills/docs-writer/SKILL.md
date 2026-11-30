@@ -6,7 +6,7 @@ description: >
 
 # Docs-writer
 
-Produce docs a developer new to HellaJS reads top-down and understands on one pass. `packages/core/docs/concepts/reactivity.mdx` is the reference page: every other page is written to its shape. Ownership splits three ways. `guides/docs.md` owns structure and mechanics: templates, paths, links, fences, typography, the §Verification Checklist. This skill's `rules/` owns the prose content rules: one file per rule, the Incorrect passage quoted from a current doc, the Correct passage in the reference page's shape. This file owns the method that reaches both in one pass. audit-docs grades the result.
+Produce docs a developer new to HellaJS reads top-down and understands on one pass. `packages/core/docs/concepts/reactivity.mdx` is the reference page: every other page is written to its shape. Ownership splits three ways. `guides/docs.md` owns structure and mechanics: templates, paths, links, fences, typography, the §Verification Checklist. This skill's `rules/` owns the prose content rules: one file per rule, the Incorrect passage quoted from a real doc as it read when quoted, the Correct passage in the reference page's shape. This file owns the method that reaches both in one pass. audit-docs grades the result.
 
 ## Content rules
 

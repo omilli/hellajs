@@ -1,4 +1,4 @@
-Creates the message-scroller components in one call: a scrolling viewport whose at-bottom state drives stickiness on new content and the jump-to-bottom button.
+Build a message scroller: a viewport that sticks to new content while at the bottom, plus a jump button.
 
 ## API
 
@@ -9,7 +9,7 @@ function messageScroller(options?: MessageScrollerOptions): MessageScrollerCompo
 - `options.atBottom`: The shared at-bottom signal; the viewport flips it and the button reads it. The factory owns an internal signal seeded `true` when omitted.
 - `options.scrollToBottom`: Overrides the scroll-to-bottom action used for auto-stick and the jump button.
 - `options.threshold`: Distance in px from the bottom still counted as at-bottom. Default `80`.
-- `options.observe`: Replaces the default `ResizeObserver` content watcher the viewport arms on its content.
+- `options.observe`: Replaces the default `ResizeObserver` content watcher the viewport uses on its content.
 - **Returns**: The stateful part set, composed as `Scroller.Root`-style members.
 
 The message row stands beside the factory, shared by every instance:
@@ -38,20 +38,146 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ## Key Concepts
 
-### At-Bottom Is Shared State
+### A Chat That Sticks
 
-The viewport writes the state (from the scroll position and content growth) and the button reads it (`data-active`) and writes it back (on jump). Pass your own signal through `atBottom` to read or drive the state elsewhere; with the internal signal, the components still share it through the factory closure.
+Wrap the messages in `Content` inside `Viewport` and place `Button` beside it. The viewport starts at the bottom, and the button shows only when the reader has scrolled away.
 
-### Stickiness Follows the At-Bottom State
+```tsx
+import { mount } from "@hellajs/dom";
+import { messageScroller, ScrollerRows } from "@hellajs/headless";
 
-While at-bottom, content growth scrolls the viewport to the new bottom, routing through `scrollToBottom` when provided. Scrolled away, growth leaves the scroll position alone. The `threshold` sets how close to the bottom still counts as at-bottom.
+const Chat = () => {
+  const Scroller = messageScroller();
+
+  return (
+    <Scroller.Root>
+      <Scroller.Viewport>
+        <Scroller.Content>
+          <ScrollerRows.Item>Hi</ScrollerRows.Item>
+          <ScrollerRows.Item>There</ScrollerRows.Item>
+        </Scroller.Content>
+      </Scroller.Viewport>
+      <Scroller.Button>Jump to bottom</Scroller.Button>
+    </Scroller.Root>
+  );
+};
+
+mount(<Chat />, "#app"); // The viewport starts scrolled to the bottom and the button renders data-active="false"
+```
+
+### The Shared At-Bottom State
+
+The viewport writes the at-bottom state and the button reads it. Pass your own signal through `atBottom` to read or drive the state elsewhere.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { messageScroller, ScrollerRows } from "@hellajs/headless";
+
+const atBottom = signal(true);
+
+const Chat = () => {
+  const Scroller = messageScroller({ atBottom, threshold: 40 });
+
+  return (
+    <Scroller.Root>
+      <Scroller.Viewport>
+        <Scroller.Content>
+          <ScrollerRows.Item>Hi</ScrollerRows.Item>
+        </Scroller.Content>
+      </Scroller.Viewport>
+      <p>{() => (atBottom() ? "At the bottom" : "Scrolled away")}</p>
+      <Scroller.Button>Jump to bottom</Scroller.Button>
+    </Scroller.Root>
+  );
+};
+
+mount(<Chat />, "#app"); // The paragraph reads "At the bottom"
+// Scrolling up more than 40px flips atBottom to false: the paragraph and the button's data-active change
+atBottom(true); // Writing the signal from outside updates both again
+```
+
+### Sticking to New Content
+
+While at the bottom, new content scrolls the viewport to the new bottom. Scrolled away, the same content leaves the scroll position alone.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { ForEach, mount } from "@hellajs/dom";
+import { messageScroller, ScrollerRows } from "@hellajs/headless";
+
+const messages = signal(["One"]);
+
+const Chat = () => {
+  const Scroller = messageScroller();
+
+  return (
+    <Scroller.Root>
+      <Scroller.Viewport>
+        <Scroller.Content>
+          <ForEach each={messages} use={(message: string) => <ScrollerRows.Item>{message}</ScrollerRows.Item>} />
+        </Scroller.Content>
+      </Scroller.Viewport>
+      <Scroller.Button>Jump to bottom</Scroller.Button>
+    </Scroller.Root>
+  );
+};
+
+mount(<Chat />, "#app");
+messages([...messages(), "Two"]); // At the bottom: the viewport follows and stays pinned to the new bottom
+// After scrolling up, the same append leaves the scroll position where it is
+```
+
+With the internal signal, the components still share the state through the factory. `scrollToBottom` replaces the scroll action for both the stick and the jump.
 
 ## Important Considerations
 
-### Call the Factory in Component Scope
+### Call It in Component Scope
 
-`messageScroller()` creates the internal state signal when `atBottom` is omitted. Call the factory inside the component that renders the components so the signal disposes with it; a module-level call leaks the signal.
+Call `messageScroller()` inside the component that renders its components, so the signal it creates when `atBottom` is omitted disposes with it.
 
-### The Button Jump Resolves Its Viewport
+```tsx
+import { mount } from "@hellajs/dom";
+import { messageScroller, ScrollerRows } from "@hellajs/headless";
 
-Components composed from one factory call share the viewport the `Viewport` component captured. A `Button` composed without a viewport in its own factory call falls back to the closest `data-slot="message-scroller"` root and scrolls its viewport directly. `direction` drives `data-direction`, the `data-active` polarity, and the default label only; the jump always targets the bottom.
+const Chat = () => {
+  const Scroller = messageScroller();
+
+  return (
+    <Scroller.Root>
+      <Scroller.Viewport>
+        <Scroller.Content>
+          <ScrollerRows.Item>Hi</ScrollerRows.Item>
+        </Scroller.Content>
+      </Scroller.Viewport>
+    </Scroller.Root>
+  );
+};
+
+mount(<Chat />, "#app"); // Unmounting Chat disposes the scroller's signal
+```
+
+A call at module scope keeps that signal alive for the whole page, and every render shares that one instance.
+
+### The Button Finds Its Viewport
+
+Components from one factory call share the viewport the `Viewport` component captured. A `Button` composed without a viewport in its own factory call falls back to the closest `data-slot="message-scroller"` root and scrolls its viewport directly.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { messageScroller } from "@hellajs/headless";
+
+const Scroller = messageScroller();
+const Other = messageScroller();
+
+const Chat = () => (
+  <Scroller.Root>
+    <Scroller.Viewport>Messages</Scroller.Viewport>
+    <Other.Button />
+  </Scroller.Root>
+);
+
+mount(<Chat />, "#app"); // The button renders the arrow glyph and a screen-reader label "Scroll to end"; clicking it scrolls the nearest root's viewport
+```
+
+`direction` changes `data-direction`, the `data-active` polarity, and the default label only. The jump always targets the bottom.

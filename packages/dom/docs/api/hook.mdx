@@ -1,48 +1,57 @@
 # hook:
 
-Run code at points in an element's life: before or after it enters the DOM, around reactive updates, and at removal. Hooks attach directly to elements, no component wrapper needed.
+Run code when an element enters or leaves the DOM, and around its reactive updates.
 
 ## Usage
+
+Write `hook:` plus the hook name on any element. No component wrapper is needed.
 
 ```jsx
 import { mount } from "@hellajs/dom";
 
 const App = () => (
-  <div
-    hook:beforeMount={() => console.log("Creating element")}
-    hook:afterMount={(element) => {
-      // Safe to measure dimensions, initialize libraries, etc.
-      const rect = element?.getBoundingClientRect();
-      console.log("Element size:", rect?.width, rect?.height);
-    }}
-    hook:beforeUpdate={() => console.log("About to update")}
-    hook:afterUpdate={() => console.log("Element updated")}
-    hook:beforeDestroy={() => console.log("Cleaning up")}
-    hook:afterDestroy={() => console.log("Element removed")}
-  >
-    Content
-  </div>
+  <div hook:afterMount={() => console.log("in the DOM")}>Content</div>
 );
 
-mount(App, "#app");
+mount(App, "#app"); // Logs "in the DOM"
+```
+
+Six hooks cover an element's life:
+
+```jsx
+<div
+  hook:beforeMount={() => console.log("Creating element")}
+  hook:afterMount={(element) => {
+    const rect = element?.getBoundingClientRect();
+    console.log("Element size:", rect?.width, rect?.height);
+  }}
+  hook:beforeUpdate={() => console.log("About to update")}
+  hook:afterUpdate={() => console.log("Element updated")}
+  hook:beforeDestroy={() => console.log("Cleaning up")}
+  hook:afterDestroy={() => console.log("Element removed")}
+>
+  Content
+</div>
 ```
 
 ## Key Concepts
 
 ### Available Hooks
 
+Each hook fires at one moment in the element's life:
+
 | Hook | When it fires |
 |------|---------------|
-| `hook:beforeMount` | Synchronously before element is inserted into DOM |
-| `hook:afterMount` | After element is in DOM (synchronously by the time `mount()`/`hydrate()` returns); dynamically added nodes on the next microtask |
-| `hook:beforeUpdate` | Before reactive updates (updates land at the microtask drain following the triggering writes; `flush()` forces them; not during initial render) |
-| `hook:afterUpdate` | After reactive updates (same timing as `beforeUpdate`; not during initial render) |
-| `hook:beforeDestroy` | Before element removal from DOM |
+| `hook:beforeMount` | Before the element is inserted into the DOM |
+| `hook:afterMount` | After the element is in the DOM: before [`mount`](/reference/dom/mount) or [`hydrate`](/reference/dom/hydrate) returns, or on the next microtask for nodes added later |
+| `hook:beforeUpdate` | Before a reactive update lands: at the microtask after the triggering writes, or at core's [`flush`](/reference/core/flush); never during the first render |
+| `hook:afterUpdate` | After a reactive update lands, at the same moment as `beforeUpdate`; never during the first render |
+| `hook:beforeDestroy` | Before the element is removed from the DOM |
 | `hook:afterDestroy` | After removal and effect cleanup |
 
 ### Access to Element
 
-Most hooks receive the element as the first argument; `beforeMount` and `afterDestroy` do not. The parameter is typed `node?: Element`, so narrow before using element-specific APIs.
+`afterMount`, `beforeDestroy`, `beforeUpdate`, and `afterUpdate` receive the element. `beforeMount` and `afterDestroy` receive nothing. The parameter is typed `Element | undefined`, so narrow it before using element APIs.
 
 ```jsx
 <div
@@ -57,9 +66,9 @@ Most hooks receive the element as the first argument; `beforeMount` and `afterDe
 </div>
 ```
 
-### Initialize and Tear Down Third-Party Tools
+### Set Up and Tear Down
 
-The workhorse pattern: set up in `afterMount`, tear down in `beforeDestroy`, and keep per-element state in a `WeakMap` keyed by the element (typed, garbage-collectable, no property stashing on DOM nodes).
+Create a library's object in `afterMount` and destroy it in `beforeDestroy`. Keep the object in a `WeakMap` keyed by the element.
 
 ```jsx
 interface Instance {
@@ -76,16 +85,16 @@ const createInstance = (el: Element) => ({
     if (el) instances.set(el, createInstance(el));
   }}
   hook:beforeDestroy={(el) => {
-    if (el) instances.get(el)?.destroy();
+    if (el) instances.get(el)?.destroy(); // Logs "torn down DIV" when the element leaves
   }}
 />
 ```
 
-The same shape drives chart libraries, subscriptions, observers, or any API with separate init and dispose steps: store the handle in the WeakMap, call its cleanup in `beforeDestroy`.
+Charts, subscriptions, and observers all fit this shape: store the handle in the `WeakMap`, call its cleanup in `beforeDestroy`.
 
 ### Measure After Insertion
 
-`afterMount` is the first moment dimensions are real:
+`afterMount` is the first moment the element has real dimensions.
 
 ```jsx
 <div

@@ -1,32 +1,32 @@
 # effect
 
-Runs automatically when reactive dependencies change.
+Run a function now, and again whenever a signal it reads changes.
 
 ## Basic Usage
 
-Runs immediately, then again whenever a dependency changes.
-
-Call the returned function to stop the effect when no longer needed.
+Create an effect with `effect`. It runs at once, and again after a change to any signal it read.
 
 ```typescript
-import { signal, effect } from '@hellajs/core';
+import { signal, effect, flush } from '@hellajs/core';
 
 const count = signal(0);
 
-// This effect runs immediately, then whenever `count` changes.
 const cleanup = effect(() => {
   console.log(`The count is: ${count()}`);
-});
+}); // Initial run: "The count is: 0"
 
-count(1); // Logs: "The count is: 1"
-count(2); // Logs: "The count is: 2"
+count(1);
+flush(); // Logs: "The count is: 1"
 
-// Stop the effect. Future changes to `count` will not be logged.
-cleanup();
-count(3); // (nothing is logged)
+count(2);
+flush(); // Logs: "The count is: 2"
+
+cleanup(); // Stops the effect
+count(3);
+flush(); // Nothing logged
 ```
 
-The first run executes at creation; re-runs drain once at the microtask boundary after the writes that triggered them. Use [`flush`](/reference/core/flush) when the re-run must land before the next line.
+The returned function stops the effect. Re-runs wait until the current code finishes, then run once. Call [`flush`](/reference/core/flush) when the next line needs the re-run first.
 
 ## API
 
@@ -45,10 +45,10 @@ interface EffectOptions {
 
 ### Conditional Effects
 
-Only reacts to the signals that are read during the ***last*** execution.
+An effect re-runs only for the signals its last run read.
 
 ```typescript
-import { signal, effect } from '@hellajs/core';
+import { signal, effect, flush } from '@hellajs/core';
 
 const showData = signal(true);
 const data = signal('value');
@@ -56,24 +56,28 @@ const backup = signal('backup');
 
 effect(() => {
   if (showData()) {
-    console.log(data()); // Only tracks data when showData is true
+    console.log(data());
   } else {
-    console.log(backup()); // Tracks backup when showData is false
+    console.log(backup());
   }
-});
+}); // Initial run: "value"
 
-// Initially tracks showData and data
-data('updated'); // Effect re-runs
-backup('fallback'); // Effect does NOT re-run: backup is not a dependency yet
+data('updated'); // data was read: re-runs
+flush(); // Logs: "updated"
 
-showData(false); // Effect re-runs, now tracks showData and backup instead of data
-backup('new fallback'); // Effect re-runs: backup is now a dependency
-data('still updated'); // Effect does NOT re-run: data is no longer a dependency
+backup('fallback'); // backup was not read: nothing to re-run
+flush(); // Nothing logged
+
+showData(false); // Switches the branch
+flush(); // Logs: "fallback"
+
+data('still updated'); // The last run did not read data
+flush(); // Nothing logged
 ```
 
-### Cleanup Return Value
+### Returning a Cleanup
 
-An effect can return a cleanup function that runs before re-execution and on disposal. Useful for clearing intervals, removing listeners, and cancelling subscriptions.
+Return a function from the effect to clean up. It runs before each re-run and when the effect is disposed.
 
 ```typescript
 import { signal, effect } from '@hellajs/core';
@@ -83,39 +87,44 @@ const active = signal(true);
 const cleanup = effect(() => {
   if (!active()) return;
   const id = setInterval(() => console.log('polling...'), 1000);
-  return () => clearInterval(id); // Cleanup on re-run or dispose
+  return () => clearInterval(id); // Runs before each re-run and on disposal
 });
 
-active(false); // Cleanup runs (interval cleared), effect returns undefined
-cleanup();     // Effect stopped (no cleanup pending: last execution returned undefined)
+active(false); // The interval is cleared, and the re-run returns nothing
+cleanup(); // Disposes the effect: nothing is left to clean up
 ```
 
 ### Separate Effects
 
-Passing `{ separate: true }` registers an effect that never links to the effect running at creation time. The separate effect still tracks the signals it reads and re-runs when they change, but only its own returned cleanup disposes it: re-running or disposing a surrounding effect leaves it untouched. Use it when an external registry owns the effect's lifetime.
+`{ separate: true }` creates an effect that your code owns instead of the effect creating it. It tracks its own signals, and only its returned function stops it.
 
 ```typescript
-import { signal, effect } from '@hellajs/core';
+import { signal, effect, flush } from '@hellajs/core';
 
 const name = signal('Ada');
 let rendered = '';
 
-// Registered separate: no parent link, the caller owns the lifetime
 const dispose = effect(() => {
   rendered = name();
-}, { separate: true });
+}, { separate: true }); // Owned by the caller, not by any effect creating it
 
-name('Grace'); // rendered updates to "Grace"
+name('Grace');
+flush(); // The effect re-runs on its own
+console.log(rendered); // "Grace"
 
-dispose(); // The caller disposes it when done
-name('Alan'); // No further updates
+dispose(); // The caller stops it
+name('Alan');
+flush(); // Nothing to re-run
+console.log(rendered); // "Grace": no further runs
 ```
+
+Pass it when your own code keeps the returned function.
 
 ## Important Considerations
 
 ### Avoid Async
 
-The effect function must be synchronous. Dependency tracking is active only while the function runs; an `async` function returns a pending Promise at its first `await`, so signal reads after that point subscribe nothing and the effect never re-runs. Start async work inside the synchronous body and write results into a signal from the `.then` callbacks.
+The function must be synchronous. Signals read after the first `await` of an `async` function are never tracked, so the effect never re-runs.
 
 ```typescript
 import { signal, effect } from '@hellajs/core';
@@ -123,25 +132,27 @@ import { signal, effect } from '@hellajs/core';
 const query = signal('');
 const results = signal<string[]>([]);
 
-// ❌ query() runs after the first await: untracked, the effect never re-runs
+// ❌ async function: query is read after the first await, so it is never tracked
 effect(async () => {
   const res = await fetch('/api/search');
   const items = (await res.json()) as string[];
   results(items.filter(item => item.includes(query())));
 });
 
-// ✅ Synchronous body reads the dependency, async resolves into a signal
+// ✅ Synchronous body reads the signal, and the response lands in a signal
 effect(() => {
-  const currentQuery = query(); // tracked: read in the synchronous body
+  const currentQuery = query(); // Tracked: read in the synchronous body
   fetch(`/api/search?q=${currentQuery}`)
     .then(res => res.json())
     .then((items: string[]) => results(items));
 });
 ```
 
-### Nested Effects Accumulate
+Start the async work inside the synchronous body, and write the result into a signal when it arrives.
 
-Effects do not auto-dispose their children. Every re-run of a parent that creates a child effect adds another live child, and the old children keep firing on their own dependencies, duplicating side effects on every later change. Express the varying condition inside a single effect instead: dependencies are re-collected on every run, so reads in the inactive branch drop out automatically.
+### Nested Effects
+
+An effect does not stop the effects created inside it. Each re-run of the outer effect adds another running inner effect, and the old inner effects keep reacting on their own.
 
 ```typescript
 import { signal, effect } from '@hellajs/core';
@@ -149,8 +160,7 @@ import { signal, effect } from '@hellajs/core';
 const enabled = signal(false);
 const query = signal('');
 
-// ❌ Every enabled flip creates another child; the old children never stop
-// firing on query changes
+// ❌ Every enabled flip creates another inner effect, and the old ones keep logging the query
 effect(() => {
   enabled();
   effect(() => {
@@ -158,68 +168,69 @@ effect(() => {
   });
 });
 
-// ✅ One effect with conditional reads: subscriptions follow the active branch
+// ✅ One effect with the condition inside: each run tracks only the branch it takes
 effect(() => {
   if (enabled()) {
     console.log(query().toUpperCase());
   } else {
     console.log('idle');
   }
-});
+}); // Initial run: "idle"
 ```
 
-When an external registry must own a nested effect's lifetime, pass `{ separate: true }` (see [Separate Effects](#separate-effects)); the registry, not the graph, disposes it.
+Keep one effect, and move the condition inside it. Signals read on the inactive branch drop out of the next run.
 
-### Self-Writes
+To hand a nested effect to your own code, pass `{ separate: true }` and keep its returned function (see [Separate Effects](#separate-effects)).
 
-Writing to a signal the effect also reads does not run forever. Propagation skips nodes that are already executing, so a synchronous self-write runs the effect at most twice, then stabilizes.
+### Writing a Signal It Reads
 
-Use [`untracked`](/reference/core/untracked) to read a signal without creating a dependency at all.
+An effect may write a signal it also read in the same run. It does not re-run at once, and the next outside write to that signal re-runs it once more.
 
 ```typescript
-import { signal, effect, untracked } from '@hellajs/core';
+import { signal, effect, flush } from '@hellajs/core';
 
 const count = signal(0);
 
-// Self-write: re-runs once, then settles at 2
-effect(() => {
-  count(count() + 1);
+const stop = effect(() => {
+  count(count() + 1); // Lands the write without re-running the effect
 });
 
-// ✅ Use untracked to read without creating a dependency
+console.log(count()); // 1
+
+count(9); // An outside write re-runs the effect once
+flush();
+console.log(count()); // 10
+
+stop();
+```
+
+Any other reader of that signal makes the effect loop. Its write wakes that reader, and the reader's read re-runs the effect.
+
+To write a signal from inside an effect without depending on it, read it with [`untracked`](/reference/core/untracked).
+
+```typescript
+import { signal, effect, untracked, flush } from '@hellajs/core';
+
+const count = signal(0);
+const total = signal(0);
+
+// total is written on every run but never becomes a dependency
 effect(() => {
-  const current = untracked(() => count());
-  console.log(`Count: ${current}`);
+  total(untracked(() => total()) + count());
 });
+
+count(2);
+flush();
+console.log(total()); // 2
+
+count(3);
+flush();
+console.log(total()); // 5
 ```
 
 ### Error Propagation
 
-An error thrown inside an effect never corrupts signal state: the remaining queued effects stay queued, and later writes schedule a fresh drain that runs them. Where the error surfaces depends on which drain ran the effect.
-
-A manual `flush()` drain throws to the `flush()` caller. The scheduled microtask drain has no caller: the error dispatches to the handler registered with `setFlushErrorHandler` when one is registered, and surfaces as an unhandled microtask rejection otherwise.
-
-A throw on the ***first*** run is different: the effect never started, so it is disposed before the error escapes. No cleanup handle exists to call, and later writes to the signals it read do nothing.
-
-```typescript
-import { signal, effect } from '@hellajs/core';
-
-const count = signal(0);
-
-// First run throws: the effect is disposed before the error reaches the caller
-try {
-  effect(() => {
-    count();
-    throw new Error('boom');
-  });
-} catch {
-  // Recovered here; the effect is already gone
-}
-
-count(1); // No throw, no re-run: the effect no longer exists
-```
-
-A throw on a later run keeps the effect alive: the error surfaces through its drain (the `flush()` caller, or the registered handler), the effect stays subscribed, and it re-runs on the next dependency change. Call the returned cleanup when it should not recover.
+An error thrown inside an effect leaves every signal intact, and the effect stays alive. The effects still waiting to run stay waiting, and a later `flush()` runs them.
 
 ```typescript
 import { signal, effect, flush } from '@hellajs/core';
@@ -231,22 +242,47 @@ const cleanup = effect(() => {
   const value = count();
   if (shouldThrow()) throw new Error('boom');
   console.log(value);
-});
+}); // Initial run: 0
 
-// Error throws from the flush() drain
 shouldThrow(true);
-flush(); // throws Error: "boom"
+try {
+  flush(); // Throws: Error 'boom'
+} catch (error) {
+  console.log('caught:', (error as Error).message); // "caught: boom"
+}
 
-// Signal state is not corrupted
 shouldThrow(false);
-flush(); // Effect recovers and re-runs normally
+flush(); // Logs: 0, because the effect is alive and re-runs
 
-cleanup();
+cleanup(); // Stops the effect for good
+```
+
+A manual `flush()` throws the error to its caller. A scheduled run has no caller, so the error goes to the handler registered with `setFlushErrorHandler`. With no handler, it shows up as an unhandled promise rejection.
+
+A throw on the first run is different: the effect never started, so it is disposed before the error escapes. Later writes to the signals it read do nothing.
+
+```typescript
+import { signal, effect, flush } from '@hellajs/core';
+
+const count = signal(0);
+
+// First run throws: the effect is disposed before the error reaches the caller
+try {
+  effect(() => {
+    count();
+    throw new Error('boom');
+  });
+} catch {
+  console.log('recovered'); // "recovered": the effect no longer exists
+}
+
+count(1);
+flush(); // Nothing happens: the effect is gone
 ```
 
 ### Returned Functions Become Cleanup
 
-A run's return value is checked with a function test: returning a function installs it as the cleanup for that run, even when returning it was accidental. Any other return value is ignored. Return nothing unless cleanup is intended.
+A run that returns a function makes that function the cleanup, even by accident. Any other return value is ignored.
 
 ```typescript
 import { signal, effect } from '@hellajs/core';
@@ -254,11 +290,13 @@ import { signal, effect } from '@hellajs/core';
 const save = () => console.log('saved');
 const onSave = signal(save);
 
-// ❌ Returns the resolved function; it is captured as cleanup and invoked on re-run/dispose
+// ❌ Returns the function by accident: it becomes the cleanup for a later re-run or disposal
 effect(() => onSave());
 
-// ✅ Consume the function inside the run; return nothing
+// ✅ Calls the function inside the run and returns nothing
 effect(() => {
   onSave()();
-});
+}); // "saved"
 ```
+
+Return nothing unless you mean to clean up.

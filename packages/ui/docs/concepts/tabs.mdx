@@ -1,6 +1,10 @@
 ## API
 
+Render a tab list that switches its panel with the arrow keys.
+
 ### Tabs
+
+The composed root: a tablist plus one panel per tab.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -11,9 +15,10 @@
 | `orientation` | `"horizontal" \| "vertical"` | `"horizontal"` |
 | `variant` | `"default" \| "line"` | `"default"` |
 | `class` | `string` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-`initialId` opens a tab other than the first. `"vertical"` moves the arrow keys to Up and Down, declares `aria-orientation`, and stacks the panels. `"default"` is the segmented pill, the active tab elevated with a shadow; `"line"` is a transparent list whose active tab draws a foreground underline through its `::after`.
+Native `div` attributes pass through to the root element.
+
+The `initialId` prop opens a tab other than the first. An `orientation` of `"vertical"` moves the arrow keys to Up and Down, declares `aria-orientation`, and stacks the panels. A `variant` of `"default"` is the segmented pill, the active tab elevated with a shadow; `"line"` is a transparent list whose active tab draws a foreground underline through its `::after`.
 
 ### TabsItem
 
@@ -25,13 +30,13 @@ Each entry in the `items` array is one tab and its panel.
 | `label` | `string` | `-` |
 | `content` | `HellaChild \| (() => HellaChild)` | `-` |
 
-`id` is the stable identity: it drives selection, the generated `hella-tabs-tab-<id>` and `hella-tabs-panel-<id>` pair, and the `initialId` lookup. Pass `content` a getter reading a signal and the panel re-renders when that signal changes; the tablist is never rebuilt.
+The `id` field is the stable identity: it drives selection, the generated `hella-tabs-tab-<id>` and `hella-tabs-panel-<id>` pair, and the `initialId` lookup. Pass `content` a getter reading a signal and the panel re-renders when that signal changes; the tablist is never rebuilt.
 
-Every component also takes a `class` string, landing last in its style composition.
+Every component also takes a `class` string for your own classes.
 
 ## Keyboard Interaction
 
-The tablist wires [`rovingTabIndex`](/headless/rovingtabindex) from `@hellajs/headless`: focus and selection travel together (automatic activation, the tab you land on is the tab that opens), one tab carries `tabindex="0"` so Tab moves past the whole tablist instead of walking every item, and clicking a tab selects it too.
+The tablist wires [`rovingTabIndex`](/headless/rovingtabindex) from `@hellajs/headless`: focus and selection travel together, so the tab you land on is the tab that opens. One tab carries `tabindex="0"`, so Tab moves past the whole tablist instead of walking every item. Clicking a tab selects it too.
 
 | Key | Behavior |
 |---|---|
@@ -41,11 +46,13 @@ The tablist wires [`rovingTabIndex`](/headless/rovingtabindex) from `@hellajs/he
 
 ## Accessibility Wiring
 
-The generated ids link the components without any querySelector: each tab's `aria-controls` names its panel's `hella-tabs-panel-<id>`, each panel's `aria-labelledby` names its tab back, and `aria-selected` marks the active tab. Inactive panels carry the `hidden` attribute, so they stay out of view and out of the tab order. Uncontrolled selection lives in an internal signal and panel switches are instant; motion composes later through the dom `Transition` primitive without changing the tabs' contract.
+The generated ids link each tab to its panel: each tab's `aria-controls` names its panel's `hella-tabs-panel-<id>`, each panel's `aria-labelledby` names its tab back, and `aria-selected` marks the active tab. Inactive panels carry the `hidden` attribute, so they stay out of view and out of the tab order.
+
+Without `value`, selection lives in an internal signal and panel switches are instant. Add motion later with the dom [`Transition`](/reference/dom/transition) primitive without changing the tabs' contract.
 
 ## Dynamic items
 
-`items` reads once at mount when passed a plain array; pass a signal accessor and the tablist and panels re-render as the array grows, shrinks, or reorders:
+The `items` prop reads once at mount when passed a plain array. Pass a signal getter and the tablist and panels re-render as the array grows, shrinks, or reorders:
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -58,15 +65,16 @@ const pages = signal([
 
 <Tabs items={pages} initialId="a" />;
 
-// Appends a live tab and panel; no remount of the existing ones.
-pages([...pages(), { id: "c", label: "C", content: "C panel" }]);
+pages([...pages(), { id: "c", label: "C", content: "C panel" }]); // A "C" tab and panel appear; the existing ones stay mounted
 ```
 
-Every entry keys by its `id` automatically: a reorder moves the existing trigger and panel nodes to their new positions, and the selected tab stays selected through it. Order always follows the array. A node reused under the same `id` keeps its rendered children, so a same-`id` entry whose `label` changed does not update the trigger text; keep labels stable per `id`, or put changing text in `content` behind a getter (the panel getter re-evaluates in place).
+Every entry keys by its `id` automatically: a reorder moves the existing trigger and panel nodes to their new positions, and the selected tab stays selected through it. Order always follows the array.
+
+A node reused under the same `id` keeps its rendered children, so a same-`id` entry whose `label` changed does not update the trigger text. Keep labels stable per `id`, or put changing text in `content` behind a getter (the panel getter re-evaluates in place).
 
 ## Controlled
 
-Pass `value` to drive the active tab from outside: the root renders exactly the tab the accessor reports, never writes its own, and reports each requested selection through `onValueChange`. Write the signal back from `onValueChange` and the DOM follows:
+Pass `value` to drive the active tab from outside: the root renders exactly the tab the getter reports and never writes its own, and reports each requested selection through `onValueChange`. Write the signal back from `onValueChange` and the DOM follows:
 
 ```tsx
 import { signal } from "@hellajs/core";
@@ -79,7 +87,7 @@ const settings = [
 
 const active = signal("account");
 
-<Tabs items={settings} value={() => active()} onValueChange={(v) => active(v)} />;
+<Tabs items={settings} value={() => active()} onValueChange={(next) => active(next)} />; // Clicking "Billing" writes "billing" into active
 ```
 
 Without `value`, `initialId` keeps seeding the uncontrolled state.

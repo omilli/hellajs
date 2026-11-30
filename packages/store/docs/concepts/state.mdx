@@ -1,10 +1,10 @@
 # State
 
-Signals are the foundation for all reactive state in HellaJS. Use them directly for local component state or module-level shared state, and when state grows into a nested object shared across components, reach for a [`store`](/reference/store/store). See [Reactivity](/learn/concepts/reactivity) for the signal model itself.
+Keep app state in one store when a plain object outgrows a few signals. Every property reads and writes like a signal, and nested objects become stores of their own.
 
 ## Creating Stores
 
-A `store` converts a plain object into deeply reactive state where each property is an independently reactive signal. Only the specific properties that change trigger re-computation.
+[`store`](/reference/store/store) turns a plain object into a store. Each property is its own signal, so only the properties that change wake their readers.
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -12,41 +12,23 @@ import { store } from '@hellajs/store';
 const counter = store({
   count: 0,
   step: 1,
-  guards: {
-    min: 0,
-    max: 10
-  }
+  guards: { min: 0, max: 10 }
 });
 
-// Each property is individually reactive
-counter.count();        // 0
-counter.step();         // 1
-counter.guards.max();   // 10
+counter.count();      // 0: each property reads like a signal
+counter.guards.max(); // 10: a nested object is a store too
 
-// Set individual properties directly
-counter.count(5);
-counter.step(2);
+counter.count(5); // writes like a signal too
+counter.count();  // 5
 ```
 
-A store keeps one identity for its lifetime: update it in place (property calls or `$update()`), never replace it with a fresh `store()` call, which strands every subscriber and binding on the old store's signals.
-
-## What Stores Provide
-
-Beyond basic get/set, stores offer several capabilities, each covered in a section below or in the `store` reference.
-
-- **Readonly**: Restrict specific properties or the entire store to read-only access, enforced with throwing guards at runtime and getter-only types.
-- **Snapshots**: Get a plain object representation of the entire store state. Reactive: recomputes when any property changes.
-- **Subscriptions**: Observe a single property with `$subscribe(key, cb)`: the callback receives `(next, prev)` and the call returns an unsubscribe function.
-- **Updates**: Apply partial deep merges or mutate a draft directly for ergonomic multi-property and array changes.
-- **Middleware**: Validate and transform values before they're stored. Runs synchronously on every set operation.
-- **Write equality**: Skip writes whose content matches the stored value: per-key comparators or the `'structural'` content-equality preset.
-- **Nested stores**: Compose stores hierarchically. Nested stores share signal references bidirectionally.
-- **Automatic batching**: store updates coalesce on core's microtask drain, so subscribed effects run once with final values.
-- **Cleanup**: Recursively propagate teardown to nested stores when the store is no longer needed.
+A store keeps one identity for its lifetime. Update it in place through property calls or `$update()`, never by replacing it with a new `store()` call. A replacement strands every effect and binding that still reads the old store's signals.
 
 ## Deep Reactivity
 
-All nested objects are automatically converted to reactive stores, Array/Map/Set values become granular collection containers, and functions remain unchanged, creating a fully reactive state tree. Class instances (`Date`, `RegExp`, custom classes) are not plain objects: each becomes a single signal holding the instance, so write a new instance through the property call; in-place mutation wakes no subscriber.
+Every nested plain object becomes a store of its own. Array, `Map`, and `Set` values become collections whose object elements are stores too, so each field of each element is its own signal.
+
+A `Date`, `RegExp`, or class instance is not a plain object. It becomes one signal that holds the instance, so change it by writing a new instance. Changing the instance in place wakes nobody.
 
 ```typescript
 import { effect } from '@hellajs/core';
@@ -58,16 +40,16 @@ const userStore = store({
 });
 
 effect(() => {
-  console.log(userStore.profile.name());
-  console.log(userStore.settings.theme());
+  console.log(userStore.profile.name(), userStore.settings.theme());
 });
+// Logs "John dark"
+
+userStore.profile.name('Jane'); // Logs "Jane dark": one nested property changed
 ```
 
-## Updating Stores
+## Partial Updates
 
-### Partial Updates
-
-Pass a partial object to `$update` for deep merging nested properties.
+Pass a partial object to `$update()` to merge into nested properties. Keys left out keep their values.
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -81,13 +63,15 @@ user.$update({
   profile: { name: 'Jane', email: 'jane@example.com' }
 });
 
-console.log(user.profile.name()); // Jane
-console.log(user.settings.theme()); // light (unchanged)
+user.profile.email();  // jane@example.com
+user.settings.theme(); // light: keys left out keep their values
 ```
 
-### Mutable Updates
+An unknown key in the partial is added to the store, and the call returns the store typed with it. See [Growing Stores](#growing-stores).
 
-Pass a function to `$update` for ergonomic mutations on arrays and complex nested transforms. The function receives a mutable draft.
+## Mutable Updates
+
+Pass a function to `$update()` to change a draft copy of the whole state. The draft is plain data, so array methods read as usual, and only the changes are written back.
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -102,18 +86,20 @@ const todos = store({
 
 todos.$update(draft => {
   draft.items.push({ id: 3, text: 'Ship it', done: false });
-  const first = draft.items[0];
-  if (first) first.done = true;
+  draft.items[0]!.done = true;
   draft.count = draft.items.length;
 });
 
-console.log(todos.items.length()); // 3
-console.log(todos.items.get(0)!.done()); // true - element reads go through the element store
+todos.items.length();       // 3
+todos.items.get(0)!.done(); // true
+todos.count();              // 3
 ```
+
+A draft runs on a copy of the whole state, so a draft inside an effect subscribes that effect to every property of the store. Keep drafts out of narrow effects.
 
 ## Deep Collection Keys
 
-Array, `Map`, and `Set` values install granular collection containers from `@hellajs/core` (`signalArray`, `signalMap`, `signalSet`). Plain-object elements convert to element stores at construction: every field of every element is its own signal, so field writes wake exactly the field's readers. Collections nested inside collections recurse the same way. A bare read (`todos.todos()`) returns a fresh plain array holding the element stores; mutating that copy notifies nobody, so write through the container's methods.
+An Array, `Map`, or `Set` value becomes a collection container from `@hellajs/core`: [`signalArray`](/reference/core/signalarray), [`signalMap`](/reference/core/signalmap), or [`signalSet`](/reference/core/signalset). Each plain-object element becomes a store, so a write to one field wakes only that field's readers.
 
 ```typescript
 import { effect } from '@hellajs/core';
@@ -123,42 +109,44 @@ const todos = store({
   todos: [{ id: 1, text: 'write plans', completed: false }]
 });
 
-effect(() => todos.todos.get(0)!.completed()); // Reads ONE field
-todos.todos.get(0)!.completed(true);           // Wakes only completed readers
-todos.todos.set(0, { completed: true });        // Patch: text kept, completed-readers only
-todos.$update(draft => { draft.todos[0]!.completed = true; }); // Same granularity via draft
-console.log(todos.$snapshot().todos[0]);        // Deep-plain: { id: 1, text: 'write plans', completed: true }
+effect(() => console.log('completed:', todos.todos.get(0)!.completed()));
+// Logs "completed: false"
+
+todos.todos.get(0)!.completed(true);          // Logs "completed: true": one field written
+todos.todos.set(0, { text: 'write tests' });  // Logs nothing: completed did not change
+todos.$update(draft => { draft.todos[0]!.text = 'ship'; }); // Logs nothing: a draft patch touches text only
+
+console.log(todos.$snapshot().todos[0]); // { id: 1, text: 'ship', completed: true }
 ```
 
-### Granularity Matrix
+Calling the collection with no arguments returns a fresh plain array of the element stores. Changing that copy notifies nobody, so write through the collection's methods or a draft.
 
-Which read wakes on which write:
+### Which Reads Wake
 
-| Write \ Reader | field read (`get(0)!.text()`) | element read (`get(0)`) | positional/structure read (`length()`, `get(i)` out of view, whole call) |
-|---|---|---|---|
-| Field write (`get(0)!.text('x')`) | that field's readers only | no wake | no wake |
-| Element write (`set(0, partial)`) | changed fields' readers only | no wake (same store ref) | no wake |
-| Structural op (`push`, `pop`, `splice`, `insert`, length change) | no wake (element signals untouched) | positional readers wake | all wake |
-| Whole-callable write (`todos([...])`) | per-field patches + structural wake as needed | per position | as the reconcile dictates |
+A write wakes only the readers of what it changed:
 
-Structural granularity is container-level: any structural operation wakes every positional reader, which is coarser than per-key tracking but never rewrites element fields.
+| Write | A field's readers | `get(i)` and `length()` readers |
+|---|---|---|
+| One field, `get(0)!.text('x')` | only that field wakes | stay asleep |
+| Element patch, `set(0, { text: 'x' })` | only the changed fields wake | stay asleep |
+| Whole array, `todos([...])`, same length | only the changed fields wake | stay asleep |
+| Add or remove, `push`, `pop`, `splice` | stay asleep | wake |
 
-### Snapshot and Subscription Behavior
+A collection flattens to a plain array, `Map`, or `Set` in `$snapshot()`, with each element store as a plain object. A `$subscribe('todos', cb)` subscription fires on `push`, `pop`, and whole-collection writes and hands the callback a plain array. A field write never fires it.
 
-`$snapshot()` returns a deep-plain structure: element stores flatten to plain objects, nested containers to plain arrays, `Map`s, and `Set`s. `$subscribe('todos', cb)` is container-level: structural operations and whole-collection writes fire it, element field writes never do. Element references are stable across reads (`todos.todos()[0] === todos.todos()[0]`), which keyed list rendering relies on.
+Element stores keep the same reference across reads (`todos.todos()[0] === todos.todos()[0]`), so a keyed list can use the element as its key.
 
-### Set Object Identity
+### `Set` Elements
 
-Object elements convert on entry, so a `Set` key stores the converted element store: `add(rawObject)` stores the store, `has(convertedElement)` is `true`, and `has(rawObject)` is `false`. Primitive sets match by value. A `Set` has no keyed positions, so writing a whole new `Set` installs fresh element stores rather than patching.
+An object added to a `Set` key is stored as its element store, so `has()` matches the converted element and not the raw object that was added. Primitive members match by value. A `Set` has no positions, so writing a whole new `Set` installs fresh element stores instead of patching.
 
 ### Interface-Typed Elements
 
-The `Reactive<T>` mapping routes plain-object elements (type-literal shapes) to element stores. Elements typed as `interface`s miss the mapping's object gate and type as raw values while the runtime still converts them; use type aliases for element shapes, the same pre-existing limitation as the object branch of `Store<T>`.
-
+An element typed as a `type` alias becomes an element store. An element typed as an `interface` is typed as a raw value, although the runtime still converts it. Use type aliases for element shapes.
 
 ## Middleware
 
-Transform or validate values before they are stored. Middleware runs synchronously on every set operation for the configured properties.
+Middleware transforms or validates a value before it is stored. It runs on every write of the configured property and returns the value to store. It also runs through `$update()`, with a partial or a draft:
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -178,21 +166,20 @@ const user = store({
   }
 });
 
-user.name('John');              // stored as 'John'
-user.email('john@example.com'); // stored as 'john@example.com'
-user.age(-5);                   // throws Error
+user.name('  John  ');      // stored as 'John'
+user.email('John@Example.com'); // stored as 'john@example.com'
+user.age(-5);               // Throws Error 'Age cannot be negative'; age stays 0
+
+user.$update({ name: '  Jane  ', age: 30 }); // stored as name 'Jane', age 30
+user.$update(draft => { draft.email = 'JANE@Example.com'; });
+user.email(); // 'jane@example.com'
 ```
 
-Middleware also applies through `$update()`:
+A nested store takes a nested middleware object, one function per property:
 
 ```typescript
-user.$update({ name: 'Jane', age: 30 });
-user.$update(draft => { draft.email = 'jane@example.com'; });
-```
+import { store } from '@hellajs/store';
 
-Middleware works with nested stores too. Middleware for nested objects must be a nested object mapping individual property keys to their middleware functions:
-
-```typescript
 const app = store({
   user: { name: '', email: '' },
   settings: { theme: 'light' }
@@ -210,13 +197,18 @@ const app = store({
     }
   }
 });
+
+app.user.name('  Bob  ');     // stored as 'Bob'
+app.settings.theme('blue');   // Throws Error 'Invalid theme'; theme stays 'light'
 ```
 
-Middleware runs *before* changes are stored; use it for validation, transformation, or normalization. Effects run *after*; see [reactivity](/learn/concepts/reactivity) for logging and derived-state patterns. For persistence, use [`persistStore`](/reference/store/persiststore); see [Persistence](#persistence).
+Middleware runs before a value is stored, so it suits validation and transformation. An effect runs after a change; see [Reactivity](/learn/concepts/reactivity) for logging and derived state. To save every change to storage, use [`persistStore`](/reference/store/persiststore).
 
 ## Persistence
 
-`persistStore(store, adaptor)` connects a store to storage, rehydrating persisted state at creation and writing every change through. Synchronous backends like localStorage apply before `persistStore` returns; async backends such as IndexedDB resolve later, and the reactive `hydrated()` flag gates on it:
+`persistStore` connects a store to storage. It loads the stored state at creation and writes every change through.
+
+A synchronous adaptor such as `localStorage` loads before `persistStore` returns. An async one such as IndexedDB loads later, and `hydrated()` flips to `true` when it lands:
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -225,15 +217,14 @@ import { persistStore, localStorageAdaptor } from '@hellajs/store';
 const settings = store({ theme: 'light', fontSize: 12 });
 const persist = persistStore(settings, localStorageAdaptor('settings'));
 
-// Persisted values applied; every later change writes through
-settings.theme('dark');
+settings.theme('dark'); // localStorage "settings": {"theme":"dark","fontSize":12}
 ```
 
-Corrupt or outdated persisted state never bricks the app: storage is cleared, the initial state stays, and `onError` reports. See the [persistStore reference](/reference/store/persiststore) for the full hydration contract and the [State patterns](/learn/patterns/state) for partial persistence and cross-tab recipes.
+Corrupt or outdated stored state never blocks the app: storage is cleared, the initial state stays, and `onError` reports. See the `persistStore` reference for the loading rules and the [State patterns](/learn/patterns/state) for partial persistence and cross-tab sync.
 
 ## Write Equality
 
-Direct writes are reference-compared by default: writing a new array with identical content wakes every subscriber of that leaf. The `equals` option opts a key into content equality: reach for it when a store holds object, array, `Date`, `Map`, or class-instance leaves that are replaced wholesale on every save:
+A direct write compares by reference, so a new array with the same content still wakes every reader of that key. The `equals` option turns on content comparison per key. Reach for it when a key holds an object, array, `Date`, `Map`, or class instance that is replaced wholesale on every save:
 
 ```typescript
 import { effect } from '@hellajs/core';
@@ -241,25 +232,31 @@ import { store } from '@hellajs/store';
 
 const appStore = store({ items: [1, 2], user: { name: 'a' } }, {
   equals: {
-    items: 'structural', // compares by content, like the draft path
-    user: { name: (prev, next) => prev === next }, // nested maps reach nested stores
+    items: 'structural', // compares by content
+    user: { name: (prev, next) => prev.toLowerCase() === next.toLowerCase() }, // reaches the nested store
   },
 });
 
-effect(() => {
-  console.log(appStore.items()); // Logs: [1, 2]
-});
+effect(() => console.log(appStore.items())); // Logs [1, 2]
 
-appStore.items([1, 2]); // same content; write skipped, effect stays asleep
+appStore.items([1, 2]); // [1, 2]: same content, so the write is skipped and nothing re-runs
+appStore.items([1, 3]); // [1, 3]: changed, so the effect runs
+appStore.user.name('A'); // nothing re-runs: 'A' equals 'a' under the comparator
 ```
 
-A comparator receives `(previous, next)` and returns `true` to skip the write. Every write path inherits it (direct calls, `$update(partial)`, and `$update(draft => …)`), and equality runs after middleware, so the comparator sees the transformed value. Invalid values throw at create time: a leaf accepts a comparator function or `'structural'`; an object key accepts a nested map only, so `'structural'` on an object key throws.
+A comparator receives `(previous, next)` and returns `true` to skip the write. Every write path applies it: direct calls, `$update(partial)`, and drafts. It runs after middleware, so it sees the transformed value.
 
-Prefer the draft path for fine-grained array edits and reserve `'structural'` for large leaves that are replaced wholesale; it costs O(n) per write. See [write equality](/reference/store/store#write-equality) for the full option shape.
+An invalid value throws at creation. A leaf takes a comparator function or `'structural'`, and an object key takes a nested map only, so `'structural'` on an object key throws.
+
+Use `'structural'` for large values that are replaced wholesale; it compares every element on each write. For small edits inside an array, a draft or a field write wakes fewer readers.
+
+## Type Helpers
+
+Two exported types describe what `$update()` accepts and which keys a store locks.
 
 ### `PartialDeep<T>`
 
-Recursive optional mapping used by `$update()`.
+The type `$update()` accepts: every key optional, recursing into plain objects. Arrays and functions are taken whole.
 
 ```typescript
 type PartialDeep<T> = {
@@ -275,11 +272,11 @@ type PartialDeep<T> = {
 
 - **`T`**: The object type to make partially optional.
 
-> `PartialDeep` preserves arrays and functions without recursing into them. A partial update to `{ items: [...] }` writes the whole array through the container's reconcile: object elements at existing positions patch in place, equal positions write nothing, and length differences restructure.
+A partial array writes through the container position by position. Object elements at existing positions are patched in place, equal positions write nothing, and a length change restructures.
 
 ### `ReadonlyKeys<T, O>`
 
-Extracts the readonly property key set from a `StoreOptions` value. Useful for deriving the readonly keys of a store at the type level. See [readonly](/learn/concepts/state#readonly) for usage.
+Resolves the readonly key set from a `StoreOptions` value, so a type can derive which keys a store locks. See [readonly](#readonly) for usage.
 
 ```typescript
 type ReadonlyKeys<T, O extends StoreOptions<T> | undefined> =
@@ -297,7 +294,7 @@ Applied: `{ readonly: ['apiUrl'] }` resolves to `'apiUrl'`, `{ readonly: true }`
 
 ## Readonly
 
-Granular control over which properties can be modified. Every write path is guarded at runtime with a throwing error, and readonly keys type as getter-only calls, so writing one is a compile error too.
+`readonly` locks keys against writes. A write to a locked key throws at runtime, and the key's type has no setter, so the write also fails to compile.
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -307,11 +304,11 @@ const configStore = store(
   { readonly: ['apiUrl'] as const }
 );
 
-configStore.theme('dark');           // Updates normally
-// ❌ configStore.apiUrl('new-url'); throws: readonly key
+configStore.theme('dark'); // Updates normally
+// ❌ configStore.apiUrl('new-url'); throws '[store] readonly key "apiUrl"'
 ```
 
-Readonly propagates deep. `readonly: true` locks every plain-object level of the tree, and a listed object key locks the entire subtree below it: `readonly: ['user']` makes `user` and everything inside it readonly. Each nested level derives its own full readonly key set, so intermediate objects stay locked too:
+Readonly goes deep. `readonly: true` locks every nested object, and a listed object key locks everything inside it: `readonly: ['user']` makes `user` and all of its properties readonly.
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -321,20 +318,20 @@ const app = store(
   { readonly: true }
 );
 
-// ❌ app.user.name("Bob"); throws: readonly propagates into nested objects
-// ❌ app.user.prefs.theme("light"); throws: every plain-object level is locked
-app.user.prefs.theme(); // 'dark'; reading works everywhere
+app.user.prefs.theme(); // 'dark': reading works everywhere
+// ❌ app.user.name('Bob'); throws '[store] readonly key "name"'
+// ❌ app.user.prefs.theme('light'); throws '[store] readonly key "theme"'
 
 const partial = store(
   { user: { name: 'Alice' }, theme: 'light' },
   { readonly: ['user'] as const }
 );
 
-// ❌ partial.user.name("Bob"); throws: the whole user subtree is readonly
-partial.theme('dark');  // Updates normally; only listed keys lock
+partial.theme('dark'); // Updates normally: only listed keys lock
+// ❌ partial.user.name('Bob'); throws '[store] readonly key "name"'
 ```
 
-Composed stores keep their own readonly configuration. A pre-configured readonly store stays readonly when composed into a writable parent, and a writable store composed into a `readonly: true` parent stays writable; composition adopts the inner store's signals as-is:
+A composed store keeps its own readonly setting. A readonly store stays readonly inside a writable parent, and a writable store stays writable inside a `readonly: true` parent:
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -342,13 +339,13 @@ import { store } from '@hellajs/store';
 const user = store({ name: 'Alice' }, { readonly: true });
 const app = store({ user });
 
-// ❌ app.user.name("Bob"); throws: user retains its readonly state
-app.user.name();      // 'Alice'
+app.user.name(); // 'Alice'
+// ❌ app.user.name('Bob'); throws '[store] readonly key "name"'
 ```
 
 ## Subscriptions
 
-`$subscribe` observes one signal-backed property without reading the rest of the store. The callback receives the next and previous values; the initial subscribe does not fire it.
+`$subscribe` runs a callback when one property changes, without reading the rest of the store. The callback receives the next and previous values, and subscribing does not fire it.
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -359,22 +356,22 @@ const unsub = appStore.$subscribe('count', (next, prev) => {
   console.log(prev, '→', next);
 });
 
-appStore.count(5); // Logs: 0 → 5
+appStore.count(5); // Logs 0 → 5
 unsub();
-appStore.count(6); // silent; unsubscribed
+appStore.count(6); // Logs nothing: unsubscribed
 ```
 
-The callback runs untracked: reading other signals inside it never widens the subscription. Writes that compare equal to the current value skip the callback entirely, and multiple same-tick writes fire it once, with the final value, at core's microtask drain.
+Signals read inside the callback never widen the subscription. A write equal to the current value skips the callback, and several writes in one tick fire it once with the final value.
 
-Only signal-backed properties are subscribable: nested stores, preserved functions, reserved keys, and unknown keys throw. A composed parent exposes only its own signal-backed keys: subscribe on the store that owns the key (the nested store itself), and writes through either reference fire it because composed stores share signals.
+Only signal-backed properties can be subscribed: nested stores, preserved functions, reserved keys, and unknown keys throw. A nested store owns its own keys, so subscribe on it. A write through either store fires the callback, because both share signals.
 
-Use `$subscribe` where an [`effect`](/reference/core/effect) falls short: effects see no previous value, fire on setup, and reading `$snapshot()` inside one subscribes to the entire tree. `$subscribe` is per-property, silent on setup, and carries `(next, prev)`, the shape logging, analytics, and undo stacks want.
+An [`effect`](/reference/core/effect) sees no previous value, runs on setup, and reading `$snapshot()` inside one tracks the whole store. A subscription runs on change only, tracks one property, and hands over `(next, prev)`, which suits logging, analytics, and undo stacks.
 
-## Important Store Behaviors
+## Important Considerations
 
 ### Update Errors
 
-The `$update()` method applies changes for properties that exist in the initial object and are backed by signals, and materializes unknown keys (see [Growing Shapes](#growing-shapes)). Writes outside that contract throw an `Error` naming the offending key; nothing is silently dropped:
+`$update()` writes properties the store created with and adds unknown keys (see [Growing Stores](#growing-stores)). Any other write throws an `Error` that names the key, and nothing is silently dropped.
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -385,35 +382,35 @@ const app = store({
   onSave: () => {}
 });
 
-app.$update({ count: 5 });              // ✅ works; count is in the initial object
-app.$update({ user: { name: 'Bob' } }); // ✅ works; nested stores accept object partials
-const grown = app.$update({ tags: [] as string[] }); // ✅ works; unknown keys materialize, typed on the return
-grown.tags();                           // ✅ [], read through a SignalArray<string> container
+app.$update({ count: 5 });              // count is 5
+app.$update({ user: { name: 'Bob' } }); // user.name is 'Bob': nested stores take object partials
+const grown = app.$update({ tags: [] as string[] });
+grown.tags();                           // [], a SignalArray<string> container
 
-// ❌ app.$update({ onSave: () => {} }); // throws: [store] $update: "onSave" is a function property, not state
-// ❌ app.$update({ $snapshot: 1 });      // throws: [store] $update: reserved key "$snapshot"
-// ❌ app.$update({ user: 'x' });        // throws: [store] $update: store key "user" requires an object value
-// ❌ app.$update({ onSave2: () => {} }); // throws: [store] $update: key "onSave2" cannot hold a function
+// ❌ app.$update({ onSave: () => {} }); throws '[store] $update: "onSave" is a function property, not state'
+// ❌ app.$update({ $snapshot: 1 });     throws '[store] $update: reserved key "$snapshot"'
+// ❌ app.$update({ user: 'x' });        throws '[store] $update: store key "user" requires an object value'
+// ❌ app.$update({ onSave2: () => {} }); throws '[store] $update: key "onSave2" cannot hold a function'
 ```
 
-Readonly keys throw on every write path: `$update()`, the direct setter call, and the draft path:
+A readonly key throws on every write path: `$update()`, the property call, and a draft.
 
 ```typescript
 import { store } from '@hellajs/store';
 
 const locked = store({ apiKey: 'a', count: 0 }, { readonly: ['apiKey'] as const });
 
-// ❌ locked.$update({ apiKey: 'b' }); // throws: [store] readonly key "apiKey"
-// ❌ locked.apiKey('b');             // throws: [store] readonly key "apiKey"
+// ❌ locked.$update({ apiKey: 'b' }); throws '[store] readonly key "apiKey"'
+// ❌ locked.apiKey('b');             throws '[store] readonly key "apiKey"'
 ```
 
-The draft path applies the same rules: assigning a function property inside `$update(draft => ...)` throws when the changes are extracted and applied, and assigning an unknown key materializes it at runtime (the draft mutator is typed against the current shape, so the addition stays untyped).
+A draft follows the same rules. Assigning a function property inside it throws when the changes apply, and an unknown key is added at runtime without a type.
 
-`$update()` throws at the first offending key, in partial-key order; keys processed before the offending one are already applied. Validate input before calling `$update()` if you need all-or-nothing semantics.
+`$update()` throws at the first bad key, and the keys before it stay applied. Validate input first when a change must apply all or nothing.
 
-### Growing Shapes
+### Growing Stores
 
-Stores grow by writing: an unknown key materializes on its first `$update()` write and the call returns the same store typed with the added key. Capture the return to read it; the original reference keeps its narrower type while its runtime `$snapshot()` includes the key immediately.
+An unknown key is added on its first `$update()` write, and the call returns the same store typed with the new key. Capture the return to read it. The original reference keeps its narrower type, while its `$snapshot()` already includes the key.
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -421,32 +418,50 @@ import { store } from '@hellajs/store';
 const app = store({ count: 0 });
 
 const withTags = app.$update({ tags: ['a'] });
-withTags.tags();     // ['a'], read through a SignalArray<string> container
-app.$snapshot();      // { count: 0, tags: ['a'] }; runtime sees the key, app's TYPE stays narrow
+withTags.tags(); // ['a'], read through a SignalArray<string> container
+app.$snapshot();  // { count: 0, tags: ['a'] }: the runtime sees the key; app's type does not
 ```
 
-When the future keys are known at creation, declare them optional in the type parameter instead: `store<{ count: number; tags?: string[] }>({ count: 0 })` grows on the same binding, reads stay `string[] | undefined` and use optional chaining (`appStore.tags?.()` is `undefined` until the first write materializes the property), and draft additions of declared keys type-check. Optional declaration works for leaf and array values; nested future objects need placeholder values (`store({ user: { name: '' } })`) or the returned reference, because an optional plain-object member types as a leaf signal instead of a nested store.
+When a future key is known at creation, declare it optional in the type parameter instead. The store grows on the same binding, reads are optional-chained until the first write, and draft additions of the key type-check:
 
-Plain-object values become nested stores, middleware and [write equality](#write-equality) are keyed by the declared shape (declare a key in the initial object or type parameter when it needs either), and `persistStore` materializes persisted keys beyond the initial shape on hydration. See [Growing Stores](/reference/store/store#growing-stores) for the full contract.
+```typescript
+import { store } from '@hellajs/store';
+
+const app = store<{ count: number; tags?: string[] }>({ count: 0 });
+
+app.tags?.(); // undefined: the property is absent until the first write
+
+app.$update({ tags: ['a'] });
+app.tags?.(); // ['a']
+
+app.$update(draft => { draft.tags = ['b']; });
+app.tags?.(); // ['b']
+```
+
+An optional plain-object member types as a leaf signal rather than a nested store. Give nested future objects a placeholder value (`store({ user: { name: '' } })`) or use the returned reference.
+
+Middleware and write equality are keyed by the declared shape. A key declared in the type parameter gets them, and an undeclared key does not.
+
+Hydration in `persistStore` adds stored keys beyond the initial shape. A nested store grows through its own returned reference: `withUser.user.$update({ age: 1 })` types `age` on the nested store only. See [Growing Stores](/reference/store/store#growing-stores) for the full contract.
 
 ### Non-Writable Properties
 
-Signal-backed properties, nested stores, and the built-in methods (`$snapshot`, `$update`, `$cleanup`, `$subscribe`) are defined non-writable. External reassignment would replace the signal with a plain value and silently drop reactivity, so in strict-mode ESM it throws instead:
+Signal-backed properties, nested stores, and the built-in methods (`$snapshot`, `$update`, `$cleanup`, `$subscribe`) are non-writable. A reassignment would replace the signal with a plain value and silently drop reactivity, so it throws a `TypeError` in strict-mode ESM:
 
 ```typescript
 import { store } from '@hellajs/store';
 
 const app = store({ count: 0 });
 
-// ❌ app.count = 5; TypeError: signal-backed properties are non-writable
-app.count(5); // ✅ write through the signal
+// ❌ app.count = 5; throws a TypeError: the property is read-only
+app.count(5); // app.count() is 5, written through the signal
 ```
 
-Function-valued properties are the exemption: they stay writable so handlers can be swapped (`app.onSave = newHandler`). This includes the adopted signal functions of a composed store's leaves, whose replacement remains possible for the same reason.
+Function properties are the exception. They stay writable so a handler can be swapped (`app.onSave = newHandler`), and that includes the adopted signal functions of a composed store's leaves.
 
 ### Function Preservation
 
-Functions in the initial object are preserved as-is. They are not wrapped in signals and remain unchanged in the store and snapshot. Snapshots preserve the **original** initial function references; a handler swapped in later (`appStore.onSave = newHandler`) is not what `$snapshot()` returns.
+A function in the initial object stays as it is. It is not a signal, and `$snapshot()` returns the original function even after a later swap (`appStore.onSave = newHandler`).
 
 ```typescript
 import { computed } from '@hellajs/core';
@@ -468,25 +483,17 @@ data.count(1);
 data.logCount(); // Count is 1
 data.double();   // 2
 
-// Functions remain functional in snapshots
 const snap = data.$snapshot();
-snap.logCount(); // Count is 1
+snap.logCount(); // Count is 1: the function stays callable in the snapshot
 ```
 
 ### Reserved Keys
 
-The property names `$snapshot`, `$update`, `$cleanup`, and `$subscribe` are reserved by the store implementation. Using them as property names in the initial object will throw an error.
+`$snapshot`, `$update`, `$cleanup`, and `$subscribe` name the store's own methods. Using one as a property in the initial object throws:
 
 ```typescript
-// Throws: Error '[store] store: reserved key collision, received "$snapshot"'
-store({ $snapshot: 1, name: 'test' });
+import { store } from '@hellajs/store';
 
-// Throws: Error '[store] store: reserved key collision, received "$subscribe"'
-store({ $subscribe: () => {}, value: 42 });
-
-// Throws: Error '[store] store: reserved key collision, received "$update"'
-store({ $update: () => {}, value: 42 });
-
-// Valid property names
-store({ data: 123, info: 'hello' }); // works fine
+store({ $snapshot: 1, name: 'test' }); // Throws '[store] store: reserved key collision, received "$snapshot"'
+store({ data: 123, info: 'hello' });   // Works: ordinary names are fine
 ```

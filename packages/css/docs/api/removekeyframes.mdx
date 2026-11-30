@@ -1,8 +1,10 @@
 # removeKeyframes
 
-Removes a `@keyframes` rule registered by `keyframes()` and decrements its reference count. The rule leaves the stylesheet when the count reaches zero; above it it stays.
+Remove a `@keyframes` rule registered by [`keyframes`](/reference/css/keyframes) once nothing uses it.
 
 ## Basic Usage
+
+Pass the same steps the `keyframes()` call used.
 
 ```typescript
 import { keyframes, removeKeyframes } from '@hellajs/css';
@@ -27,6 +29,8 @@ removeKeyframes({
 });
 ```
 
+The object does not have to be the same reference. An equal object in any key order matches.
+
 ## API
 
 ```typescript
@@ -39,7 +43,7 @@ function removeKeyframes(obj: KeyframesObject): void
 
 ### Reference Counting
 
-Each `keyframes()` call with a structurally equal object bumps one reference count and reuses one rule; each `removeKeyframes` decrements it. The rule persists until the last reference drops.
+Each `keyframes()` call with equal steps adds one reference to one rule, and each `removeKeyframes` takes one away. The rule stays until the last reference drops.
 
 ```typescript
 import { keyframes, removeKeyframes } from '@hellajs/css';
@@ -53,21 +57,30 @@ const steps = {
   },
 };
 
-keyframes(steps); // refCount = 1
-keyframes(steps); // refCount = 2; same name, one rule
+keyframes(steps); // One reference
+keyframes(steps); // Two references; same name, one rule
 
-removeKeyframes(steps); // refCount = 1, rule still present
-removeKeyframes(steps); // refCount = 0, rule removed
+removeKeyframes(steps); // One reference; the rule stays
+removeKeyframes(steps); // Zero references; the rule is removed
 ```
 
-### Deterministic Re-Derivation
-
-The name and rule text are re-derived from the object through the same canonical transform [`keyframes`](/reference/css/keyframes) uses (steps key-sorted before hashing), so structurally identical objects locate the registration in any key order. No reference needs to be held. On the server (no DOM) the decrement still runs; only the sheet write is DOM-gated.
+The name and rule are derived from the object again, so an equal object in any key order finds the registration and nothing needs to be stored. The server runs the same check, and only the sheet write needs a browser.
 
 ## Important Considerations
 
 ### Unknown Input
 
-`removeKeyframes` is a no-op for inputs not previously registered by a `keyframes` call: no throw, no stylesheet change.
+`removeKeyframes` is a no-op for steps that no `keyframes()` call registered. Nothing throws and the style sheet does not change.
 
-For clearing every css-side registration at once, use [`resetCss`](/reference/css/resetcss).
+```typescript
+import { removeKeyframes } from '@hellajs/css';
+
+// Nothing registered these steps: no throw, no style sheet change
+removeKeyframes({
+  from: {
+    opacity: '0',
+  },
+});
+```
+
+To clear every css-side registration at once, use [`resetCss`](/reference/css/resetcss).

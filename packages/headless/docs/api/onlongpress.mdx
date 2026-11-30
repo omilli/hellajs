@@ -1,4 +1,4 @@
-Fire a handler after a press is held: drift or early release cancels, and the handler gets the press point.
+Fire a handler after a press is held: drift or an early release cancels, and the handler gets the press point.
 
 ## API
 
@@ -26,24 +26,95 @@ interface LongPressOptions {
 
 ## Key Concepts
 
-### A Timed Hold, Not a Press State Machine
+### A Timed Hold
 
-The wiring is one timer per press: a primary-button `pointerdown` starts it, and on expiry the handler fires once with the originating `pointerdown` event, so context menus can position at the press point. A new press starts a fresh timer; there is no persisted state between presses. CSS `:active` keeps ownership of the immediate pressed look, the same division as every other util: this wiring covers only the hold.
+A primary-button press starts a timer. When the press outlives `duration`, the handler fires once with the original `pointerdown` event, so a context menu can open at the press point.
 
-### Drift Tolerance Cancels Strays
+```tsx
+import { mount } from "@hellajs/dom";
+import { onLongPress } from "@hellajs/headless/utils";
 
-Pointer moves are measured from the press point, and once the pointer wanders beyond `tolerance` px the press cancels and never fires. A finger tremor stays inside the default 8px and keeps the timer alive. A scrolling touch that starts on the element drifts out almost immediately, so a long press on scrollable content cancels instead of firing mid-scroll.
+let disposePress: (() => void) | undefined;
+
+const Tile = () => (
+  <button
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) {
+        disposePress = onLongPress(node, (event) => console.log("held at", event.clientX, event.clientY), { duration: 400 });
+      }
+    }}
+    hook:beforeDestroy={() => disposePress?.()}
+  >
+    Hold me
+  </button>
+);
+
+mount(<Tile />, "#app"); // Pressing for 400ms logs "held at" with the press coordinates
+```
+
+A new press starts a fresh timer. CSS `:active` owns the immediate pressed look; this util covers only the hold.
+
+### Drift Cancels the Press
+
+Once the pointer wanders beyond `tolerance` px from the press point, the press cancels and never fires. A finger tremor stays inside the default 8px, while a scrolling touch drifts out at once.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { onLongPress } from "@hellajs/headless/utils";
+
+let disposePress: (() => void) | undefined;
+
+const Row = () => (
+  <div
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) {
+        disposePress = onLongPress(node, () => console.log("held"), { tolerance: 4 });
+      }
+    }}
+    hook:beforeDestroy={() => disposePress?.()}
+  >
+    Press and hold
+  </div>
+);
+
+mount(<Row />, "#app"); // Press, move 5px, wait: nothing logs
+```
+
+So the util needs no `touch-action: none`, unlike [`onDrag`](/headless/ondrag): a scrolling touch cancels the press, which is the intended result.
 
 ### Start Guards
 
-The timer starts only on a primary-button press (button `0`) and never when the press lands on a `[disabled]` descendant of the target. `pointerup` or `pointercancel` before expiry cancels, so the handler never fires after the pointer has left the surface.
+The timer starts only on a primary-button press (button `0`) and never on a `[disabled]` descendant of the element. A `pointerup` or `pointercancel` before the time is up cancels it.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { onLongPress } from "@hellajs/headless/utils";
+
+let disposePress: (() => void) | undefined;
+
+const List = () => (
+  <ul
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) disposePress = onLongPress(node, () => console.log("held"));
+    }}
+    hook:beforeDestroy={() => disposePress?.()}
+  >
+    <li>
+      <button disabled>Blocked</button>
+    </li>
+  </ul>
+);
+
+mount(<List />, "#app"); // Pressing Blocked for a full second logs nothing
+```
 
 ## Important Considerations
-
-### No touch-action Requirement
-
-Unlike [`onDrag`](/headless/ondrag), the wiring never moves content, so it needs no `touch-action: none`: a scrolling touch drifts past the tolerance and cancels the press, which is exactly the intended interaction with native scrolling.
 
 ### Input Validation
 
 `onLongPress()` throws when `el` or `handler` is `null` or `undefined`: `[headless] onLongPress: el is required`, `[headless] onLongPress: handler is required`.
+
+```typescript
+// ❌ Throws
+onLongPress(null, () => {}); // [headless] onLongPress: el is required
+```

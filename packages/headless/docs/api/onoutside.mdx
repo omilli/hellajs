@@ -15,11 +15,42 @@ function onOutside(
 
 ## Key Concepts
 
-### Getter Targets
+### Close on an Outside Press
 
-`targets` is a function, not a static list. Every pointerdown re-resolves it, so portal content, conditionally rendered panels, and lists that swap DOM nodes stay correct without rewiring. A `null` entry (a portal not yet mounted, a ref not yet set) is skipped rather than treated as outside:
+Pass a function that returns the inside elements and a handler to run. The handler runs only when the press lands outside every element.
 
-```jsx
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { onOutside } from "@hellajs/headless/utils";
+
+const open = signal(false);
+let menuNode: HTMLElement | null = null;
+let dismiss: (() => void) | undefined;
+
+const Menu = () => (
+  <nav
+    hook:afterMount={(node) => {
+      if (!(node instanceof HTMLElement)) return;
+      menuNode = node;
+      dismiss = onOutside(() => [menuNode], () => open(false));
+    }}
+    hook:beforeDestroy={() => dismiss?.()}
+  >
+    <button on:click={() => open(!open())}>Menu</button>
+    {() => (open() ? <p>Open</p> : null)}
+  </nav>
+);
+
+mount(<Menu />, "#app");
+// A press inside the nav does nothing; a press anywhere else sets open to false
+```
+
+### Targets Resolve on Every Press
+
+`targets` is a function, not a fixed list. Every pointerdown calls it again, so panels that mount later or swap nodes stay covered without a new call. A `null` entry is skipped rather than counted as outside.
+
+```tsx
 import { mount } from "@hellajs/dom";
 import { onOutside } from "@hellajs/headless/utils";
 
@@ -36,25 +67,69 @@ const App = () => (
     >
       <button>Menu</button>
     </nav>
-    {/* dialogNode is assigned by the dialog's own hook:afterMount and
-        nulled on destroy, so it is null between dialog opens */}
+    {/* dialogNode is set by the dialog's own hook:afterMount and stays null between opens */}
   </main>
 );
 
 mount(<App />, "#app");
-onOutside(() => [menuNode, dialogNode], closeMenus);
-// The null dialogNode entry is ignored per event
+const dismiss = onOutside(() => [menuNode, dialogNode], closeMenus); // The null entry is ignored per press
+dismiss(); // Removes the listener
 ```
 
-### Document-Level, Capture Phase
+### Capture Phase
 
-The listener sits on `document` in the capture phase, so it observes pointerdowns before element-level handlers. A click inside any resolved target is ignored wherever it lands in that subtree; a click anywhere else fires the handler.
+The listener sits on `document` in the capture phase, so it sees pointerdowns before element-level handlers. A press anywhere inside an inside element is ignored.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { onOutside } from "@hellajs/headless/utils";
+
+let panel: HTMLElement | null = null;
+const outside = () => console.log("outside");
+
+const App = () => (
+  <div
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) panel = node;
+    }}
+  >
+    <button on:click={() => console.log("clicked")}>Inside</button>
+  </div>
+);
+
+mount(<App />, "#app");
+onOutside(() => [panel], outside);
+// Pressing Inside logs "clicked" only; pressing elsewhere logs "outside"
+```
 
 ## Important Considerations
 
 ### Dispose With the Feature
 
-The listener lives on `document`, so it outlives the elements the getter returns. Call the dispose handle in the close or unmount path, or outside clicks keep firing the handler after the UI is gone.
+The listener lives on `document`, so it outlives the elements the getter returns. Call the dispose handle in the close or unmount path, or outside presses keep firing the handler after the UI is gone.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { onOutside } from "@hellajs/headless/utils";
+
+let panel: HTMLElement | null = null;
+let dismiss: (() => void) | undefined;
+
+const Popover = () => (
+  <div
+    hook:afterMount={(node) => {
+      if (!(node instanceof HTMLElement)) return;
+      panel = node;
+      dismiss = onOutside(() => [panel], () => console.log("dismissed"));
+    }}
+    hook:beforeDestroy={() => dismiss?.()}
+  >
+    Panel
+  </div>
+);
+
+mount(<Popover />, "#app"); // Unmounting the panel removes its document listener
+```
 
 ### Input Validation
 

@@ -1,14 +1,14 @@
 # Templates
 
-Write UI as JSX: the compiler wires your signals to the DOM, and updates touch only what changed. No virtual DOM, no runtime template parsing.
+Write UI as JSX and wire signals into it. Text, attributes, and conditions update on their own when a signal changes.
 
-## The Shape of a Template
+## Write a Template
 
-JSX is the only template syntax. The build-time compiler (`hellajs-compiler`, wired by the Vite, Rollup, and Astro integrations) compiles each component into the structures [`mount`](/reference/dom/mount) consumes. The same rules hold on the server, where [`ssr`](/reference/ssr/ssr) walks the tree to a string.
+A component is a function that returns JSX. The compiler plugin turns that JSX into DOM calls at build time, so register it in your Vite, Rollup, or Astro config. [`mount`](/reference/dom/mount) then puts the result on the page.
 
 ```jsx
-import { mount } from "@hellajs/dom";
 import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
 
 const count = signal(0);
 
@@ -20,28 +20,30 @@ const App = () => (
 );
 
 mount(App, "#app");
+// Clicking the button updates the h1: "1", then "2"
 ```
+
+The same JSX runs on the server, where [`ssr`](/reference/ssr/ssr) turns the tree into a string. A tree object built by hand throws at `mount` and [`hydrate`](/reference/dom/hydrate).
 
 ## Reactive Bindings
 
-A signal **reference** is the simplest reactive binding. A **compound** expression (arithmetic, conditional, method call) calls the signal, and the compiler wires the reactivity for you. Both update the DOM when their dependencies change.
+Write a signal in braces and its value shows on the page. Write an expression that calls signals and the result updates when they change.
 
 ```jsx
-// Signal reference: updates when count changes
 <h1>{count}</h1>
-
-// Arithmetic: re-runs when count changes
+// The signal's value, updated on every write
 <h2>{count() * 2}</h2>
-
-// Reactive conditional: re-evaluates when count changes
-{count() > 5 && <p>Great job!</p>}
+// Doubles when count changes
+{count() > 5 && <p>Great job!</p>} // Shows the p once count passes 5
 ```
 
-The automatic wiring applies to element children and element attributes only. Component children and props arrive as plain values; pass an explicit function when a component documents a getter prop.
+Attributes work the same way. A component's props and children are different: they arrive as plain values, so pass a signal or a function when the component asks for one. The Components page covers that.
+
+Attributes with a prefix carry behavior instead of a value. [`e:`](/reference/dom/e) adds a direct event listener, and [`hook:`](/reference/dom/hook) runs code at a point in the element's life.
 
 ## Static Values
 
-To read a signal once with no reactivity, hoist the read out of the template or wrap it in [`untracked`](/reference/core/untracked).
+To read a signal once with no updates, read it outside the template or wrap the read in [`untracked`](/reference/core/untracked).
 
 ```jsx
 import { untracked } from "@hellajs/core";
@@ -49,38 +51,36 @@ import { untracked } from "@hellajs/core";
 // Hoist: read once into a plain value
 const total = count();
 <h1>{total}</h1>
+// Stays at the value count had at that moment
 
-// untracked: read once inside the template, no dependency tracked
+// untracked: read once inside the template
 <h1>{untracked(() => count())}</h1>
+// No update on later writes
 ```
 
-`false`, `null`, and `undefined` render as nothing; `0` renders `"0"`.
+`false`, `null`, and `undefined` render as nothing. `0` renders as `"0"`.
 
 ```jsx
-{false}      // renders nothing
-{null}       // renders nothing
-{undefined}  // renders nothing
-{0}          // renders "0"
+{false} // Renders nothing
+{null} // Renders nothing
+{undefined} // Renders nothing
+{0} // Renders "0"
 ```
 
 ## Array Attributes
 
-Array values for attributes join with spaces, falsy entries dropped. A call inside the array keeps the attribute reactive.
+An array value joins with spaces and drops falsy entries. A call inside the array keeps the attribute reactive.
 
 ```jsx
 const isActive = signal(true);
 
-// class="base active always"; drops "active" once isActive() is false
-<div class={["base", isActive() && "active", "always"]} />
+<div class={["base", isActive() && "active", "always"]} /> // class="base active always"
+// After isActive(false): class="base always"
 ```
-
-## Static Markup Is Cheap
-
-A fully static subtree (lowercase tag, literal props, static text) is allocated once per site and cloned on every later use, so repeating static markup costs almost nothing. Expressions, components, spreads, and prefixed attributes (`on:`, `hook:`, ...) disqualify a subtree from this treatment; static children inside a dynamic parent still benefit individually.
 
 ## SVG and MathML
 
-SVG and MathML mount in their correct namespaces automatically: an `<svg>` root creates in the SVG namespace, descendants inherit it, and `<math>` behaves the same. No wrappers or namespace configuration needed.
+SVG and MathML elements are created in the right namespace on their own: an `<svg>` root is an SVG element and so are its descendants, and `<math>` works the same way. No wrapper or config is needed.
 
 ```jsx
 import { mount } from "@hellajs/dom";
@@ -90,18 +90,14 @@ mount(
     <clipPath id="clip"><rect width="10" height="10" /></clipPath>
   </svg>,
   "#app"
-);
+); // The svg and everything under it are SVG elements
 ```
 
-Dynamic content works the same way: [`ForEach`](/reference/dom/foreach), [`Lazy`](/reference/dom/lazy), and reactive children under an SVG parent all create their elements in the inherited namespace.
-
-### CamelCase Tags
-
-Multi-word SVG and MathML tags are authored camelCase (`clipPath`, `linearGradient`, `feGaussianBlur`), exactly as in hand-written SVG. Cased attributes like `viewBox` and `patternUnits` pass through unchanged.
+Dynamic content works the same way. [`ForEach`](/reference/dom/foreach), [`Lazy`](/reference/dom/lazy), and reactive children under an SVG parent all create their elements in the SVG namespace. Write multi-word SVG and MathML tags in camelCase (`clipPath`, `linearGradient`, `feGaussianBlur`), as in hand-written SVG. Cased attributes such as `viewBox` and `patternUnits` pass through unchanged.
 
 ### foreignObject Resets to HTML
 
-Inside `<foreignObject>` the namespace resets to HTML: its children are regular HTML elements. To re-enter SVG, open a new `<svg>` element inside.
+Inside `<foreignObject>`, children are regular HTML elements. Open a new `<svg>` inside to return to SVG.
 
 ```jsx
 <svg>
@@ -109,12 +105,7 @@ Inside `<foreignObject>` the namespace resets to HTML: its children are regular 
     <div>HTML content here</div>
   </foreignObject>
 </svg>
+// The div is an HTML element, not an SVG one
 ```
 
-One edge: error fallback UI (from [`error:fallback`](/reference/dom/error)) always renders as HTML, even when the failing boundary sits inside an SVG subtree; keep fallback markup HTML-only.
-
-## Only What You Use Ships
-
-The compiler detects every prefix and namespace your templates use and loads just the matching runtime wiring: [`hook:`](/reference/dom/hook) and `error:` load their features, [`e:`](/reference/dom/e) loads direct events, `<svg>`/`<math>` load namespace resolution. Features your code never uses never load and tree-shake out entirely: a hook-free, error-free app ships the mount core only.
-
-Templates require the compiler: hand-built tree objects throw at `mount` and [`hydrate`](/reference/dom/hydrate).
+One edge: fallback UI from [`error:fallback`](/reference/dom/error) is always HTML, even inside an SVG. Keep fallback markup HTML-only.

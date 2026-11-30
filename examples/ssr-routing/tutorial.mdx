@@ -2,19 +2,19 @@ import Callout from "@components/Callout.astro";
 
 # Build an SSR Routing App
 
-Server-render a routed app end to end: [`router`](/reference/router/router) resolves the request URL on the server, [`ssr`](/reference/ssr/ssr) stringifies the tree, [`cssText`](/reference/css/csstext) collects the styles, and the client [`hydrate`](/reference/dom/hydrate)s the **same** tree against the existing DOM, adopting nodes, never rebuilding them. One isomorphic route map drives both sides.
+Build an app whose routes render on the server and come to life in the browser. One route map drives both sides: [`router`](/reference/router/router) resolves the URL, [`ssr`](/reference/ssr/ssr) writes the HTML, and [`hydrate`](/reference/dom/hydrate) attaches the same view to the existing DOM.
 
 Jump to the [Complete Code](#complete-code) for the finished application.
 
 ## What You'll Learn
 
-- **[`signal`](/reference/core/signal)**: Hold the currently-rendered view in a reactive view signal
-- **`router``({ url })`**: Resolve the request URL on the server (no `window`)
-- **`ssr`** + **[`doc`](/reference/ssr/doc)**: Serialize the tree to HTML and wrap it into a full document
-- **[`vars`](/reference/css/vars)** + **`cssText`**: vars registers custom properties and css registers rules (both platforms), and cssText collects them into one `<style>` through `doc()`
-- **`hydrate`**: Re-bind the server-rendered tree in place (no flash, no rebuild)
+- **[`signal`](/reference/core/signal)**:  Hold the rendered view in a signal
+- **`router({ url })`**:  Resolve the request URL on the server, where there is no `window`
+- **[`doc`](/reference/ssr/doc)**:  Wrap the `ssr` output into a full document
+- **[`vars`](/reference/css/vars)**:  Register CSS variables and collect them with `cssText` into one `<style>` tag
+- **`hydrate`**:  Attach the server-rendered view in place, with no flash and no rebuild
 
-This example runs on [Node](https://nodejs.org) with [Hono](https://hono.dev): `@hono/node-server` serves every request, and an esbuild build step compiles both entries (the client for the browser, the server for node) through `hellajs-compiler`, the same compile pass every HellaJS app uses to turn JSX into [`HellaNode`](/reference/dom) objects.
+This example runs on [Node](https://nodejs.org) with [Hono](https://hono.dev): `@hono/node-server` serves every request, and a build step turns JSX into JavaScript for both the browser entry and the server entry.
 
 ## Project Setup
 
@@ -31,7 +31,7 @@ npm install -D hono @hono/node-server esbuild hellajs-compiler
 
 ### Configuration
 
-`package.json` marks the project as an ES module and adds the run scripts. `dev` runs the build in watch mode (it also restarts the built server on change); `start` builds once and boots.
+The `package.json` file marks the project as an ES module and adds the run scripts. The `dev` script runs the build in watch mode and restarts the built server on change. The `start` script builds once and boots the server.
 
 ```json
 {
@@ -53,7 +53,7 @@ npm install -D hono @hono/node-server esbuild hellajs-compiler
 }
 ```
 
-JSX cannot run under raw `node`, so both entries compile up front. Create `build.mjs`:
+`node` cannot run JSX, so both entries compile up front. Create `build.mjs`:
 
 ```js
 // build.mjs
@@ -116,17 +116,17 @@ if (watch) {
 
 **Code Explanation**
 
-- **`hellajsJsx`**: An esbuild plugin whose `onLoad` runs every `.tsx` file through `hellajs-compiler`'s `transform`, the compiler that turns JSX into HellaNode objects for the server and imperative `@hellajs/dom/runtime` construction for the client. TypeScript strips natively in the same pass; a JSX-free file transforms to `null` and falls through to esbuild's own `tsx` loader
-- **`client`**: Bundles `src/client.tsx` for the browser. esbuild resolves the bare `@hellajs/*` specifiers itself and inlines the runtime into `dist/client.js`
-- **`server`**: Bundles `src/server.tsx` for node (`platform: "node"`) but keeps `@hellajs/*` and hono `external`, so the built server resolves them from `node_modules` at runtime and stays current with your installed versions
-- **`--watch`**: Switches both entries to esbuild's incremental `context().watch()` and spawns `node --watch` on the built server, so a source edit rebuilds and restarts in one step
-- **`build()` vs `context()`**: The one-shot branch uses `build()`, which tears esbuild's service down when done; `context()` would keep the process alive for incremental rebuilds
+- **`hellajsJsx`**:  An esbuild plugin. Its `onLoad` hook runs each `.tsx` file through `transform` from `hellajs-compiler`, the package that turns JSX and TypeScript into plain JavaScript. The server build gets HellaNode objects, the plain-object trees `ssr` turns into HTML, and the client build gets `@hellajs/dom/runtime` calls. A file without JSX returns `null`, so esbuild's own `tsx` loader handles it
+- **`client`**:  Bundles `src/client.tsx` for the browser into `dist/client.js`, `@hellajs/*` included
+- **`server`**:  Bundles `src/server.tsx` for `node` into `dist/server.mjs`. `@hellajs/*` and hono stay `external`, so the server loads them from `node_modules` at runtime
+- **`--watch`**:  Switches both entries to esbuild's incremental `context().watch()` and spawns `node --watch` on the built server, so a source edit rebuilds and restarts in one step
+- **`build()` vs `context()`**:  The one-shot branch uses `build()`, which ends esbuild's service when done. `context()` keeps the process alive for incremental rebuilds
 
 ## The Shared App
 
-One isomorphic module defines the view signal, the route map, and the shell. The same module is imported by the server and the client; there is no server/client fork of the routes.
+One module defines the view signal, the route map, and the shell. The server and the browser import the same module, so the routes never fork.
 
-The key pattern is the **view signal**: each route handler is a *pure state-setter* that updates `currentView` and does nothing else. The shell reads `currentView`, so changing the signal changes the rendered view. This shape is what makes routing isomorphic: the same handlers fire on the server (driven by `router({ url })`) and on the client (driven by `router({ routes })` + `hydrate`).
+Each route handler only writes the view signal. The shell reads that signal, so a new view is one write away. The same handlers run on the server, where `router({ url })` resolves the request, and in the browser, where `router({ routes })` reads the address bar.
 
 Create `src/app.tsx`:
 
@@ -167,15 +167,15 @@ export const App = () => (
 
 **Code Explanation**
 
-- **`currentView` signal**: Holds the node for the currently-rendered view. Route handlers set it; the shell reads it
-- **Pure-setter handlers** `() => currentView(View())`: They only update the signal. The matched handler fires once during `router()` on both sides, so a pure setter is idempotent and side-effect-free
-- **Reactive active class**: `class={activeClass("/")}` passes a call, so the compiler wraps it reactively and [`route`](/reference/router/route)`().active(href)` re-runs on every navigation. A plain string attribute is set once at mount and never updates
+- **`currentView`**:  A signal that holds the current view. Route handlers write it, and the shell reads it
+- **`currentView(Home())`**:  The whole handler for a route. It writes the signal and does nothing else, so it is safe to run on the server and again on every navigation
+- **`class={activeClass("/")}`**:  A call, so it re-runs on every navigation and [`route`](/reference/router/route)`().active(path)` returns the current match. A plain string attribute is set once and never updates
 
-<Callout variant="error">Route handlers must be pure setters, not <code>() => mount(...)</code>. <a href="/reference/dom/mount">mount</a> needs a <code>document</code> and throws on the server. Put side effects (analytics, subscriptions) in component <a href="/reference/core/effect">effect</a> bodies, not in the handler.</Callout>
+<Callout variant="error">Route handlers must only write state, never call <a href="/reference/dom/mount">mount</a>. <code>mount</code> needs a <code>document</code> and throws on the server. Put side effects such as analytics or subscriptions in component <a href="/reference/core/effect">effect</a> bodies, not in the handler.</Callout>
 
 ## Styles
 
-`vars` registers custom-property declarations and [`css`](/reference/css/css) registers its rules (on both platforms, the same way). `cssText` then collects both (the css-side rules in registration order, then the vars buckets) as the text for a single `<style>` tag, delivered through `doc()`'s `head.raw`.
+The `vars` call registers CSS variables and [`css`](/reference/css/css) registers rules, on the server and in the browser alike. Then `cssText()` returns all of it as the text for one `<style>` tag, which goes into the document through `doc()`'s `head.raw`.
 
 Create `src/theme.js`:
 
@@ -216,15 +216,15 @@ css({
 
 **Code Explanation**
 
-- **`vars`**`({ color: { primary, text }, … })`: Registers `--color-primary`, `--color-text`, … on both platforms and returns the `var()` proxy: nested keys join into kebab-case names (`color.primary` → `--color-primary`), so `tokens.color.primary` reads back as `var(--color-primary)`
-- **`css`**`({ … })`: Registers the rules on both platforms; `cssText``()` collects the generated text (rules + vars buckets). The same call injects a stylesheet on the client: one API, one collector
-- **`cssText``()` (in the server entry)**: The server calls it after importing `./theme`, collecting the registered text into a `hella-css`-tagged `<style>` inside `doc({ head: { raw } })`. The id is the adoption contract: the client entry re-runs the same registrations when `theme.js` loads, and the id lets hydration claim the delivered tag instead of registering a second sheet
+- **`vars({ color: { primary, text }, ... })`**:  Registers `--color-primary`, `--color-text`, and the rest on the server and in the browser, and returns an object of `var()` references. A nested key such as `color.primary` becomes `--color-primary`, so `tokens.color.primary` reads back as `var(--color-primary)`
+- **`css`**:  Registers the rules on the server and in the browser, and `cssText()` collects the generated text. The same call injects a stylesheet in the browser
+- **`cssText()`**:  The server calls it after importing `./theme` and puts the text into a `<style>` tag with id `hella-css`. The browser entry runs the same registrations when `theme.js` loads, and that id lets the browser use the delivered tag instead of adding a second one
 
 ## Server Rendering
 
-The server resolves the request URL with `router``({ url })`, stringifies the tree with `ssr`, and wraps it into a full document with `doc`. Pass the request URL via the `url` option; there is no `window` on the server. Resolution is synchronous, so `currentView` already holds the matched view when `ssr` walks the tree.
+The server resolves the request URL with `router({ url })`, turns the view into HTML with `ssr`, and wraps it into a full document with `doc`. Pass the request URL through the `url` option, since there is no `window` on the server. Resolution is synchronous, so the view signal already holds the matched view when `ssr` runs.
 
-A [Hono](https://hono.dev) app serves the document plus the client bundle `build.mjs` emitted.
+A [Hono](https://hono.dev) app serves the document and the client bundle from `build.mjs`.
 
 Create `src/server.tsx`:
 
@@ -270,17 +270,17 @@ serve({ fetch: app.fetch, port: Number(process.env.PORT) || 3000 });
 
 **Code Explanation**
 
-- **`router``({ routes, url: pathname + search, notFound })`**: `url` overrides `window.location` for the initial resolution. An explicit `url` is re-honored on every call, so each request resolves its own URL
-- **`router()` → `ssr()` with no `await` between them**: One synchronous block. No second request can interleave and overwrite the router's signals mid-render: synchronous `ssr` is concurrency-safe, so you do not need a router instance per request
-- **`` `<div id="app">${ssr(<App />)}</div>` ``**: `hydrate``('#app')` needs a container to adopt. `doc()` places `body` verbatim, so wrap the output in `<div id="app">`
-- **`doc``({ head, body })`**: `head.raw` carries the collected CSS inside a `<style>` tagged `hella-css`. That id matters here: the client entry re-runs the same `css()`/`vars()` registrations when `theme.js` loads, and the id is what lets hydration adopt the delivered tag instead of registering every rule a second time; `scripts` emits the client tag
-- **`readFileSync(new URL('../dist/client.js', import.meta.url))`**: Loads the client bundle `build.mjs` emitted, relative to this file inside `dist/`
-- **`app.get(path, handler)`**: Registers a Hono route. `/client.js` serves the bundle from disk; the single catch-all renders the document for every other path
-- **[`serve`](https://hono.dev/docs/getting-started/nodejs)`({ fetch: app.fetch, port: Number(process.env.PORT) || 3000 })`**: Runs the Hono app on Node's HTTP server
+- **`router({ routes, url: pathname + search, notFound })`**:  `url` replaces `window.location` for the resolution, and an explicit `url` is used on every call, so each request resolves its own URL
+- **`router()` then `ssr()`**:  Both run in one synchronous block. No other request can run between them, so one router serves every request
+- **`` `<div id="app">${ssr(<App />)}</div>` ``**:  `hydrate('#app')` needs a container element to attach to. `doc()` places `body` verbatim, so the output is wrapped in `<div id="app">`
+- **`doc({ head, body })`**:  `head.raw` carries the CSS inside a `<style>` tag with id `hella-css`. That id lets the browser use the delivered rules instead of registering them again. `scripts` emits the client script tag
+- **`readFileSync(new URL('../dist/client.js', import.meta.url))`**:  Loads the client bundle `build.mjs` emitted, next to this file inside `dist/`
+- **`app.get(path, handler)`**:  Registers a Hono route. `/client.js` serves the bundle, and the catch-all route renders the document for every other path
+- **[`serve`](https://hono.dev/docs/getting-started/nodejs)`({ fetch: app.fetch, port })`**:  Runs the Hono app on Node's HTTP server, on port 3000 unless `PORT` is set
 
 ## Client Hydration
 
-The client omits `url`: it reads `window.location` and resolves synchronously (the same URL the server resolved), so `currentView` matches the server-rendered view and `hydrate` adopts the existing nodes rather than rebuilding them.
+The client leaves `url` out, so the router reads `window.location` and resolves the same URL the server did. The view signal then matches the server-rendered view, and `hydrate` attaches to the existing nodes instead of rebuilding them.
 
 Create `src/client.tsx`:
 
@@ -297,18 +297,18 @@ hydrate(<App />, "#app");
 
 **Code Explanation**
 
-- **`router``({ routes, notFound })` (no `url`)**: `url` is server-only. The client reads `window.location` and resolves the same URL, so the view matches the server output
-- **`hydrate`**: Re-executes the component tree against the existing DOM (the same node passed to `ssr`), attaching effects/handlers/state without replacing nodes. `afterMount` hooks fire automatically during hydrate.
+- **`router({ routes, notFound })`**:  Without `url`, the router reads `window.location` and resolves the same URL as the server
+- **`hydrate(<App />, "#app")`**:  Runs the component against the existing DOM and attaches state, handlers, and effects without replacing nodes. `afterMount` hooks fire during `hydrate` as well
 
 ## Run the App
 
-Start the dev build. `build.mjs` compiles both entries, watches them, and restarts the built server when a rebuild lands.
+Start the dev build. `build.mjs` builds both entries, watches for changes, and restarts the built server after each rebuild.
 
 ```bash
 npm run dev
 ```
 
-The server renders at `http://localhost:3000`. Each request renders the matched route; view-source shows the full HTML:
+The server renders at `http://localhost:3000`. Each request renders the matched route, and view-source shows the full HTML:
 
 ```bash
 curl -s localhost:3000/users/1
@@ -318,14 +318,16 @@ curl -s localhost:3000/
 # …<h1>Home</h1>…
 ```
 
-After the client script loads, clicking a nav link updates the view and the active class without a full reload: `hydrate` adopted the server nodes, so there is no flash and no rebuild.
+After the client script loads, clicking a nav link updates the view and the active class without a full reload. The server nodes stay in place, so there is no flash and no rebuild.
 
 ## Next Steps
 
-- **[SSR Streaming](/learn/tutorials/ssr-streaming)**: Flush a shell early and stream async subtrees with `ssr.stream` and the `Suspense` component
-- **[Routing](/learn/concepts/routing)**: The routing concept and the resolution pipeline
-- **[router reference](/reference/router/router)**: The full `router({ routes, url, … })` API
-- **[Hydration](/learn/concepts/hydration)**: How `hydrate` adopts the server tree
+- **[SSR Streaming](/learn/tutorials/ssr-streaming)**:  Flush a shell early and stream async regions with `ssr.stream` and `<Suspense>`
+- **[Routing](/learn/concepts/routing)**:  The routing concept and the resolution order
+- **[router reference](/reference/router/router)**:  The full `router({ routes, url, ... })` API
+- **[Hydration](/learn/concepts/hydration)**:  How `hydrate` attaches to the server tree
+
+With the route map shared, the same handlers serve every request and every click.
 
 ## Complete Code
 

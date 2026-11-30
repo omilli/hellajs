@@ -1,10 +1,10 @@
 # Theming
 
-One palette maintained in two artifact flavors, both plain unlayered stylesheets: a retheme overrides ordinary custom properties, not a specificity fight.
+Theme every component from one palette, in a css or a tailwind project.
 
 ## Two Artifacts, One Palette
 
-css projects theme through `tokens.ts`, copied by `init`: a [`vars`](/reference/css/vars) sheet that registers the light palette as custom properties on `:root` and remaps the same properties under `.dark`. The sheet exports `tokens`, a camelCase-keyed map where each key resolves to its `var(--*)` reference (`tokens.primaryForeground` evaluates to `var(--primary-foreground)`); the copied css components import it for typed token access, and the custom-property names themselves stay kebab. A `themeMode: "dark"` config (or `--theme-mode dark` on `init`/`add`) copies `tokens.dark.ts` instead: the dark palette alone, registered on `:root` with no remap. Import it once in the app entry, before any styled component mounts; server rendering collects it through [`cssText`](/reference/css/csstext) like every other `@hellajs/css` registration.
+A css project themes through `tokens.ts`, copied by `init`. It is a [`vars`](/reference/css/vars) sheet that registers the light palette as custom properties on `:root` and remaps the same properties under `.dark`. Import it once in the app entry, before any styled component mounts; server rendering collects it through [`cssText`](/reference/css/csstext) like every other `@hellajs/css` registration.
 
 ```jsx
 import './components/tokens';
@@ -17,18 +17,21 @@ const App = () => (
     </Button>
   </main>
 );
+// Clicking the button logs "themed"
 ```
 
-tailwind projects theme through `theme.css`: a plain CSS palette with zero JavaScript and zero `@hellajs/css`. Link or import it once; nothing else in the tailwind flavor touches a JS styling API.
+The sheet exports `tokens`, a camelCase-keyed map where each key resolves to its `var(--*)` reference (`tokens.primaryForeground` evaluates to `var(--primary-foreground)`). The copied css components import it for typed token access, and the custom-property names themselves stay kebab. A `themeMode: "dark"` config (or `--theme-mode dark` on `init`/`add`) copies `tokens.dark.ts` instead: the dark palette alone, registered on `:root` with no remap.
 
-The split is deliberate. A tailwind project should not need a CSS-in-JS runtime for its palette, so the same token names are maintained twice: `--primary`, `--foreground`, `--muted`, `--border`, `--ring`, `--radius`, and their dark remaps are identical in both artifacts.
+A tailwind project themes through `theme.css`: a plain CSS palette with zero JavaScript and zero `@hellajs/css`. Link or import it once; nothing else in the tailwind flavor touches a JS styling API.
+
+The same token names are maintained twice, so a tailwind project never needs a CSS-in-JS runtime for its palette: `--primary`, `--foreground`, `--muted`, `--border`, `--ring`, `--radius`, and their dark remaps are identical in both artifacts.
 
 ## The Override Contract
 
-The registry emits plain unlayered CSS: component declarations through [`style`](/reference/css/style) scoped classes, both palettes as ordinary `:root` custom properties. Nothing is shielded by a cascade layer, so overrides resolve by the normal cascade - later registration wins at equal specificity, a more specific selector wins otherwise:
+The registry emits plain unlayered CSS: component declarations through [`style`](/reference/css/style) scoped classes, and both palettes as ordinary `:root` custom properties. Nothing is shielded by a cascade layer, so overrides resolve by the normal cascade: later registration wins at equal specificity, and a more specific selector wins otherwise.
 
-- **Retheme**: override the custom properties in a stylesheet imported after `tokens.ts`. Every css component reads the palette through the imported `tokens` object, and each key is just the matching `var(--*)` reference, so one block retints the whole registry.
-- **Restyle**: pass your own classes through the `class` prop or edit the copied file. Your rules compete on equal footing, and normal cascade order settles it.
+- Retheme: override the custom properties in a stylesheet imported after `tokens.ts`. Every css component reads the palette through the imported `tokens` object, and each key is just the matching `var(--*)` reference, so one block retints the whole registry.
+- Restyle: pass your own classes through the `class` prop or edit the copied file. Your rules compete on equal footing, and normal cascade order settles it.
 
 ```css
 /* imported after tokens, so this :root wins at equal specificity */
@@ -42,7 +45,7 @@ The tailwind flavor settles the same question mechanically: `cn` resolves utilit
 
 ## Dark Mode
 
-Dark mode is the `dark` class: both palettes remap under a `.dark` ancestor selector, and the class works on `<html>` or any subtree, so sections of the page can theme independently. This is shadcn's own contract - its components style dark variants through `&:is(.dark *)`, and the registry's css flavor translates them with the same selector:
+Dark mode is the `dark` class. Both palettes remap under a `.dark` ancestor selector, and the class works on `<html>` or any part of the page, so sections of the page can theme independently. The registry's css flavor styles dark variants through `&:is(.dark *)`, so toggling the class is all a theme switcher does:
 
 ```typescript
 import { signal } from '@hellajs/core';
@@ -53,17 +56,23 @@ const toggleTheme = () => {
   isDark(!isDark());
   document.documentElement.classList.toggle('dark', isDark());
 };
+
+toggleTheme(); // isDark is true; <html> carries the "dark" class
 ```
 
-Apps that never toggle can drop the class entirely: `themeMode: "dark"` in `hella.ui.json`, or `--theme-mode dark` on `init`/`add`, copies `tokens.dark.ts` - a dark-only sheet that registers the dark palette on `:root` with no `.dark` remap. The class contract stays the default for togglable apps:
+Apps that never toggle can drop the class entirely: a `themeMode: "dark"` setting in `hella.ui.json`, or `--theme-mode dark` on `init`/`add`, copies `tokens.dark.ts`, a dark-only sheet that registers the dark palette on `:root` with no `.dark` remap. The class contract stays the default for togglable apps:
 
 ```bash
-npx @hellajs/ui init --theme-mode dark
+npx @hellajs/ui init --theme-mode dark # copies tokens.dark.ts instead of tokens.ts
 # bunx @hellajs/ui init --theme-mode dark
 ```
 
-## Tailwind Utilities Read the Same Vars
+## Tailwind Utilities
 
-The tailwind flavor's `theme.css` is shadcn's own new-york-v4 theme (chart tokens excluded): the `@custom-variant dark` definition, the full `@theme inline` block mapping every palette token including the sidebar set and the radius scale onto Tailwind color and radius utilities, the `:root` and `.dark` palettes, and the `@layer base` reset. It imports `tw-animate-css`, which the Dialog's `animate-in` / `animate-out` utilities require - `init` names it in the peer check for tailwind projects. Utilities then read the palette directly: `bg-primary`, `text-foreground`, `rounded-md` (the theme maps `--radius-md` onto `calc(var(--radius) * 0.8)`). Opacity modifiers compose through `color-mix`, so `hover:bg-primary/90` in the copied button works without extra configuration. This is why the two flavors can share one set of token names while only the tailwind flavor ships utilities.
+The tailwind flavor's `theme.css` carries the palette, the `@custom-variant dark` definition, and the `@layer base` reset. Its full `@theme inline` block maps every palette token (including the sidebar set and the radius scale) onto Tailwind color and radius utilities. It imports `tw-animate-css`, which the Dialog's `animate-in` / `animate-out` utilities require; `init` names it in the peer check for tailwind projects.
 
-The css flavor's `tokens.ts` carries the same palette values in its narrower shape: the eighteen tokens the components consume (`background` through `ring`, plus `radius`) as a `vars` sheet with the `.dark` remaps in the same sheet. Its dark-default sibling `tokens.dark.ts` carries the `.dark` remap values as the only palette, so a `themeMode: "dark"` project reads the identical token names from `:root`. Sidebar and chart tokens are excluded - the css flavor ships only what its components read.
+Utilities then read the palette directly: `bg-primary`, `text-foreground`, `rounded-md` (the theme maps `--radius-md` onto `calc(var(--radius) * 0.8)`). Opacity modifiers compose through `color-mix`, so `hover:bg-primary/90` in the copied button works without extra configuration. This is why the two flavors can share one set of token names while only the tailwind flavor ships utilities.
+
+The css flavor's `tokens.ts` carries the same palette values in a narrower shape. It holds the eighteen color tokens the components consume (`background` through `ring`) plus `radius`, as a `vars` sheet with the `.dark` remaps in the same sheet.
+
+Its dark-default sibling `tokens.dark.ts` carries the `.dark` remap values as the only palette, so a `themeMode: "dark"` project reads the identical token names from `:root`. Sidebar and chart tokens are excluded: the css flavor ships only what its components read.

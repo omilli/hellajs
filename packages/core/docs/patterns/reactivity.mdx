@@ -1,10 +1,10 @@
 # Reactivity
 
-Copy-paste recipes for common reactive-state tasks using [`@hellajs/core`](/reference/core). Each recipe is self-contained; the [reactivity concepts](/learn/concepts/reactivity) page explains the model behind them.
+Copy these recipes for common reactive-state tasks into any project that uses [`@hellajs/core`](/reference/core). Each recipe is self-contained, and the [reactivity concepts](/learn/concepts/reactivity) page explains how the parts work.
 
 ### Debounced Search Input
 
-Delay a downstream write until the input settles: every keystroke re-runs the [`effect`](/reference/core/effect), and the returned cleanup cancels the pending timer before the next wait starts.
+Log or fetch only after the typing stops. The [`effect`](/reference/core/effect) restarts a timer on every keystroke, and its cleanup cancels the old one.
 
 ```typescript
 import { signal, effect } from '@hellajs/core';
@@ -13,26 +13,27 @@ const searchInput = signal('');
 const settledQuery = signal('');
 
 const stopDebounce = effect(() => {
-  const input = searchInput(); // tracked: every keystroke re-runs the effect
+  const input = searchInput(); // Tracked: every change restarts the effect
   const timer = setTimeout(() => settledQuery(input), 300);
-  return () => clearTimeout(timer); // runs before each re-run: the wait resets
+  return () => clearTimeout(timer); // Runs before each re-run: the wait starts over
 });
 
 searchInput('hel');
 searchInput('hell');
 searchInput('hello');
-// One effect re-run at the microtask boundary, one fresh 300ms timer;
-// settledQuery receives 'hello' 300ms after the last keystroke
+
+await new Promise(resolve => setTimeout(resolve, 350)); // Waits past the 300ms timer
+console.log(settledQuery()); // "hello": one timer survived, the one for the last keystroke
 
 stopDebounce();
 ```
 
 ### Validation With Equality Gate
 
-Derive an errors array with [`computed`](/reference/core/computed) and gate it with a content `equals` comparator: a fresh-but-equal recompute stops at the derivation instead of waking downstream effects.
+Show form errors from a [`computed`](/reference/core/computed). Give it an `equals` function that compares content, so a new array with the same messages counts as no change.
 
 ```typescript
-import { signal, computed, effect } from '@hellajs/core';
+import { signal, computed, effect, flush } from '@hellajs/core';
 
 const email = signal('');
 const password = signal('');
@@ -42,29 +43,29 @@ const errors = computed(
     const found: string[] = [];
     if (!email().includes('@')) found.push('enter a valid email');
     if (password().length < 8) found.push('password needs 8+ characters');
-    return found; // a new array reference on every recompute
+    return found; // A new array on every run
   },
   {
-    // without the gate, every fresh array propagates by reference
+    // Equal content counts as no change
     equals: (previous, next) =>
       previous.length === next.length &&
       previous.every((message, index) => message === next[index]),
   },
 );
 
-effect(() => console.log('errors:', errors().join('; ') || 'valid'));
+effect(() => console.log('errors:', errors().join('; ') || 'valid')); // Initial run: "errors: enter a valid email; password needs 8+ characters"
 
 email('ada@hella.dev');
 password('correct-horse');
-// drain recompute: [] differs from the initial two errors, the effect logs "valid"
+flush(); // Logs: "errors: valid": the content differs from the first run
 
-email('grace@hella.dev');
-// recompute allocates a fresh [], content-equal: propagation stops, no log
+email('grace@hella.dev'); // A new array with the same content: no change
+flush(); // Nothing logged
 ```
 
 ### Fetch Data as Input Changes
 
-Refetch whenever a key signal changes: the effect body stays synchronous, results land through signal writes, and the cleanup flags stale responses so a slow previous fetch never overwrites a newer one.
+Fetch again whenever an id changes. Start the request in a synchronous `effect`, and let the cleanup drop any response that arrives too late.
 
 ```typescript
 import { signal, effect } from '@hellajs/core';
@@ -76,29 +77,30 @@ const profile = signal<Profile | null>(null);
 const loading = signal(false);
 
 const stopFetch = effect(() => {
-  const id = userId(); // tracked: writing a new id refetches
+  const id = userId(); // Tracked: a new id starts a new request
   loading(true);
-  let stale = false; // set by the cleanup when this fetch is superseded
+  let stale = false; // Set by the cleanup once this request is outdated
   fetch(`/api/users/${id}`)
-    .then((res) => res.json())
+    .then(res => res.json())
     .then((data: Profile) => {
-      if (stale) return;
+      if (stale) return; // A late response for an old id is dropped
       profile(data);
       loading(false);
     });
   return () => {
-    stale = true; // runs before each refetch and on dispose
+    stale = true; // Runs before each new request and on dispose
   };
 });
 
-userId(2); // refetch starts; a late response for id 1 is discarded
+userId(2); // Requests user 2, and a late response for user 1 is dropped
+console.log(loading()); // true, until the response lands
 
 stopFetch();
 ```
 
 ### Persist State to localStorage
 
-Write every change through to storage, and keep multiple tabs in sync through the browser's `storage` event.
+Save every change to `localStorage`, and keep tabs in sync through the browser's `storage` event.
 
 ```typescript
 import { signal, effect } from '@hellajs/core';
@@ -109,12 +111,18 @@ const stopPersist = effect(() => {
   localStorage.setItem('settings', JSON.stringify(settings()));
 });
 
+console.log(localStorage.getItem('settings')); // {"theme":"dark","compact":false}: saved by the initial run
+
+settings({ theme: 'light', compact: false });
+await new Promise(resolve => setTimeout(resolve, 0)); // Lets the effect re-run
+console.log(localStorage.getItem('settings')); // {"theme":"light","compact":false}
+
 const onStorage = (event: StorageEvent) => {
   if (event.key !== 'settings' || event.newValue === null) return;
   settings(JSON.parse(event.newValue) as { theme: string; compact: boolean });
 };
-window.addEventListener('storage', onStorage);
-// A tab never receives its own writes as events: no feedback loop
+window.addEventListener('storage', onStorage); // Another tab's change lands in settings
+// A tab never receives its own writes as events, so there is no loop
 
 // Teardown
 stopPersist();
@@ -123,7 +131,7 @@ window.removeEventListener('storage', onStorage);
 
 ### Mirror Browser State into Signals
 
-Bridge non-reactive browser state into a [`signal`](/reference/core/signal) with a listener whose lifetime is bound to the effect: the handler writes each change into the signal, and the returned cleanup unsubscribes on disposal.
+Turn a browser event into a [`signal`](/reference/core/signal). The effect adds a listener, and its cleanup removes it when the effect stops.
 
 ```typescript
 import { signal, effect } from '@hellajs/core';
@@ -132,21 +140,22 @@ const viewportWidth = signal(0);
 
 const stopTracking = effect(() => {
   const measure = () => viewportWidth(window.innerWidth);
-  measure(); // capture the size as it stands right now
+  measure(); // Captures the size as it stands now
   window.addEventListener('resize', measure);
-  return () => window.removeEventListener('resize', measure);
-});
-// Reads no signals: the effect is a lifecycle-bound listener, not a reactor
+  return () => window.removeEventListener('resize', measure); // Runs when the effect stops
+}); // Reads no signal: the effect runs once and lives until it is stopped
+
+console.log(viewportWidth()); // The current width, e.g. 1280
 
 stopTracking();
 ```
 
 ### Row-Level List Effects
 
-Track one element of a [`signalArray`](/reference/core/signalarray) without waking the other elements' effects: a value write wakes only that element's readers, while a structural operation wakes every positional reader.
+Track one element of a [`signalArray`](/reference/core/signalarray) without waking the effects on other elements.
 
 ```typescript
-import { signalArray, effect } from '@hellajs/core';
+import { signalArray, effect, flush } from '@hellajs/core';
 
 const readings = signalArray([21, 19, 25]);
 
@@ -155,16 +164,19 @@ const trackSensor = (index: number) =>
     console.log(`sensor ${index}: ${readings.get(index)}`);
   });
 
-trackSensor(0);
-trackSensor(2);
+trackSensor(0); // "sensor 0: 21"
+trackSensor(2); // "sensor 2: 25"
 
-readings.set(0, 22); // wakes sensor 0's effect only; sensor 2 stays asleep
-readings.push(31); // structural: every get() reader re-runs, the index mapping may shift
+readings.set(0, 22); // Only sensor 0's effect re-runs
+flush(); // "sensor 0: 22"
+
+readings.push(31); // The array grows: every get() reader re-runs
+flush(); // "sensor 0: 22" and "sensor 2: 25"
 ```
 
 ### Undo History
 
-Keep past and future stacks as separate signals and build new array references on every transition so each write propagates.
+Keep the past and the future in two signals. Write new arrays on every move, so each change is a new reference.
 
 ```typescript
 import { signal } from '@hellajs/core';
@@ -193,33 +205,38 @@ const undo = () => {
 edit('Hello');
 edit('Hello, world');
 undo();
-console.log(present().text); // "Hello"; redo is the same move in reverse
+console.log(present().text); // "Hello"
+console.log(past().length); // 1: the first edit is still in the past
+console.log(future()[0]?.text); // "Hello, world": redo is the same move in reverse
 ```
 
 ### Telemetry Without Retriggers
 
-Read context inside an effect with [`untracked`](/reference/core/untracked) so changing the context never re-runs the effect, while each run still logs the current value.
+Log a context value without tracking it. [`untracked`](/reference/core/untracked) reads the current value, and changes to it never re-run the effect.
 
 ```typescript
-import { signal, effect, untracked } from '@hellajs/core';
+import { signal, effect, untracked, flush } from '@hellajs/core';
 
 const query = signal('');
 const auditTag = signal('[prod]');
 
 const stopAudit = effect(() => {
-  const tag = untracked(() => auditTag()); // read without subscribing
+  const tag = untracked(() => auditTag()); // Read without tracking
   console.log(`${tag} query changed: ${query()}`);
-});
+}); // Initial run: "[prod] query changed: "
 
-auditTag('[debug]'); // no re-run: auditTag is not a dependency
-query('hella'); // re-runs, and the log picks up the current tag
+auditTag('[debug]'); // Not tracked: nothing re-runs
+flush(); // Nothing logged
+
+query('hella'); // Tracked: re-runs
+flush(); // Logs: "[debug] query changed: hella": the run reads the current tag
 
 stopAudit();
 ```
 
 ### A Feature's Full Lifecycle
 
-Collect every effect a feature creates into one [`scope`](/reference/core/scope): the returned stop function retires the interval and all effects with a single call.
+Create a feature's effects inside one [`scope`](/reference/core/scope), so one returned function stops them all.
 
 ```typescript
 import { signal, effect, scope } from '@hellajs/core';
@@ -231,20 +248,19 @@ const createStopwatch = () => {
       const timer = setInterval(() => elapsed(elapsed() + 1), 1000);
       return () => clearInterval(timer);
     });
-    effect(() => console.log(`elapsed: ${elapsed()}`));
+    effect(() => console.log(`elapsed: ${elapsed()}`)); // Initial run: "elapsed: 0"
   });
   return { elapsed, stop };
 };
 
-const stopwatch = createStopwatch();
+const stopwatch = createStopwatch(); // "elapsed: 0"
 
-// Later, one call disposes every effect the feature created
-stopwatch.stop();
+stopwatch.stop(); // Stops both effects: the interval is cleared, and nothing is logged again
 ```
 
 ### Deterministic Effects in Tests
 
-Effects drain at the microtask boundary; call [`flush`](/reference/core/flush) when the next line must observe their output, with consecutive writes coalesced into one run.
+Call [`flush`](/reference/core/flush) when a test must see an effect's result on the next line. Consecutive writes then lead to one run.
 
 ```typescript
 import { signal, effect, flush } from '@hellajs/core';
@@ -252,11 +268,11 @@ import { signal, effect, flush } from '@hellajs/core';
 const count = signal(0);
 const observed: number[] = [];
 
-effect(() => observed.push(count()));
+effect(() => observed.push(count())); // Initial run: observed is [0]
 
 count(1);
 count(2);
 
-flush(); // drain now, ahead of the microtask
-console.log(observed); // [0, 2]: initial run, then one run for both writes
+flush(); // Runs the effect now, ahead of the scheduled run
+console.log(observed); // [0, 2]: the initial run, then one run for both writes
 ```

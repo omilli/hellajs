@@ -1,29 +1,28 @@
 # href
 
-Builds a typed, URL-encoded URL string from a route pattern, the same substitution and query serialization as `navigate`, without touching history.
+Build the URL for a route pattern from its params and query, without navigating.
 
 ## Basic Usage
 
-Same-origin `<a>` clicks are intercepted and routed through [`navigate`](/reference/router/navigate) by default, so `href()` paired with a plain anchor is the primary navigation path: no click handler, no hand-written template strings.
+Call `href` with a route pattern and the values to fill in. Same-origin `<a>` clicks are routed through [`navigate`](/reference/router/navigate) by default, so a plain anchor with an `href` needs no click handler.
 
 ```jsx
 import { href } from '@hellajs/router';
 
-const Nav = ({ id }: { id: string }) => (
+const ProfileLink = ({ id }: { id: string }) => (
   <a href={href('/users/:id', { params: { id }, query: { tab: 'overview' } })}>Profile</a>
 );
+// For id "123" the href is "/users/123?tab=overview"
 ```
 
-It also works as a plain string builder anywhere a URL is needed:
+`href` also works as a plain string builder anywhere a URL is needed:
 
 ```typescript
 import { href } from '@hellajs/router';
 
-href('/users/:id', { params: { id: '123' }, query: { tab: 'overview' } });
-// '/users/123?tab=overview'
+href('/users/:id', { params: { id: '123' }, query: { tab: 'overview' } }); // '/users/123?tab=overview'
 
-href('/search', { query: { q: 'hello world' } });
-// '/search?q=hello%20world'
+href('/search', { query: { q: 'hello world' } }); // '/search?q=hello%20world'
 ```
 
 ## API
@@ -43,35 +42,31 @@ function href<T extends string>(
 - `options.query`: Query parameters appended to the URL.
 - **Returns**: The built URL string.
 
+
 ## Key Concepts
 
 ### Typed Params
 
-Param names are inferred from the pattern via `ExtractParams<T>`, the same typing as `navigate`. A wrong key fails at compile time; no codegen, no route-tree build step.
+Param names come from the pattern, so a key the pattern does not declare is a compile error.
 
 ```typescript
-// ❌ Compile error; the pattern declares `id`, not `userId`
+// ❌ Compile error: the pattern declares `id`, not `userId`
 href('/users/:id', { params: { userId: '123' } });
 
-// ✅ Param names must match the pattern
+// ✅ The key matches the pattern
 href('/users/:id', { params: { id: '123' } });
 ```
 
-### Substitution Semantics
+### Encoding
 
-Identical to `navigate`; both call the same builder:
-
-- `:param` values are **URL-encoded automatically** (`'hello world'` → `hello%20world`)
-- `"*"` wildcard values are inserted **raw**; they may contain `/`
-- Unmatched `:param` tokens are **stripped** from the result
-- Query keys and values are **encoded**, with `?` only appearing when the query is non-empty
+A `:param` value is URL-encoded and a `"*"` value is inserted as is, so it may contain `/`. A `:param` with no value is removed from the result.
 
 ```typescript
-href('/search/:term', { params: { term: 'hello world & more!' } });
-// '/search/hello%20world%20%26%20more!'
+import { href } from '@hellajs/router';
 
-href('/files/*', { params: { '*': 'docs/readme.md' } });
-// '/files/docs/readme.md'
+href('/search/:term', { params: { term: 'hello world & more!' } }); // '/search/hello%20world%20%26%20more!'
+
+href('/files/*', { params: { '*': 'docs/readme.md' } }); // '/files/docs/readme.md'
 
 href('/users/:id'); // '/users/'
 ```
@@ -80,20 +75,24 @@ href('/users/:id'); // '/users/'
 
 ### Base Path
 
-`href()` returns **logical** paths, the same targets `navigate` accepts. In history mode with a `base` configured, a physical anchor `href` carries the base prefix (middle-click and hard reload hit the server):
+`href` builds the same base-free paths that `navigate` accepts. With a `base` set in history mode, add the base to an anchor so a middle-click or a hard reload reaches the server.
 
 ```jsx
-// router({ base: '/app', ... })
+import { href } from '@hellajs/router';
+
+// With router({ base: '/app' })
 const ProfileLink = ({ id }: { id: string }) => (
   <a href={'/app' + href('/users/:id', { params: { id } })}>Profile</a>
 );
+// For id "123" the href is "/app/users/123"
 ```
 
 ### Input Validation
 
-`href()` throws if `path` is `null`, `undefined`, or not a string, following the same shape as `navigate`: `[router] href: path must be a string, received <value>`.
+`href` throws when `path` is not a string. The message has the same shape as the one `navigate` throws.
 
 ```typescript
-// ❌ Throws
-href(null); // [router] href: path must be a string, received null
+import { href } from '@hellajs/router';
+
+href(null); // ❌ Throws: [router] href: path must be a string, received null
 ```

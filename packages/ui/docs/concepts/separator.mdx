@@ -1,13 +1,18 @@
 ## API
 
-`orientation` picks between `horizontal` (the default: 1px tall, full width) and `vertical` (full height, 1px wide); both attributes key off the rendered `data-orientation` value, so no reactive rewiring is needed when the prop differs per instance.
+Render a horizontal or vertical divider line.
+
+`orientation` picks `horizontal` (the default: 1px tall, full width) or `vertical` (full height, 1px wide). Both attributes follow the rendered `data-orientation` value, so the prop can differ per instance without extra wiring.
 
 ### Separator
+
+The divider `div`.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `orientation` | `"horizontal" \| "vertical"` | `"horizontal"` |
 | `class` | `string` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-A vertical separator needs a bounded-height flex row to stretch into.
+Native `div` attributes pass through to the root element.
+
+A vertical separator stretches only inside a flex row with a bounded height.

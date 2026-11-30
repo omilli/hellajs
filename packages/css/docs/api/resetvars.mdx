@@ -1,8 +1,10 @@
 # resetVars
 
-Clears every CSS-variable registration, cache, and reactive effect, resetting the vars system to its initial state. Css-side registrations (`css()`, `style()`, `keyframes()`) are untouched.
+Clear every CSS variable registration, cache, and reactive effect at once.
 
 ## Basic Usage
+
+Call `resetVars()` when every vars registration should go at once.
 
 ```jsx
 import { resetVars, vars } from '@hellajs/css';
@@ -22,6 +24,8 @@ resetVars();
 // All declarations are removed from the sheet; all effects are disposed
 ```
 
+Rules from [`css`](/reference/css/css), [`style`](/reference/css/style), and [`keyframes`](/reference/css/keyframes) stay.
+
 ## API
 
 ```typescript
@@ -33,10 +37,10 @@ function resetVars(): void
 
 ### What the Reset Covers
 
-`resetVars()` disposes every reactive effect [`vars`](/reference/css/vars) created, clears the vars registries and the static cache, and empties the `hella-vars` style element. The reset is vars-side only: css-side registrations ([`css`](/reference/css/css), [`style`](/reference/css/style), [`keyframes`](/reference/css/keyframes)) are untouched; call [`resetCss`](/reference/css/resetcss) for those.
+`resetVars()` disposes every reactive effect [`vars`](/reference/css/vars) created, clears the registries and the static cache, and empties the `hella-vars` style element. Rules stay. [`resetCss`](/reference/css/resetcss) clears those.
 
 ```jsx
-import { vars, resetVars } from '@hellajs/css';
+import { resetVars, vars } from '@hellajs/css';
 
 const theme = vars({
   primary: '#ff0000',
@@ -50,7 +54,7 @@ resetVars();
 
 ### Reactive Effects Stop Updating
 
-Disposing the effects stops stylesheet updates; the signals themselves keep their values and every other consumer:
+Disposing the effects stops the style sheet updates. The signals keep their values and every other reader:
 
 ```jsx
 import { signal } from '@hellajs/core';
@@ -67,15 +71,25 @@ const theme = vars({
 resetVars();
 
 primaryColor('#ff0000'); // No CSS update after reset
-isDark(true);            // No CSS update after reset
+isDark(true); // No CSS update after reset
 ```
 
 ## Important Considerations
 
-### When to Reach for It
+### When to Use It
 
-Use `resetVars()` when every vars registration should go at once: between test runs, or when tearing down an app instance that owned its theme. For removing one registration while the rest live on, use [`removeVars`](/reference/css/removevars) (reactive entries dispose their effect at zero references). For a complete reset of both sides, pair it with `resetCss`.
+Use `resetVars()` between test runs, or when tearing down an app instance that owned its theme. The next test starts from an empty vars side:
 
-### Safety
+```jsx
+import { cssText, resetVars, vars } from '@hellajs/css';
 
-Only HellaJS CSS variables are affected: the reset never touches external stylesheets, and the signals feeding reactive vars keep working for every other consumer; only the CSS effects are disposed.
+vars({
+  primary: '#3b82f6',
+});
+
+resetVars();
+
+console.log(cssText.vars()); // "": nothing vars-side remains
+```
+
+For one registration while the rest live on, use [`removeVars`](/reference/css/removevars), which disposes a reactive effect at zero references. Only HellaJS CSS variables are affected; external style sheets stay, and the signals feeding reactive variables keep working for every other reader.

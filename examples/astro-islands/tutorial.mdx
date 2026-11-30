@@ -2,19 +2,19 @@ import Callout from "@components/Callout.astro";
 
 # Build an Astro Islands App
 
-Run HellaJS components as first-class islands in an [Astro](https://astro.build) project: one page, three islands, three integration modes. A server-rendered JSX counter hydrates in place, a client-only JSX island tracks the cursor, and a `$ref` island binds reactive state to HTML that Astro itself rendered.
+Run HellaJS components as islands in an [Astro](https://astro.build) project. Build one page with a server-rendered counter, a client-only tracker, and an island that binds to Astro's own HTML.
 
 Jump to the [Complete Code](#complete-code) for the finished application.
 
 ## What You'll Learn
 
-- **[Astro integration](/plugins/astro)**: Register the renderer and reach HellaJS components from `.astro` pages with `client:*` directives
-- **[`hydrate`](/reference/dom/hydrate)**: Adopt server-rendered HTML in place on the client
-- **[`$ref`](/reference/dom/$ref)**: Bind reactive state to DOM nodes Astro rendered outside any island
-- **[`style`](/reference/css/style)**: Declare scoped, content-hashed island classes right next to the markup that uses them
-- **[Frontmatter styles](/plugins/astro)**: Fold page-level [`css`](/reference/css/css) calls at build into page-scoped CSS that Astro delivers itself
+- **[Astro integration](/plugins/astro)**:  Register the integration and use HellaJS components in `.astro` pages with `client:*` directives
+- **[`hydrate`](/reference/dom/hydrate)**:  Attach server-rendered HTML in place in the browser
+- **[`$ref`](/reference/dom/$ref)**:  Bind reactive state to DOM nodes that Astro rendered outside any island
+- **[`style`](/reference/css/style)**:  Declare an island's class next to the markup that uses it
+- **[Frontmatter styles](/plugins/astro)**:  Move page-level [`css`](/reference/css/css) calls into page CSS at build time
 
-We'll start with a server-rendered island, then add the two client-only modes step by step so you can see what each directive changes.
+We'll start with a server-rendered island, then add the two client-only modes one at a time.
 
 ## Project Setup
 
@@ -30,7 +30,7 @@ npm install astro astro-plugin-hellajs @hellajs/core @hellajs/dom @hellajs/css
 
 ### Configuration
 
-`astro.config.mjs` registers the integration. It wires the HellaJS Vite plugin (JSX compiles to HellaNode objects) and adds a framework renderer named `astro-hellajs`.
+`astro.config.mjs` registers the HellaJS integration. The integration adds the JSX build step and lets `.astro` pages render HellaJS components.
 
 ```js
 // astro.config.mjs
@@ -42,7 +42,7 @@ export default defineConfig({
 });
 ```
 
-`tsconfig.json` opts into JSX and pulls in the HellaJS JSX types.
+`tsconfig.json` turns on JSX and pulls in the HellaJS JSX types.
 
 ```json
 // tsconfig.json
@@ -81,7 +81,7 @@ export default defineConfig({
 
 ## Server-Rendered JSX Island
 
-The default mode: the component renders to HTML on the server and hydrates on the client. Create `src/pages/index.astro` importing a `Counter` component and mounting it with `client:load`:
+The default mode renders the component to HTML on the server and hydrates it in the browser. Create `src/pages/index.astro` with a `Counter` component mounted with `client:load`:
 
 ```astro
 // src/pages/index.astro
@@ -134,12 +134,12 @@ export default function Counter({ initial = 0 }: CounterProps) {
 
 **Code Explanation**
 
-- **[`signal`](/reference/core/signal)`(initial)`**: Holds the count. `initial` arrives as a prop from the `.astro` page
-- **`{count()}`**: The compiler wraps child expressions that call signals into reactive thunks, so the button label tracks `count` without manual wiring
-- **`on:click`**: The HellaJS event prefix. Handlers attach through global event delegation after hydration
-- **`style``({ ... })`**: Declares the button's class in the module, above the component; `class={counterBtn}` applies the returned name. The name is content-hashed, and the hash derives from the rule text, so the server and the client always produce the same class name
+- **[`signal`](/reference/core/signal)`(initial)`**:  Holds the count. `initial` arrives as a prop from the `.astro` page
+- **`{count()}`**:  Calls the signal, so the button label tracks `count`
+- **`on:click`**:  The HellaJS event prefix. The handler runs on every click once the island hydrates
+- **`style`**:  Declares the button's class in the module, above the component, and `class={counterBtn}` applies the returned name. The same call gives the server and the browser the same class name
 
-When Astro renders the page, the integration's server entry runs `Counter({ initial: 0 })` and stringifies the resulting tree with [`ssr`](/reference/ssr/ssr). Reactive regions are wrapped in `<!--[-->...<!--]-->` markers. On the client, Astro's island runtime loads the component and `hydrate` re-runs it against the existing server DOM, attaching state and handlers in place instead of replacing the HTML.
+When Astro renders the page, it runs `Counter({ initial: 0 })` and turns the result into HTML with [`ssr`](/reference/ssr/ssr). In the browser, the island loads the component, and `hydrate` attaches state and handlers to the existing HTML in place.
 
 Start the dev server and open the page:
 
@@ -147,11 +147,11 @@ Start the dev server and open the page:
 npm run dev
 ```
 
-The app serves at `http://localhost:4321`. View the page source: the button arrives with its initial label already inside it, wrapped in `<!--[-->` markers within an `<astro-island>` element.
+The app serves at `http://localhost:4321`. View the page source: the button arrives with its first label already in the HTML.
 
 ## Client-Only Island
 
-Cursor tracking has nothing worth server-rendering: the coordinates start at zero and only matter once a mouse is present, so a server pass would emit a static `0, 0` island whose markup the client discards anyway. Mount the next island with `client:only` and it never runs on the server: Astro emits an empty island, and `hydrate` renders fresh into it on the client. Skipping the server render costs nothing here and keeps the component free of server branches.
+Cursor tracking only matters once a mouse is present, so there is nothing useful to render on the server. Mount the next island with `client:only`: it never runs on the server, and the browser renders it fresh.
 
 Create `src/components/MouseTracker.tsx`:
 
@@ -199,14 +199,14 @@ import MouseTracker from '../components/MouseTracker';
 
 **Code Explanation**
 
-- **`{pointerX}, {pointerY}`**: Interpolating the signals themselves (not calling them) creates live text bindings that update as the cursor moves
-- **`on:mousemove`**: The HellaJS event prefix. Handlers attach through global event delegation after hydration
-- **`client:only`**: Skips the server entirely. With a single renderer registered, Astro resolves it on its own; pass the renderer name (`client:only="astro-hellajs"`) only when a project mixes frameworks
-- **`tracker`**: The island's own class, declared the same way as the counter's and applied to the box through `class={tracker}`
+- **`{pointerX}, {pointerY}`**:  Pass the signals themselves, so the text updates as the cursor moves
+- **`on:mousemove`**:  The HellaJS event prefix. The handler runs on every mouse move once the island hydrates
+- **`client:only`**:  Skips the server entirely. With a single renderer registered, Astro resolves the renderer on its own. Pass the name (`client:only="astro-hellajs"`) only when a project mixes frameworks
+- **`tracker`**:  The island's own class, declared like the counter's and applied with `class={tracker}`
 
 ## Binding Astro's HTML with `$ref`
 
-The third mode needs no island markup of its own: `$ref` reaches into HTML that Astro rendered anywhere on the page. Add a plain input and greeting heading to `src/pages/index.astro`, plus the island that wires them together:
+The third mode needs no island markup of its own. `$ref` reaches HTML that Astro rendered anywhere on the page. Add a plain input and a greeting heading to `src/pages/index.astro`, plus the island that wires them together:
 
 ```astro
 ---
@@ -246,27 +246,29 @@ export default function NameSync() {
 
 **Code Explanation**
 
-- **`$ref``("#name-input")`**: Queries `document` at call time and wraps the first match in a chainable reference. Operations on an element that doesn't exist yet queue until it appears
-- **`.text(name)`**: On a form element, text targets `value`, so the field tracks the `name` signal
-- **`.on("input", ...)`**: Attaches a delegated listener. Every keystroke writes the field's value back into `name`, closing the loop with `.text`
-- **`.text(() => ...)`** on `#greeting`: Binds a reactive function to the element's text. The greeting updates whenever `name` changes
-- **The returned JSX root**: Gives the island a small visible root; the real work happens through the `$ref` bindings
+- **`$ref("#name-input")`**:  Looks the element up in the document at call time and wraps the first match. Operations on an element that does not exist yet wait until it appears
+- **`.text(name)`**:  On a form element, `text` sets `value`, so the field tracks the `name` signal
+- **`.on("input", ...)`**:  Attaches a listener. Every keystroke writes the field's value back into `name`
+- **`.text(() => ...)` on `#greeting`**:  Binds a function to the element's text, so the greeting updates whenever `name` changes
+- **The returned JSX**:  Gives the island a small visible root. The real work happens through the `$ref` bindings
 
-<Callout variant="error">$ref queries document at call time. It throws on the server (no document exists), so keep $ref calls in client:only islands or client scripts. A client:load component body executes during server rendering, which is why NameSync is client:only.</Callout>
+<Callout variant="error">$ref reads the document at call time. It throws on the server, where no document exists, so keep <code>$ref</code> calls in client:only islands or client scripts. A client:load component body runs during server rendering, which is why NameSync is client:only.</Callout>
 
 **Good:** the component using `$ref` mounted `client:only`
+
 ```astro
 <NameSync client:only />
 ```
 
 **Bad:** the same component mounted `client:load` (its body runs during SSR)
+
 ```astro
 <NameSync client:load />
 ```
 
-## Styling the Page and the Islands
+## Styling the Page
 
-Each island module that needs its own classes already declares the `style()` call next to the markup that uses it. That leaves the page's own rules, and the question of how everything reaches the browser: classes for islands the server renders are collected into the page's CSS at build, `client:only` islands register their rules at runtime when they load, and page-level rules fold out of the frontmatter where they stand. None of it needs a manual style tag.
+Each island module that needs classes already declares its `style()` call next to its markup. Two things remain: the page's own rules, and how all of it reaches the browser. Rules for server-rendered islands are collected into the page at build time, `client:only` islands register their rules when they load, and page-level rules come from the frontmatter.
 
 Page-level global rules go in the frontmatter. Add the `css` import and call to `src/pages/index.astro`:
 
@@ -295,11 +297,11 @@ css({
 
 **Code Explanation**
 
-- **`css``({...})`**: Registers global rules. The `#name-input` selector reaches HTML that Astro itself rendered, outside any island
-- **Frontmatter folding**: The integration evaluates this call at build, folds it to a no-op (its rules are already collected), and injects an import for the page's collected CSS. Astro bundles that import as a page-scoped style tag, so none of these rules ship to the client
-- **Import-graph collection**: Starting from the page, the integration follows the imports the server module actually carries, so `Counter`'s co-located `style()` call is collected and spliced into a `<style id="hella-css">` in the page's head; the server-rendered button arrives styled at first paint. `MouseTracker` never joins that module (`client:only` skips the server entirely), so its call stays runtime-only. At hydration the islands' re-registrations claim the delivered rules in place, so nothing duplicates
+- **`css`**:  Registers global rules. The `#name-input` selector reaches HTML that Astro rendered, outside any island
+- **Frontmatter styles**:  The integration runs this call at build time and moves its rules into a page style that Astro delivers. The rules never ship to the browser as JavaScript
+- **Island styles**:  The integration also collects the `style()` calls of the islands the page renders on the server, such as `Counter`, into a `<style id="hella-css">` tag in the page head. A `client:only` island such as `MouseTracker` keeps its call in its browser bundle, and the call runs when the island loads
 
-Build the app and inspect `dist/index.html`: two style tags in the head, one per channel. The `hella-css` tag carries the island classes; Astro's own page-scoped tag carries the frontmatter rules:
+Build the app and inspect `dist/index.html`: two style tags sit in the head. The `hella-css` tag carries the island classes, and Astro's own page style carries the frontmatter rules:
 
 ```html
 <!-- dist/index.html (built head, abridged) -->
@@ -321,16 +323,16 @@ Build the app and inspect `dist/index.html`: two style tags in the head, one per
 
 **Code Explanation**
 
-- **Two channels**: Island-collected rules ride the `hella-css` tag because the islands re-register those same rules at hydration: the runtime adopts the tag (claims each delivered rule against its re-registration, so nothing inserts twice), so each rule exists exactly once. The page's frontmatter rules are never re-registered, so they stay in Astro's pipeline tag
-- **`client:only` islands**: `MouseTracker` is absent from the collected CSS. Its `style()` call ships inside its client bundle and registers when the island loads, appending into the adopted `hella-css` tag. `NameSync` carries no styles of its own
+- **Two style tags**:  Island classes ride the `hella-css` tag, and the page rules ride Astro's tag. Each rule exists once
+- **`client:only` islands**:  `MouseTracker` is absent from the collected CSS. Its `style()` call runs when the island loads and adds its rule to the `hella-css` tag. `NameSync` has no styles of its own
 
-Styles that need runtime values do not fold: move them into an island module instead. A page that must manage its CSS manually can reference [`cssText`](/reference/css/csstext), which opts it out of extraction entirely (see [Frontmatter styles](/plugins/astro)).
+Frontmatter calls take fixed values only: a value that depends on a signal, or a `vars()` call, fails the build. Styles that depend on signals belong in an island module. A page that imports [`cssText`](/reference/css/csstext) keeps its frontmatter calls as they are (see [Frontmatter styles](/plugins/astro)).
 
 ## Next Steps
 
-- **[SSR Islands tutorial](/learn/tutorials/ssr-islands)**: Render a static shell with `ssr()` and mount islands without Astro
-- **[Hydration concept](/learn/concepts/hydration)**: How `hydrate()` adopts existing DOM in place
-- **[Astro plugin page](/plugins/astro)**: Install details, slot passthrough, and the exclusive-use rule
+- **[SSR Islands tutorial](/learn/tutorials/ssr-islands)**:  Render a static shell with `ssr()` and mount islands without Astro
+- **[Hydration concept](/learn/concepts/hydration)**:  How `hydrate()` adopts existing DOM in place
+- **[Astro plugin page](/plugins/astro)**:  Install details, slot passthrough, and the exclusive-use rule
 
 One page can mix all three modes: pick `client:load` when the first paint needs the markup, and `client:only` when the island only makes sense in a browser.
 

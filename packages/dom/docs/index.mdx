@@ -1,6 +1,6 @@
 ## DOM
 
-Render UI with plain functions and JSX. Updates touch only the parts of the DOM that changed, cleanup is automatic, and everything ships tree-shaken to what you use.
+Render UI with plain functions and JSX. Only the parts of the DOM that changed update, and cleanup is automatic.
 
 ### Installation
 
@@ -34,13 +34,14 @@ const Counter = () => {
   );
 };
 
-// Mount the component to the DOM
-mount(Counter, "#app");
+mount(Counter, "#app"); // Clicking Increment shows "Count: 1" in an h1 with class "odd"
 ```
 
 ### API
 
 #### Prefixes
+
+Four prefixes give an attribute behavior instead of a value:
 
 - **[on:](/reference/dom/on)**: Delegated event listeners
 - **[e:](/reference/dom/e)**: Direct event listeners
@@ -48,6 +49,8 @@ mount(Counter, "#app");
 - **[error:](/reference/dom/error)**: Element-level error handling
 
 #### Functions
+
+Thirteen functions render content, bind existing DOM, and handle errors:
 
 - **[mount](/reference/dom/mount)**: Render a component into a DOM element
 - **[hydrate](/reference/dom/hydrate)**: Attach reactivity to server-rendered HTML in place

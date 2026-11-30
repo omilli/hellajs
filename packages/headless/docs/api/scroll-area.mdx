@@ -1,4 +1,4 @@
-Creates the scroll-area components in one call: the native-scroll viewport with its content wrapper, and the wiring-wrapped scrollbar whose thumb sizes and positions itself from the paired viewport.
+Build a scroll area in one call: a native-scroll viewport and a scrollbar whose thumb sizes, positions, and drags itself.
 
 ## API
 
@@ -6,7 +6,7 @@ Creates the scroll-area components in one call: the native-scroll viewport with 
 function scrollArea(options?: ScrollAreaOptions): ScrollAreaComponents
 ```
 
-- `options.observe`: Replaces the default `ResizeObserver` content watcher the `Scrollbar` arms to re-measure on growth.
+- `options.observe`: Replaces the default `ResizeObserver` content watcher the `Scrollbar` uses to re-measure on growth.
 - **Returns**: The component set, composed as `Area.Root`-style members.
 
 ### Components
@@ -22,16 +22,123 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ## Key Concepts
 
+### A Scrollbar Over Native Scrolling
+
+Put the content in `Viewport` and a `Thumb` inside a `Scrollbar`. The viewport scrolls natively, and the thumb's size and position follow it.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { scrollArea } from "@hellajs/headless";
+
+const Article = () => {
+  const Area = scrollArea();
+
+  return (
+    <Area.Root>
+      <Area.Viewport>
+        <p>A long article that overflows the viewport.</p>
+      </Area.Viewport>
+      <Area.Scrollbar>
+        <Area.Thumb />
+      </Area.Scrollbar>
+    </Area.Root>
+  );
+};
+
+mount(<Article />, "#app"); // The thumb's inline height and transform follow the viewport's scroll position
+```
+
+The factory holds no state, so the call site needs no cleanup. Every `Scrollbar` removes its listeners when it unmounts.
+
 ### One Bar per Axis
 
-Compose one `Scrollbar` per axis into the same root; each measures and drags its own. A `Scrollbar` finds its viewport by walking up to the root and back down, so it composes anywhere inside the root, and a bar without a viewport skips its wiring. Every bar drains its scroll, drag, and watcher wiring when it unmounts.
+Compose one `Scrollbar` per axis into the same root. Each bar measures and drags on its own, and finds its viewport by walking up to the root.
 
-### The Thumb Drag Maps Through the Track Span
+```tsx
+import { mount } from "@hellajs/dom";
+import { scrollArea } from "@hellajs/headless";
 
-Dragging maps the pointer's travel relative to the track span onto the viewport's scrollable range: `scrollTop` for vertical bars, `scrollLeft` for horizontal bars. Thumb sizes clamp to a 20px minimum on very long content.
+const Sheet = () => {
+  const Area = scrollArea();
+
+  return (
+    <Area.Root>
+      <Area.Viewport>
+        <p>A wide table that overflows both ways.</p>
+      </Area.Viewport>
+      <Area.Scrollbar orientation="vertical">
+        <Area.Thumb />
+      </Area.Scrollbar>
+      <Area.Scrollbar orientation="horizontal">
+        <Area.Thumb />
+      </Area.Scrollbar>
+    </Area.Root>
+  );
+};
+
+mount(<Sheet />, "#app"); // Two bars render; dragging the horizontal thumb left and right scrolls the viewport's scrollLeft
+```
+
+A bar without a viewport in its root adds no listeners.
+
+### Dragging the Thumb
+
+Dragging maps the pointer's travel over the track onto the viewport's scrollable range: `scrollTop` for vertical bars and `scrollLeft` for horizontal bars. The thumb never shrinks below 20px on very long content.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { scrollArea } from "@hellajs/headless";
+
+const Article = () => {
+  const Area = scrollArea();
+
+  return (
+    <Area.Root>
+      <Area.Viewport>
+        <p>A long article.</p>
+      </Area.Viewport>
+      <Area.Scrollbar>
+        <Area.Thumb />
+      </Area.Scrollbar>
+    </Area.Root>
+  );
+};
+
+mount(<Article />, "#app"); // Drag the thumb halfway down the track: the viewport scrolls about halfway through its range
+```
 
 ## Important Considerations
 
-### Inject the Watcher for Custom Growth Sources
+### Custom Growth Watchers
 
-Growth re-measurement rides a `ResizeObserver` on the viewport's content by default. Pass `observe` (a `(target, onGrow) => dispose` function) when growth comes from something a `ResizeObserver` cannot see; the factory-level option forwards to every bar, and a bar-level `observe` overrides it for one axis.
+Growth re-measurement rides a `ResizeObserver` on the viewport's content by default. Pass `observe` when growth comes from something a `ResizeObserver` cannot see, such as a fixed-size child swap.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { scrollArea } from "@hellajs/headless";
+
+const Article = () => {
+  const Area = scrollArea({
+    observe: (target, onGrow) => {
+      const observer = new MutationObserver(onGrow);
+      observer.observe(target, { childList: true, subtree: true });
+      return () => observer.disconnect();
+    },
+  });
+
+  return (
+    <Area.Root>
+      <Area.Viewport>
+        <p>Content whose children change size.</p>
+      </Area.Viewport>
+      <Area.Scrollbar>
+        <Area.Thumb />
+      </Area.Scrollbar>
+    </Area.Root>
+  );
+};
+
+mount(<Article />, "#app"); // A child swap calls onGrow, which re-measures the thumb; unmounting the bar runs the returned function
+```
+
+The factory-level option forwards to every bar, and a bar-level `observe` overrides it for one axis.

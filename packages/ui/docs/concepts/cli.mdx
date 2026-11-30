@@ -1,13 +1,17 @@
 # CLI
 
-The `@hellajs/ui` package is its own CLI: three commands move registry source into your project, and flags override the saved config per call.
+Three commands copy registry source into your project, and flags override the saved config per call.
+
+The `@hellajs/ui` package is its own CLI; there is nothing to import.
 
 ## Commands
 
+The CLI has three commands:
+
 ```bash
-npx @hellajs/ui init
-npx @hellajs/ui add button
-npx @hellajs/ui list
+npx @hellajs/ui init # writes hella.ui.json and adds the theme entry
+npx @hellajs/ui add button # copies button.tsx and what it depends on
+npx @hellajs/ui list # prints every entry name
 ```
 
 | Command | Behavior |
@@ -27,6 +31,8 @@ npx @hellajs/ui list
 
 ## Project Config
 
+The `init` command writes this file:
+
 ```json
 {
   "componentsDir": "src/components",
@@ -36,9 +42,9 @@ npx @hellajs/ui list
 }
 ```
 
-`init` writes these defaults when the file is absent and keeps an existing file otherwise; `--force` rewrites it. `add` reads the saved values as its defaults, and the per-call flags override them.
+The `init` command writes these defaults when the file is absent and keeps an existing file otherwise; `--force` rewrites it. The `add` command reads the saved values as its defaults, and the per-call flags override them.
 
-`--lang js` also retargets the copied names: `button.tsx` becomes `button.jsx`, and `cn.ts` and `tokens.ts` become `.js`, while `theme.css` passes through unchanged. The output is plain JavaScript with the same declarations and markup. **Plain JavaScript** covers when to skip the flag entirely: Bun and Deno run TypeScript natively, so only JS-only toolchains need it.
+The `--lang js` flag also retargets the copied names: `button.tsx` becomes `button.jsx`, and `cn.ts` and `tokens.ts` become `.js`, while `theme.css` passes through unchanged. The output is plain JavaScript with the same declarations and markup. Bun and Deno run TypeScript natively, so only JS-only toolchains need the flag.
 
 ## Dependency Resolution
 
@@ -46,26 +52,28 @@ Resolution is recursive: `add button` also copies every entry `button` depends o
 
 ## Style Splicing
 
-The canonical source carries marker regions the CLI consumes at copy time (and strips from the output): exactly one `// @hella:styles` region, where the style module's declarations land, and one `// @hella:compose` region per styled component, holding that component's live class array; multi-member components like Card carry seven. Each region closes with `// @hella:end`. The splice produces a different body per style:
+The canonical source carries marker regions the CLI consumes at copy time and strips from the output. Exactly one `// @hella:styles` region holds the style module's declarations, and one `// @hella:compose` region per styled component holds that component's live class array (multi-member components like Card carry seven). Each region closes with `// @hella:end`.
 
-- **css** splices [`style`](/reference/css/style) maps into the styles region and keeps every compose array in its `class` attribute; dom joins plain arrays there, and the maps emit as plain unlayered rules.
-- **tailwind** inlines every class string at its use site inside `cn(...)`: compose members, static class attributes, and references from helpers or runtime code, with a non-class constant like an event name inlining the same way at its references. Only keyed variant/size maps stay at the styles region. Every compose array wraps in `cn(...)`, and `import { cn } from "./cn.js";` injects after the last import so the helper import resolves next to the copied file.
+The splice produces a different body per style:
 
-Style modules export one lowerCamel binding per styled component that carries classes (`header`, `title`, `close`); a component with no classes gets no binding, and an empty-string export appears only as a css/tailwind style bridge (an empty binding in one style mirrors a live binding in the other). `variants`/`sizes` keyed maps appear only where a component actually has them (Button's variant and size sets, the tabs list's pill/line).
+- The `css` style splices [`style`](/reference/css/style) maps into the styles region and keeps every compose array in its `class` attribute. Dom joins plain arrays there, and the maps emit as plain unlayered rules.
+- The `tailwind` style inlines every class string at its use site inside `cn(...)`: compose members, static class attributes, and references from helpers or runtime code, with a non-class constant like an event name inlining the same way at its references. Only keyed variant/size maps stay at the styles region. Every compose array wraps in `cn(...)`, and the `import { cn } from "./cn.js";` line injects after the last import so the helper resolves next to the copied file.
+
+Style modules export one lowerCamel binding per styled component that carries classes (`header`, `title`, `close`); a component with no classes gets no binding. An empty-string export appears only as a css/tailwind style bridge: an empty binding in one style mirrors a live binding in the other. The `variants`/`sizes` keyed maps appear only where a component has them (Button's variant and size sets, the tabs list's pill/line).
 
 ## Peer Checking
 
-Copied source imports packages as regular dependencies of your project. `add` reads your `package.json` and prints an install hint naming exactly what is missing:
+Copied source imports packages as regular dependencies of your project. The `add` command reads your `package.json` and prints an install hint naming exactly what is missing:
 
 | What you add | Extra packages the copies import |
 |---|---|
 | Any component, css style | `@hellajs/css` |
 | Any component, tailwind style | `clsx`, `tailwind-merge`, `tw-animate-css` |
 
-Every component entry declares `@hellajs/core` and `@hellajs/dom` as base peers; the components that wire headless utils (menus, popovers, select, combobox, tabs, radio-group, slider, resizable, scroll-area, sonner, sidebar, tooltip, hover-card, drawer, sheet, dialog, alert-dialog, command) also declare `@hellajs/headless`. `add` checks them in your `package.json` alongside the style's extras.
+Every component entry declares `@hellajs/core` and `@hellajs/dom` as base peers. The components that wire headless utils (menus, popovers, select, combobox, tabs, radio-group, slider, resizable, scroll-area, sonner, sidebar, tooltip, hover-card, drawer, sheet, dialog, alert-dialog, command) also declare `@hellajs/headless`. The `add` command checks them in your `package.json` alongside the style's extras.
 
 ## The cn Helper
 
 Tailwind adds copy `cn.ts`: a one-function helper that joins classes with `clsx` and resolves conflicts with `tailwind-merge`. Both packages land in your project's dependencies; the peer check names any that are missing. Conflict resolution is the override mechanism: a utility in the `class` prop wins over the same utility group baked into the component.
 
-css projects have no `cn`: the class array composes statically, and precedence between registry CSS and your own resolves through the normal cascade (see [Theming](/ui/theming)). For joining class fragments in your own code, [`cx`](/reference/css/cx) is the css-package joiner, and [`cva`](/reference/css/cva) layers typed variant recipes over it.
+Css projects have no `cn`: the class array composes statically, and precedence between registry CSS and your own resolves through the normal cascade (see [Theming](/ui/theming)). For joining class fragments in your own code, [`cx`](/reference/css/cx) is the css-package joiner, and [`cva`](/reference/css/cva) layers typed variant recipes over it.

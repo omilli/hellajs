@@ -1,10 +1,10 @@
 # router
 
-Configure the app's routes and resolve the current URL synchronously: patterns with params, guards, redirects, scroll behavior, and URL mode.
+Match the current URL against a route map, run the matching handler, and return the route it matched.
 
 ## Basic Usage
 
-Define routes by mapping URL patterns to handler functions that update a signal. `router()` matches the current URL during the call and returns the resolved route.
+Map URL patterns to handlers that write the view into a signal. `router` matches the current URL during the call and returns the route it matched.
 
 ```typescript
 import { router } from "@hellajs/router";
@@ -21,7 +21,10 @@ router({
   },
   notFound: () => currentView("Not found")
 });
+// At /users/7, currentView() reads "User 7" once the call returns
 ```
+
+[`route`](/reference/router/route) holds the matched route afterwards. Change the URL from code with [`navigate`](/reference/router/navigate).
 
 ## API
 
@@ -43,404 +46,498 @@ interface RouterConfig {
 ```
 
 - `routes`: URL patterns mapped to handlers, handler objects with hooks, nested route objects with children, or redirect strings.
-- `hooks`: Optional global hooks: `leave(to, from)` guards the route being left (same verdicts as `before`), `before(to, from)` guards every incoming navigation (`to` is the incoming path with its query string, `from` is the pre-commit path being left; can cancel or redirect), `after(to, from)` runs once the route commits.
+- `hooks`: Optional global hooks. `leave(to, from)` and `before(to, from)` guard the navigation with the same verdicts as a route's own hooks, and `after(to, from)` runs once the route commits. Each receives the incoming path `to` (query included) and the path being left `from`.
 - `redirects`: Optional array of redirect objects. `from` entries match as route patterns (`:param` captures a segment, `*` captures the rest), with the query ignored; captured values substitute into `to` tokens (unmatched tokens stripped). First matching entry in array order wins.
 - `notFound`: Optional handler for unmatched routes: receives the attempted path (query included, same shape as `route().path`); or a string to replace-redirect to. A throwing handler is caught and logged (`[router] notFound:`) and never escapes `router()` init or `navigate()`.
 - `mode`: URL mode. `'history'` (default) for clean URLs, `'hash'` for `#/path` format, `'memory'` for location-less routing: no URL/history writes and no listeners; drive `route()` with `navigate()`. Browser back/forward are no-ops in memory mode.
 - `base`: Base path for apps deployed under a subpath (e.g. `'/app'` when served from `https://example.com/app/`). History mode only; stripped from the URL on every read and re-added on every history commit; hash mode ignores it. Must be a `'/'`-prefixed string (invalid values throw); trailing slashes are normalized (`'/app/'` → `'/app'`). Route patterns, `navigate()` targets, and `route().path` stay base-free. Default: unset.
 - `scrollBehavior`: Scroll position after navigation. `'auto'` (default), `'top'`, `'preserve'`, or a custom function `(to, from, savedPosition)`. A throw from the custom function is caught and logged (`[router] scrollBehavior:`) and scrolling is skipped; navigation is unaffected.
 - `intercept`: Enable automatic same-origin `<a>` click interception. Default `true`.
-- `inheritMeta`: Parent-to-child meta inheritance through nested routes. Default `false` (leaf-only meta).
+- `inheritMeta`: Parent-to-child meta inheritance through nested routes. Default `false` (only the deepest matched route's meta).
 - `url`: Resolve against this URL instead of `window.location`. Accepts a full request URL (e.g. `req.url` in a Node or Bun request handler, like `https://host/users/7?q=1`) or a path (`/users/7?q=1`); the origin and hash fragment are ignored. Invalid URLs throw. Used for SSR, where there is no window. Resolution is synchronous either way.
-- **Returns**: The resolved initial [`RouteInfo`](/reference/router/route): the route is matched synchronously during the call.
+- **Returns**: The resolved initial `RouteInfo`, the same value `route()` holds. The route is matched synchronously during the call.
+
 
 ## Key Concepts
 
 ### Route Patterns
 
-URL patterns support dynamic parameters (`:id`), optional segments (`:id?`), and wildcards (`*`).
+A pattern matches the URL path. `:id` captures one segment and `:id?` makes it optional. `*` captures the rest of the path.
 
 ```typescript
+import { router, navigate } from "@hellajs/router";
+import { signal } from "@hellajs/core";
+
+const currentView = signal("");
+
 router({
   routes: {
-    '/users/:id': (params) => {
-      // /users/123 → params.id = '123'
-      currentView(`UserProfile: ${params.id}`);
-    },
-    '/users/:id?': (params) => {
-      // /users → params.id is undefined; /users/7 → params.id = '7'
-      currentView(params.id ? `User ${params.id}` : 'Users');
-    },
-    '/files/*': (params) => {
-      // /files/docs/readme.txt → params['*'] = 'docs/readme.txt'
-      currentView(`FileViewer: ${params['*']}`);
-    }
+    "/users/:id": (params) => currentView(`User ${params.id}`),
+    "/files/*": (params) => currentView(`File ${params["*"]}`)
   }
 });
+
+navigate("/users/123"); // currentView() reads "User 123"
+navigate("/files/docs/readme.txt"); // currentView() reads "File docs/readme.txt"
+```
+
+An optional segment also matches without it:
+
+```typescript
+import { router, navigate, route } from "@hellajs/router";
+
+router({ routes: { "/users/:id?": () => {} } });
+
+navigate("/users"); // route().params.id is undefined
+navigate("/users/7"); // route().params.id is "7"
 ```
 
 ### Nested Routes
 
-Create hierarchical route structures with `children` for automatic parameter inheritance. Nested routes are sorted by specificity: non-wildcard before wildcard, deeper segment count before shallow. Nested matches take precedence over flat routes regardless of map order.
+A route object can carry `children`. Children match the rest of the path and receive every parent param.
 
-See [routing concepts](/learn/concepts/routing) for parameter inheritance, matching order, and multi-level nesting.
+```typescript
+import { signal } from "@hellajs/core";
+import { router, route } from "@hellajs/router";
+
+const currentView = signal("");
+
+router({
+  routes: {
+    "/admin": {
+      handler: () => currentView("Admin"),
+      children: {
+        "/users/:id": (params) => currentView(`User ${params.id}`)
+      }
+    }
+  },
+  url: "/admin/users/7"
+});
+
+console.log(currentView()); // "User 7"; only the deepest matching handler runs
+console.log(route().params); // { id: "7" }
+```
+
+When no child matches, the parent's own handler runs. A parent's `before` hook still runs before its children's. Nested routes are sorted by specificity, so map order does not matter; see [routing concepts](/learn/concepts/routing) for multi-level nesting.
 
 ### Navigation Mode
 
-```typescript
-import { router, navigate } from '@hellajs/router';
+`mode` decides where the URL lives. The path is the default (`'history'`), the part after `#` is `'hash'`, and `'memory'` uses no URL at all.
 
-// History API (default): example.com/about
-router({
-  routes: { '/about': () => currentView('AboutPage') }
-});
+```typescript
+import { router, navigate } from "@hellajs/router";
+
+const routes = { "/about": () => {} };
+
+// History mode: example.com/about
+router({ routes });
 
 // Hash mode: example.com/#/about
-router({
-  mode: 'hash',
-  routes: { '/about': () => currentView('AboutPage') }
-});
+router({ mode: "hash", routes });
 
-// Memory mode: no URL at all; route() is driven by navigate() alone
-router({
-  mode: 'memory',
-  routes: { '/about': () => currentView('AboutPage') }
-});
+// Memory mode: no URL at all
+router({ mode: "memory", routes });
 
-navigate('/about'); // route() updates; window.location and history are untouched
+navigate("/about"); // route() updates; in memory mode the address bar and history stay untouched
 ```
 
-Memory mode is useful for tests, Storybook, and non-DOM environments. It keeps no history stack: there is no back/forward navigation.
+Memory mode keeps no history stack, so Back and Forward do nothing. It suits tests and environments without a DOM.
 
-### Hook System
+### Hooks
 
-Global and per-route hooks with `leave`, `before`, and `after` execution points.
+Hooks run at three points: `leave` when leaving a route, `before` before the new route commits, and `after` once it has. A `before` or `leave` hook that can block the navigation is a guard.
 
 | Hook | Runs | Return contract |
 |---|---|---|
-| `hooks.leave(to, from)` | First: when leaving a matched route, before any `before` hook | Same verdicts as `before`: `false` cancels, a non-empty `string` redirects (replace), a `Promise` blocks on the client |
-| `hooks.before(to, from)` | Before the incoming route's guards | `false` cancels, a non-empty `string` redirects (replace), a `Promise` blocks on the client |
+| `hooks.leave(to, from)` | First: when leaving a matched route, before any `before` hook | `false` cancels, a non-empty `string` redirects and replaces the history entry, a `Promise` blocks on the client |
+| `hooks.before(to, from)` | Before the incoming route's `before` hooks | Same verdicts as `leave` |
 | `hooks.after(to, from)` | After the route commits | Cannot block |
 
-Route-level `leave` hooks run child→parent after the global `leave`, receiving the departed route's params/query, the unsaved-form flow, with [`navigate(path, { force: true })`](/reference/router/navigate) as the override. See [Leave Guards](/learn/concepts/routing#leave-guards) for the full contract.
-
-Routes can also carry `meta` for analytics, SEO, or feature flags; `inheritMeta` cascades parent meta down the nested match chain. See [Route Metadata](/learn/concepts/routing#route-metadata) for the cascade, per-route boundaries, and inline `navigate()` precedence.
+Set hooks on one route or on every navigation:
 
 ```typescript
+import { router } from "@hellajs/router";
+import { signal } from "@hellajs/core";
+
+const currentView = signal("");
 const checkAuth = () => true;
 const trackPageView = (page: string) => console.log("viewed", page);
 
 router({
   routes: {
-    '/dashboard': {
+    "/dashboard": {
       before: () => checkAuth(),
-      handler: () => currentView('Dashboard'),
-      after: () => trackPageView('dashboard')
+      handler: () => currentView("Dashboard"),
+      after: () => trackPageView("dashboard")
     }
   },
   hooks: {
-    before: () => console.log('Global before'),
-    after: () => console.log('Global after')
+    before: () => console.log("Global before"),
+    after: () => console.log("Global after")
   }
 });
 ```
 
-Global hooks receive `(to, from)` paths (`to` carries the query string). The login-redirect pattern uses `to` to preserve the attempted destination:
+Route-level `leave` hooks run child→parent after the global `leave`, with the departed route's params and query. See [Leave Guards](/learn/concepts/routing#leave-guards).
+
+Global hooks receive `(to, from)` paths, and `to` carries the query string. A login redirect keeps the attempted destination in `to`:
 
 ```typescript
+import { signal } from "@hellajs/core";
+import { router } from "@hellajs/router";
+
 const user = signal<string | null>(null);
 
 router({
   routes: {
-    '/login': (params, query) => currentView(`Login: continue to ${query.next ?? '/'}`),
-    '/admin': () => currentView('AdminPage')
+    "/login": (params, query) => console.log(`Continue to ${query.next ?? "/"}`),
+    "/admin": () => {}
   },
   hooks: {
     before: (to) =>
-      user() || to.startsWith('/login')
+      user() || to.startsWith("/login")
         ? true
         : `/login?next=${encodeURIComponent(to)}`
   }
 });
 ```
 
-Zero-argument global hooks keep working: the paths are additional arguments, ignored by hooks that don't declare them.
+Hooks that declare no parameters keep working; the paths are extra arguments.
+
+### Route Metadata
+
+A route's `meta` is exposed on `route().meta`. Set `inheritMeta: true` to merge parent meta into its children, and pass `meta` to `navigate` to add values for one navigation. Without it, only the deepest matched route's `meta` is exposed.
+
+```typescript
+import { router, route } from "@hellajs/router";
+
+router({
+  inheritMeta: true,
+  routes: {
+    "/admin": {
+      meta: { section: "admin" },
+      children: { "/users": { meta: { title: "Users" }, handler: () => {} } }
+    }
+  },
+  url: "/admin/users"
+});
+
+console.log(route().meta); // { section: "admin", title: "Users" }
+```
+
+See [Route Metadata](/learn/concepts/routing#route-metadata) for per-route boundaries.
 
 ### Scroll Behavior
 
-Control scroll position after navigation at three levels: global `scrollBehavior`, route-level `scroll`, and inline `navigate({ scroll })`. Priority: inline > route-level > global. Custom scroll functions receive `(to, from, savedPosition)` and return `{ top, left? }` or `null` to skip.
-
-`savedPosition` is the scroll position captured when the returned-to page was last left, non-null only on browser back/forward navigations, `null` on pushes and replaces. Restoring it enables the top-on-push / restore-on-back policy (Vue Router's default):
+Three settings decide where the page scrolls after a navigation: `scrollBehavior` for every route, `scroll` on one route, and `scroll` on one `navigate` call. The narrowest one wins.
 
 ```typescript
+import { router, navigate } from "@hellajs/router";
+
 router({
   routes: {
-    '/': () => {},
-    '/about': () => {}
+    "/feed": { scroll: "preserve", handler: () => {} },
+    "/chat": { scroll: false, handler: () => {} }
   },
-  // Top on push, restore on back/forward
-  scrollBehavior: (to, from, savedPosition) => savedPosition ?? { top: 0 }
+  scrollBehavior: "top"
 });
+
+navigate("/feed"); // Keeps the scroll position
+navigate("/chat"); // Leaves the scroll position alone
+navigate("/long-page", { scroll: "top" }); // Scrolls to the top
 ```
 
-The saved-position stack mirrors pushState entries: `navigate({ replace: true })` and redirects never push, and back/forward pops. Position is not tracked per history index (the router doesn't own `history.state`), so a forward after a back can report a stale entry or `null`.
+A custom function receives `(to, from, savedPosition)` and returns `{ top, left? }` or `null` to skip. The `savedPosition` argument is where the page was scrolled when the user last left it, or `null` on a push or a replace. Returning it gives top-on-push and restore-on-Back:
 
-See [routing concepts](/learn/concepts/routing) for scroll priority and per-route overrides.
+```typescript
+import { router } from "@hellajs/router";
+
+router({
+  routes: { "/": () => {}, "/about": () => {} },
+  scrollBehavior: (to, from, savedPosition) => savedPosition ?? { top: 0 }
+});
+// Top on a push, the saved position on Back
+```
+
+Positions are saved per push, so a Forward after a Back may restore a stale position or none.
 
 ### Link Interception
 
-The router automatically intercepts same-origin `<a href>` clicks and routes them through `navigate()` for client-side navigation. Enabled by default. Plain `<a>` tags work without any special handling.
+A same-origin `<a>` click navigates through `navigate` with no extra code.
 
 ```typescript
-// ✅ Intercepted automatically; no special handling needed
-// <a href="/about">About</a>
+import { router } from "@hellajs/router";
+
+router({ routes: { "/about": () => {} } });
+// <a href="/about">About</a> is routed through navigate() with no click handler
 ```
 
-**Modifier keys** (`metaKey`, `ctrlKey`, `shiftKey`, `altKey`) bypass interception; they preserve the browser default (open in new tab/window).
-
-**Non-http links** (`mailto:`, `tel:`, etc.), **cross-origin** links, `target="_blank"`, `target="_parent"`, and `download` links are never intercepted.
-
-**Hash mode**: `<a href="#/path">` clicks are intercepted and routed through `navigate("/path")`. Hash changes that don't start with `#/` (plain in-page anchors) are ignored by the router.
-
-**History mode**: links that differ from the current URL only by their hash fragment (e.g. in-page anchors like `#faq`) are left to the browser: the native anchor jump happens and the router state is untouched.
-
-To disable interception, pass `intercept: false`:
+`intercept: false` turns that off and restores full page loads:
 
 ```typescript
+import { router } from "@hellajs/router";
+
 router({
-  routes: { '/': () => currentView('Home') },
+  routes: { "/": () => {} },
   intercept: false
 });
 ```
+
+Clicks with a modifier key, cross-origin links, `target="_blank"`, and `download` links keep the browser default. In hash mode a plain `#anchor` link is ignored. In history mode a link that changes only the hash keeps the native jump.
 
 ## Important Considerations
 
 ### Input Validation
 
-`router()` throws if `config` is `null`, `undefined`, an array, or not an object. The error message follows the shape `[router] router: config must be an object, received <value>`.
+`router` throws when `config` is not an object. It also throws for a `base` without a leading `/` or an invalid `url`.
 
 ```typescript
-// ❌ Throws
-router(null); // [router] router: config must be an object, received null
+import { router } from "@hellajs/router";
 
-// ✅ Valid; routes may be empty
-router({ routes: {} });
+router(null); // ❌ Throws: [router] router: config must be an object, received null
+
+router({ routes: {} }); // ✅ Valid; an empty route map matches nothing
 ```
 
-Individual route definitions are validated leniently: malformed routes, `null` children, and non-function handlers resolve to `handler: null` rather than throwing.
+A malformed route definition does not throw. It resolves to `handler: null`.
 
 ### Route Resolution Priority
 
-Resolution follows strict precedence with early exits.
+Each navigation tries these steps in order and stops at the first that matches:
 
-- **Global redirects** (from `redirects` array)
-- **Route map redirects** (string values in routes)
-- **Nested routes** (prioritized over flat routes)
-- **Flat routes** (traditional route matching)
-- **Not found handler**
+1. Global `redirects`
+2. Redirect strings in the route map
+3. Nested routes
+4. Flat routes
+5. `notFound`
 
-Nested route levels are sorted by specificity automatically: non-wildcard patterns before wildcard ones, deeper patterns before shallow ones. Flat routes are **not** sorted; they match in insertion order, and the first matching pattern wins. List specific patterns before generic ones:
+Nested routes are sorted by specificity, so map order does not matter. Flat routes match in insertion order, so list a specific pattern before a generic one:
 
 ```typescript
+import { router, navigate } from "@hellajs/router";
+
+// ✅ Specific first: /users/admin matches its own route
+const show = (view: string) => console.log(view);
+
 router({
   routes: {
-    // ✅ Specific first: /users/admin matches its own route
-    '/users/admin': () => currentView('AdminUser'),
-    '/users/:id': (params) => currentView(`User ${params.id}`)
+    "/users/admin": () => show("AdminUser"),
+    "/users/:id": (params) => show(`User ${params.id}`)
   }
 });
+
+navigate("/users/admin"); // Logs "AdminUser"
 ```
 
 ```typescript
+import { router, navigate } from "@hellajs/router";
+
+// ❌ Generic first: /users/:id shadows /users/admin for every URL
+const show = (view: string) => console.log(view);
+
 router({
   routes: {
-    // ❌ Generic first: /users/:id shadows /users/admin forever
-    '/users/:id': (params) => currentView(`User ${params.id}`),
-    '/users/admin': () => currentView('AdminUser')
+    "/users/:id": (params) => show(`User ${params.id}`),
+    "/users/admin": () => show("AdminUser")
   }
 });
+
+navigate("/users/admin"); // Logs "User admin"; the specific route never runs
 ```
 
-When two flat patterns can match the same path, prefer moving the shared prefix into a nested route, where sorting is automatic.
+When two flat patterns compete for the same paths, move the shared prefix into a nested route, where sorting is automatic.
 
 ### Route Map Identity
 
-The route map is cached by identity when `router()` runs: nested matching and redirect scans read the cached snapshot, so mutating the registered object in place is invisible to them. Reconfigure by calling `router()` again with a fresh routes object.
+Nested routes and redirect strings are listed when `router` runs. Add or change them by calling `router` again with a new routes object.
 
 ```typescript
-const routes = {
-  '/': () => currentView('Home')
-};
+import { router, navigate, route } from "@hellajs/router";
+import type { Routes } from "@hellajs/router";
 
-// ❌ In-place mutation: nested routes and redirect strings keep the old snapshot
-routes['/new'] = () => currentView('New');
+const routes: Routes = { "/": () => {} };
 
-// ✅ Fresh object: a new cache entry, every level sees the change
-router({ routes: { ...routes, '/new': () => currentView('New') } });
+router({ routes });
+
+// ❌ Added in place after router() ran: nested routes were already listed
+routes["/admin"] = { children: { "/users": () => {} } };
+
+navigate("/admin/users");
+console.log(route().handler); // null; the in-place route never matched
+
+// ✅ A new routes object: router() lists its nested routes again
+router({ routes: { ...routes } });
+
+navigate("/admin/users");
+console.log(route().handler !== null); // true; the child route matched
 ```
 
 ### Router Return Value
 
-`router()` resolves the initial route synchronously and returns the matched `RouteInfo`. `handler`, `params`, `query`, and `path` are all set when the call returns.
+`router` returns the route it matched, with `handler`, `params`, `query`, and `path` set.
 
 ```typescript
-import { effect } from "@hellajs/core";
-import { route } from "@hellajs/router";
+import { router } from "@hellajs/router";
 
-const showUser = (params: Record<string, string>) => console.log(params);
+const showUser = (params: Record<string, string>) => console.log(params.id);
 
-// ✅ The return value is the resolved route; read it directly
-const { handler, params } = router({ routes: { '/users/:id': (p) => showUser(p) } });
-console.log(handler); // the matched handler function
-
-// ✅ Or react to later navigations inside an effect
-router({ routes: { '/': () => {} } });
-effect(() => {
-  const { path } = route();
-  console.log(`Now at ${path}`);
-});
+const matched = router({ routes: { "/users/:id": showUser }, url: "/users/7" });
+console.log(matched.params.id); // "7"
+console.log(matched.handler === showUser); // true
+console.log(matched.path); // "/users/7"
 ```
 
-For SSR, pass the request URL so the router resolves against it instead of `window.location` (absent on the server):
+On the server there is no `window.location`, so pass the request URL through `url`:
 
 ```typescript
-// server: pathname + search from the incoming request
-const routes = { '/': () => {} };
-const { pathname, search } = new URL('https://example.com/users/7?q=1');
+import { router } from "@hellajs/router";
+
+const routes = { "/": () => {} };
+const { pathname, search } = new URL("https://example.com/users/7?q=1");
 router({ routes, url: pathname + search });
+// route() now reads "/users/7?q=1"
 ```
 
-### Parameter Types
+### String Values
 
-All route parameters and query values are strings. Cast to other types as needed.
+Params and query values are strings. Convert them before comparing numbers.
 
 ```typescript
+import { router } from "@hellajs/router";
+
 router({
   routes: {
-    '/users/:id': ({ id }) => {
-      const userId = parseInt(id ?? "0"); // params are strings; cast as needed
+    "/users/:id": ({ id }) => {
+      console.log(Number(id)); // 7 at /users/7
     }
   }
 });
 ```
 
-### Arity-Based Dispatch Behavior
+### Handler Arguments
 
-Handlers and hooks are typed `(params: Params, query: Params) => unknown`. On dynamic routes (which have path parameters) both arguments are always passed. On static routes (no path parameters), the router dispatches by function arity (`fn.length`): a function declaring 2 or more parameters gets `undefined` first and the parsed `query` second, while one declaring 0 or 1 parameters gets the parsed `query` object as its first argument, even though the type labels that parameter `params`. Always declare handlers and hooks using the full `(params, query)` signature when you need query parameters:
+A handler on a route with params receives `(params, query)`. A handler on a route without params receives the query as its first argument, unless it declares two parameters; then it receives `(undefined, query)`. Declare both parameters to read the query on every route.
 
 ```typescript
-// ❌ Dangerous: assumes query is always first argument, will fail on dynamic routes
-const searchHandler = (query) => {
-  console.log(query.q)
-}
+import { router } from "@hellajs/router";
 
-// ✅ Recommended: consistent across all route types
-const searchHandler = (params, query) => {
-  console.log(query?.q)
-}
+// ❌ Reads the query first: works on /search, breaks on /search/:term
+router({
+  routes: {
+    "/search/:term": (query) => console.log(query.q)
+  }
+});
 ```
+
+```typescript
+import { router, navigate } from "@hellajs/router";
+
+// ✅ Declares both parameters
+router({
+  routes: {
+    "/search": (params, query) => console.log(query.q), // Logs "hello" at /search?q=hello
+    "/search/:term": (params, query) => console.log(query.sort) // Logs "date" at /search/x?sort=date
+  }
+});
+
+navigate("/search?q=hello");
+navigate("/search/x?sort=date");
+```
+
+Hooks follow the same rule.
 
 ### Hook Returns
 
-`before` and `leave` hooks return the navigation verdict: `void`/`true`/`undefined` proceeds, `false` cancels (URL unchanged), a non-empty `string` redirects (replace), and `throw` cancels with the error logged. A `Promise` defers the commit on the client (its resolution is the verdict; a rejection cancels) and proceeds on the server with only a rejection logged. The full verdict table: [Route Guards](/learn/concepts/routing#route-guards).
+A `before` or `leave` hook returns its verdict: `false` cancels, a non-empty path string redirects, and anything else proceeds. A throw cancels and logs the error. The full table is in [Route Guards](/learn/concepts/routing#route-guards).
 
 ```typescript
-const authState = signal({ authenticated: false });
-const isAuthenticated = () => authState().authenticated;
-const showView = (view: string) => console.log(view);
+import { signal } from "@hellajs/core";
+import { router, navigate } from "@hellajs/router";
+
+const authenticated = signal(false);
 
 router({
   routes: {
-    '/protected': {
-      before: () => {
-        if (!isAuthenticated()) return false;
-      },
-      handler: () => {
-        showView('ProtectedPage');
-      }
-    }
-  }
-});
-```
-
-Async guards block. A `Promise`-returning `before`/`leave` defers the commit: the route signal keeps the previous match with `route().pending === true` until the Promise settles, and its resolution is interpreted as the verdict. The URL, handler, and `after` hooks are untouched until then:
-
-```typescript
-const someAsyncCheck = () => Promise.resolve(true);
-
-router({
-  routes: {
-    '/protected': {
-      before: async () => {
-        const ok = await someAsyncCheck();
-        return ok ? true : '/login';
-      },
-      handler: () => showView('ProtectedPage')
+    "/protected": {
+      before: () => (authenticated() ? true : "/login"),
+      handler: () => console.log("Protected")
     },
-    '/login': () => showView('LoginPage')
+    "/login": () => console.log("Login")
   }
 });
 
-navigate('/protected');
-// route().pending === true; nothing committed yet
-// …resolution `true` commits; `'/login'` replaces to the login page instead
+navigate("/protected"); // Logs "Login"; the guard redirected
+authenticated(true);
+navigate("/protected"); // Logs "Protected"
 ```
 
-Render a loading state off `route().pending` while a deferred navigation is in flight. A second navigation during the wait supersedes the deferred one; the newer navigation owns the URL, and the abandoned continuation never commits.
+A hook that returns a `Promise` defers the commit until it settles, with `route().pending` `true` meanwhile:
 
-On `false` or throw in a popstate/hashchange event, the router restores the previous URL via `replaceState`, synchronously for sync guards, or from the continuation once an async guard's awaited verdict cancels.
+```typescript
+import { router, navigate, route } from "@hellajs/router";
+
+const checkSession = () => fetch("/api/session").then((res) => res.ok);
+
+router({
+  routes: {
+    "/protected": {
+      before: async () => ((await checkSession()) ? true : "/login"),
+      handler: () => {}
+    },
+    "/login": () => {}
+  }
+});
+
+navigate("/protected");
+console.log(route().pending); // true; nothing has committed yet
+// A resolved true commits /protected; a resolved "/login" replaces to the login page
+```
+
+A second navigation during the wait replaces the first. On Back or Forward, a cancelled hook puts the previous URL back.
 
 ### Global Redirects
 
-Use the `redirects` array for complex redirect patterns with multiple source paths. `from` entries are route patterns: captured `:param` and `*` values substitute into matching tokens in `to`.
+`redirects` maps several source patterns to one target. `:param` and `*` captures in `from` fill the matching tokens in `to`.
 
 ```typescript
+import { router, navigate, route } from "@hellajs/router";
+
 router({
   routes: {
-    '/dashboard': () => currentView('Dashboard'),
-    '/users/:id': () => currentView('User')
+    "/dashboard": () => {},
+    "/users/:id": () => {}
   },
   redirects: [
-    { from: ['/home', '/start', '/welcome'], to: '/dashboard' },
-    { from: ['/user/:id'], to: '/users/:id' }   // /user/7 → /users/7
+    { from: ["/home", "/start", "/welcome"], to: "/dashboard" },
+    { from: ["/user/:id"], to: "/users/:id" }
   ]
 });
+
+navigate("/user/7");
+console.log(route().path); // "/users/7"
 ```
 
-Redirect chains stop after 20 hops: a cyclic configuration (including mutually redirecting guards) logs `[router] redirect loop detected` and cancels the navigation with the URL unchanged, instead of overflowing the stack.
+A redirect chain stops after 20 hops and logs `[router] redirect loop detected`, with the URL unchanged.
 
 ### Error Handling
 
-Sync errors thrown in `before` hooks cancel navigation: the handler does not execute and the URL remains unchanged. The error is logged with a `[router]` prefix and does not propagate to user code.
+A `before` hook that throws cancels the navigation: the handler does not run and the URL stays. The error is logged with a `[router]` prefix and does not reach your code.
 
 ```typescript
+import { router, navigate } from "@hellajs/router";
+
 router({
   routes: {
-    '/dashboard': {
+    "/dashboard": {
       before: () => {
-        throw new Error('Guard failed'); // Cancels navigation
+        throw new Error("Guard failed"); // Cancels the navigation; the error is logged
       },
-      handler: () => currentView('Dashboard') // Never runs
+      handler: () => console.log("Dashboard") // Never runs
     }
   }
 });
+
+navigate("/dashboard"); // The URL stays on the previous page
 ```
 
-Errors in `after` hooks are logged but do not affect the already-completed navigation.
-
-Async guard rejections cancel the deferred navigation and are logged; async handler/`after` rejections only log.
-
-```typescript
-const validateSession = () => Promise.resolve(true);
-
-router({
-  routes: {},
-  hooks: {
-    before: async () => {
-      await validateSession(); // A rejection here cancels the navigation and logs `[router] Global before:`
-    }
-  }
-});
-```
-
-For recovery patterns, see [Route Guards](/learn/concepts/routing#route-guards).
+An `after` hook that throws only logs, because the navigation already finished. A rejected `Promise` from an async guard cancels and logs; from a handler or an `after` hook, it only logs.

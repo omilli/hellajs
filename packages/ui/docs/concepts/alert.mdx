@@ -1,25 +1,31 @@
 ## API
 
-A callout carrying `role="alert"`: a direct `svg` child before the title occupies the reserved icon column, inheriting the current text color.
+Render a callout with a title, a description, and an optional leading icon.
+
+The root carries `role="alert"`. An `svg` child placed before the title takes a reserved icon column and inherits the current text color.
 
 ### Alert
+
+The callout root: a `div` carrying `data-slot="alert"`, in a default and a destructive variant.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `variant` | `"default" \| "destructive"` | `"default"` |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### AlertTitle
 
-The bold heading: a `div` carrying `data-slot="alert-title"`.
+The heading: a `div` carrying `data-slot="alert-title"`.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### AlertDescription
 
@@ -29,6 +35,7 @@ The supporting line: a `div` carrying `data-slot="alert-description"`.
 | ---- | ---- | ------- |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-Every component also takes a `class` string, landing last in its style composition.
+Native `div` attributes pass through to the root element.
+
+Every component also takes a `class` string for your own classes.

@@ -1,10 +1,14 @@
 ## API
 
-The group owns the focus and invalid rings: its selectors light the whole composite up when the inner control receives focus or carries `aria-invalid`, while the control itself strips its own ring. `InputGroupInput` and `InputGroupTextarea` carry `data-slot="input-group-control"`, which is the hook those selectors read.
+Render a text field joined with buttons or text under one border.
+
+The group owns the focus and invalid rings. The whole composite lights up when the inner control receives focus or carries `aria-invalid`, while the control itself strips its own ring. Use `InputGroupInput` or `InputGroupTextarea` inside the group; they carry `data-slot="input-group-control"`, which the group's selectors read.
 
 `InputGroupAddon`, `InputGroupButton`, `InputGroupText`, `InputGroupInput`, and `InputGroupTextarea` ship beside the default root for custom composition.
 
 ### InputGroup
+
+The joined wrapper: a `div` carrying `data-slot="input-group"`.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -12,20 +16,20 @@ The group owns the focus and invalid rings: its selectors light the whole compos
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
-`disabled` renders `data-disabled="true"`; every addon reads that attribute and drops to half opacity.
+A `disabled` prop renders `data-disabled="true"`; every addon reads that attribute and drops to half opacity.
 
 ### InputGroupAddon
 
-The wrapper for content beside or above the control; clicking it focuses the group's input unless the click landed on a button. `align` orders and pads the addon around the control; block alignments stack the group into a column.
+The wrapper for content beside or above the control; clicking it focuses the group's input unless the click landed on a button. The `align` prop orders and pads the addon around the control; block alignments stack the group into a column.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `align` | `"inline-start" \| "inline-end" \| "block-start" \| "block-end"` | `"inline-start"` |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### InputGroupButton
 
@@ -37,7 +41,7 @@ The group's button, a tighter take on the standalone button copy. It renders `ty
 | `size` | `"xs" \| "sm" \| "icon-xs" \| "icon-sm"` | `"xs"` |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `button` attributes (forwarded to the root element); `type`, `on:click`, and friends ride the spread.
+Native `button` attributes pass through to the root element; `type`, `on:click`, and friends ride the spread.
 
 ### InputGroupText
 
@@ -47,7 +51,7 @@ The text plate: a `span` for static labels and prefixes inside an addon.
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `span` attributes (forwarded to the root element).
+Native `span` attributes pass through to the root element.
 
 ### InputGroupInput
 
@@ -57,7 +61,7 @@ The composite's input: carries `data-slot="input-group-control"`, the hook the g
 | ---- | ---- | ------- |
 | `class` | `string` | `-` |
 
-Accepts all native `input` attributes (forwarded to the root element): `type`, `placeholder`, `id`, `value`, `aria-label`, and friends ride the spread, and `value` binds as the element's value property so a plain string or a bare signal stays in sync after mount. The invalid state is driven by the native `aria-invalid` attribute, which turns the group's border destructive.
+Native `input` attributes pass through to the root element: `type`, `placeholder`, `id`, `value`, `aria-label`, and friends ride the spread. The `value` prop binds as the element's value property, so a plain string or a bare signal stays in sync after mount. The native `aria-invalid` attribute turns the group's border destructive.
 
 ### InputGroupTextarea
 
@@ -67,6 +71,6 @@ The composite's textarea, wired like `InputGroupInput`.
 | ---- | ---- | ------- |
 | `class` | `string` | `-` |
 
-Accepts all native `textarea` attributes (forwarded to the root element): `placeholder`, `id`, `rows`, `value`, `aria-label`, and friends ride the spread, with the same `value` binding and native `aria-invalid` invalid state as the input.
+Native `textarea` attributes pass through to the root element: `placeholder`, `id`, `rows`, `value`, `aria-label`, and friends ride the spread, with the same `value` binding and native `aria-invalid` invalid state as the input.
 
-Every component also takes a `class` string, landing last in its style composition.
+Every component also takes a `class` string for your own classes.

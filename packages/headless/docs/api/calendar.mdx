@@ -1,4 +1,4 @@
-Creates the calendar components in one call: the month view, its selection model, and the day grid. The closure owns the visible month, the selection in the mode's shape, the roving focus key, and the range hover preview; `Grid` renders the whole `role="grid"` table from that view model and carries the keyboard model. The manual-composition day button is the static `CalendarRows.DayButton`.
+Build a calendar in one call: a month grid with keyboard navigation and single, multiple, or range selection.
 
 ## API
 
@@ -62,28 +62,191 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ## Key Concepts
 
-### The View Model Drives the Grid
+### One Month, One Grid
 
-The closure derives the month grid on every view change: 31/30/28/29-day months, week-start offsets, and adjacent-month spillover. Outside days render disabled by default (`showOutsideDays: false` hides them), and `fixedWeeks` pins the grid at six rows. The caption label and the grid's `aria-label` track the visible month live.
+Compose a `Month` from the caption, the nav, and `Grid`. `Grid` renders the whole table for the visible month, and the buttons page one month at a time.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { calendar } from "@hellajs/headless";
+
+const DatePicker = () => {
+  const Calendar = calendar({ onValueChange: (next) => console.log(next) });
+
+  return (
+    <Calendar.Root>
+      <Calendar.Months>
+        <Calendar.Month>
+          <Calendar.Caption>
+            <Calendar.CaptionLabel />
+          </Calendar.Caption>
+          <Calendar.Nav>
+            <Calendar.PrevButton />
+            <Calendar.NextButton />
+          </Calendar.Nav>
+          <Calendar.Grid />
+        </Calendar.Month>
+      </Calendar.Months>
+    </Calendar.Root>
+  );
+};
+
+mount(<DatePicker />, "#app");
+// The caption reads the current month, such as "March 2025"; the grid renders one day button per cell
+// Clicking NextButton pages the month forward; clicking a day logs that Date
+```
+
+Leading and trailing days of the adjacent months render by default and are always disabled. Pass `showOutsideDays: false` to hide them, or `fixedWeeks: true` to always render six week rows.
 
 ### Selection Follows the Mode
 
-`mode` picks the selection shape, and `onValueChange` mirrors it exactly: `"single"` reports a `Date`, `"multiple"` reports a `Date[]` in insertion order, and `"range"` reports `{ from, to }`. The first click sets `from`, a second click sets `to` (reordering automatically when it lands before `from`), and a third click starts a new span. While `from` dangles, hovering a day previews the span through the range data attributes.
+`mode` picks the shape `onValueChange` reports: `"single"` a `Date`, `"multiple"` a `Date[]` in click order, and `"range"` a `{ from, to }` pair.
 
-### Focus and Keyboard
+```tsx
+import { mount } from "@hellajs/dom";
+import { calendar } from "@hellajs/headless";
 
-Exactly one day button is a tab stop at a time: the roving focus lands on today when the visible month shows it, else the first day of the month. The arrow keys move focus day to day and across month edges (changing the visible month on a spill), PageUp/PageDown jump a month, Home/End jump the week bounds, and Enter/Space select the focused day.
+const RangePicker = () => {
+  const Calendar = calendar({ mode: "range", onValueChange: (next) => console.log(next) });
 
-### Controlled-or-Internal Channels
+  return (
+    <Calendar.Root>
+      <Calendar.Months>
+        <Calendar.Month>
+          <Calendar.Caption>
+            <Calendar.CaptionLabel />
+          </Calendar.Caption>
+          <Calendar.Nav>
+            <Calendar.PrevButton />
+            <Calendar.NextButton />
+          </Calendar.Nav>
+          <Calendar.Grid />
+        </Calendar.Month>
+      </Calendar.Months>
+    </Calendar.Root>
+  );
+};
 
-Selection and the visible month are each controlled-or-internal: pass an accessor (`value` / `month`) and the factory never writes its internal signal; writes report through `onValueChange` / `onMonthChange`, and the accessor's own changes drive the state. Omit the accessor and a static `value` (or none) seeds the internal signal.
+mount(<RangePicker />, "#app");
+// Clicking March 4 logs { from: March 4 }; clicking March 9 logs { from: March 4, to: March 9 }
+// Clicking March 9 first and March 4 second logs the same pair, reordered
+// A third click starts a new span
+```
+
+While `from` is set and `to` is not, hovering a day previews the span through the range data attributes.
+
+### Keys on the Grid
+
+One day button is a Tab stop at a time: today when the visible month shows it, else the first day of the month. The arrow keys move focus day by day and across month edges, and Enter or Space selects the focused day.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { calendar } from "@hellajs/headless";
+
+const DatePicker = () => {
+  const Calendar = calendar({ onValueChange: (next) => console.log(next) });
+
+  return (
+    <Calendar.Root>
+      <Calendar.Months>
+        <Calendar.Month>
+          <Calendar.Grid />
+        </Calendar.Month>
+      </Calendar.Months>
+    </Calendar.Root>
+  );
+};
+
+mount(<DatePicker />, "#app");
+// Tab lands on today's button; ArrowRight moves focus one day forward
+// ArrowDown moves one week forward; PageDown jumps a month; Enter logs the focused Date
+```
+
+Home and End jump to the first and last day of the week. Moving focus across a month edge changes the visible month.
+
+### Controlled or Internal State
+
+Pass `value` as a getter and the factory reports selections through `onValueChange` without writing state. A static `value` seeds the internal signal instead. The visible month works the same way through `month` and `onMonthChange`.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { calendar } from "@hellajs/headless";
+
+const chosen = signal<Date | undefined>(undefined);
+
+const DatePicker = () => {
+  const Calendar = calendar({ value: () => chosen(), onValueChange: (next) => chosen(next as Date) });
+
+  return (
+    <Calendar.Root>
+      <Calendar.Months>
+        <Calendar.Month>
+          <Calendar.Grid />
+        </Calendar.Month>
+      </Calendar.Months>
+    </Calendar.Root>
+  );
+};
+
+mount(<DatePicker />, "#app"); // No day renders data-selected
+chosen(new Date(2025, 2, 4)); // March 4 renders data-selected="true"; onValueChange was not called
+```
 
 ## Important Considerations
 
-### Call the Factory in Component Scope
+### Call It in Component Scope
 
-`calendar()` creates the state signals and effects that must dispose with the component that owns them; a module-level factory call leaks them. Call the factory inside the component that renders the components.
+Call `calendar()` inside the component that renders its components, so the signals and effects it creates dispose with it.
 
-### DayButton for Manual Composition
+```tsx
+import { mount } from "@hellajs/dom";
+import { calendar } from "@hellajs/headless";
 
-`CalendarRows.DayButton` is the manual-composition day component: its state flags (`selectedSingle`, `rangeStart`/`rangeEnd`/`rangeMiddle`, `disabled`, `focused`) take plain booleans or reactive accessors, so a composed calendar drives them live while a standalone call passes static values. The grid renders its own day buttons from the view model; `DayButton` is for compositions that render cells outside `Grid`.
+const DatePicker = () => {
+  const Calendar = calendar();
+
+  return (
+    <Calendar.Root>
+      <Calendar.Months>
+        <Calendar.Month>
+          <Calendar.Grid />
+        </Calendar.Month>
+      </Calendar.Months>
+    </Calendar.Root>
+  );
+};
+
+mount(<DatePicker />, "#app"); // Unmounting DatePicker disposes the calendar's state
+```
+
+A call at module scope keeps that state alive for the whole page, and every render shares that one instance.
+
+### Manual Day Buttons
+
+`Grid` renders its own day buttons. For cells rendered outside `Grid`, use `CalendarRows.DayButton`, whose state flags take plain booleans or reactive accessors.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { calendar, CalendarRows } from "@hellajs/headless";
+
+const DatePicker = () => {
+  const Calendar = calendar({ value: new Date(2025, 2, 4) });
+
+  return (
+    <Calendar.Root>
+      <p>
+        <CalendarRows.DayButton day={new Date(2025, 2, 4)} selectedSingle focused />
+      </p>
+      <Calendar.Months>
+        <Calendar.Month>
+          <Calendar.Grid />
+        </Calendar.Month>
+      </Calendar.Months>
+    </Calendar.Root>
+  );
+};
+
+mount(<DatePicker />, "#app");
+// The standalone button renders aria-selected="true" and tabindex="0"
+```

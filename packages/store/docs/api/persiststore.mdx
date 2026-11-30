@@ -1,8 +1,10 @@
 # persistStore
 
-Persists a store through a pluggable storage adaptor, rehydrating persisted state at creation and writing every change through once hydration settles.
+Save a store to storage and load it back on the next visit.
 
 ## Basic Usage
+
+Pass the store and an adaptor, and every later change writes through to storage.
 
 ```typescript
 import { localStorageAdaptor, persistStore, store } from '@hellajs/store';
@@ -10,11 +12,10 @@ import { localStorageAdaptor, persistStore, store } from '@hellajs/store';
 const settings = store({ theme: 'light', fontSize: 12 });
 const persist = persistStore(settings, localStorageAdaptor('settings'));
 
-// localStorage reads are synchronous; persisted values are already applied
-// here. First run (nothing stored): the initial state is written instead.
-
-settings.theme('dark'); // localStorage: {"theme":"dark","fontSize":12}
+settings.theme('dark'); // localStorage "settings": {"theme":"dark","fontSize":12}
 ```
+
+Stored values load before this line runs when the adaptor reads synchronously. With nothing stored yet, the initial state is written instead.
 
 ## API
 
@@ -28,7 +29,7 @@ function persistStore<T extends Record<string, unknown>>(
 ): PersistHandle
 ```
 
-- `store`: the store to persist. Hydration applies through `$update()`, so middleware, `equals`, and the settable-key registry all run on hydrated values.
+- `store`: the store to persist. Stored values apply through `$update()`, so middleware and `equals` run on them.
 - `adaptor`: the storage backend. Ships [`localStorageAdaptor`](/reference/store/localstorageadaptor) and [`sessionStorageAdaptor`](/reference/store/sessionstorageadaptor); implement `StoreAdaptor` for IndexedDB or any custom backend.
 - `options`: optional serializer, projection, debounce window, and error channel:
 
@@ -50,13 +51,13 @@ interface PersistOptions<T> {
 | `debounce` | Off (write immediately) | Coalesces write bursts into one write per window (ms) |
 | `onError` | None (errors are silent) | Fires on corrupt stored state and on adaptor failures |
 
-- **Returns**: a `PersistHandle` exposing the reactive `hydrated()` flag, the `ready` promise, and `dispose()`.
+- **Returns**: a `PersistHandle` with the reactive `hydrated()` flag, the `ready` promise, and `dispose()`.
 
 ## Key Concepts
 
-### Hydration Lifecycle
+### Waiting for Hydration
 
-The handle exposes a reactive `hydrated()` flag and a `ready` promise. Synchronous backends apply before `persistStore` returns; no flash of initial state. Async backends (IndexedDB, custom adaptors) resolve later; gate rendering on the flag:
+A synchronous adaptor loads before `persistStore` returns, so the first render already shows the stored state. An async adaptor such as IndexedDB loads later, so gate the view on `hydrated()`:
 
 ```typescript
 import { effect } from '@hellajs/core';
@@ -73,23 +74,21 @@ const session = store({ user: null as string | null });
 const persist = persistStore(session, asyncAdaptor);
 
 effect(() => {
-  if (persist.hydrated()) {
-    // persisted state applied; render real content
-  } else {
-    // still reading; render placeholder
-  }
+  console.log(persist.hydrated() ? session.user() : 'loading'); // "loading" now, "jane" once the read resolves
 });
 ```
 
-`ready` resolves when hydration settles and never rejects; `onError` is the error channel. On the server the handle is inert: no adaptor calls, no effects, and `hydrated()` is true immediately.
+`ready` resolves when loading settles and never rejects; errors go to `onError` instead. On the server the handle does nothing: `hydrated()` is `true` at once, and no adaptor method runs.
 
-### The Dirty-Skip Race
+### Changes During an Async Read
 
-The store stays live while an async read is pending. If a change to a persisted key lands before the read resolves, the in-memory state wins: the stale persisted value is discarded and the next write persists the newer state. Changes to keys excluded by `partialize` never trigger the skip.
+The store stays live while an async read is pending. A write to a persisted key before the read resolves wins: the stored value is dropped, and the next change saves the newer state.
 
-### Partial Persistence
+A write to a key that `partialize` excludes does not count, so the stored value still loads.
 
-`partialize` projects the snapshot down to the keys that should persist, the same role as Zustand's option of that name:
+### Persisting a Subset
+
+`partialize` picks the keys that reach storage. A change to any other key writes nothing.
 
 ```typescript
 import { localStorageAdaptor, persistStore, store } from '@hellajs/store';
@@ -99,20 +98,42 @@ const persist = persistStore(app, localStorageAdaptor('app'), {
   partialize: (s) => ({ theme: s.theme })
 });
 
-app.draft('half-written'); // not persisted; projection unchanged, no write
+app.draft('half-written'); // Not persisted: the projected state is unchanged
 ```
 
-### Corrupt State Self-Heals
+### Corrupt Stored State
 
-When `deserialize` throws (corrupt stored values), `persistStore` clears storage, keeps the initial state, fires `onError`, and flips `hydrated()` anyway. A bad stored value never bricks the app. Stored keys beyond the store's initial shape are not an error: they materialize through `$update()` like any addition.
+A stored value that fails to parse or apply never blocks the app. `persistStore` clears storage, keeps the initial state, and reports through `onError`.
 
-### Write-Through and Debounce
+Stored keys the store never declared are not an error. They load through `$update()` like any new key.
 
-By default every change writes to storage immediately. `debounce` coalesces bursts into one write per window carrying the final state; a pending write is flushed on `pagehide` so the tail is not lost. `dispose()` stops write-through permanently: it kills the persistence effect, cancels a pending debounced write, and removes the `pagehide` listener. Call it when the persisted store's owner tears down; dropping the handle leaves the effect writing for the rest of the session. Dispose is idempotent, and disposing before an async read settles abandons hydration with the store keeping its current state.
+### Debounced Writes
 
-### StoreAdaptor
+Every change writes to storage at once by default. Pass `debounce` with a window in milliseconds to merge a burst of changes into one write that carries the final state.
 
-The whole backend contract (three methods, all may be async):
+```typescript
+import { localStorageAdaptor, persistStore, store } from '@hellajs/store';
+
+const counter = store({ count: 0 });
+persistStore(counter, localStorageAdaptor('counter'), { debounce: 20 });
+
+counter.count(1);
+counter.count(2);
+// localStorage "counter": {"count":0} right away (the initial write)
+// 20 ms later: {"count":2}, one write for both changes
+```
+
+A pending write also flushes when the page hides, so the last change before a navigation is not lost.
+
+### Stopping Write-Through
+
+`dispose()` stops write-through for good. It cancels a pending debounced write, removes the page-hide flush, and does nothing on a second call.
+
+Call it when the component that owns the store unmounts. A dropped handle keeps writing for the rest of the session. Disposing before an async read settles abandons the load, and the store keeps its current state.
+
+### Writing a Custom Adaptor
+
+An adaptor is three methods, and each may return a promise:
 
 ```typescript
 interface StoreAdaptor {
@@ -122,7 +143,11 @@ interface StoreAdaptor {
 }
 ```
 
-### PersistHandle
+`read` returns the stored string or `null` when nothing is stored. `write` saves the serialized state. `clear` removes it, which `persistStore` calls when stored state is corrupt.
+
+### The Returned Handle
+
+`persistStore` returns a handle with three members:
 
 ```typescript
 interface PersistHandle {
@@ -134,18 +159,26 @@ interface PersistHandle {
 
 ## Important Considerations
 
-### Function Properties Are Never Persisted
+### Functions Never Persist
 
-Functions do not survive serialization; `JSON.stringify` drops them and `$update()` throws on function keys. Persist data, not behavior.
+`JSON.stringify` drops function properties, and `$update()` throws on function keys. Persist data, not behavior.
 
-### Class Instances Corrupt Silently Through JSON
+### Class Instances Lose Their Type
 
-A `Date` round-trips into a string, `Map`/`Set`/class instances into plain objects, applied to their signals without a throw. Exclude non-serializable keys with `partialize`, or provide `serialize`/`deserialize` that handles them.
+A `Date` comes back as a string, and `Map`, `Set`, and class instances come back as plain objects. No error is thrown, so the store silently holds the wrong shape.
 
-### Readonly Keys Fall Back to Initial State
+Exclude these keys with `partialize`, or pass `serialize` and `deserialize` that handle them.
 
-Hydrating a readonly store throws inside `$update()` (the readonly guard), which routes into the corrupt-state fallback: storage cleared, initial state kept, `onError` fired. Don't persist readonly stores.
+### Readonly Keys Reset the Store
 
-### Schema Drift
+Hydrating a readonly key throws inside `$update()`, which routes into the corrupt-state fallback. Storage is cleared, the initial state stays, and `onError` fires.
 
-A stored value whose shape no longer matches (a string hydrating into a nested-store key) throws inside `$update()` and routes into the corrupt-state fallback: storage cleared, initial state kept, `onError` fired. Removing a key does not throw: the old stored key materializes back through `$update()` on hydration, so prune it in `deserialize` when that matters. There is no `version`/`migrate` in v1; handle renames in `deserialize` if persisted continuity matters.
+Do not persist a readonly store.
+
+### Shape Changes
+
+A stored value whose type no longer matches throws inside `$update()` and clears storage the same way. One example is a string landing on a nested-store key.
+
+A removed key does not throw. It loads back as a new key, so drop it in `deserialize` when that matters.
+
+There is no `version` or `migrate` option. Handle renames in `deserialize` when old saved state must keep working.

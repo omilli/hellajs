@@ -1,38 +1,39 @@
 ---
 title: Vite Plugin
-description: Transform HellaJS JSX with Vite
+description: "Add vite-plugin-hellajs to a Vite project to compile HellaJS JSX."
 layout: ../../layouts/MainLayout.astro
 ---
 
 # Vite Plugin
 
-The Vite plugin provides JSX transformation for HellaJS with lightning-fast hot module replacement (HMR) and optimized development experience.
+Add `vite-plugin-hellajs` to a Vite project to compile HellaJS JSX. Browser builds get code that renders your components, and server builds get output for `@hellajs/ssr`.
 
 ## Installation
 
 ```bash
 npm install --save-dev vite-plugin-hellajs
 ```
+
 ## Configuration
 
-Add the plugin to your `vite.config.js`.
+Add the plugin to the `plugins` array in `vite.config.js`.
 
 ```js
 import { defineConfig } from 'vite';
 import viteHellaJS from 'vite-plugin-hellajs';
 
 export default defineConfig({
-  plugins: [viteHellaJS()]
+  plugins: [viteHellaJS()] // Picks the target from the build environment
 });
 ```
 
 ## Build Target
 
-JSX compiles per build environment: client builds emit imperative DOM construction through `@hellajs/dom/runtime`, and server or SSR builds emit the HellaNode AST that `@hellajs/ssr` stringifies. Pass an explicit `target` option (`"dom"` or `"ast"`) to override the per-environment resolution.
+The plugin sets `target` from the build environment. Browser builds get `"dom"` output and server builds get `"ast"` output for `@hellajs/ssr`. Pass `target: "dom"` or `target: "ast"` to the plugin to pick one for every build.
 
 ## TypeScript
 
-The plugin includes full TypeScript support. Configure your `tsconfig.json`.
+The plugin strips TypeScript syntax from `.ts` and `.tsx` files itself, so Vite needs no other plugin for it. Add two settings to `tsconfig.json` for your editor and type checker.
 
 ```json
 {

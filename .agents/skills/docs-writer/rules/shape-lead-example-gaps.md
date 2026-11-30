@@ -12,7 +12,7 @@ Every `##` and `###` runs the same three beats. **Lead**: one or two plain sente
 **Incorrect (what is wrong):**
 
 ````mdx
-<!-- packages/router/docs/concepts/routing.mdx ## Mental Model -->
+<!-- packages/router/docs/concepts/routing.mdx ## Mental Model (pre-overhaul) -->
 ## Mental Model
 
 HellaJS routing works through three primitives:
@@ -20,7 +20,7 @@ HellaJS routing works through three primitives:
 - **[`router`](/reference/router/router)** configures route patterns and their handlers
 - **[`route`](/reference/router/route)** is a reactive signal holding the current path, params, query, and handler
 
-<!-- packages/router/docs/concepts/routing.mdx ## Navigation in Components, next line after the heading -->
+<!-- packages/router/docs/concepts/routing.mdx ## Navigation in Components (pre-overhaul), next line after the heading -->
 ## Navigation in Components
 
 ```jsx

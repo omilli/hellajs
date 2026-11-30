@@ -1,22 +1,24 @@
 # Build a Blog App
 
-Build a post browsing app with search, pagination, post details, and user profiles, powered by [`store`](/reference/store/store), [`router`](/reference/router/router), and [`resource`](/reference/resource/resource) working together.
+Build a post browsing app with search, pagination, post pages, and user profiles. [`store`](/reference/store/store) holds the app state, [`router`](/reference/router/router) maps URLs to pages, and [`resource`](/reference/resource/resource) fetches the data.
 
 Jump to the [Complete Code](#complete-code) for the finished application.
 
 ## What You'll Learn
 
-- **[store](/reference/store/store)**: Centralized app state with granular reactive properties
-- **[resource](/reference/resource/resource)**: Async data fetching with cache keys that trigger their own fetches
-- **[router](/reference/router/router)**: Client-side routing with params, query strings, and scroll behavior
-- **[signal](/reference/core/signal)**: Reactive values for the swapped page view
-- **[computed](/reference/core/computed)**: Derived pagination state from resource data
-- **[effect](/reference/core/effect)**: Keeping the document title in sync with the store
-- **[style](/reference/css/style) / [`vars`](/reference/css/vars)**: Design tokens and scoped hashed classes
-- **[ForEach](/reference/dom/foreach)**: Rendering lists with keyed reconciliation
-- **[navigate](/reference/router/navigate)**: Programmatic navigation with query strings
+- **[store](/reference/store/store)**:  App state in one object, with each property its own signal
+- **[resource](/reference/resource/resource)**:  Async data fetching with cache keys that trigger their own fetches
+- **[router](/reference/router/router)**:  Client-side routing with params, query strings, and scroll behavior
+- **[signal](/reference/core/signal)**:  A reactive value for the swapped page view
+- **[computed](/reference/core/computed)**:  Derived pagination state from resource data
+- **[effect](/reference/core/effect)**:  Keeping the document title in sync with the store
+- **[style](/reference/css/style) / [`vars`](/reference/css/vars)**:  Design tokens and scoped class names
+- **[ForEach](/reference/dom/foreach)**:  Rendering lists that reuse their DOM nodes
+- **[navigate](/reference/router/navigate)**:  Programmatic navigation with query strings
 
-The core pattern: router handlers write the store and render page components into a view [`signal`](/reference/core/signal). Resources derive their cache keys from store state, so a key change is the whole trigger - submit a search, turn a page, or open a post and the fetch fires by itself. No component ever calls `fetch()` manually. Components that need to move the user dispatch [`navigate`](/reference/router/navigate) instead.
+The core pattern runs through the whole app. Route handlers write the store and place the page component into a view [`signal`](/reference/core/signal).
+
+Each resource builds its cache key from the store, so a submitted search, a new page, or an opened post fetches by itself. No component calls `fetch()`, and a component that needs to move the user calls [`navigate`](/reference/router/navigate) instead.
 
 ## Project Setup
 
@@ -49,7 +51,7 @@ export default defineConfig({
 });
 ```
 
-Update your `tsconfig.json` to add HellaJS type definitions and preserve JSX for the plugin to transform.
+Update your `tsconfig.json` to add the HellaJS type definitions and to preserve JSX for the plugin to transform.
 
 ```json
 {
@@ -77,7 +79,7 @@ Update your `tsconfig.json` to add HellaJS type definitions and preserve JSX for
 }
 ```
 
-Finally, replace the scaffold's `index.html` with the mount point and the entry module. The `#app` div is where [`mount`](/reference/dom/mount) renders the app, and the script tag loads `src/main.tsx`.
+Finally, replace the scaffold's `index.html` with the mount point and the entry module. [`mount`](/reference/dom/mount) renders the app into the `#app` div, and the script tag loads `src/main.tsx`.
 
 ```html
 <!doctype html>
@@ -97,7 +99,7 @@ Finally, replace the scaffold's `index.html` with the mount point and the entry 
 
 ## App State
 
-This app uses `store` for centralized state and `resource` for data fetching. The store holds the search draft, the submitted query, the page number, the selected ids, and the page title. Resources derive their cache keys from store properties, so a key change is the whole trigger: submit a search or turn a page and the fetch fires by itself.
+This app keeps its state in `store` and fetches with `resource`. The store holds the search draft, the submitted query, the page number, the selected ids, and the page title. Each resource builds its cache key from store properties, so a submitted search or a new page starts a fetch on its own.
 
 Create `src/state.ts`:
 
@@ -191,23 +193,23 @@ export const userPostsResource = resource<PostsResponse, string | null>(
 
 **Code Explanation**
 
-- **`store``<{ ... }>({ ... })`**: Creates a deeply reactive store where each property is an independent signal, typed by the generic
-- **`searchValue` vs `query`**: `searchValue` is the input draft, updated on every keystroke. `query` is the submitted search, written only when the user presses Enter or the Search button. The posts key reads `query` only, so typing alone never fires a request
-- **`page`**: The current page number, set from the URL by the `/posts` route handler
-- **`postId` and `userId`**: Selected items for the detail and profile views. They start `null`, and a `null` key makes the fetch skip until a route sets the id
-- **`title`**: The current page heading. Route handlers write it, the header reads it, and the effect below mirrors it into the browser tab
-- **[`effect`](/reference/core/effect)`(() => ...)`**: Reads `appStore.title()` and re-runs whenever it changes, keeping `document.title` in sync
-- **`resource``<PostsResponse, string>`**: Creates a reactive async data container. The first type parameter is the data shape, the second is the key shape
-- **`key: () => ...`**: A function reading store properties. It builds the request path from the submitted query and the page, picking the `posts/search` endpoint when a query exists and adding `q` and `skip` params. The key doubles as the cache identity
-- **`refetchOnKeyChange: true`**: Turns the key into the whole trigger. The initial fetch fires on its own, and every later key change (a submitted search, a new page, a new post id) refetches automatically. No component calls `fetch()`
-- **`keepPreviousData: false`**: On a key change the list data clears and the loading state shows, instead of displaying the previous page's rows while the next page loads
-- **`staleTime: 30000`**: Data stays fresh for 30 seconds. Reads within that window return cached data instantly
-- **`cacheTime: 300000`**: Cached data persists for 5 minutes in memory, shared across every resource with the same key
-- **`postResource`, `userResource`, `userPostsResource`**: The id resources key directly on the selection. `userResource` and `userPostsResource` share the same `userId` key, so both fetch in parallel when a profile opens
+- **`store<{ ... }>({ ... })`**:  Creates a store where each property is its own signal. The generic lists the property types
+- **`searchValue` vs `query`**:  `searchValue` is the input draft, written on every keystroke. `query` is the submitted search, written when the user presses Enter or the Search button. The posts key reads `query` only, so typing alone never fires a request
+- **`page`**:  The current page number, set from the URL by the `/posts` route handler
+- **`postId` and `userId`**:  The selected items for the post and profile views. They start `null`, and a `null` key skips the fetch until a route sets the id
+- **`title`**:  The current page heading. Route handlers write it, the header reads it, and the `effect` call copies it into the browser tab
+- **[`effect`](/reference/core/effect)`(() => ...)`**:  Reads `appStore.title()` and re-runs whenever it changes, which keeps `document.title` in sync
+- **`resource<PostsResponse, string>`**:  Creates a reactive async data container. The first type parameter is the data shape, and the second is the key shape
+- **`key: () => ...`**:  Builds the request path from the submitted query and the page. It picks the `posts/search` endpoint when a query exists and adds the `q` and `skip` params. The key doubles as the cache identity
+- **`refetchOnKeyChange: true`**:  Makes the key the whole trigger. The first fetch fires on its own, and every later key change refetches. No component calls `fetch()`
+- **`keepPreviousData: false`**:  On a key change the list data clears and the loading state shows, instead of the previous page's rows
+- **`staleTime: 30000`**:  Cached data counts as fresh for 30 seconds. A read after that shows the cache and fetches again in the background
+- **`cacheTime: 300000`**:  A key fetched again within 5 minutes is served from memory
+- **`postResource`, `userResource`, `userPostsResource`**:  The id resources key directly on the selection. `userResource` and `userPostsResource` share the `userId` key, so both fetch when a profile opens
 
 ## Shared Styles
 
-Define reusable design tokens with `vars` and global element styles with [`css`](/reference/css/css). Each component file adds its own [`style`](/reference/css/style) call for component-specific styles.
+Define design tokens with `vars` and global element styles with [`css`](/reference/css/css). Each component file adds its own `style` call for component-specific styles.
 
 Create `src/theme.ts`:
 
@@ -253,15 +255,15 @@ css({
 
 **Code Explanation**
 
-- **`css``(reset)`**: Applies the preflight reset that ships with `@hellajs/css`, normalizing browser default styles across the app
-- **`vars``({ ... })`**: Creates CSS custom properties and returns an object where each value is a `var()` reference. `theme.color.bg` resolves to `var(--color-bg)`; use it anywhere you'd use a CSS value
-- **Nested objects**: `color: { bg: "..." }` becomes `--color-bg`. Dots become hyphens in the variable name. Pass a `prefix` option if the tokens could collide with another app's variables on the same page
-- **`css``({ body: ..., a: ... })`**: Registers global element selectors. The `a` rules give every link the theme link color with an underline on hover, so plain anchors anywhere in the app look consistent without per-component work
-- **`"&:hover"`**: The `&` refers to the parent selector, producing `a:hover { text-decoration: underline }`
+- **`css(reset)`**:  Applies the preflight reset that ships with `@hellajs/css` and normalizes browser default styles
+- **`vars({ ... })`**:  Turns the object into CSS variables and returns an object of `var()` references. `theme.color.bg` resolves to `var(--color-bg)`, so use it anywhere a CSS value goes
+- **Nested objects**:  `color: { bg: "..." }` becomes `--color-bg`, with dots turned into hyphens. Pass a `prefix` option when the tokens could collide with another app's variables on the same page
+- **`css` for `body` and `a`**:  Registers global element selectors. The `a` rules give every link the theme link color and an underline on hover
+- **`"&:hover"`**:  `&` stands for the parent selector, which produces `a:hover { text-decoration: underline }`
 
 ## Routing
 
-The router maps URL patterns to handlers. Each handler writes the store through `$update` and swaps the page component into `currentView`, a `signal` holding the rendered DOM. Store writes are what make the resources fetch: a new `postId` or a new `page` changes a resource key, and `refetchOnKeyChange` does the rest.
+The router maps URL patterns to handlers. Each handler writes the store through `$update` and places the page component into `currentView`, a `signal` that holds the rendered view. The store writes are what start the fetches: a new `postId` or `page` changes a resource key, and `refetchOnKeyChange` does the rest.
 
 Create `src/router.tsx`:
 
@@ -312,19 +314,19 @@ router({
 
 **Code Explanation**
 
-- **`signal``(<Placeholder ... />)`**: `currentView` holds a DOM node, initialized to a loading placeholder that shows before the first route resolves
-- **`router``({ routes, ... })`**: Maps URL patterns to handler functions and starts listening for navigation immediately
-- **`"/": "/posts"`**: Redirect from the root path to `/posts`
-- **`appStore.$update({ ... })`**: Writes several store properties in one call. Each handler resets the ids it does not own, so navigating from a profile back to the list clears `userId` and the user resources stop being keyed
-- **`query.page ? Number(query.page) : 1`**: The `/posts` handler's second argument carries the query string. The page comes from `?page=2` style URLs, defaulting to 1 - this keeps pagination shareable and back-button friendly
-- **`currentView(PostList())`**: Evaluates the page component and stores its DOM in the signal. The entry point renders `{currentView}`, so the page swaps on every navigation
-- **`"/posts/:id": ({ id }) => ...`**: Dynamic parameters arrive as properties of the first argument. Writing `postId` changes `postResource`'s key, which fetches the post
-- **`notFound: () => ...`**: Unknown URLs render the post list instead of a blank screen
-- **`scrollBehavior: "top"`**: Scrolls to the top on every navigation, so opening a post starts at its heading
+- **`signal(<Placeholder ... />)`**:  `currentView` holds a view node, starting with a loading placeholder that shows before the first route resolves
+- **`router({ routes, ... })`**:  Maps URL patterns to handler functions and starts listening for navigation immediately
+- **`"/": "/posts"`**:  Redirects the root path to `/posts`
+- **`appStore.$update({ ... })`**:  Writes several store properties in one call. Each handler resets the ids it does not own. A move from a profile back to the list clears `userId`, so the user resources lose their key
+- **`query.page ? Number(query.page) : 1`**:  The second handler argument carries the query string. The page comes from URLs like `?page=2` and defaults to 1, which keeps pagination shareable and back-button friendly
+- **`currentView(PostList())`**:  Calls the page component and stores its view in the signal. The entry point renders `{currentView}`, so the page swaps on every navigation
+- **`"/posts/:id": ({ id }) => ...`**:  Route params arrive as properties of the first argument. Writing `postId` changes the `postResource` key, which fetches the post
+- **`notFound: () => ...`**:  Unknown URLs render the post list instead of a blank screen
+- **`scrollBehavior: "top"`**:  Scrolls to the top on every navigation, so opening a post starts at its heading
 
 ## Entry Point
 
-The entry point renders the app shell: a centered container, the store-driven heading, and the current view. The heading reads `appStore.title` directly, so it updates on every navigation without any wiring of its own.
+The entry point renders the app shell: a centered container, the heading from the store, and the current view. The heading reads `appStore.title` directly, so it updates on every navigation with no extra code.
 
 Create `src/main.tsx`:
 
@@ -357,10 +359,10 @@ mount(App, "#app");
 
 **Code Explanation**
 
-- **`import "./theme"`**: A side-effect import. Registering the reset, the tokens, and the global styles only needs the module to run; nothing is imported from it here
-- **`style``({ ..., h1: { ... } })`**: Returns a content-hashed class. Nested selectors scope under the generated class, so the `h1` rules only apply to headings inside the container
-- **`{appStore.title}` and `{currentView}`**: Store properties and signals passed as children bind reactively. Both update the DOM when the value behind them changes
-- **`mount``(App, "#app")`**: Renders the app into the `#app` div from `index.html`
+- **`import "./theme"`**:  A side-effect import. Registering the reset, the tokens, and the global styles only needs the module to run, so nothing is imported from it here
+- **`style({ ..., h1: { ... } })`**:  Returns a class name. Nested selectors scope under that class, so the `h1` rules apply only to headings inside the container
+- **`{appStore.title}` and `{currentView}`**:  A store property and a signal passed as children. Both update the DOM when the value behind them changes
+- **`mount(App, "#app")`**:  Renders the app into the `#app` div from `index.html`
 
 Start the development server to see your app in action.
 
@@ -368,15 +370,15 @@ Start the development server to see your app in action.
 npm run dev
 ```
 
-Your app will be running at `http://localhost:5173`. With only the shell in place you'll see the loading placeholder; the pages that fill the view come next.
+Your app runs at `http://localhost:5173`. Only the shell is in place so far, so you see the loading placeholder. The pages come next.
 
 ## Display Components
 
-These components render without owning state. They demonstrate component functions, props, [`ForEach`](/reference/dom/foreach), and plain-anchor navigation.
+These components render without owning state. They show component functions, props, [`ForEach`](/reference/dom/foreach), and plain-anchor navigation.
 
 ### Placeholder
 
-A simple component that displays a centered message. Used for loading and empty states.
+A small component that shows a centered message, used for loading and empty states.
 
 Create `src/components/Placeholder.tsx`:
 
@@ -401,8 +403,8 @@ export const Placeholder = ({ message }: PlaceholderProps) => (
 
 **Code Explanation**
 
-- **`interface PlaceholderProps`**: Component props as a named interface. The interface and the style live next to the component they serve
-- **`{message}`**: A plain captured value. The parent re-renders this component when its data changes, so no reactive binding is needed for the message itself
+- **`interface PlaceholderProps`**:  The component props as a named interface, declared next to the component and its style
+- **`{message}`**:  A plain string prop. It shows as text and needs no reactive binding
 
 ### BackLink
 
@@ -427,11 +429,11 @@ export const BackLink = () => (
 
 **Code Explanation**
 
-- **`<a href="/posts">`**: A plain anchor with no click handler. Link interception is on by default, so same-origin clicks route through the router with no page reload - and the link stays keyboard-focusable and middle-clickable
+- **`<a href="/posts">`**:  A plain anchor with no click handler. Link interception is on by default, so a same-origin click routes through the router with no page reload. The link stays keyboard-focusable and middle-clickable
 
 ### Tags
 
-Renders a list of tag badges using `ForEach`.
+Renders a row of tag badges with `ForEach`.
 
 Create `src/components/Tags.tsx`:
 
@@ -468,9 +470,9 @@ export const Tags = ({ tags = [] }: TagsProps) => (
 
 **Code Explanation**
 
-- **`ForEach`` each={tags} use={(tag) => ...}`**: Renders each item through the `use` callback. Items are keyed by an explicit `key` attribute if present, then by the item's `id` property, then by index - tags have neither, so they fall back to index keys, which is fine for a static per-post list
-- **`tags = []`**: Default parameter handles a post with no tags
-- **`theme.radius.pill`**: Resolves to `var(--radius-pill)` for consistent rounded badges
+- **`ForEach each={tags} use={(tag) => ...}`**:  Renders each item through the `use` callback. Items are keyed by an explicit `key` attribute, then by the item's `id` property, then by index. Tags have neither, so they use index keys, which is fine for a fixed per-post list
+- **`tags = []`**:  A default parameter that covers a post with no tags
+- **`theme.radius.pill`**:  Resolves to `var(--radius-pill)`, so the badges share one radius
 
 ### Reactions
 
@@ -502,13 +504,13 @@ export const Reactions = ({ likes, views }: ReactionsProps) => (
 
 **Code Explanation**
 
-- **`views?: number`**: Optional prop. When omitted, only likes display
-- **`likes ?? 0`**: Falls back to 0 for posts whose `reactions` object is missing
-- **`views != null && ...`**: Checks both `undefined` and `null` with one comparison, so `0` views still displays. The `&&` expression renders nothing when false
+- **`views?: number`**:  An optional prop. When omitted, only likes show
+- **`likes ?? 0`**:  Falls back to 0 for posts whose `reactions` object is missing
+- **`views != null && ...`**:  Checks `undefined` and `null` with one comparison, so `0` views still shows. The `&&` expression renders nothing when it is false
 
 ### Post
 
-The post card: a title link, the body, tags, reactions, and a user link. Composed from the components above.
+The post card: a title link, the body, tags, reactions, and a user link, built from the components above.
 
 Create `src/components/Post.tsx`:
 
@@ -562,18 +564,18 @@ export const Post = ({ data }: PostProps) => {
 
 **Code Explanation**
 
-- **`import type { PostData }`**: Type-only import. The interface annotates the prop without pulling any runtime code from `state.ts` into the component's module graph
-- **``{`/posts/${id}`}`` and ``{`/users/${userId}`}``**: Both links are plain anchors with interpolated hrefs. Link interception routes same-origin clicks through the router, so no click handlers are needed
-- **Nested selectors**: `h3`, `p`, and `.user-link` rules scope under the generated post class. The class names in the markup (`class={post}`, `class="user-link"`) are the only hooks the styles need
-- **`reactions?.likes`**: Optional chaining tolerates posts without a reactions object, and `Reactions` falls back to 0
+- **`import type { PostData }`**:  A type-only import. The interface annotates the prop without pulling any runtime code from `state.ts` into the component's module
+- **``{`/posts/${id}`}`` and ``{`/users/${userId}`}``**:  Plain anchors with interpolated hrefs. Link interception routes same-origin clicks through the router, so no click handlers are needed
+- **Nested selectors**:  The `h3`, `p`, and `.user-link` rules scope under the generated post class. `class={post}` and `class="user-link"` are the only hooks the styles need
+- **`reactions?.likes`**:  Optional chaining covers posts without a reactions object, and `Reactions` falls back to 0
 
 ## Interactive Components
 
-These components own interaction: the search bar writes the draft into the store, and pagination navigates. Both read the store directly instead of taking props - state stays centralized, and the components stay drop-in.
+These components handle interaction: the search bar writes the draft into the store, and pagination navigates. Both read the store directly instead of taking props, which keeps the state in one place.
 
 ### SearchBar
 
-A search input bound to the store draft, with Enter-to-submit and clear-on-empty behavior.
+A search input bound to the store draft, with Enter to submit and a clear on empty.
 
 Create `src/components/SearchBar.tsx`:
 
@@ -624,16 +626,16 @@ export const SearchBar = () => {
 
 **Code Explanation**
 
-- **`const { searchValue } = appStore`**: Destructures the store property into a local signal handle, keeping the JSX below free of repeated `appStore.` prefixes
-- **`value={searchValue}`**: The signal passed as the `value` prop makes the binding two-way: the input displays `searchValue()`, and typing updates it
-- **`on:input={(e) => searchValue(...)}`**: Delegated input event. Every keystroke writes the draft into the store - this is `searchValue`, not `query`, so no request fires while typing
-- **`submitSearch`**: The single line that moves the draft into `query`. Writing `query` changes the posts resource key, and `refetchOnKeyChange` fires the request
-- **`(e.key === "Enter" || searchValue() === "") && submitSearch()`**: Submits on Enter, and also submits whenever the input is empty on keyup - emptying the field clears the search and returns to the plain list
-- **`"& input, & button"`**: Nested selector scoping both children under the generated class in one rule
+- **`const { searchValue } = appStore`**:  Pulls the store property into a local signal handle, so the JSX below needs no `appStore.` prefix
+- **`value={searchValue}`**:  Shows the signal's value in the input. With the `on:input` handler below, the binding runs both ways
+- **`on:input={(e) => searchValue(...)}`**:  Writes the draft into the store on every keystroke. This is `searchValue`, not `query`, so no request fires while typing
+- **`submitSearch`**:  Moves the draft into `query`. Writing `query` changes the posts resource key, and `refetchOnKeyChange` fires the request
+- **`(e.key === "Enter" || searchValue() === "") && submitSearch()`**:  Submits on Enter, and also on keyup whenever the input is empty, so clearing the field clears the search
+- **`"& input, & button"`**:  One nested selector that scopes both children under the generated class
 
 ### Pagination
 
-Prev/Next controls derived from the resource data. Reads the page from the store and navigates with a query string.
+Prev and Next controls derived from the resource data. Reads the page from the store and navigates with a query string.
 
 Create `src/components/Pagination.tsx`:
 
@@ -701,16 +703,16 @@ export const Pagination = () => {
 
 **Code Explanation**
 
-- **[`computed`](/reference/core/computed)`(() => ...)`**: Derives the total page count from the resource data. It caches until `data()` changes, and a `null` response (before the first fetch) yields 0 pages, which hides the whole control
-- **`navigate``("/posts", { query })`**: Pagination navigates instead of writing the store. The `/posts` route handler reads `query.page` back out of the URL and writes `page` itself, producing shareable `/posts?page=2` URLs
-- **`Math.max(1, page() - 1)` and `Math.min(pages, page() + 1)`**: Clamp the target page so the buttons can never navigate out of range
-- **`disabled={() => page() <= 1}`**: A function-valued attribute is reactive - the buttons disable and enable as the page changes, with `Prev` dead on page 1 and `Next` dead on the last page
-- **`{page} of {pages}`**: `page` renders as the signal itself (reactive), while `pages` is the plain number captured above - it only needs to be current for this render, since `totalPages()` changing re-runs the component's expression
-- **The fragment wrapper `<>...</>`**: A component must return a node, not a bare boolean. The conditional lives inside the fragment, and the compiler wires its signal reads into a reactive child
+- **[`computed`](/reference/core/computed)`(() => ...)`**:  Derives the total page count from the resource data. It caches until `data()` changes, and a `null` response before the first fetch gives 0 pages, which hides the whole control
+- **`navigate("/posts", { query })`**:  Pagination navigates instead of writing the store. The `/posts` route handler reads `query.page` back out of the URL and writes `page` itself, which gives shareable `/posts?page=2` URLs
+- **`Math.max(1, page() - 1)` and `Math.min(pages, page() + 1)`**:  Keep the target page in range, so the buttons never navigate out of bounds
+- **`disabled={() => page() <= 1}`**:  A function-valued attribute is reactive, so the buttons disable and enable as the page changes
+- **`{page} of {pages}`**:  `page` renders as the signal and updates. `pages` is a plain number read once, and the control shows only when the data holds more than one page
+- **The fragment wrapper `<>...</>`**:  A component must return a node, not a bare boolean. The conditional lives inside the fragment, and its signal reads become reactive children
 
 ## Post List Page
 
-The list page composes the search bar, the posts, and pagination. It never fetches: `postsResource` fetched itself when its key was set, and every later search or page change refetches the same way.
+The list page combines the search bar, the posts, and pagination. It never fetches: `postsResource` fetched itself when its key was set, and every later search or page change refetches the same way.
 
 Create `src/pages/PostList.tsx`:
 
@@ -747,15 +749,15 @@ export const PostList = () => (
 
 **Code Explanation**
 
-- **`const posts = computed(() => data()?.posts ?? [])`**: A derived list that is always an array, so the length check below never fights `undefined`. It recomputes when the resource data changes
-- **`{isFetching() ? ... : ... ? ... : ...}`**: Expression children that read signals are reactive by default - the compiler wraps them, so this ternary re-runs whenever `isFetching()` or `posts()` change. It covers the three states in one expression: loading, results, empty
-- **`ForEach`` each={posts}`**: The computed list renders each post through `Post`. Posts carry an `id`, so items are keyed by id: reordering or replacing the array reuses DOM nodes instead of rebuilding them
-- **`searchValue()` in the empty message**: Reads the live draft so the message echoes exactly what the user typed when the search came back empty
-- **`<Pagination />` rendered unconditionally**: The component itself decides visibility from the derived page count, keeping the page's markup free of pagination wiring
+- **`const posts = computed(() => data()?.posts ?? [])`**:  A derived list that is always an array, so the length check never meets `undefined`. It recomputes when the resource data changes
+- **`{isFetching() ? ... : ... ? ... : ...}`**:  A child expression that reads signals re-runs when they change, so this ternary covers loading, results, and empty in one expression
+- **`ForEach each={posts}`**:  The computed list renders each post through `Post`. Posts carry an `id`, so items are keyed by id, and a new array reuses the existing DOM nodes
+- **`searchValue()` in the empty message**:  Reads the live draft, so the message echoes what the user typed when the search came back empty
+- **`<Pagination />` rendered unconditionally**:  The component decides its own visibility from the derived page count, which keeps the page's markup free of pagination wiring
 
 ## Post Detail Page
 
-The detail page reads the single-post resource. Same key-driven flow: the route wrote `postId`, the key changed, the fetch fired.
+The detail page reads the single-post resource. The route wrote `postId`, the key changed, and the fetch fired.
 
 Create `src/pages/PostDetail.tsx`:
 
@@ -792,14 +794,14 @@ export const PostDetail = () => (
 
 **Code Explanation**
 
-- **`<BackLink />` outside the reactive block**: Static elements never re-render. Only the content inside the function expression updates when the resource changes
-- **`{() => { ... }}`**: An explicit function child. Same reactivity as the list page's bare ternary, written as a block so `data()` can be read once into a local
-- **`post?.body`**: Truthiness check on the body. The DummyJSON API answers invalid ids with a `{ message: "..." }` object rather than a 404, and that object has no `body` - so this one check routes bad ids to the not-found placeholder
-- **`<Post data={post} />`**: The same card component the list page uses; the detail page just renders one of them
+- **`<BackLink />` outside the reactive block**:  Static elements never re-render. Only the content inside the function expression updates when the resource changes
+- **`{() => { ... }}`**:  An explicit function child with the same reactivity as the list page's bare ternary, written as a block so `data()` can be read once into a local
+- **`post?.body`**:  A truthiness check on the body. The DummyJSON API answers an invalid id with a `{ message: "..." }` object instead of a 404. That object has no `body`, so this one check routes bad ids to the not-found placeholder
+- **`<Post data={post} />`**:  The same card component the list page uses. The detail page renders one of them
 
 ## User Profile Page
 
-The profile page reads two resources at once - the user and their posts - both keyed on `userId`, both fetched in parallel by the same key change.
+The profile page reads two resources at once, the user and their posts. Both key on `userId`, so one key change fetches both.
 
 Create `src/pages/UserProfile.tsx`:
 
@@ -889,20 +891,20 @@ export const UserProfile = () => (
 
 **Code Explanation**
 
-- **`const { data: userData, isFetching: isFetchingUser } = userResource`**: Destructuring with renames keeps the two resources' handles distinct - `userData` vs `postsData`, `isFetchingUser` vs `isFetchingPosts`
-- **Two independent reactive blocks**: The user card and the posts list each live in their own function child. The user block re-renders without touching the posts block and vice versa, so a slow user fetch never rebuilds the post list
-- **`const { firstName, ... } = user || {}`**: Destructures with a fallback so the fields are `undefined` rather than throwing while the first fetch is in flight
-- **`isFetchingUser()` first, then `!user?.id`**: Loading wins over not-found. The DummyJSON API returns a `{ message: "..." }` object for invalid ids; that object has no `id`, so the second check catches it after loading finishes
-- **`company?.title`**: Optional chaining tolerates users whose company field is missing
-- **`style="margin-bottom: 0.25rem"`**: A one-off inline style string. For anything reused, a `style()` class is the tool; a single static declaration is fine inline
+- **`const { data: userData, isFetching: isFetchingUser } = userResource`**:  Destructuring with renames keeps the two resources' handles distinct
+- **Two independent reactive blocks**:  The user card and the posts list each live in their own function child. One updates without touching the other, so a slow user fetch never rebuilds the post list
+- **`const { firstName, ... } = user || {}`**:  Destructures with a fallback, so the fields are `undefined` instead of throwing while the first fetch is in flight
+- **`isFetchingUser()` first, then `!user?.id`**:  Loading wins over not-found. The DummyJSON API returns a `{ message: "..." }` object for invalid ids. That object has no `id`, so the second check catches it after loading finishes
+- **`company?.title`**:  Optional chaining covers users whose company field is missing
+- **`style="margin-bottom: 0.25rem"`**:  A one-off inline style string. For anything reused, a `style()` class is the tool
 
 ## Next Steps
 
-- **[State Management](/learn/concepts/state)**: Advanced state patterns and store composition
-- **[Routing](/learn/concepts/routing)**: Nested routes, guards, and redirects
-- **[Resources](/learn/concepts/resources)**: Polling, optimistic updates, and SWR patterns
+- **[State Management](/learn/concepts/state)**:  Store composition and advanced state patterns
+- **[Routing](/learn/concepts/routing)**:  Nested routes, guards, and redirects
+- **[Resources](/learn/concepts/resources)**:  Polling, optimistic updates, and SWR patterns
 
-The patterns you learned here, key-driven resource fetching, store-driven page state, and router-to-signal communication, are the foundation for building real-world data-driven applications with HellaJS.
+Key-driven fetching, store-driven page state, and router-to-signal views carry most data-driven HellaJS apps.
 
 ## Complete Code
 

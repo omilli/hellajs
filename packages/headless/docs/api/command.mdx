@@ -1,4 +1,4 @@
-Creates the command palette components in one call: the search input, the ranked list with its groups, and the option rows. The factory closure owns the query, the ranking filter, the active-by-value cursor, and the commit wiring. With `items` the `List` renders the ranked order data-driven; without them the `Item` children you render register in DOM order and the ranked filter hides non-matches in place.
+Build a command palette in one call: a search input and a ranked list of items that filters as you type.
 
 ## API
 
@@ -40,28 +40,179 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ## Key Concepts
 
-### Data-Driven or DOM-Order Registration
+### Ranked Items
 
-With `items`, the list re-renders the ranked order per keystroke: only matching entries exist in the DOM, groups render in first-appearance order over the original array, and a group whose items all score zero renders `hidden`. Without `items`, the rendered `Item` children register in DOM order (the listbox engine's live scan, so dynamic children join roving per keypress) and typing hides non-matches in place instead of reordering them.
+Pass `items` and `List` renders them in ranked order on every keystroke. Only matching items stay in the DOM, grouped under their `group` names.
 
-### The Ranking Filter
+```tsx
+import { mount } from "@hellajs/dom";
+import { command } from "@hellajs/headless";
 
-The default filter scores every item case-insensitively against its label, value, and keywords. A match scores higher when it starts earlier in the string and higher still when it starts at a word boundary (after a space, dash, slash, dot, or underscore, or at position zero); every keyword that matches adds a fixed bonus, so items hitting two keywords outrank items hitting one. A zero score drops the item out. Pass `filter` to replace it entirely: it receives the full item list and the live query and returns the items to render, ranked.
+const commands = [
+  { value: "new", label: "New file", group: "File", keywords: ["create"] },
+  { value: "open", label: "Open file", group: "File" },
+  { value: "theme", label: "Toggle theme", group: "View" },
+];
 
-### Keyboard Model
+const Palette = () => {
+  const Command = command({ items: commands, onValueChange: (next) => console.log(next) });
 
-The input keeps focus the whole time. ArrowDown and ArrowUp move the active item over the enabled entries, wrapping under `loop` and clamping otherwise; Home and End jump to the first and last enabled item; Enter runs the active item's `onSelect` and reports its value through `onValueChange`; Escape clears the query first (inside the dialog, a second Escape with an empty query closes through the modal wiring). Each cursor move scrolls the newly active item to the nearest edge of the list. Disabled rows are skipped by the cursor and never commit.
+  return (
+    <div>
+      <Command.Input placeholder="Type a command" />
+      <Command.List />
+    </div>
+  );
+};
+
+mount(<Palette />, "#app");
+// The list renders all three items under File and View
+// Typing "to" leaves only Toggle theme; Enter logs "theme" and runs its onSelect
+```
+
+The default filter scores each item against its label, value, and keywords. A match scores higher when it starts earlier and higher still at a word boundary, and each matching keyword adds a fixed bonus.
+
+A zero score drops the item out of the list. Pass `filter` to replace it: it receives the full list and the live query and returns the items to render.
+
+### Items in DOM Order
+
+Without `items`, the `Item` children you render inside `List` register in DOM order, and typing hides the non-matches in place instead of reordering them.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { command } from "@hellajs/headless";
+
+const Palette = () => {
+  const Command = command();
+
+  return (
+    <div>
+      <Command.Input placeholder="Type a command" />
+      <Command.List>
+        <Command.Item value="new" onSelect={() => console.log("new")}>New file</Command.Item>
+        <Command.Item value="open" onSelect={() => console.log("open")}>Open file</Command.Item>
+      </Command.List>
+    </div>
+  );
+};
+
+mount(<Palette />, "#app"); // Typing "op" hides New file; Open file stays in place
+```
+
+Items added later join the highlight walk on the next keypress.
+
+### Keys in the Input
+
+The input keeps focus the whole time. The arrows move the active item over the enabled entries, and Home and End jump to the first and last. Enter runs the active item's `onSelect`, and Escape clears the query first.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { command } from "@hellajs/headless";
+
+const commands = [
+  { value: "new", label: "New file" },
+  { value: "open", label: "Open file", disabled: true },
+  { value: "theme", label: "Toggle theme" },
+];
+
+const Palette = () => {
+  const Command = command({ items: commands, onValueChange: (next) => console.log(next) });
+
+  return (
+    <div>
+      <Command.Input placeholder="Type a command" />
+      <Command.List />
+    </div>
+  );
+};
+
+mount(<Palette />, "#app");
+// ArrowDown moves the active item from New file to Toggle theme, skipping the disabled row
+// ArrowDown again stays on Toggle theme; with loop: true it would wrap to New file
+```
+
+Each move scrolls the newly active item to the nearest edge of the list.
 
 ### The Palette Dialog
 
-`Dialog` renders the overlay, the portaled panel, a screen-reader-only header (wiring `aria-labelledby` and `aria-describedby`), the close button, and the command surface holding your components. Focus is trapped in the panel, Escape and an outside press call `onClose`, and the exit animation unmounts the surface through the shared [`modal`](/headless/modal) util, so closing disarms the wiring immediately and reopening re-arms it.
+`Dialog` renders the overlay, the panel in `document.body`, a screen-reader-only header, the close button, and the command surface holding your components. It runs [`modal`](/headless/modal), so focus is trapped and Escape or an outside press calls `onClose`.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { command } from "@hellajs/headless";
+
+const open = signal(false);
+const commands = [{ value: "new", label: "New file" }];
+
+const Palette = () => {
+  const Command = command({ items: commands });
+
+  return (
+    <Command.Dialog open={() => open()} onClose={() => open(false)} title="Commands">
+      <Command.Input placeholder="Type a command" />
+      <Command.List />
+    </Command.Dialog>
+  );
+};
+
+mount(<Palette />, "#app"); // Nothing is rendered yet
+open(true); // The palette mounts in document.body with aria-labelledby naming the hidden title
+// Escape with an empty query calls onClose; with text in the input it clears the query first
+```
 
 ## Important Considerations
 
-### Call the Factory in Component Scope
+### Call It in Component Scope
 
-`command()` starts state machinery whose effects must dispose with the component that owns it. Mounting the tree unmounts every layer and drains the open-state wiring; module-level calls with an internal signal leak that wiring.
+Call `command()` inside the component that renders its components, so the signals and the effects it creates dispose with it.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { command } from "@hellajs/headless";
+
+const Palette = () => {
+  const Command = command();
+
+  return (
+    <div>
+      <Command.Input placeholder="Type a command" />
+      <Command.List />
+    </div>
+  );
+};
+
+mount(<Palette />, "#app"); // Unmounting Palette disposes the command's state
+```
+
+A call at module scope keeps that state alive for the whole page, and every render shares that one instance.
 
 ### Controlled Getters Notify One Direction
 
-`onValueChange` reports moves and selections the factory drives. Changing a controlled `value` signal directly is the controller's own move and notifies no one.
+`onValueChange` reports moves and selections the factory drives. Writing a controlled `value` signal directly notifies no one.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { command } from "@hellajs/headless";
+
+const commands = [
+  { value: "new", label: "New file" },
+  { value: "open", label: "Open file" },
+];
+const active = signal("open");
+
+const Palette = () => {
+  const Command = command({ items: commands, value: () => active(), onValueChange: (next) => active(next) });
+
+  return (
+    <div>
+      <Command.Input placeholder="Type a command" />
+      <Command.List />
+    </div>
+  );
+};
+
+mount(<Palette />, "#app"); // Open file renders aria-selected="true"
+active("new"); // New file becomes the active row; onValueChange was not called
+```

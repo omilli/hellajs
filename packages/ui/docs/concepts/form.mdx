@@ -1,10 +1,14 @@
 ## API
 
-The controller, per-field signals, validation timing, and submit handling live in the [`createForm`](/headless/createform) factory from `@hellajs/headless`; the copied file re-exports the factory and wraps the headless components (`FormItem`, `FormLabel`, `FormControl`, `FormDescription`, `FormMessage`) with the styled classes, so wiring upgrades land through the package while the pasted styles stay yours.
+Render a form controller with validation, touched and dirty tracking, and reset.
+
+The [`createForm`](/headless/createform) factory from `@hellajs/headless` owns the controller, the per-field signals, the validation timing, and the submit handling. The copied file re-exports the factory and wraps the headless parts (`FormItem`, `FormLabel`, `FormControl`, `FormDescription`, `FormMessage`) with the styled classes.
 
 One `createForm` call drives the whole row: field state flows into each component as explicit props, and the message re-renders as validation runs.
 
-`createForm(initial, options)` seeds one writable signal per field and returns the controller that every component reads through explicit props. Validators are per-field functions that receive the field value and the full values snapshot and return the message string, or null when the value is clean. A field without a validator is always clean.
+The `createForm(initial, options)` call seeds one writable signal per field and returns the controller. Every component reads the controller through explicit props.
+
+Validators are per-field functions that receive the field value and the full values snapshot. A validator returns the message string, or null when the value is clean. A field without a validator is always clean.
 
 | Call | Validator behavior |
 |------|--------------------|
@@ -14,7 +18,7 @@ One `createForm` call drives the whole row: field state flows into each componen
 | `handleSubmit(onValid)` | Validates all and marks all touched, then calls `onValid(values)` only when clean; the optional event argument is preventDefaulted. |
 | `reset()` | Restores every field to its initial value and clears errors, touched, and dirty. |
 
-`blur(key)` needs the control's own blur event, so wire it where your composition allows: a raw `input` element with the `e:blur` prefix, or a bubbling `e:focusout` handler on a wrapper.
+The `blur(key)` call needs the control's own blur event, so wire it where your composition allows: a raw `input` element with the `e:blur` prefix, or a bubbling `e:focusout` handler on a wrapper.
 
 ### FormItem
 
@@ -25,7 +29,7 @@ The field row: a `div` carrying `data-error` as the container-level error hook.
 | `error` | `boolean \| (() => boolean)` | `-` |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### FormLabel
 
@@ -36,7 +40,7 @@ The field's label: renders `data-required` when the native `required` attribute 
 | `error` | `boolean \| (() => boolean)` | `-` |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `label` attributes (forwarded to the root element; `for` re-emits from the destructured attribute).
+Native `label` attributes pass through to the root element; `for` re-emits from the destructured attribute.
 
 ### FormControl
 
@@ -48,7 +52,7 @@ The passthrough slot around the control itself: a wrapper carrying `aria-invalid
 | `describedBy` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### FormDescription
 
@@ -58,17 +62,17 @@ The hint line: carries the native `id` the control's `describedBy` points at.
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `p` attributes (forwarded to the root element; `id` re-emits from the destructured attribute).
+Native `p` attributes pass through to the root element; `id` re-emits from the destructured attribute.
 
 ### FormMessage
 
-The message: renders the first error with `role="alert"` and hides (rather than unmounts) when there is nothing to show, so both formats keep one DOM shape. Children are the fallback content rendered when there are no errors.
+The message: renders the first error with `role="alert"`. It hides rather than unmounts when there is nothing to show, so both formats keep one DOM shape. Children are the fallback content when there are no errors.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `errors` | `string[] \| (() => string[] \| undefined)` | `-` |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `p` attributes (forwarded to the root element).
+Native `p` attributes pass through to the root element.
 
-Every component also takes a `class` string, landing last in its style composition.
+Every component also takes a `class` string for your own classes.

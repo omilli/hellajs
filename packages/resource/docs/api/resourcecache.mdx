@@ -1,20 +1,20 @@
 # resourceCache
 
-Global cache store shared across all [`resource`](/reference/resource/resource) instances, with cross-scope reads, batch updates, pattern invalidation, and prefetching.
+Keep fetched data in one shared cache, and read, update, prefetch, or clear its entries from anywhere.
 
 ## Basic Usage
+
+Store an entry with a time to live, then read it back before the time runs out.
 
 ```typescript
 import { resourceCache } from '@hellajs/resource';
 
-// Store an entry with a 5-minute TTL
-resourceCache.set('user:123', { name: 'John' }, 300000);
+resourceCache.set('user:123', { name: 'John' }, 300000); // Cached for 5 minutes
 
-// Read it back; a hit within the TTL
 console.log(resourceCache.get('user:123')); // { name: 'John' }
 
-// Remove it
 resourceCache.invalidate('user:123');
+console.log(resourceCache.get('user:123')); // undefined: the entry is gone
 ```
 
 ## API
@@ -85,7 +85,7 @@ interface PrefetchOptions<T, K> {
 
 ### `map`
 
-Read-only flattened view over every fetcher-scoped cache. `get`, `has`, and `size` search across all scopes; `clear()` empties every scope. Prefer `map` for inspection: unlike [`get`](#get), `map.get` does not refresh an entry's recency, so inspecting never influences LRU eviction order.
+A read-only view over the entries of every fetcher. Its `get`, `has`, and `size` look across all of them, and `clear()` empties them all. Use it to inspect the cache: unlike [`get`](#get), reading through `map` never makes an entry count as recently used.
 
 ```typescript
 import { resourceCache } from '@hellajs/resource';
@@ -99,7 +99,7 @@ console.log('Cached data:', entry?.data); // { name: 'John' }
 
 ### `config`
 
-Returns a copy of the current cache configuration. Reads never expose the live config object; `setConfig` is the only way to mutate settings.
+Returns a copy of the current settings, `maxSize` and `enableLRU`. Change them with `setConfig`.
 
 ```typescript
 console.log(resourceCache.config); // { maxSize: 1000, enableLRU: true }
@@ -107,7 +107,7 @@ console.log(resourceCache.config); // { maxSize: 1000, enableLRU: true }
 
 ### `get`
 
-Retrieves data from the cache by key. Plain objects and arrays compare **structurally**; an equal-shaped fresh object hits an entry stored with a different reference. Any other object shape (`Date`, `Map`, `Set`, class instances) compares by reference.
+Returns the data stored under a key, or `undefined` when no live entry matches. Plain objects and arrays compare by contents, so an equal-shaped object hits an entry stored with a different reference. Any other object compares by reference.
 
 ```typescript
 resourceCache.set('user:123', { name: 'John' }, 60000);
@@ -123,7 +123,7 @@ const roster = resourceCache.get<{ id: number; name: string }[]>({ team: 1 });
 
 ### `isOnline`
 
-Returns the current browser online status.
+Returns whether the browser is online.
 
 ```typescript
 console.log(resourceCache.isOnline() ? 'Online' : 'Offline - using cached data');
@@ -133,7 +133,7 @@ console.log(resourceCache.isOnline() ? 'Online' : 'Offline - using cached data')
 
 ### `setConfig`
 
-Updates the global cache configuration with new settings.
+Updates the settings. Pass one setting or both.
 
 ```typescript
 import { resourceCache } from '@hellajs/resource';
@@ -148,11 +148,11 @@ resourceCache.setConfig({
 resourceCache.setConfig({ maxSize: 5000 });
 ```
 
-Invalid input throws: `config` must be an object, `maxSize` a non-negative number, `enableLRU` a boolean.
+Invalid input throws: `config` must be an object, `maxSize` a non-negative number, and `enableLRU` a boolean.
 
 ### `set`
 
-Stores data in the cache with a time-to-live and optional stale time. The `cacheTime` parameter is required: omitting it throws. An explicit `0` stores nothing (documented no-op) but still returns the key.
+Stores data under a key for `cacheTime` milliseconds, with an optional `staleTime`. The `cacheTime` argument is required: omitting it throws. A `cacheTime` of `0` stores nothing and still returns the key.
 
 ```typescript
 // Set with TTL (5 minutes) and stale time (30 seconds)
@@ -165,11 +165,11 @@ resourceCache.set('config', { theme: 'dark' }, 60000);
 resourceCache.set('temp', { data: 'gone' }, 0);
 ```
 
-Note: `staleTime` defaults to `0` here (always stale), which differs from `resource` where `staleTime` defaults to `Infinity` (never stale).
+`staleTime` defaults to `0` here, so a manual entry is stale at once. A resource defaults `staleTime` to `Infinity` and is never stale.
 
 ### `update`
 
-Updates existing cached data using an updater function or direct value.
+Replaces the data under a key with a new value or with the result of an updater function. Returns `true` when an entry changed and `false` when no live entry matched.
 
 ```typescript
 resourceCache.set('user:123', { name: 'John' }, 60000); // seed the entry
@@ -179,11 +179,11 @@ console.log(updated); // Logs: true
 resourceCache.update('user:123', { name: 'Johnny' }); // direct value works too
 ```
 
-`update` writes the cache entry only; a resource currently displaying that data keeps its reactive copy until the next fetch or a `setData` call. Use it for entries other resources will read later, not for live UI updates.
+`update` changes the cache entry only. A resource showing that data keeps its own copy until its next fetch or a `setData` call.
 
 ### `updateMultiple`
 
-Updates multiple cache entries in a batch operation.
+Updates several entries in one call. Each item names a key and a new value or updater.
 
 ```typescript
 // Seed cache entries first
@@ -201,7 +201,7 @@ resourceCache.updateMultiple<UserRecord>([
 
 ### `cleanup`
 
-Performs cleanup of expired cache entries to free memory.
+Runs the pass that removes expired entries, up to a hundred per pass. The pass runs at most once a minute, so a second call within a minute changes nothing.
 
 ```typescript
 // Periodic cleanup
@@ -210,7 +210,7 @@ setInterval(() => resourceCache.cleanup(), 60000);
 
 ### `prefetch`
 
-Fetches via `fetcher(key)` and caches the result under the fetcher's own scope **without creating a resource**, returning the fetched data. Deduplicates, retries, and aborts like a `resource` fetch; the `retry` predicate receives the failure count starting at `1`. See [Prefetching](#prefetching) for the same-fetcher-reference requirement that lets a later `resource()` reuse the entry.
+Runs `fetcher(key)` and stores the result under that fetcher without creating a resource, then returns the data. It shares in-flight requests and retries like a resource fetch. Unlike a resource's `fetch()`, it rejects when the request fails, so add a `catch`.
 
 ```typescript
 import { resourceCache } from '@hellajs/resource';
@@ -221,11 +221,13 @@ const user = await resourceCache.prefetch({ fetcher: fetchUser, key: 1, cacheTim
 console.log(user); // cached under fetchUser's scope
 ```
 
+A later `resource()` call finds the entry only when it has the same fetcher function; see [Prefetching](#prefetching).
+
 ### Invalidation Methods
 
 ### `invalidate`
 
-Removes a single entry from the cache by key.
+Removes one entry by key.
 
 ```typescript
 resourceCache.set('user:123', { name: 'John' }, 60000);
@@ -235,7 +237,7 @@ console.log(resourceCache.get('user:123')); // Logs: undefined; the entry is gon
 
 ### `invalidateMultiple`
 
-Removes multiple entries from the cache by keys.
+Removes every entry in a list of keys.
 
 ```typescript
 // Seed cache entries first
@@ -247,7 +249,7 @@ resourceCache.invalidateMultiple(['user:1', 'posts:user:1']);
 
 ### `invalidateByPrefix`
 
-Removes all cache entries whose keys start with the given prefix. Returns the number of entries invalidated. Matches string keys only; structurally-hashed object/array keys are opaque strings not designed for prefix matching.
+Removes every entry whose string key starts with the prefix, and returns how many. Object and array keys are stored in another form and never match.
 
 ```typescript
 // Set up some cached data
@@ -261,7 +263,7 @@ console.log(count); // 2 (user-profile, user-settings)
 
 ### `invalidateByPattern`
 
-Removes all cache entries whose keys match the given regular expression pattern. Returns the number of entries invalidated. Matches string keys only; structurally-hashed object/array keys are opaque strings not designed for pattern matching.
+Removes every entry whose string key matches the regular expression, and returns how many. Object and array keys never match.
 
 ```typescript
 // Set up some cached data
@@ -275,7 +277,7 @@ console.log(count); // 2 (todos-1, todos-2)
 
 ### `invalidateAll`
 
-Clears all cache entries. Returns the number of entries invalidated.
+Removes every entry and returns how many.
 
 ```typescript
 const count = resourceCache.invalidateAll();
@@ -285,7 +287,7 @@ console.log(resourceCache.map.size); // 0
 
 ### `invalidateResources`
 
-Immediately invalidates all provided resources by calling their invalidate methods.
+Calls `invalidate()` on each resource in the list, so each one clears its entry and fetches again at once.
 
 ```typescript
 import { resourceCache, resource } from '@hellajs/resource';
@@ -303,7 +305,7 @@ resourceCache.invalidateResources([userResource, userPostsResource]);
 
 ### `onOnlineChange`
 
-Subscribes to browser online/offline status changes. Returns an unsubscribe function.
+Runs the callback when the browser goes online or offline, with the new status. Returns a function that removes the callback.
 
 ```typescript
 const unsubscribe = resourceCache.onOnlineChange((online) => {
@@ -317,68 +319,67 @@ unsubscribe(); // Clean up subscription
 
 ### Automatic Cache Isolation
 
-Each `resource` has its cache automatically scoped by its fetcher function. This means two resources with different fetchers will never collide, even if they produce the same cache key value. Resources that share the same fetcher function share a cache scope, which is correct for patterns like data transformation where multiple resources derive different views from the same cached data.
+Each resource keeps its entries under its fetcher function. Two resources with different fetchers never share an entry, even for the same key, and two with the same fetcher share every entry. That is what lets resources with different `transform` options read one cached value.
 
-The `resourceCache` API provides a flattened view across all scopes: `get()`, `invalidate()`, and similar methods search across all resource scopes transparently. Manual cache entries created with `resourceCache.set()` live in a separate public scope.
+The `resourceCache` methods reach the entries of every fetcher. An entry written with `set()` lives apart from resource entries, so a resource never reads it, even for the same key.
 
 ### Key Equality
 
-Within a scope, keys compare by value for primitives and **structurally** for plain objects and arrays: recursively, property order insensitive, array order significant, nested dates compared by their ISO representation. Two evaluations that build distinct-but-equal objects (`key: () => ({ ...filters() })`) hit the same cache and dedup entries. Every other object shape (a `Date`, `Map`, `Set`, or class instance used as or nested in a key) compares by reference. [`invalidateByPrefix`](#invalidatebyprefix) and [`invalidateByPattern`](#invalidatebypattern) match string keys only.
+Primitive keys compare by value. Plain objects and arrays compare by contents: property order does not matter, array order does, and nested `Date` values compare by their ISO strings. Two calls that build equal objects, as in `key: () => ({ ...filters() })`, hit the same entry.
+
+Every other object used as the key itself compares by reference: the same `Date`, `Map`, `Set`, or class instance hits, and an equal-looking new one misses. A `Map`, `Set`, or class instance nested inside a key switches the whole key to reference comparison. [`invalidateByPrefix`](#invalidatebyprefix) and [`invalidateByPattern`](#invalidatebypattern) match string keys only.
 
 ### TTL and Expiration
 
-Cache entries have a time-to-live (TTL) that determines when they expire; expired entries are cleaned up lazily during cache operations, throttled to avoid performance impact.
+`cacheTime` is an entry's time to live. An entry expires once that time has passed since it was stored. A read skips an expired entry, and a later pass removes expired entries in bulk.
 
 ### LRU Eviction Strategy
 
-When the cache reaches its `maxSize` limit, the least-recently-used entries are evicted automatically; memory stays within configured bounds while frequently accessed data remains available.
+When the cache grows past `maxSize` entries, the least recently used entries are removed first. A read through `get` counts as a use; a read through `map.get` does not.
 
 ### Prefetching
 
-[`prefetch`](#prefetch) warms the cache ahead of need. Cache scope and dedup are keyed by **fetcher reference identity**, so a later `resource` hits the prefetched entry only when it shares the *same fetcher function reference* and key. The URL overload `resource('url')` cannot share a prefetched entry; each call builds a fresh fetcher closure and thus a separate scope. Use a named fetcher function to make the scope shareable. `structuralSharing` is intentionally absent from `PrefetchOptions`: prefetch has no prior data to share against.
+[`prefetch`](#prefetch) runs a fetcher ahead of time and stores the result, so a later fetch finds it in the cache. A resource reuses the entry only when it has the same fetcher function and the same key. Each `resource('/api/user')` call builds a new fetcher and never reuses one, so pass a named fetcher function instead.
 
 ```typescript
 import { resource, resourceCache } from '@hellajs/resource';
 
-// A named fetcher so the cache scope is shareable.
 const fetchUser = async (id: number) => (await fetch(`/api/users/${id}`)).json();
 
-await resourceCache.prefetch({ fetcher: fetchUser, key: 1, cacheTime: 60000 });
+await resourceCache.prefetch({ fetcher: fetchUser, key: 1, cacheTime: 60000 }); // Fetched and cached under fetchUser
 
-// A later resource sharing the same fetchUser reference + key hits the prefetched entry:
 const userResource = resource(fetchUser, { key: 1, cacheTime: 60000 });
+await userResource.fetch(); // Cache hit: same fetcher, same key
 ```
 
 ## Important Considerations
 
-### Efficient Cache Patterns
+### Invalidate and Update in Bulk
 
-Use selective invalidation and batch operations for optimal performance.
+Clear the entries of one user instead of the whole cache, and change several entries in one call.
 
 ```typescript
-// Selective key invalidation instead of clearing entire cache
 const clearUserData = (userId: number) => {
   resourceCache.invalidateMultiple([
     `user:${userId}`,
     `user:${userId}:posts`,
     `user:${userId}:settings`,
-  ]);
+  ]); // The user's entries are gone; every other entry stays
 };
 
-// Batch updates to reduce overhead
-const updateUserStatuses = (updates: Array<{id: number, online: boolean}>) => {
+const updateUserStatuses = (updates: Array<{ id: number, online: boolean }>) => {
   resourceCache.updateMultiple(
-    updates.map(({id, online}) => ({
+    updates.map(({ id, online }) => ({
       key: `user:${id}`,
-      updater: (user: { online?: boolean } | undefined) => ({ ...user, online })
+      updater: (user: { online?: boolean } | undefined) => ({ ...user, online }),
     }))
-  );
+  ); // Every listed entry is updated in one pass
 };
 ```
 
 ### Consistent Key Design
 
-Use hierarchical, predictable key patterns with typed template-literal helpers.
+Build keys from one pattern with typed helper functions, so every part of the app writes the same key for the same data.
 
 ```typescript
 type UserCacheKey = `user:${number}`;
@@ -388,11 +389,10 @@ const getUserKey = (id: number): UserCacheKey => `user:${id}`;
 const getPostKey = (userId: number, postId: number): PostCacheKey =>
   `user:${userId}:posts:${postId}`;
 
-const userData = { name: 'John' };
-resourceCache.set(getUserKey(123), userData, 60000);
-const user = resourceCache.get(getUserKey(123));
+resourceCache.set(getUserKey(123), { name: 'John' }, 60000); // Stored under 'user:123'
+const user = resourceCache.get(getUserKey(123)); // { name: 'John' }
 ```
 
-### Production Memory Management
+### Cache Size and Memory
 
-Monitor cache size via `resourceCache.map.size` against `resourceCache.config.maxSize`. The LRU eviction strategy (see [LRU Eviction Strategy](#lru-eviction-strategy)) automatically removes old entries when the limit is exceeded; adjust `maxSize` with `setConfig()` based on available memory.
+Compare `resourceCache.map.size` with `resourceCache.config.maxSize`. Past the limit, the least recently used entries go first (see [LRU Eviction Strategy](#lru-eviction-strategy)); raise `maxSize` with `setConfig()` when memory allows.

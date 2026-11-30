@@ -530,7 +530,7 @@ For exports with very large API surfaces (25+ options), inline TypeScript interf
 - **JSX code blocks**: `jsx`
 - **Plain JavaScript** (no type annotations, no JSX: config files, small call snippets): `js`
 - **CSS with JSX**: `jsx`
-- **CSS with TypeScript features**: `tsx`
+- **TypeScript features with JSX** (a type assertion, a non-null `!`, a generic call): `tsx`; a `typescript` fence parses JSX as type assertions (TS1161)
 - **Config files**: file type (`js` for vite.config.js, `json` for tsconfig.json, `bash` for shell commands)
 
 ### Import Style
@@ -644,7 +644,7 @@ try {
 
 ### Exports per Doc
 
-One block per doc carries `export` lines. `vp run doc-snippets` concatenates a doc's same-language blocks into ONE module, and export-bearing blocks (any line matching `/^(declare|export) /m`) hoist whole to module scope, so a second one collides: TS2451 on shared export names, TS2528 on double `default`. Every other block is wrapped in its own scope: chaining across blocks is not supported (a later block referencing an earlier block's name fails with TS2304), so each block is self-contained. Structure multi-page or multi-component examples as one export-bearing block plus self-contained export-free blocks; narrate additional pages in prose or build-output comments.
+One block per doc carries `export` lines. `vp run doc-snippets` concatenates a doc's same-language blocks into ONE module, and export-bearing blocks (any line matching `/^(declare|export) /m`) hoist whole to module scope, so a second one collides: TS2451 on shared export names, TS2528 on double `default`. Every other block is nested inside the previous block's scope, so a later block referencing an earlier block's name still typechecks and a repeated name shadows instead of colliding: the tool cannot enforce self-contained blocks, keep each one self-contained for the reader. Structure multi-page or multi-component examples as one export-bearing block plus self-contained export-free blocks; narrate additional pages in prose or build-output comments.
 
 ## Example Syntax (JSX Default)
 
@@ -809,7 +809,7 @@ Run this when holding a Docs file (`.mdx` / `.md`). Each item is a yes/no or a c
 - [ ] Every result the prose relies on sits in a trailing comment on the line that produces it; comments state results, not what the line is (`code-comments-carry-output`)
 
 **Code examples**
-- [ ] `typescript` for annotated API code; `js` for plain JavaScript; `jsx` for JSX; correct tag per §Language Tags
+- [ ] `typescript` for annotated API code; `js` for plain JavaScript; `jsx` for JSX; `tsx` for TypeScript features with JSX; correct tag per §Language Tags
 - [ ] JSX is the only example syntax in every fenced block (§Example Syntax (JSX Default)); audit-enforced, deliberately outside `vp run lint:structure` — example syntax is judgment
 - [ ] No upstream-catalog references (shadcn, Radix, "the ref") in component docs — provenance lives in `packages/ui/README.md` and `ui-comparison.md` (§Concept Docs → Rules)
 - [ ] Attribute values written directly, never function-wrapped — `vp run lint:structure` bans function-wrapped `class`/`style`/`title`/`href`/`id` inside jsx/tsx fences (§Code Examples → Example Code Style)

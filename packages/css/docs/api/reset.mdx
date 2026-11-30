@@ -1,18 +1,22 @@
 # reset
 
-A preflight reset sheet as a plain CSS object. Register it once with [`css`](/reference/css/css)(`reset`) to normalize browser default margins, borders, typography, and form control styling.
+Reset the browser's default margins, borders, typography, and form styling by registering one object with [`css`](/reference/css/css).
 
 ## Basic Usage
+
+Call `css(reset)` once at the app entry. Module scope is fine.
 
 ```typescript
 import { css, reset } from '@hellajs/css';
 
-// Once, at the app entry (module scope is fine)
+// Once, at the app entry
 css(reset);
 
 // Every default margin, padding, and border is gone; headings and links
 // inherit their styling; form controls inherit typography
 ```
+
+Class rules beat the reset's element selectors, so component styles apply on top.
 
 ## API
 
@@ -25,11 +29,30 @@ declare const reset: CSSObject;
 
 ### What the Reset Covers
 
-The sheet removes default margins, padding, and borders from every element and sets `box-sizing: border-box`. Typography normalizes to inherited values: headings drop their sizes and weights, links drop their color and underline, `code` and friends get a monospace stack at `1em`, and lists render unstyled. Media elements (`img`, `video`, `svg`, ...) become block-level and constrained to the parent width. Form controls (`button`, `input`, `select`, `textarea`) inherit the page font and lose their default backgrounds, radii, and disabled dimming; the `[hidden]` attribute keeps working even against author `display` rules.
+Every element loses its default margin, padding, and border and gets `box-sizing: border-box`. Headings and links inherit their styling, lists render unstyled, and media elements become block-level.
+
+```typescript
+import { css, cssText, reset } from '@hellajs/css';
+
+css(reset);
+
+// cssText() opens with:
+// *, ::after, ::before, ::backdrop, ::file-selector-button {
+//   box-sizing: border-box;
+//   margin: 0;
+//   padding: 0;
+//   border: 0 solid;
+// }
+// html, :host {
+//   line-height: 1.5;
+//   ...
+```
+
+Form controls inherit the page font and lose their default backgrounds, radii, and dimming. The `[hidden]` attribute keeps hiding even against author `display` rules.
 
 ### Composing with Styles and Tokens
 
-The reset's element selectors stay underneath class-scoped rules by specificity, so component styles win without any cascade-layer choreography: register [`style`](/reference/css/style) classes and [`vars`](/reference/css/vars) tokens after it and they compose normally.
+The reset's element selectors sit below class rules by specificity, so [`style`](/reference/css/style) classes and [`vars`](/reference/css/vars) tokens win without any layer setup.
 
 ```typescript
 import { css, reset, style, vars } from '@hellajs/css';
@@ -48,14 +71,22 @@ const card = style({
 });
 ```
 
-On the server the same `css(reset)` call registers state-only and [`cssText`](/reference/css/csstext) collects the reset alongside every other registration, so the emitted `<style>` ships it to first paint.
+On the server the same `css(reset)` call registers state only, and [`cssText`](/reference/css/csstext) collects the reset with every other rule for first paint.
+
+The sheet ships literal font stacks and `line-height: 1.5` as defaults, not design decisions. Put anything the app cares about in its own `vars()` tokens or `style()` classes on top.
 
 ## Important Considerations
 
 ### Register Once, Remove Once
 
-`css(reset)` keys on the generated text, so repeated calls dedup into one registration with a reference count; calling [`removeCss`](/reference/css/removecss)(`reset`) drops one reference and only the last removal clears the rules. The reset is a plain object: register the exported reference as-is, never a mutated copy, or the removal mirror no longer matches.
+Repeat `css(reset)` calls share one registration, and each [`removeCss`](/reference/css/removecss)(`reset`) drops one reference. Register the exported object as is. A mutated copy no longer matches at removal.
 
-### Defaults, Not Opinions
+```typescript
+import { css, removeCss, reset } from '@hellajs/css';
 
-The sheet ships literal font stacks and `line-height: 1.5` as sane defaults, not design decisions. Anything the app cares about belongs in its own `vars()` tokens or `style()` classes layered on top; the reset only clears the browser's starting point.
+css(reset); // One registration
+css(reset); // Same rules: two references, one set of rules
+
+removeCss(reset); // One reference left
+removeCss(reset); // Zero references: the reset rules leave the sheet
+```

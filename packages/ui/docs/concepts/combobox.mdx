@@ -1,10 +1,14 @@
 ## API
 
-The composed `Combobox` takes its options as data and renders the input shell plus the portaled panel: focusing the input opens the panel, typing filters it. The copied file composes the [`combobox`](/headless/combobox) components factory from `@hellajs/headless`, which owns the query state, the filtering, the positioning, the dismissal, and the typeahead.
+Render a text field with a filtered list of options.
 
-The input always shows the query, never the selection: the selected value lives in `onValueChange`, rendered wherever the UI shows the choice. The combobox submits nothing by itself; pair it with `native-select` (or a hidden input of your own) when a form needs the value.
+The composed `Combobox` takes its options as data and renders the input shell plus the portaled panel: focusing the input opens the panel, and typing filters it. The copied file composes the [`combobox`](/headless/combobox) components factory from `@hellajs/headless`, which owns the query state, the filtering, the positioning, the dismissal, and the typeahead.
+
+The input always shows the query, never the selection: the selected value arrives through `onValueChange`, so render it wherever the UI shows the choice. The combobox submits nothing by itself; pair it with `native-select` (or a hidden input of your own) when a form needs the value.
 
 ### Combobox
+
+The composed root: a text input plus a portaled panel of options.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -17,7 +21,7 @@ The input always shows the query, never the selection: the selected value lives 
 | `showClear` | `boolean` | `-` |
 | `class` | `string` | `-` |
 
-Accepts all native `div` attributes, forwarded into the input shell: `placeholder`, `id`, and `aria-*` land on the inner input.
+Native `div` attributes pass through to the input shell: `placeholder`, `id`, and `aria-*` land on the inner input.
 
 ### ComboboxEntry
 
@@ -29,38 +33,49 @@ Each entry in the `items` array is one option.
 | `label` | `string` | `-` |
 | `disabled` | `boolean` | `-` |
 
-`value` is the selection identity (reported through `onValueChange`, matched against the controlled `value`, rendered as `data-value`); `label` is the option's text and filter target, falling back to the value when missing; `disabled` entries are skipped by roving and typeahead, unclickable, and rendered with `aria-disabled` plus `data-disabled`.
+The `value` field is the selection identity: it is reported through `onValueChange`, matched against the controlled `value`, and rendered as `data-value`. The `label` field is the option's text and filter target, falling back to the value when missing. A `disabled` entry is skipped by roving and typeahead, unclickable, and rendered with `aria-disabled` plus `data-disabled`.
 
-Every component also takes a `class` string, landing last in its style composition.
+Every component also takes a `class` string for your own classes.
 
 ## Filtering
 
-The default filter is a case-insensitive substring match over item labels (falling back to the value when a label is missing); matching options stay visible while the rest hide in place. Options are never unmounted while filtering, so option ids stay stable for `aria-activedescendant`. When nothing matches, the panel marks itself `data-empty` and the built-in empty row shows through its `group-data-empty` styling.
+The default filter is a case-insensitive substring match over item labels, falling back to the value when a label is missing. Matching options stay visible while the rest hide in place. Options are never unmounted while filtering, so option ids stay stable for `aria-activedescendant`.
 
-Pass `filter` to replace the default entirely - it receives the full item list and the live query:
+When nothing matches, the panel marks itself `data-empty` and the built-in empty row shows.
+
+Pass `filter` to replace the default entirely; it receives the full item list and the live query:
 
 ```jsx
 import { Combobox } from './components/combobox';
+
+const fruits = [
+  { value: 'apple', label: 'Apple' },
+  { value: 'banana', label: 'Banana' },
+];
 
 const startsWith = (items, query) =>
   query ? items.filter((item) => item.value.startsWith(query)) : items;
 
 const PrefixPicker = () => (
-  <Combobox items={fruits} filter={startsWith} placeholder="Prefix match only" />
+  <Combobox items={fruits} filter={startsWith} placeholder="Prefix match only" /> // Typing "ba" leaves only Banana visible
 );
 ```
 
 ## Keyboard and Multiple Selection
 
-The input keeps focus the whole time (`role="combobox"`): ArrowDown and ArrowUp move the active option (skipping disabled entries, wrapping at the edges), Enter commits it, and Escape clears the query and then closes. The active option carries `data-highlighted`, and the input's `aria-activedescendant` points at its id. Printable keystrokes also feed a [`menuTypeahead`](/headless/menutypeahead) buffer that walks the visible options, so typing refines the filter and the highlight together.
+The input keeps focus the whole time (`role="combobox"`). ArrowDown and ArrowUp move the active option (skipping disabled entries, wrapping at the edges), Enter commits it, and Escape clears the query and then closes. The active option carries `data-highlighted`, and the input's `aria-activedescendant` points at its id.
 
-In single mode, Enter closes the panel and clears the query. In `multiple` mode, Enter toggles the active value in or out of the array and the panel stays open; each selected value renders as a chip whose remove button toggles it back out. `showClear` adds a clear affordance that wipes the whole selection.
+Printable keystrokes also feed a [`menuTypeahead`](/headless/menutypeahead) buffer that walks the visible options, so typing refines the filter and the highlight together.
 
-Dismissal runs through [`layerDismissal`](/headless/layerdismissal): Escape and a pointerdown outside the wrapper close the top layer. Closing starts the exit - the panel stays mounted under `data-state="closed"` until its animation ends, with dismissal wiring down while it leaves. The panel positions itself through [`anchorPosition`](/headless/anchorposition) with `matchAnchorWidth`, anchored to the input wrapper (the chips wrapper in multiple mode), flipping sides on viewport collision.
+In single mode, Enter closes the panel and clears the query.
+
+In `multiple` mode, Enter toggles the active value in or out of the array and the panel stays open. Each selected value renders as a chip whose remove button toggles it back out. A `showClear` prop adds a clear affordance that wipes the whole selection.
+
+Dismissal runs through [`layerDismissal`](/headless/layerdismissal): Escape and a pointerdown outside the wrapper close the top layer. The panel stays mounted under `data-state="closed"` until its animation ends, with dismissal wiring down while it leaves. The panel positions itself through [`anchorPosition`](/headless/anchorposition) with `matchAnchorWidth`, anchored to the input wrapper (the chips wrapper in multiple mode), flipping sides on viewport collision.
 
 ## Dynamic items
 
-`items` reads once at mount when passed a plain array; pass a signal accessor and the options re-render as the array grows, shrinks, or reorders:
+The `items` prop reads once at mount when passed a plain array. Pass a signal getter and the options re-render as the array grows, shrinks, or reorders:
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -72,10 +87,11 @@ const options = signal([
 
 <Combobox items={options} keyBy="value" />;
 
-// Appends a live option without remounting the existing ones.
-options([...options(), { value: "b", label: "Beta" }]);
+options([...options(), { value: "b", label: "Beta" }]); // A "Beta" option appears; the "Alpha" option stays mounted
 ```
 
-By default options key by array index: a reorder rebuilds them, losing transient state such as the highlight ring (rendered state like `aria-selected` re-derives from the selection either way). `keyBy="value"` reuses each option's DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. Order always follows the array, never the key history. An option reused under the same `value` keeps its rendered children, so swapping an entry's `label` under a repeated value needs a getter for that label to reach the DOM.
+By default each option keys by array index, so a reorder rebuilds the options and loses transient state such as the highlight ring. With `keyBy="value"`, each option keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. Rendered state like `aria-selected` follows the selection either way.
 
-Option ids derive from the entry `value` rather than the array index (the listbox id prefixes them: `{list id}-opt-{value}`), so a reordered option keeps its id and `aria-activedescendant` and the typeahead's node lookup keep targeting the right node.
+Order always follows the array, never the key history. An option reused under the same `value` keeps its rendered children, so a changed `label` under a repeated `value` needs a getter to reach the DOM.
+
+Option ids derive from the entry `value` rather than the array index (the listbox id prefixes them: `{list id}-opt-{value}`). A reordered option keeps its id, `aria-activedescendant` keeps pointing at it, and the typeahead's node lookup keeps targeting the right node.

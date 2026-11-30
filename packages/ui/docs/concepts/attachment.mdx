@@ -1,6 +1,8 @@
 ## API
 
-`Attachment` renders `data-state` from its `state` prop: `idle` (dashed border), `uploading`, `processing`, `error` (destructive border and description tint), or `done` (the default). The state drives every descendant condition through attribute selectors, so one prop moves the whole chip. `size` and `orientation` flow to the media and content components the same way, so the chip rescales as one unit.
+Render a file chip that shows its upload state through one `state` prop.
+
+The `state` prop renders `data-state` on the chip: `idle` (dashed border), `uploading`, `processing`, `error` (destructive border and description tint), or `done` (the default). Every part of the chip reads that attribute, so one prop moves the whole chip. The `size` and `orientation` props flow to the media and content parts the same way, so the chip rescales as one unit.
 
 ### Attachment
 
@@ -14,7 +16,7 @@ The chip root: a `div` carrying the three state attributes the whole chip keys o
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### AttachmentMedia
 
@@ -26,7 +28,7 @@ The media well: a `div` carrying `data-variant`; with no authored children it in
 | `state` | `"idle" \| "uploading" \| "processing" \| "error" \| "done"` | `-` |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### AttachmentContent
 
@@ -36,7 +38,7 @@ The text column: a `div` carrying `data-slot="attachment-content"`.
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### AttachmentTitle
 
@@ -46,7 +48,7 @@ The filename line: a `span` carrying `data-slot="attachment-title"`.
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `span` attributes (forwarded to the root element).
+Native `span` attributes pass through to the root element.
 
 ### AttachmentDescription
 
@@ -56,7 +58,7 @@ The status line: a `span` carrying `data-slot="attachment-description"`, tinted 
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `span` attributes (forwarded to the root element).
+Native `span` attributes pass through to the root element.
 
 ### AttachmentActions
 
@@ -66,11 +68,11 @@ The action row: a `div` carrying `data-slot="attachment-actions"`.
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### AttachmentAction
 
-A real button for remove/retry actions.
+A real button for remove and retry actions.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -78,7 +80,7 @@ A real button for remove/retry actions.
 | `size` | `"default" \| "xs" \| "sm" \| "lg" \| "icon" \| "icon-xs" \| "icon-sm" \| "icon-lg"` | `"icon-xs"` |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `button` attributes (forwarded to the root element).
+Native `button` attributes pass through to the root element.
 
 ### AttachmentTrigger
 
@@ -88,7 +90,7 @@ An invisible button stretched over the whole chip for open interactions.
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `button` attributes (forwarded to the root element).
+Native `button` attributes pass through to the root element.
 
 ### AttachmentGroup
 
@@ -98,10 +100,14 @@ The scroll-snapping chip row: a `div` carrying `data-slot="attachment-group"`.
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
-Every component also takes a `class` string, landing last in its style composition.
+Every component also takes a `class` string for your own classes.
 
 ## Composition Notes
 
-A reactive `state` signal animates the whole lifecycle from one value: the inlined spinner and glyph follow the state, so wiring `state` through a signal is the only glue an upload flow needs. The `AttachmentMedia` icon variants (`icon` and `image`) restyle authored children: `image` dims until the state reads `done` or `idle` and object-fits its `img` children square. `AttachmentTrigger` renders the stretch button itself rather than delegating to its children, so there is no slot indirection to replicate; compose the components directly and pass your own element classes through `class`. The media's error glyph uses the `octagon-x` icon; swap the path data if your project carries its own icon.
+Wire `state` through a signal and the whole upload lifecycle animates from one value: the inlined spinner and glyph follow the state.
+
+The `AttachmentMedia` icon variants (`icon` and `image`) restyle authored children: `image` dims until the state reads `done` or `idle` and fits its `img` children square with `object-fit`.
+
+`AttachmentTrigger` renders the stretch button itself rather than delegating to its children, so compose the components directly and pass your own element classes through `class`. The media's error glyph uses the `octagon-x` icon; swap the path data if your project carries its own icon.

@@ -26,24 +26,136 @@ interface DoubleTapOptions {
 
 ## Key Concepts
 
-### A Tap Is a Clean Press and Release
+### Double Taps Fire Once
 
-A tap starts on a primary-button `pointerdown` (button `0`) not on a `[disabled]` descendant, and completes only when its `pointerup` lands within 8px of the press point. A pointer that drifts further is a drag, not a tap, and `pointercancel` voids the in-flight press; neither leaves a pending single tap behind.
+The first qualifying tap opens an `interval` window. A second tap inside the window fires `onDoubleTap` once with the second tap's event.
 
-### Doubles First, Singles Only When Asked
+```tsx
+import { mount } from "@hellajs/dom";
+import { onDoubleTap } from "@hellajs/headless/utils";
 
-The wiring is one timer per element: the first qualifying tap arms an `interval` window, and a second tap inside the window clears the timer and fires `onDoubleTap` once with the second tap's event. Without `onSingleTap`, a lone tap pays nothing and fires nothing. With it, the expired window fires `onSingleTap` once with the stored first tap's event, so tap-to-select and tap-to-zoom can share one wiring. Two quick taps never also produce a single.
+let disposeTap: (() => void) | undefined;
 
-### No Shared State Between Elements
+const Photo = () => (
+  <img
+    src="/me.png"
+    alt="Portrait"
+    style="touch-action: manipulation"
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) {
+        disposeTap = onDoubleTap(node, { onDoubleTap: () => console.log("zoomed") });
+      }
+    }}
+    hook:beforeDestroy={() => disposeTap?.()}
+  />
+);
 
-The timer and the pending tap live per wiring instance, so double-tapping one element cannot consume another element's window. There is no module-level clock to reset.
+mount(<Photo />, "#app"); // Two taps within 250ms log "zoomed" once
+```
+
+### Singles Only When Asked
+
+Without `onSingleTap`, a lone tap fires nothing and no timer waits. With it, an expired window fires `onSingleTap` once with the first tap's event, so tap-to-select and tap-to-zoom share one call.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { onDoubleTap } from "@hellajs/headless/utils";
+
+let disposeTap: (() => void) | undefined;
+
+const Gallery = () => (
+  <div
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) {
+        disposeTap = onDoubleTap(node, {
+          onDoubleTap: () => console.log("zoom"),
+          onSingleTap: () => console.log("select"),
+        });
+      }
+    }}
+    hook:beforeDestroy={() => disposeTap?.()}
+  >
+    Tap or double-tap
+  </div>
+);
+
+mount(<Gallery />, "#app");
+// One tap logs "select" after 250ms; two quick taps log "zoom" and never "select"
+```
+
+### What Counts as a Tap
+
+A tap starts on a primary-button press not on a `[disabled]` descendant, and ends only when the release lands within 8px of the press point. A pointer that drifts further is a drag, and a `pointercancel` voids the press.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { onDoubleTap } from "@hellajs/headless/utils";
+
+let disposeTap: (() => void) | undefined;
+
+const Pad = () => (
+  <button
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) {
+        disposeTap = onDoubleTap(node, { onDoubleTap: () => console.log("double") });
+      }
+    }}
+    hook:beforeDestroy={() => disposeTap?.()}
+  >
+    <span disabled>Blocked</span>
+  </button>
+);
+
+mount(<Pad />, "#app"); // Two taps on the span never log "double"
+```
 
 ## Important Considerations
 
-### Touch Devices Add Native Double-Tap Zoom
+### Touch Devices Zoom on Double-Tap
 
-Browsers may fold a fast two-tap sequence on touch into page zoom before the wiring sees both taps. The wiring never touches styles, so give tappable elements `touch-action: manipulation` to keep both taps reporting.
+A browser may turn a fast two-tap on touch into a page zoom before the util sees both taps. The util never touches styles, so give tappable elements `touch-action: manipulation` to keep both taps reporting.
+
+```css
+.photo {
+  touch-action: manipulation;
+}
+```
+
+### No Shared State Between Elements
+
+The timer and the pending tap live per call, so a double tap on one element never consumes another element's window.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { onDoubleTap } from "@hellajs/headless/utils";
+
+const disposals: (() => void)[] = [];
+
+const Two = () => (
+  <div>
+    {["a", "b"].map((id) => (
+      <button
+        key={id}
+        hook:afterMount={(node) => {
+          if (node instanceof HTMLElement) {
+            disposals.push(onDoubleTap(node, { onDoubleTap: () => console.log("double", id) }));
+          }
+        }}
+      >
+        {id}
+      </button>
+    ))}
+  </div>
+);
+
+mount(<Two />, "#app"); // Tap a, then b: nothing logs; each button has its own window
+```
 
 ### Input Validation
 
 `onDoubleTap()` throws when `el`, `options`, or `options.onDoubleTap` is `null` or `undefined`: `[headless] onDoubleTap: el is required`, `[headless] onDoubleTap: options is required`, `[headless] onDoubleTap: onDoubleTap is required`.
+
+```typescript
+// ❌ Throws
+onDoubleTap(null, { onDoubleTap: () => {} }); // [headless] onDoubleTap: el is required
+```

@@ -1,4 +1,4 @@
-Creates the navigation menu stateful parts in one call: the bar root, the viewport-shared panels, and the trigger coordination. The closure owns the open-value store; a value-carrying trigger announces its clicks and hover-opens, the bar containing the trigger mirrors the announcement into the store, and the matching panel portals into the shared viewport. The structural rows (list, item, link, and the moving indicator) are the static `NavRows`.
+Build a navigation menu: a bar of triggers whose panels open one at a time inside one shared viewport.
 
 ## API
 
@@ -47,32 +47,199 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ## Key Concepts
 
-### One Store, Announced Interactions
+### One Panel at a Time
 
-The trigger does not write the store: a trigger carrying `value` announces the requested state on the `hella:navigation-menu-activate` document event (clicks and non-touch pointer enters both announce, carrying the trigger node), and the bar containing that trigger mirrors it into its own store. Opening one panel closes the others (one open at a time), and a second click on the open trigger closes the bar. Hovering a trigger opens its panel; leaving the open trigger or panel closes it through a 100ms grace that entering the panel cancels, and a pointerdown outside the bar (and any viewport slot) closes the open panel immediately. The announcement stream is also what the indicator follows, so a bar's parts keep coordinating even when each renders from its own factory call.
+Give each trigger a `value` and wrap it and its `Content` in an `Item`. Hovering or clicking a trigger opens its panel and closes any other.
 
-### Content Renders Into the Shared Viewport
+```tsx
+import { mount } from "@hellajs/dom";
+import { navigationMenu, NavRows } from "@hellajs/headless";
 
-Every `Content` portals into the first `[data-slot="navigation-menu-viewport"]` in the document, the slot the root appends as its last child. On mount the panel publishes its measured size to the slot through the `--radix-navigation-menu-viewport-width/height` vars the viewport css reads and stamps the viewport wrapper's `translateX` so the panel sits under its trigger (its own `data-value` trigger, else the bar's sole expanded trigger), clamped so the panel stays inside the bar; the closing panel keeps the last values through the exit. The panel's enter and exit ride the viewport's `data-state`, so swapping panels animates the outgoing content before the viewport releases it. A closed viewport passes pointer events through (radix parity: no interaction while animating out). A `viewport` prop on `Content` names another portal target; with `viewport: false` on the factory, the root renders no slot and a manual `Viewport` (with an `id`) receives the panels.
+const Docs = () => {
+  const Nav = navigationMenu();
 
-### Exits Run Through a Grace Budget
+  return (
+    <Nav.Root>
+      <NavRows.List>
+        <NavRows.Item>
+          <Nav.Trigger value="guide">Guide</Nav.Trigger>
+          <Nav.Content value="guide">
+            <NavRows.Link href="/guide/intro">Intro</NavRows.Link>
+          </Nav.Content>
+        </NavRows.Item>
+        <NavRows.Item>
+          <Nav.Trigger value="api">API</Nav.Trigger>
+          <Nav.Content value="api">
+            <NavRows.Link href="/reference/core/signal">signal</NavRows.Link>
+          </Nav.Content>
+        </NavRows.Item>
+      </NavRows.List>
+    </Nav.Root>
+  );
+};
 
-Closing never unmounts immediately: the panel stays mounted under `data-state="closed"` until its `animationend` (or the 250ms fallback budget) removes it, and `onExited` fires as it leaves. Reopening mid-exit cancels the budget and keeps the panel mounted.
+mount(<Docs />, "#app");
+// Guide renders aria-expanded="false"; the root appends an empty viewport slot as its last child
+// Hovering Guide opens its panel inside the viewport with data-state="open"; hovering API swaps the panel
+```
+
+A second click on the open trigger closes the bar. Leaving the open trigger or panel closes it after a 100ms grace that entering the panel cancels, and an outside press closes it at once.
+
+### The Shared Viewport
+
+Every `Content` portals into the first viewport slot in the document, the one the root appends. On mount the panel publishes its measured size to the slot and shifts the wrapper so it sits under its trigger, clamped to stay inside the bar.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { navigationMenu, NavRows } from "@hellajs/headless";
+
+const Docs = () => {
+  const Nav = navigationMenu();
+
+  return (
+    <Nav.Root>
+      <NavRows.List>
+        <NavRows.Item>
+          <Nav.Trigger value="guide">Guide</Nav.Trigger>
+          <Nav.Content value="guide">
+            <NavRows.Link href="/guide/intro">Intro</NavRows.Link>
+          </Nav.Content>
+        </NavRows.Item>
+      </NavRows.List>
+      <NavRows.Indicator />
+    </Nav.Root>
+  );
+};
+
+mount(<Docs />, "#app");
+// Open Guide: the viewport sets --radix-navigation-menu-viewport-width and -height from the panel's size
+// NavRows.Indicator slides under the active trigger
+```
+
+The viewport's `data-state` drives the panel's enter and exit, so swapping panels animates the outgoing content first. A `viewport` prop on `Content` names another portal target, and `viewport: false` on the factory leaves the slot to a manual `Viewport` with an `id`.
+
+### Closing Waits for the Animation
+
+On close, the panel stays mounted under `data-state="closed"` until its exit animation ends, then it unmounts and `onExited` fires. Reopening during the exit keeps it mounted.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { navigationMenu } from "@hellajs/headless";
+
+const open = signal("");
+
+const Docs = () => {
+  const Nav = navigationMenu({ value: () => open(), onValueChange: (next) => open(next) });
+
+  return (
+    <Nav.Root>
+      <Nav.Trigger value="guide">Guide</Nav.Trigger>
+      <Nav.Content value="guide" onExited={() => console.log("removed")}>
+        Intro
+      </Nav.Content>
+    </Nav.Root>
+  );
+};
+
+mount(<Docs />, "#app");
+open("guide"); // The panel mounts inside the viewport with data-state="open"
+open(""); // data-state flips to "closed"; the panel stays until the exit animation ends, then logs "removed"
+```
+
+With no exit animation, a 250ms limit unmounts the panel instead.
 
 ### Overrides for Manual Composition
 
-`Trigger` takes `active` and `onActivate` to compose against external state; `Content` mirrors with `active`; `Viewport` and `Indicator` take `active`, and the `Indicator` takes an `anchor` resolving the trigger to sit under. Without overrides, each component defaults from the factory's store.
+`Trigger` takes `active` and `onActivate`, `Content` and `Viewport` take `active`, and `Indicator` takes `active` and an `anchor` resolving the trigger to sit under. Without overrides, each component defaults from the factory's store.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { navigationMenu } from "@hellajs/headless";
+
+const Docs = () => {
+  const Nav = navigationMenu();
+
+  return (
+    <Nav.Root>
+      <Nav.Viewport active={() => false} />
+    </Nav.Root>
+  );
+};
+
+mount(<Docs />, "#app"); // The manual viewport renders data-state="closed" whatever the store holds
+```
 
 ## Important Considerations
 
-### Call the Factory in Component Scope
+### Call It in Component Scope
 
-`navigationMenu()` creates the state signals that must dispose with the component that owns it. `Root` drops its announcement and outside-pointerdown listeners and `Indicator` its announcement and resize wiring at unmount; a module-level factory call leaks them. Call the factory inside the component that renders the components.
+Call `navigationMenu()` inside the component that renders its components, so the signals it creates dispose with it. `Root` and `Indicator` remove their listeners when they unmount.
 
-### Values Are Global Trigger Names
+```tsx
+import { mount } from "@hellajs/dom";
+import { navigationMenu } from "@hellajs/headless";
 
-The indicator resolves the active trigger by querying `[data-value='<id>']` for the announced id, so trigger values act as page-global names. Announcements mirror only into the bar containing the trigger, but the indicator's document-wide query still measures the first matching trigger; keep trigger values unique per page.
+const Docs = () => {
+  const Nav = navigationMenu();
 
-### No Panels Open on the First Render
+  return (
+    <Nav.Root>
+      <Nav.Trigger value="guide">Guide</Nav.Trigger>
+      <Nav.Content value="guide">Intro</Nav.Content>
+    </Nav.Root>
+  );
+};
 
-Content panels portal into the viewport slot the root appends, and a portal resolving during the initial mount walk would run before that slot attaches. The store always starts closed (`""`); open a panel through a trigger click or hover (or the controller's `value` write) after mount.
+mount(<Docs />, "#app"); // Unmounting Docs disposes the menu's signals
+```
+
+A call at module scope keeps those signals alive for the whole page, and every render shares that one instance.
+
+### Values Name Triggers
+
+The indicator finds the active trigger by querying `[data-value='<id>']` across the document, so trigger values act as page-wide names. Keep them unique per page.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { navigationMenu } from "@hellajs/headless";
+
+const Docs = () => {
+  const Nav = navigationMenu();
+
+  return (
+    <Nav.Root>
+      <Nav.Trigger value="guide">Guide</Nav.Trigger>
+      <Nav.Content value="guide">Intro</Nav.Content>
+    </Nav.Root>
+  );
+};
+
+mount(<Docs />, "#app"); // The trigger carries data-value="guide"; a second trigger named "guide" elsewhere would confuse the indicator
+```
+
+### Closed on First Render
+
+The store always starts closed, `""`. Panels portal into the viewport slot the root appends, and a portal resolving during the first mount walk would run before that slot attaches.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { navigationMenu } from "@hellajs/headless";
+
+const open = signal("");
+
+const Docs = () => {
+  const Nav = navigationMenu({ value: () => open(), onValueChange: (next) => open(next) });
+
+  return (
+    <Nav.Root>
+      <Nav.Trigger value="guide">Guide</Nav.Trigger>
+      <Nav.Content value="guide">Intro</Nav.Content>
+    </Nav.Root>
+  );
+};
+
+mount(<Docs />, "#app"); // Nothing is open; open a panel through a trigger or a controller write after mount
+open("guide"); // The panel mounts inside the viewport
+```

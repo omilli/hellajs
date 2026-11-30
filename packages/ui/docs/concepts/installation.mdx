@@ -1,17 +1,21 @@
 # Installation
 
-`@hellajs/ui` installs through its CLI: initialize once, add components by name, and every copy lands as editable project source. There is no package to install and no importable component surface.
+Initialize once, add components by name, and every copy lands as editable project source.
+
+There is no package to install and no importable component surface. The `@hellajs/ui` package is its own CLI, run through your package runner.
 
 ## Initialize a Project
 
+Run `init` once, then `add` each component by name:
+
 ```bash
-npx @hellajs/ui init
+npx @hellajs/ui init # writes hella.ui.json and adds the theme entry
 # bunx @hellajs/ui init
-npx @hellajs/ui add button
+npx @hellajs/ui add button # copies button.tsx into src/components
 # bunx @hellajs/ui add button
 ```
 
-`init` writes `hella.ui.json` to the project root (style defaults) and adds the shared `theme` entry; `add` copies the component into `src/components/`. From then on `add` reads the saved config for its defaults, so the style choice is a one-time decision.
+The `init` command writes `hella.ui.json` to the project root (style defaults) and adds the shared `theme` entry. The `add` command copies the component into `src/components/`. From then on `add` reads the saved config for its defaults, so the style choice is a one-time decision.
 
 Any package runner works; the package itself never becomes a runtime dependency:
 
@@ -26,25 +30,29 @@ pnpm dlx @hellajs/ui add dialog
 
 ## What Lands on Disk
 
-Each component copies as one editable `.tsx` file into `componentsDir`: `add button` lands `button.tsx` (or `button.jsx` under `--lang js`). The copied file carries everything it needs: markup, props, and the style declarations for the chosen style, spliced in at copy time. It never imports the registry, `@hellajs/ui`, or any file the CLI did not copy beside it. Editing the file is the supported customization path: change the markup, add a prop, retune the style declarations. Nothing upstream can drift out from under you, because nothing upstream exists at runtime.
+Each component copies as one editable `.tsx` file into `componentsDir`: `add button` lands `button.tsx` (or `button.jsx` under `--lang js`). The copied file carries everything it needs: markup, props, and the style declarations for the chosen style, spliced in at copy time.
+
+It never imports the registry, `@hellajs/ui`, or any file the CLI did not copy beside it. Editing the file is the supported customization path: change the markup, add a prop, retune the style declarations. Nothing upstream can drift out from under you, because nothing upstream exists at runtime.
 
 ## Styles
+
+Both styles receive the same component behavior; only the class carrier differs.
 
 | Style | Copied source |
 |---|---|
 | `--style css` (default) | [`style`](/reference/css/style) maps spliced in, class array on the element |
 | `--style tailwind` | utility strings inline at the element, `cn(...)`, keyed maps on top |
 
-Both styles receive the same component behavior; only the class carrier differs. The JSX source compiles through the HellaJS compiler (`hellajs-compiler`), wrapped as [`vite-plugin-hellajs`](/plugins/vite).
+The copied JSX needs the HellaJS build plugin, [`vite-plugin-hellajs`](/plugins/vite), in the project.
 
-By default the copied files stay TypeScript. `--lang js` strips types at copy time; the flag is documented on the [CLI](/ui/cli) page.
+By default the copied files stay TypeScript. The `--lang js` flag strips types at copy time; the flag is documented on the [CLI](/ui/cli) page.
 
 ## The Theme Entry
 
 Every project adds its theme entry once, then every component reads the same properties:
 
 ```bash
-npx @hellajs/ui add theme
+npx @hellajs/ui add theme # copies tokens.ts (css) or theme.css and cn.ts (tailwind)
 # bunx @hellajs/ui add theme
 ```
 

@@ -1,8 +1,10 @@
 # Lazy
 
-Load a component on demand: the loader starts when the element mounts, `loading` shows while it runs, `fallback` shows on failure.
+Load a component only when it renders, with a placeholder while it loads and a fallback when the load fails.
 
 ## Basic Usage
+
+Pass a loader that imports the component. `loading` shows until the import resolves.
 
 ```jsx
 import { Lazy } from "@hellajs/dom";
@@ -44,7 +46,7 @@ interface LazyProps {
 
 ### What the Loader Returns
 
-The loader resolves to a component function (the `default` export of a dynamic import is the common shape) or a flagged build fn. Props pass through `props`:
+The loader resolves to a component function, often the `default` export of a dynamic `import()`. `props` are passed to it as its argument:
 
 ```jsx
 import type { ComponentFn } from "@hellajs/dom";
@@ -73,7 +75,7 @@ const UserProfile = ({ userId, theme }: { userId: number; theme: string }) => (
 
 ### Cancellation
 
-When the parent element is removed during loading, the load is cancelled. The options object carries an `AbortSignal` for aborting network requests the loader started:
+When the parent element is removed during loading, the load is cancelled. The options object carries an `AbortSignal` that aborts network requests the loader started:
 
 ```jsx
 <Lazy
@@ -91,7 +93,7 @@ Loaders that ignore the options argument keep working unchanged.
 
 ### Errors Are Handled Locally
 
-A rejected loader renders `fallback`; without one, the error is logged to `console.error` and nothing renders. Loader errors do **not** bubble to [`onError`](/reference/dom/onerror).
+A rejected loader renders `fallback`. Without one, the error is logged to `console.error` and nothing renders. Loader errors never reach [`onError`](/reference/dom/onerror).
 
 ```jsx
 const faultyLoader = async () => {
@@ -101,14 +103,32 @@ const faultyLoader = async () => {
 <Lazy
   loader={faultyLoader}
   fallback={<div>Something went wrong</div>}
-/>
+/> // Renders "Something went wrong"
 ```
 
 ## Important Considerations
 
 ### Server Rendering and Hydration
 
-Under `ssr.async` and `ssr.stream` (see the [ssr docs](/reference/ssr/ssr)), the loader runs on the server and the loaded component renders into the HTML; the loader must be server-executable (a dynamic `import()` needs a server-resolvable module). A rejected loader renders `fallback`, or rejects the render when none is provided. The synchronous `ssr` call cannot await: it emits the `loading` content without calling the loader. On the client, [`hydrate`](/reference/dom/hydrate) re-runs the loader (the chunk must load for interactivity) and keeps the server-rendered content on screen until the fresh render replaces it, with no loading flash.
+Under `ssr.async` and `ssr.stream` (see the [ssr docs](/reference/ssr/ssr)), the loader runs on the server. The loaded component renders into the HTML, so the loader must run there: a dynamic `import()` needs a server-resolvable module. A rejected loader renders `fallback`, or rejects the render when none is provided.
+
+The synchronous `ssr` call cannot await, so it emits the `loading` content without calling the loader:
+
+```jsx
+import { Lazy } from "@hellajs/dom";
+import { ssr } from "@hellajs/ssr";
+
+const App = () => (
+  <Lazy
+    loader={() => import("./HeavyChart").then((m) => m.default)}
+    loading={<p>Loading chart...</p>}
+  />
+);
+
+ssr(<App />); // Emits the loading markup; the loader never runs
+```
+
+On the client, [`hydrate`](/reference/dom/hydrate) runs the loader again, because the chunk must load for interactivity. The server-rendered content stays on screen until the fresh render replaces it, with no loading flash.
 
 ### In Lists
 

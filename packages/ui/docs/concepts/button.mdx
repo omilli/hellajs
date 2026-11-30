@@ -1,12 +1,17 @@
 ## API
 
-The root carries `data-slot="button"`, `data-variant`, and `data-size`.
+Render a `button` in six variants and eight sizes, with every native attribute passed through.
+
+The root carries `data-slot="button"`, `data-variant`, and `data-size`, so your CSS can target a variant or a size. The `icon` sizes square the button for one glyph. An `aria-invalid="true"` attribute turns the border destructive.
 
 ### Button
+
+The styled `button` element.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `variant` | `"default" \| "destructive" \| "outline" \| "secondary" \| "ghost" \| "link"` | `"default"` |
 | `size` | `"default" \| "xs" \| "sm" \| "lg" \| "icon" \| "icon-xs" \| "icon-sm" \| "icon-lg"` | `"default"` |
-Accepts all native `button` attributes (forwarded to the root element).
 | `class` | `string` | `-` |
+
+Native `button` attributes pass through to the root element.

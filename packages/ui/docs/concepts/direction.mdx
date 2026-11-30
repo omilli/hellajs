@@ -1,20 +1,19 @@
 ## API
 
-Wrap the subtrees that should flip, or the whole application.
+Render a wrapper that sets the text direction of its children.
 
 ### DirectionProvider
 
-The wrapper renders a `dir` attribute on a layout-neutral node, and that attribute is the mechanism every directional behavior reads. Hella has no context primitive, and the dom behavior layer reads `getComputedStyle(anchor).direction` when it needs to flip anchoring and flow for right-to-left locales. The wrapper exists so that read has something to find: the rendered `dir` attribute IS the broadcast, visible to every descendant behavior without any subscription wiring.
-
-The node stays out of layout through `display: contents`, so wrapping children changes nothing about rendering; the div carries no visual styles of its own.
+The wrapper renders a `dir` attribute on a `div` and stays out of layout through `display: contents`. Anchored parts such as menus and popovers read that attribute to flip their position and flow for right-to-left locales.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `dir` | `"ltr" \| "rtl"` | `-` |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ## Nesting
 
-Nest providers to flip a subtree against its parent; each wrapper scopes its own `dir` attribute.
+Nest providers to flip a part of the page against its parent; each wrapper scopes its own `dir` attribute.

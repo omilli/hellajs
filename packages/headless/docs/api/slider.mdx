@@ -1,4 +1,4 @@
-Creates the slider components in one call: the drag-wired root, the measured track, the filled range, and the focusable thumbs. The closure owns the thumb values and reports every accepted move.
+Build a slider in one call: a draggable track, a filled range, and focusable thumbs that report every accepted move.
 
 ## API
 
@@ -30,24 +30,146 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ## Key Concepts
 
-### Pointer Drag Picks the Nearest Thumb
+### Dragging Moves the Nearest Thumb
 
-`pointerdown` maps the track position to a value, picks the nearest thumb, and moves it there; movement keeps mapping while the drag is active, and release fires `onValueCommit`. Values quantize onto the step grid (the step's decimals set the rounding precision) and clamp to `min` and `max`. `minStepsBetweenThumbs` holds each thumb at least that many steps from its neighbors, so a range pair keeps its order when dragged across.
+A press on the track maps the pointer to a value and moves the nearest thumb there. The drag keeps mapping until release, which fires `onValueCommit`.
 
-### The Value Array Is the Thumb Count
+```tsx
+import { mount } from "@hellajs/dom";
+import { slider } from "@hellajs/headless";
 
-`Thumb` takes the `index` it tracks in the value array; render one `Thumb` per value. The count is fixed at mount: value updates move the thumbs but never add or remove them. Without `value` the slider seeds the `[min, max]` pair, so a bare slider renders two thumbs.
+const Volume = () => {
+  const Slider = slider({
+    value: [50],
+    onValueChange: (next) => console.log("change", next),
+    onValueCommit: (next) => console.log("commit", next),
+  });
+
+  return (
+    <Slider.Root>
+      <Slider.Track>
+        <Slider.Range />
+      </Slider.Track>
+      <Slider.Thumb index={0} />
+    </Slider.Root>
+  );
+};
+
+mount(<Volume />, "#app"); // The thumb renders role="slider" with aria-valuenow="50"
+// Press at the quarter point and release: "change [25]" then "commit [25]"
+```
+
+Values snap to the step grid and clamp to `min` and `max`. `minStepsBetweenThumbs` holds each thumb that many steps from its neighbors, so a range pair keeps its order when dragged across.
+
+### One Thumb per Value
+
+`Thumb` takes the `index` of the value it tracks, so render one `Thumb` per value. The count is fixed at mount: value updates move the thumbs and never add or remove them.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { slider } from "@hellajs/headless";
+
+const Price = () => {
+  const Slider = slider({ value: [20, 80], minStepsBetweenThumbs: 1 });
+
+  return (
+    <Slider.Root>
+      <Slider.Track>
+        <Slider.Range />
+      </Slider.Track>
+      <Slider.Thumb index={0} />
+      <Slider.Thumb index={1} />
+    </Slider.Root>
+  );
+};
+
+mount(<Price />, "#app"); // Two thumbs render, aria-valuenow="20" and aria-valuenow="80"; the range fills between them
+```
+
+Without `value` the slider seeds the `[min, max]` pair, so a bare slider renders two thumbs.
 
 ### Keyboard Stepping Commits
 
-Each thumb is focusable and steps on its own: arrows step, PageUp and PageDown jump ten steps, Home and End jump to the bounds. Every accepted key prevents the default and fires `onValueCommit` alongside `onValueChange`.
+Each thumb is focusable and steps on its own: the arrows step, PageUp and PageDown jump ten steps, and Home and End jump to the bounds. Every accepted key fires `onValueChange` and then `onValueCommit`.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { slider } from "@hellajs/headless";
+
+const Volume = () => {
+  const Slider = slider({
+    value: [40],
+    step: 10,
+    onValueChange: (next) => console.log("change", next),
+    onValueCommit: (next) => console.log("commit", next),
+  });
+
+  return (
+    <Slider.Root>
+      <Slider.Track>
+        <Slider.Range />
+      </Slider.Track>
+      <Slider.Thumb index={0} />
+    </Slider.Root>
+  );
+};
+
+mount(<Volume />, "#app");
+// Focus the thumb and press ArrowRight: "change [50]" then "commit [50]"
+// Press PageUp: "change [100]" then "commit [100]", clamped at max
+```
 
 ## Important Considerations
 
-### Call the Factory in Component Scope
+### Call It in Component Scope
 
-`slider()` creates the state signal that must dispose with the component that owns it. `Root` disposes the drag wiring when it unmounts; a module-level factory call leaks the signal. Call the factory inside the component that renders the components.
+Call `slider()` inside the component that renders its components, so the signal it creates disposes with it.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { slider } from "@hellajs/headless";
+
+const Volume = () => {
+  const Slider = slider({ value: [50] });
+
+  return (
+    <Slider.Root>
+      <Slider.Track>
+        <Slider.Range />
+      </Slider.Track>
+      <Slider.Thumb index={0} />
+    </Slider.Root>
+  );
+};
+
+mount(<Volume />, "#app"); // Unmounting Volume disposes the slider's signal
+```
+
+A call at module scope keeps that signal alive for the whole page, and every render shares that one instance.
 
 ### Controlled Accessors Own the Truth
 
-With a `value` accessor the factory never writes state: drags and keys report through `onValueChange`, and the rendered positions follow the accessor. Write the backing signal from the handler to let a move stick.
+With a `value` accessor the factory never writes state. Drags and keys report through `onValueChange`, and the rendered positions follow the accessor, so write the backing signal from the handler to let a move stick.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { slider } from "@hellajs/headless";
+
+const volume = signal([50]);
+
+const Volume = () => {
+  const Slider = slider({ value: () => volume(), onValueChange: (next) => volume(next) });
+
+  return (
+    <Slider.Root>
+      <Slider.Track>
+        <Slider.Range />
+      </Slider.Track>
+      <Slider.Thumb index={0} />
+    </Slider.Root>
+  );
+};
+
+mount(<Volume />, "#app"); // The thumb follows volume: volume([80]) moves it without a drag
+```

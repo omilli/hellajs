@@ -1,8 +1,12 @@
 ## API
 
+Render a stack of collapsible items, with arrow keys moving between the triggers.
+
 The composed root derives each row's trigger/content id pair and threads the open state through its rows.
 
 ### Accordion
+
+The composed root: one trigger button and one content region per entry.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -14,7 +18,8 @@ The composed root derives each row's trigger/content id pair and threads the ope
 | `value` | `() => string \| string[]` | `-` |
 | `onValueChange` | `(value: string \| string[]) => void` | `-` |
 | `class` | `string` | `-` |
-Accepts all native `div` attributes (forwarded to the root element). `defaultValue` seeds the uncontrolled open values; pass `value` with `onValueChange` to drive the open state from outside instead.
+
+Native `div` attributes pass through to the root element. A `defaultValue` seeds the uncontrolled open values; pass `value` with `onValueChange` to drive the open state from outside instead.
 
 ### AccordionEntry
 
@@ -27,9 +32,11 @@ Each entry is one row; `value` keys its `data-value`, the generated id pair, and
 | `content` | `HellaChildren` | `-` |
 | `disabled` | `boolean` | `-` |
 
-Every component also takes a `class` string, landing last in its style composition.
+Every component also takes a `class` string for your own classes.
 
 ## Type
+
+The `type` and `collapsible` props decide what a click does.
 
 | Props | Open-click behavior | Open-item-click behavior |
 |---|---|---|
@@ -39,11 +46,11 @@ Every component also takes a `class` string, landing last in its style compositi
 
 ## Keyboard
 
-The root arms roving focus over the trigger buttons: `ArrowDown` and `ArrowUp` move focus between them (wrapping at the ends), and `Home`/`End` jump to the first or last trigger. Moving focus never toggles an item; activation stays a click. A disabled entry renders `aria-disabled` and `disabled`, drops out of the arrow walk, and blocks clicks.
+The root wires roving focus over the trigger buttons. `ArrowDown` and `ArrowUp` move focus between them (wrapping at the ends), and `Home`/`End` jump to the first or last trigger. Moving focus never toggles an item; activation stays a click. A disabled entry renders `aria-disabled` and `disabled`, drops out of the arrow walk, and blocks clicks.
 
 ## Dynamic items
 
-`items` reads once at mount when passed a plain array; pass a signal accessor and the rows re-render as the array grows, shrinks, or reorders:
+The `items` prop reads once at mount when passed a plain array. Pass a signal getter and the rows re-render as the array grows, shrinks, or reorders:
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -55,15 +62,16 @@ const sections = signal([
 
 <Accordion items={sections} keyBy="value" type="multiple" defaultValue={["a"]} />;
 
-// Appends a live row without remounting the existing ones.
-sections([...sections(), { value: "b", trigger: "B", content: "B body" }]);
+sections([...sections(), { value: "b", trigger: "B", content: "B body" }]); // A "B" row appears; the "A" row stays mounted and open
 ```
 
-By default rows key by array index: a reorder rebuilds them, losing transient state such as focus or an in-flight collapse animation (rendered state like `data-state` re-derives from the root's signal either way). `keyBy="value"` reuses each row's DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. Order always follows the array, never the key history. A row reused under the same `value` keeps its rendered children, so swapping an entry's `trigger` or `content` under a repeated value needs a getter for that content to reach the DOM.
+By default each row keys by array index, so a reorder rebuilds the rows and loses transient state such as focus or an in-flight collapse animation. With `keyBy="value"`, each row keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. Rendered state like `data-state` follows the root's signal either way.
+
+Order always follows the array, never the key history. A row reused under the same `value` keeps its rendered children, so a changed `trigger` or `content` under a repeated `value` needs a getter to reach the DOM.
 
 ## Controlled
 
-Pass `value` to drive the open state from outside: the root renders exactly the values the accessor reports, never writes its own, and reports each requested change through `onValueChange`. Write the signal back from `onValueChange` and the DOM follows:
+Pass `value` to drive the open state from outside: the root renders exactly the values the getter reports and never writes its own, and reports each requested change through `onValueChange`. Write the signal back from `onValueChange` and the DOM follows:
 
 ```tsx
 import { signal } from "@hellajs/core";
@@ -80,8 +88,9 @@ const open = signal<string>("shipping");
   type="single"
   items={faq}
   value={() => open()}
-  onValueChange={(v) => open(typeof v === "string" ? v : "")}
+  onValueChange={(next) => open(typeof next === "string" ? next : "")}
 />;
+// Clicking "Billing" writes "billing" into open; "shipping" closes
 ```
 
 In single mode `onValueChange` reports the one open value (`""` when none is open); in multiple mode it reports the membership array. Without `value`, `defaultValue` keeps seeding the uncontrolled state.

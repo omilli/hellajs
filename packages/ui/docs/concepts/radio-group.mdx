@@ -1,8 +1,12 @@
 ## API
 
+Render one choice from a list of labeled options, with arrow keys moving between the options.
+
 The composed root takes an items list, not children slots.
 
 ### RadioGroup
+
+The composed group: one `label` row per item, each wrapping a `role="radio"` button.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -13,13 +17,17 @@ The composed root takes an items list, not children slots.
 | `orientation` | `"horizontal" \| "vertical"` | `-` |
 | `class` | `string` | `-` |
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
-Without `value`, the root owns a signal starting with nothing selected and updates it on click. Pass a `value` accessor and the group becomes controlled: clicks turn into `onValueChange` requests without writing state, so a parent signal that ignores the request keeps the selection unchanged. Clicking the active item is a no-op. A native `name` attribute on the root threads onto every item button; hidden native inputs for form submission are not rendered (deferred). `orientation` renders `aria-orientation` and scopes the arrow-key axis; unset means both axes move focus.
+Without `value`, the root owns a signal starting with nothing selected and updates it on click. Pass a `value` getter and the group becomes controlled: clicks turn into `onValueChange` requests without writing state, so a parent signal that ignores the request keeps the selection unchanged. Clicking the active item does nothing.
 
-Every component also takes a `class` string, landing last in its style composition.
+A native `name` attribute on the root threads onto every item button; hidden native inputs for form submission are not rendered. The `orientation` prop renders `aria-orientation` and scopes the arrow-key axis; unset means both axes move focus.
+
+Every component also takes a `class` string for your own classes.
 
 ## Accessibility
+
+Each row is a `label` wrapping its button, so the entry text names and activates the control.
 
 | Aspect | Value |
 |---|---|
@@ -31,7 +39,7 @@ Every component also takes a `class` string, landing last in its style compositi
 
 ## Dynamic items
 
-`items` reads once at mount when passed a plain array; pass a signal accessor and the rows re-render as the array grows, shrinks, or reorders:
+The `items` prop reads once at mount when passed a plain array. Pass a signal getter and the rows re-render as the array grows, shrinks, or reorders:
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -44,8 +52,9 @@ const channels = signal([
 
 <RadioGroup items={channels} keyBy="value" />;
 
-// Appends a live row without remounting the existing ones.
-channels([...channels(), { value: "push", label: "Push" }]);
+channels([...channels(), { value: "push", label: "Push" }]); // A "Push" row appears; the existing rows stay mounted
 ```
 
-By default rows key by array index: a reorder rebuilds them, losing transient state such as focus (the checked state re-derives from the group's signal either way). `keyBy="value"` reuses each row's DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. Order always follows the array, never the key history. A row reused under the same `value` keeps its rendered children, so swapping an entry's `label` under a repeated value needs a getter for that content to reach the DOM.
+By default each row keys by array index, so a reorder rebuilds the rows and loses transient state such as focus. With `keyBy="value"`, each row keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. The checked state follows the group's signal either way.
+
+Order always follows the array, never the key history. A row reused under the same `value` keeps its rendered children, so a changed `label` under a repeated `value` needs a getter to reach the DOM.

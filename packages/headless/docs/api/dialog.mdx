@@ -1,4 +1,4 @@
-Creates the four dialog components in one call: the toggle trigger, the structural overlay, the portaled modal panel, and the close button. The factory closure owns the open state, the exit timing, and the generated content id; the panel arms the [`modal`](/headless/modal) engine (focus trap, Escape and outside dismissal, exit notification) while open.
+Build a dialog in one call: a trigger, an overlay, a modal panel that traps focus, and a close button.
 
 ## API
 
@@ -6,7 +6,7 @@ Creates the four dialog components in one call: the toggle trigger, the structur
 function dialog(options?: DialogOptions): DialogComponents
 ```
 
-- `options.open`: Controlled open-state getter. Passing it makes the dialog controlled; omitting it keeps state internal. Portaled surfaces start closed; there is no seed option.
+- `options.open`: Controlled open-state getter. Passing it makes the dialog controlled; omitting it keeps state internal. Panels rendered in `document.body` start closed; there is no seed option.
 - `options.onOpenChange`: Called on every open-state change, owned toggle and dismissal alike.
 - `options.fallbackMs`: Milliseconds before an exit no `animationend` resolves unmounts the held panel. Default 250.
 - **Returns**: The component set, composed as `Dialog.Trigger`-style members.
@@ -33,30 +33,194 @@ Every component spreads `class` and native attributes onto its element; componen
 | `portal` | `boolean` | `true` |
 | `id` | `string` | The generated content id |
 
-`portal: false` renders the bare panel inline for manual compositions: no gate, no portal, no overlay. The panel still arms the modal engine, and `onExited` is the caller's alone. The `overlay` slot receives the closure's `state` getter, so a styled backdrop tracks `data-state` through the same cycle.
+`portal: false` renders the bare panel in place, always mounted, with no overlay. The panel still traps focus and dismisses, and `onExited` is the caller's alone. The `overlay` slot receives the factory's `state` getter, so a styled backdrop tracks `data-state` through the same cycle.
 
 ## Key Concepts
 
 ### Controlled or Internal State
 
-Pass `open` and the factory never holds state: the getter is the single source of truth and `onOpenChange` reports every requested flip. Omit `open` and the factory keeps its own signal; `onOpenChange` still reports, so either shape composes with the registry's `open`/`onClose` contract.
+Without `open` the factory keeps its own state and the trigger toggles it. Pass `open` and the factory reads the state from your getter and reports every requested flip through `onOpenChange`.
 
-### The Modal Engine and the Exit Machine
+```tsx
+import { mount } from "@hellajs/dom";
+import { dialog } from "@hellajs/headless";
 
-While open, the panel is armed through `modal`: focus traps inside (Tab wraps, the first focusable child receives focus on open, and focus returns to the pre-open element on close), and Escape or an outside pointerdown asks the factory to close. `escape: false` or `outside: false` holds the panel open against that path and leaves dismissal to your own controls.
+const App = () => {
+  const Dialog = dialog();
 
-Flipping to closed starts the exit: the panel stays mounted under `data-state="closed"` until its `animationend` (or the `fallbackMs` budget when no animation runs) unmounts it. Flipping back to open mid-exit cancels the unmount and re-arms in place. Call the factory in component scope so the machine's effect disposes with the component.
+  return (
+    <div>
+      <Dialog.Trigger>Open</Dialog.Trigger>
+      <Dialog.Content>
+        <Dialog.Close>Close</Dialog.Close>
+      </Dialog.Content>
+    </div>
+  );
+};
+
+mount(<App />, "#app");
+// Nothing is in document.body yet: the dialog starts closed
+// Clicking Open renders the overlay and the panel there with data-state="open"
+// Clicking Close, pressing Escape, or pressing outside the panel closes it
+```
+
+Either shape works with the registry's `open`/`onClose` contract, because `onOpenChange` reports in both.
+
+### Focus and Dismissal
+
+While open, the panel runs [`modal`](/headless/modal). Tab stays inside, the first focusable child receives focus, and focus returns to the trigger on close. Escape or an outside press closes the dialog unless `escape` or `outside` is `false`.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { dialog } from "@hellajs/headless";
+
+const App = () => {
+  const Dialog = dialog();
+
+  return (
+    <div>
+      <Dialog.Trigger>Open</Dialog.Trigger>
+      <Dialog.Content escape={false} outside={false}>
+        <input placeholder="Name" />
+        <Dialog.Close>Close</Dialog.Close>
+      </Dialog.Content>
+    </div>
+  );
+};
+
+mount(<App />, "#app");
+// Clicking Open moves focus to the input; Tab and Shift+Tab stay inside the panel
+// Escape and outside presses do nothing; only Close dismisses
+```
+
+### Closing Waits for the Animation
+
+On close, the panel stays mounted under `data-state="closed"` until its exit animation ends, then it unmounts. Reopening during the exit keeps it mounted.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { dialog } from "@hellajs/headless";
+
+const open = signal(false);
+
+const App = () => {
+  const Dialog = dialog({ open: () => open(), onOpenChange: (next) => open(next), fallbackMs: 500 });
+
+  return (
+    <div>
+      <Dialog.Trigger>Open</Dialog.Trigger>
+      <Dialog.Content onExited={() => console.log("removed")}>
+        <Dialog.Close>Close</Dialog.Close>
+      </Dialog.Content>
+    </div>
+  );
+};
+
+mount(<App />, "#app");
+open(true); // The overlay and panel mount with data-state="open"
+open(false); // data-state flips to "closed"; the panel stays until the exit animation ends, then logs "removed"
+```
+
+With no exit animation, `fallbackMs` sets the wait before the panel unmounts.
 
 ### No Open Seed
 
-There is no `defaultOpen`: portaled surfaces start closed and open only after mount, through interaction or a controller write. This keeps the portal's first effect off the initial mount walk, where a not-yet-attached target would throw.
+There is no `defaultOpen`. A panel rendered in `document.body` starts closed and opens after mount through a click or a controller write, so its listeners attach to a connected page.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { dialog } from "@hellajs/headless";
+
+const open = signal(false);
+
+const App = () => {
+  const Dialog = dialog({ open: () => open(), onOpenChange: (next) => open(next) });
+
+  return (
+    <div>
+      <Dialog.Trigger>Open</Dialog.Trigger>
+      <Dialog.Content>Panel</Dialog.Content>
+    </div>
+  );
+};
+
+mount(<App />, "#app"); // The panel is not rendered
+open(true); // The overlay and panel mount now
+```
+
+### Inline Panels
+
+`portal: false` renders the bare panel in place with no gate, no portal, and no overlay. The panel still traps focus and dismisses, and `onExited` is yours alone.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { dialog } from "@hellajs/headless";
+
+const App = () => {
+  const Dialog = dialog({ open: () => true, onOpenChange: () => {} });
+
+  return (
+    <div>
+      <Dialog.Content portal={false} onExited={() => console.log("exit ended")}>
+        Panel
+      </Dialog.Content>
+    </div>
+  );
+};
+
+mount(<App />, "#app"); // The panel renders inside the div, with data-state="open"
+```
 
 ## Important Considerations
 
-### Call the Factory in Component Scope
+### Call It in Component Scope
 
-`dialog()` starts a state machine whose effect must dispose with the component that owns it. Module-level calls with an internal signal leak that effect; module-level calls are safe only with a controlled `open` getter, where the machine never subscribes to factory state.
+Call `dialog()` inside the component that renders its components, so the signals and the effect it creates dispose with it.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { dialog } from "@hellajs/headless";
+
+const App = () => {
+  const Dialog = dialog();
+
+  return (
+    <div>
+      <Dialog.Trigger>Open</Dialog.Trigger>
+      <Dialog.Content>Panel</Dialog.Content>
+    </div>
+  );
+};
+
+mount(<App />, "#app"); // Unmounting App disposes the dialog's state
+```
+
+A call at module scope keeps that state alive for the whole page, and every render shares that one instance.
 
 ### Controlled Getters Notify One Direction
 
-`onOpenChange` reports transitions the factory drives (toggle, dismissal). Changing a controlled `open` signal directly is the controller's own move and notifies no one.
+`onOpenChange` reports changes the factory drives: toggles and dismissals. Writing a controlled `open` signal directly notifies no one.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { dialog } from "@hellajs/headless";
+
+const open = signal(false);
+
+const App = () => {
+  const Dialog = dialog({ open: () => open(), onOpenChange: (next) => open(next) });
+
+  return (
+    <div>
+      <Dialog.Trigger>Open</Dialog.Trigger>
+      <Dialog.Content>Panel</Dialog.Content>
+    </div>
+  );
+};
+
+mount(<App />, "#app"); // The trigger reads aria-expanded="false"
+open(true); // The trigger reads aria-expanded="true" and the panel mounts; onOpenChange was not called
+```

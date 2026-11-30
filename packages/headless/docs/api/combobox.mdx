@@ -1,4 +1,4 @@
-Creates the combobox components in one call: the query input with its addon affordances, the ported anchored option panel, the listbox and option rows, and the multi-select chips. The factory closure owns the query, the selection, the active-by-value highlight, and the generated list id.
+Build a combobox in one call: a query input that filters a list of options and commits the active one.
 
 ## API
 
@@ -41,28 +41,214 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ## Key Concepts
 
-### Controlled or Internal State
+### Filter and Commit
 
-Pass `value` and the factory never holds the selection: the getter is the single source of truth and `onValueChange` reports every requested commit. Omit `value` and the factory keeps its own signal, so the components work standalone. The same contract covers the open state through `open` and `onOpenChange`.
+Hand the factory `items` and pass the same array to `List`. Focusing the input opens the panel, typing hides the options that do not match, and Enter commits the highlighted one.
 
-### The Query and the matches Getter
+```tsx
+import { mount } from "@hellajs/dom";
+import { combobox } from "@hellajs/headless";
 
-`matches` resolves the option list under the live query, and it is the composition surface: render it through your own `ForEach` for full control, or hand `List` the `items` and let it render the rows with non-matches hidden in place. Either way, highlight and selection survive filtering because they are tracked by value.
+const fruits = [
+  { value: "apple", label: "Apple" },
+  { value: "banana", label: "Banana" },
+  { value: "cherry", label: "Cherry" },
+];
 
-### Keyboard Model
+const Pick = () => {
+  const Combobox = combobox({ items: fruits, onValueChange: (next) => console.log(next) });
 
-ArrowDown and ArrowUp open the panel when closed and rove the enabled options with wrap-around when open; disabled options are skipped. Enter commits the active option: closing and clearing the query single-mode, toggling into the array and staying open under `multiple`. Escape clears the query first and closes second. Printable keystrokes ride the typeahead and jump to the matching option through the stable value-derived ids, so the jump lands on the same node after a reorder.
+  return (
+    <div>
+      <Combobox.Input placeholder="Search" />
+      <Combobox.Content>
+        <Combobox.List items={fruits} />
+      </Combobox.Content>
+    </div>
+  );
+};
+
+mount(<Pick />, "#app"); // The input carries role="combobox" and aria-expanded="false"
+// Focusing it opens the panel with all three options; typing "an" leaves only Banana
+// ArrowDown highlights Banana; Enter logs "banana" and closes the panel
+```
+
+The default `filter` is a case-insensitive substring match over the labels. Pass `filter` to replace it.
+
+### The matches Getter
+
+`matches` returns the options that match the live query. Render it through your own loop for full control over the rows.
+
+```tsx
+import { ForEach, mount } from "@hellajs/dom";
+import { combobox } from "@hellajs/headless";
+
+const fruits = [
+  { value: "apple", label: "Apple" },
+  { value: "banana", label: "Banana" },
+];
+
+const Pick = () => {
+  const Combobox = combobox({ items: fruits });
+
+  return (
+    <div>
+      <Combobox.Input placeholder="Search" />
+      <p>{() => `${Combobox.matches().length} matches`}</p>
+    </div>
+  );
+};
+
+mount(<Pick />, "#app"); // The paragraph reads "2 matches"; typing "ap" makes it "1 match"
+```
+
+Highlight and selection survive filtering because the factory tracks them by value.
+
+### Keys in the Input
+
+ArrowDown and ArrowUp open the panel when closed and move the highlight among the enabled options when open. Enter commits the highlighted option, and Escape clears the query and closes the panel.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { combobox } from "@hellajs/headless";
+
+const fruits = [
+  { value: "apple", label: "Apple" },
+  { value: "banana", label: "Banana" },
+];
+
+const Pick = () => {
+  const Combobox = combobox({ items: fruits });
+
+  return (
+    <div>
+      <Combobox.Input placeholder="Search" />
+      <Combobox.Content>
+        <Combobox.List items={fruits} />
+      </Combobox.Content>
+    </div>
+  );
+};
+
+mount(<Pick />, "#app");
+// ArrowDown opens the panel; ArrowDown again highlights Banana
+// Type "x", then press Escape: the query clears and the panel closes
+```
+
+Typing jumps to the matching option through [`menuTypeahead`](/headless/menutypeahead). Disabled options are skipped by the highlight and never commit.
 
 ### Single or Multiple
 
-Single mode commits close the panel and clear the query; the addon renders a chevron toggle and, with `showClear`, a wipe affordance. Under `multiple`, commits toggle into the array and keep the panel open, `Input` renders the chips composition instead, and each chip's remove button toggles its value back out.
+Single mode commits close the panel and clear the query. Under `multiple`, commits toggle into an array and keep the panel open, and `Input` renders the chips composition instead.
 
-## Important Considerations
+```tsx
+import { mount } from "@hellajs/dom";
+import { combobox } from "@hellajs/headless";
 
-### Call the Factory in Component Scope
+const fruits = [
+  { value: "apple", label: "Apple" },
+  { value: "banana", label: "Banana" },
+];
 
-`combobox()` starts state machinery whose effects must dispose with the component that owns it. Mounting the tree unmounts every layer and drains the open-state wiring; module-level calls with an internal signal leak that wiring.
+const Pick = () => {
+  const Combobox = combobox({ items: fruits, multiple: true, onValueChange: (next) => console.log(next) });
+
+  return (
+    <div>
+      <Combobox.Input placeholder="Search" />
+      <Combobox.Content>
+        <Combobox.List items={fruits} />
+      </Combobox.Content>
+    </div>
+  );
+};
+
+mount(<Pick />, "#app");
+// Click Apple: onValueChange logs ["apple"], a chip appears, and the panel stays open
+// Click the chip's remove button: onValueChange logs [] and the chip disappears
+```
+
+### Controlled or Internal State
+
+Pass `value` and the factory reads the selection from your getter and reports commits through `onValueChange`. Omit it and the factory keeps its own signal. The same contract covers the open state through `open` and `onOpenChange`.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { combobox } from "@hellajs/headless";
+
+const fruits = [{ value: "apple", label: "Apple" }];
+const fruit = signal("");
+
+const Pick = () => {
+  const Combobox = combobox({ items: fruits, value: () => fruit(), onValueChange: (next) => fruit(next as string) });
+
+  return (
+    <div>
+      <Combobox.Input placeholder="Search" />
+      <Combobox.Content>
+        <Combobox.List items={fruits} />
+      </Combobox.Content>
+    </div>
+  );
+};
+
+mount(<Pick />, "#app"); // Apple renders aria-selected="false"
+fruit("apple"); // Apple renders aria-selected="true" and data-state="selected"; onValueChange was not called
+```
 
 ### Anchoring and Dismissal
 
-While open, the content is positioned against the input wrapper through [`anchorPosition`](/headless/anchorposition) (fixed coordinates, matched trigger width, repositioning on scroll and resize) and dismissed through [`layerDismissal`](/headless/layerdismissal): Escape and an outside pointerdown close only the top layer. Focus stays in the input the whole time; the panel never steals it.
+While open, the panel is positioned against the input wrapper through [`anchorPosition`](/headless/anchorposition) at the trigger's width. Escape and an outside press close it through [`layerDismissal`](/headless/layerdismissal), one layer at a time.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { combobox } from "@hellajs/headless";
+
+const fruits = [{ value: "apple", label: "Apple" }];
+
+const Pick = () => {
+  const Combobox = combobox({ items: fruits });
+
+  return (
+    <div>
+      <Combobox.Input placeholder="Search" />
+      <Combobox.Content side="bottom">
+        <Combobox.List items={fruits} />
+      </Combobox.Content>
+    </div>
+  );
+};
+
+mount(<Pick />, "#app"); // Focus the input: the panel opens with data-side="bottom" and the input's width
+```
+
+Focus stays in the input the whole time; the panel never takes it.
+
+## Important Considerations
+
+### Call It in Component Scope
+
+Call `combobox()` inside the component that renders its components, so the signals and the effects it creates dispose with it.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { combobox } from "@hellajs/headless";
+
+const Pick = () => {
+  const Combobox = combobox({ items: [] });
+
+  return (
+    <div>
+      <Combobox.Input placeholder="Search" />
+      <Combobox.Content>
+        <Combobox.List items={[]} />
+      </Combobox.Content>
+    </div>
+  );
+};
+
+mount(<Pick />, "#app"); // Unmounting Pick disposes the combobox's state
+```
+
+A call at module scope keeps that state alive for the whole page, and every render shares that one instance.

@@ -1,21 +1,22 @@
 # resetRouter
 
-Factory-reset the router to its defaults and detach all event listeners.
+Reset the router to its defaults, remove its listeners, and leave the URL untouched.
 
 ## Basic Usage
 
-Use `resetRouter` to tear down routing state for session reset, HMR, or test isolation. The URL is left untouched; call `navigate` explicitly if a new path is needed.
+Call `resetRouter` between sessions, after a hot reload, or between tests.
 
-```jsx
+```typescript
 import { router, navigate, resetRouter } from "@hellajs/router";
 
 router({ routes: { "/home": () => {} } });
 navigate("/home");
 
-// Session reset / HMR / between tests:
 resetRouter();
-// Config cleared, route() back to defaults, listeners detached; URL untouched
+// Routes, hooks, and redirects cleared; route() back to defaults; listeners detached
 ```
+
+The URL keeps its path. Call [`navigate`](/reference/router/navigate) after configuring routes again to move it.
 
 ## API
 
@@ -25,35 +26,44 @@ function resetRouter(): void
 
 - **Returns**: `void`.
 
+
 ## Key Concepts
 
 ### What Gets Reset
 
-Configuration returns to defaults and `route()` holds the default route state:
+`route()` holds the default route again, with no handler and the path `/`.
 
-- Routes, hooks, redirects, and `notFound` are cleared
-- `mode` returns to `"history"`, `base` to `""`, `inheritMeta` to `false`, and scroll behavior is unset
-- `route()` reads the default `RouteInfo`: `handler: null`, `params: {}`, `query: {}`, `path: "/"`, `pending: false`, no `meta`, empty `crumbs` (the `active` predicate still works)
+```typescript
+import { router, navigate, resetRouter, route } from "@hellajs/router";
 
-Reading `route()` immediately after `resetRouter()` returns these defaults, not the prior match. In-flight deferred navigations (async guards awaiting) are abandoned: their commits never land.
+router({ routes: { "/home": () => {} } });
+navigate("/home");
+console.log(route().path); // "/home"
+
+resetRouter();
+console.log(route().path); // "/"
+console.log(route().handler); // null
+```
+
+`mode` returns to `"history"`, `base` to `""`, and the scroll setting is unset. A navigation still waiting on an async hook never commits.
 
 ### Listener Cleanup
 
-The popstate/hashchange listener and the same-origin click interceptor attached by [`router`](/reference/router/router) are detached, so a later re-init never double-fires handlers.
+[`router`](/reference/router/router) attaches a history listener and a click interceptor. `resetRouter` removes both, so a later `router()` call never runs a handler twice.
 
 ### Reinitializing
 
-Configure fresh routes by calling `router` again after the reset. `resetRouter()` is the teardown half; `router()` is the setup half, and re-initializing in a URL mode replaces the previous listeners on its own.
+Call `router` again to configure fresh routes. That call replaces the previous listeners on its own.
 
-### URL and History Are External
+### URL and History
 
-`resetRouter()` never mutates `window.location` or `history`. The address bar keeps whatever path it had; drive it with [`navigate`](/reference/router/navigate) after re-init if the URL must move.
+`resetRouter` never writes `window.location` or `history`. The address bar keeps the path it had.
 
 ## Important Considerations
 
 ### Test Isolation
 
-Tests that call `router()` mutate shared singleton state. Call `resetRouter()` in `beforeEach`/`afterEach` (or between test files sharing one environment) so one test's route map, guards, and current route never leak into the next.
+Tests share one router. Call `resetRouter` in `afterEach` so one test's routes never leak into the next.
 
 ```typescript
 import { afterEach } from "vitest";

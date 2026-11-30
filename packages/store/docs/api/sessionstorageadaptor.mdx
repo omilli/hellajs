@@ -1,16 +1,16 @@
 # sessionStorageAdaptor
 
-Backs a store's persistence with `window.sessionStorage` under a key: same contract as [`localStorageAdaptor`](/reference/store/localstorageadaptor), scoped to the current tab session.
+Save a persisted store to `window.sessionStorage` under one key, cleared when the tab closes.
 
 ## Basic Usage
+
+Pass the adaptor to [`persistStore`](/reference/store/persiststore) with the key to store under.
 
 ```typescript
 import { persistStore, sessionStorageAdaptor, store } from '@hellajs/store';
 
 const wizard = store({ step: 1, choice: '' });
 const persist = persistStore(wizard, sessionStorageAdaptor('wizard-draft'));
-
-// Synchronous storage: persisted values are applied before this line runs.
 
 wizard.step(2); // sessionStorage "wizard-draft": {"step":2,"choice":""}
 ```
@@ -23,11 +23,13 @@ import { sessionStorageAdaptor } from '@hellajs/store';
 function sessionStorageAdaptor(key: string): StoreAdaptor
 ```
 
-- `key`: the sessionStorage slot the persisted snapshot occupies
-- **Returns**: a `StoreAdaptor` reading and writing that slot
+- `key`: the `sessionStorage` slot that holds the stored state
+- **Returns**: a `StoreAdaptor` that reads, writes, and clears that slot
 
 ## Key Concepts
 
-### Tab-Scoped Persistence
+### Tab-Scoped Storage
 
-The stored snapshot dies with the tab, which suits multi-step drafts and other ephemeral workflows that should not resurface in a fresh session. See [`persistStore`](/reference/store/persiststore) for the full hydration contract: synchronous reads apply before `persistStore` returns, and corrupt stored state self-heals.
+The browser drops the stored state when the tab closes, so the next session starts fresh. That suits a multi-step draft that should not resurface later.
+
+The adaptor works exactly like [`localStorageAdaptor`](/reference/store/localstorageadaptor) otherwise. See `persistStore` for how stored values load and how corrupt state clears itself.

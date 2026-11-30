@@ -1,13 +1,18 @@
 ## API
 
-The glyph inherits `currentColor` and scales through your own size classes; the `role="status"` announcement needs no wiring. The spin is a 1s linear infinite css animation.
+Render a spinning circle that marks work in progress.
+
+The glyph takes `currentColor` and scales through your own size classes. The root carries `role="status"` and `aria-label="Loading"`, so assistive tech announces it without wiring.
 
 ### Spinner
+
+The animated `svg`.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `svg` attributes (forwarded to the root element).
 
-Drop the spinner into a disabled button to mark the operation in progress; pairing it with text keeps the action readable while the glyph spins.
+Native `svg` attributes pass through to the root element.
+
+Drop the spinner into a disabled button to mark the action as running; text beside it keeps the action readable.

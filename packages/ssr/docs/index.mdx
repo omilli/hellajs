@@ -1,6 +1,6 @@
 ## SSR
 
-Render HellaNode templates to HTML strings on the server with zero runtime dependencies. Pair with [`@hellajs/dom`](/reference/dom) templates and, optionally, [`@hellajs/css`](/reference/css) for styled output.
+Render templates to HTML strings on the server with `@hellajs/ssr`. Pair the output with [`@hellajs/dom`](/reference/dom) templates and, optionally, [`@hellajs/css`](/reference/css) styles.
 
 ### Installation
 
@@ -17,8 +17,7 @@ import { ssr, doc } from '@hellajs/ssr';
 const count = signal(5);
 const greet = (name: string) => <div><h1>Hello {name}</h1><p>Count: {count}</p></div>;
 
-const body = ssr(greet('World'));
-// body: "<div><h1>Hello World</h1><p>Count: <!--[-->5<!--]--></p></div>"
+const body = ssr(greet('World')); // "<div><h1>Hello World</h1><p>Count: <!--[-->5<!--]--></p></div>"
 
 // Assemble a full document
 const page = doc({
@@ -26,18 +25,18 @@ const page = doc({
   mount: '#app',
   head: { title: 'Hello', meta: [{ charset: 'utf-8' }] },
   body,
-});
+}); // "<!DOCTYPE html><html lang=\"en\"><head><title>Hello</title><meta charset=\"utf-8\"></head><body><div id=\"app\">…</div></body></html>"
 ```
 
 ### API
 
-- **[ssr](/reference/ssr/ssr)**: Serialize a HellaNode AST into an HTML string: sync walk, `ssr.async` (awaits Promises in the tree), `ssr.stream` (streaming `ReadableStream` response), or `ssr.head()` + `{ head }` (collect the tree's `<title>`/`<meta>`/`<link>`/`<style>` into a bag)
-- **[doc](/reference/ssr/doc)**: Assemble a rendered body and head into a full HTML document: string in, string out; stream in, streaming document out (the `body` type selects the mode)
+- **[ssr](/reference/ssr/ssr)**: Render a template to an HTML string. `ssr` returns at once, `ssr.async` waits for Promises, `ssr.stream` sends chunks as they are ready, and `ssr.head()` collects the tree's `<title>`, `<meta>`, `<link>`, and `<style>` elements
+- **[doc](/reference/ssr/doc)**: Wrap a rendered body and a head in a full HTML document. A string body gives a string, and a stream body gives a stream
 
 ### Concepts
 
-- **[Server-Side Rendering](/learn/concepts/ssr)**: The string-renderer model, zero runtime deps, and client enhancement
+- **[Server-Side Rendering](/learn/concepts/ssr)**: Render on the server, then make the page interactive on the client
 
 ### Patterns
 
-- **[SSR](/learn/patterns/ssr)**: node:http, Hono, Express, styled output, and client enhancement recipes
+- **[SSR](/learn/patterns/ssr)**: Recipes for node:http, Hono, Express, styled output, and client enhancement

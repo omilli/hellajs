@@ -1,8 +1,10 @@
 # e:
 
-Event handlers attached directly to the element. Use for non-bubbling events (`focus`, `blur`), cancelable gestures, or third-party code expecting real listeners; everything else belongs on [`on:`](/reference/dom/on).
+Attach an event handler directly to one element, for events that do not bubble and gestures that must be cancelable.
 
 ## Usage
+
+Write `e:` plus the event name on an element. The browser adds the listener to that element alone. Libraries that expect real listeners on the element get them this way too.
 
 ```jsx
 import { mount } from "@hellajs/dom";
@@ -14,9 +16,10 @@ const App = () => (
 );
 
 mount(App, "#app");
+// Submitting the form no longer reloads the page
 ```
 
-A direct listener participates in the browser's native listener chain, so `stopPropagation()` stops real listeners on the same elements, including ones other libraries registered:
+Most events work better on [`on:`](/reference/dom/on), which shares one listener across the page. A direct listener is a real browser listener, so `stopPropagation()` on it also stops listeners that other libraries registered on the same elements:
 
 ```jsx
 <div e:click={() => console.log("parent")}>
@@ -27,15 +30,14 @@ A direct listener participates in the browser's native listener chain, so `stopP
     <button>Click Me</button>
   </div>
 </div>
-
-// Only "child - stops here" is logged
+// Clicking the button logs "child - stops here" only
 ```
 
 ## Key Concepts
 
 ### Bubble Phase, Child First
 
-Direct events fire in the bubble phase, the DOM default: the target's handler runs first, then ancestors' handlers as the event bubbles up.
+Direct handlers fire in the bubble phase, the browser's default. The target's handler runs first, then each ancestor's as the event bubbles up.
 
 ```jsx
 const parentHandler = () => console.log("parent");
@@ -44,18 +46,18 @@ const childHandler = () => console.log("child");
 <div e:click={parentHandler}>
   <button e:click={childHandler}>Click</button>
 </div>
-
 // Clicking the button logs "child", then "parent"
 ```
 
 ### Listener Options
 
-The `e:` value is either the handler function or a spec object pairing the handler with native listener options: `once`, `passive`, and `capture` are forwarded to `addEventListener` verbatim.
+The `e:` value is the handler or a `{ handler, options }` object. `once`, `passive`, and `capture` pass to `addEventListener` as written.
 
 ```jsx
 const onceHandler = () => console.log("fired");
 
 <button e:click={{ handler: onceHandler, options: { once: true } }}>Fire once</button>
+// Logs "fired" on the first click only
 ```
 
 ```jsx
@@ -64,6 +66,7 @@ const trackMove = (event: MouseEvent) => console.log(event.clientX);
 <div e:mousemove={{ handler: trackMove, options: { passive: true } }}>
   Move the pointer
 </div>
+// Moving the pointer over the div logs its x position
 ```
 
-Use the spec form when a gesture must be cancelable: `passive: false` opts out of the browser's passive-by-default touch and wheel treatment; delegated `on:` handlers cannot do this.
+A gesture that must be cancelable needs `passive: false` here, because `on:` handlers cannot opt out.

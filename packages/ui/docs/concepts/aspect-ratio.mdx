@@ -1,12 +1,17 @@
 ## API
 
-The wrapper carries `aspect-ratio: <ratio>` plus `width: 100%` inline (the ratio is a prop, so it cannot live in a stylesheet). The ratio accepts any number and defaults to a square, and `base` contributes `position: relative` so absolutely positioned children still anchor to the box. Children render as-is, so images should bring their own object-fit cover.
+Render a box that keeps a fixed ratio between its width and height.
+
+The root carries `aspect-ratio` and `width: 100%` as inline styles, because the ratio is a prop. It also carries `position: relative`, so an absolutely positioned child still fills the box. Children render as they are; give an `img` its own `object-fit` rule.
 
 ### AspectRatio
+
+The fixed-ratio wrapper `div`.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `ratio` | `number` | `1` |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.

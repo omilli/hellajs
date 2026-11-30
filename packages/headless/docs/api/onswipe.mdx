@@ -1,4 +1,4 @@
-Commit or cancel a swipe on release: a drag far enough or fast enough on one axis commits with its direction, anything else snaps back.
+Commit or cancel a swipe on release: a drag far enough or fast enough on one axis commits with its direction.
 
 ## API
 
@@ -47,22 +47,122 @@ interface SwipeOptions {
 
 ### Commit by Distance or Velocity
 
-On release the swipe commits when either condition holds: the dominant axis traveled at least `threshold` px, or its release velocity reached the `velocity` floor. The floor catches fast short flings that never cross the distance threshold; a slow drag that reaches neither condition cancels instead. Move samples older than 100ms leave the velocity window, so a pause before release does not carry stale speed into the decision.
+On release the swipe commits when the dominant axis traveled at least `threshold` px, or when its release speed reached the `velocity` floor. Any other release cancels.
 
-### The Dominant Axis Picks the Direction
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { onSwipe } from "@hellajs/headless/utils";
 
-The larger of `|dx|` and `|dy|` is the dominant axis, and the sign of that axis's total picks the direction: positive horizontal is `"right"`, positive vertical is `"down"`. A diagonal swipe at 45 degrees resolves as horizontal. `onCommit` receives the direction plus the full `{ dx, dy }` totals so the consumer can animate from the final position.
+const offset = signal(0);
+let disposeSwipe: (() => void) | undefined;
+
+const Card = () => (
+  <div
+    style="touch-action: none"
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) {
+        disposeSwipe = onSwipe(
+          node,
+          {
+            onMove: ({ dx }) => offset(dx),
+            onCommit: ({ direction }) => console.log("swiped", direction),
+            onCancel: () => offset(0),
+          },
+          { threshold: 80 },
+        );
+      }
+    }}
+    hook:beforeDestroy={() => disposeSwipe?.()}
+  >
+    {() => `Offset: ${offset()}`}
+  </div>
+);
+
+mount(<Card />, "#app");
+// Drag 100px left and release slowly: logs "swiped left"
+// Drag 30px and release slowly: onCancel sets the offset back to 0
+```
+
+A fast fling commits below the distance threshold. Move samples older than 100ms leave the speed window, so a pause before release carries no stale speed into the decision.
+
+### The Dominant Axis Picks Direction
+
+The larger of `|dx|` and `|dy|` is the dominant axis, and the sign of that axis picks the direction: positive horizontal is `"right"`, positive vertical is `"down"`. `onCommit` receives the direction and the full `{ dx, dy }` totals.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { onSwipe } from "@hellajs/headless/utils";
+
+let disposeSwipe: (() => void) | undefined;
+
+const Pad = () => (
+  <div
+    style="touch-action: none"
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) {
+        disposeSwipe = onSwipe(node, {
+          onMove: () => {},
+          onCommit: ({ direction, dx, dy }) => console.log(direction, dx, dy),
+        });
+      }
+    }}
+    hook:beforeDestroy={() => disposeSwipe?.()}
+  >
+    Swipe
+  </div>
+);
+
+mount(<Pad />, "#app"); // A 60px diagonal drag right and down commits "right" with dx and dy equal
+```
 
 ### Built on onDrag
 
-`onSwipe` composes [`onDrag`](/headless/ondrag), so the same guards apply: a swipe starts only on a primary-button press, never on a `[disabled]` descendant, and the pointer is captured when the environment provides it. Move deltas are cumulative from the press point, exactly as `onDrag` reports them.
+`onSwipe` is built on [`onDrag`](/headless/ondrag), so the same guards apply: a swipe starts only on a primary-button press and never on a `[disabled]` descendant. The pointer is captured when the browser supports it, and move deltas are cumulative from the press point.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { onSwipe } from "@hellajs/headless/utils";
+
+let disposeSwipe: (() => void) | undefined;
+
+const Row = () => (
+  <div
+    style="touch-action: none"
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) {
+        disposeSwipe = onSwipe(node, {
+          onStart: () => console.log("press"),
+          onMove: ({ dx, dy }) => console.log(dx, dy),
+        });
+      }
+    }}
+    hook:beforeDestroy={() => disposeSwipe?.()}
+  >
+    <button disabled>No swipe here</button>
+  </div>
+);
+
+mount(<Row />, "#app"); // Pressing the disabled button logs nothing
+```
 
 ## Important Considerations
 
 ### Touch Needs touch-action: none
 
-The wiring never touches styles. Give the swipeable element `touch-action: none` (the style module carries it in registry components), or touch swipes scroll the page instead.
+The util never touches styles. Give the swipeable element `touch-action: none`, or a touch swipe scrolls the page instead.
+
+```css
+.card {
+  touch-action: none;
+}
+```
 
 ### Input Validation
 
 `onSwipe()` throws when `el` or `handlers` is `null` or `undefined`, or when `handlers.onMove` is missing: `[headless] onSwipe: el is required`, `[headless] onSwipe: handlers is required`, `[headless] onSwipe: onMove is required`.
+
+```typescript
+// ❌ Throws
+onSwipe(null, { onMove: () => {} }); // [headless] onSwipe: el is required
+```

@@ -1,4 +1,4 @@
-Let menu users type to select: keystrokes buffer into a search and the first matching item is picked.
+Select menu items by typing: each keystroke joins a search and the first matching item is picked.
 
 ## API
 
@@ -17,24 +17,143 @@ function menuTypeahead(
 
 ## Key Concepts
 
-### Buffering and the 500ms Reset
+### Type to Select
 
-Consecutive keystrokes accumulate into one query: typing `r`, `e` searches `"re"`, not two single-letter searches. The buffer clears 500ms after the last keystroke, so a pause starts a fresh query. Matching is case-insensitive.
+Pass the menu element, a function that returns its items, and a handler for the match. Printable keys build a search and the first item whose text starts with it is picked.
 
-### startsWith First, Then Substring Wrap-Around
+```tsx
+import { mount } from "@hellajs/dom";
+import { menuTypeahead } from "@hellajs/headless/utils";
 
-The query matches items whose text starts with it first, scanning from the first item. When nothing starts with the query, a substring pass scans from the item after the last selection and wraps around the end, so repeated presses walk every match.
+let disposeTypeahead: (() => void) | undefined;
 
-### Modifier and Non-Printable Keys Never Match
+const collectItems = (menu: HTMLElement) =>
+  Array.from(menu.querySelectorAll<HTMLElement>("[data-menu-item]")).map((node) => ({
+    node,
+    text: node.textContent ?? "",
+  }));
 
-Keys with ctrl, meta, or alt held never touch the buffer, and neither do non-printable keys such as arrows, Enter, or Escape. Arrow-key navigation and typeahead compose without interference.
+const Menu = () => (
+  <div
+    role="menu"
+    hook:afterMount={(node) => {
+      if (!(node instanceof HTMLElement)) return;
+      disposeTypeahead = menuTypeahead(node, () => collectItems(node), (item) => item.node.focus());
+    }}
+    hook:beforeDestroy={() => disposeTypeahead?.()}
+  >
+    <button role="menuitem" data-menu-item>Cut</button>
+    <button role="menuitem" data-menu-item>Copy</button>
+    <button role="menuitem" data-menu-item>Paste</button>
+  </div>
+);
+
+mount(<Menu />, "#app"); // Typing "c" focuses Cut; typing "co" focuses Copy
+```
+
+Matching ignores case. The search resets 500ms after the last keystroke, so a pause starts a new search.
+
+### Substring Wrap-Around
+
+When no item starts with the search, a substring pass scans from the item after the last match and wraps around the end. A letter pressed again, after the reset, finds the next item containing it.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { menuTypeahead } from "@hellajs/headless/utils";
+
+let disposeTypeahead: (() => void) | undefined;
+
+const Menu = () => (
+  <div
+    role="menu"
+    hook:afterMount={(node) => {
+      if (!(node instanceof HTMLElement)) return;
+      const items = () =>
+        Array.from(node.querySelectorAll<HTMLElement>("[data-menu-item]")).map((item) => ({
+          node: item,
+          text: item.textContent ?? "",
+        }));
+      disposeTypeahead = menuTypeahead(node, items, (item) => console.log(item.text));
+    }}
+    hook:beforeDestroy={() => disposeTypeahead?.()}
+  >
+    <button role="menuitem" data-menu-item>Undo</button>
+    <button role="menuitem" data-menu-item>Redo</button>
+  </div>
+);
+
+mount(<Menu />, "#app");
+// "o" logs "Undo"; "o" again within 500ms would search "oo" and find nothing
+// Wait past the reset, then "o" logs "Redo"
+```
+
+### Arrow Keys Pass Through
+
+Keys pressed with ctrl, meta, or alt never join the search, and neither do non-printable keys such as the arrows, Enter, or Escape. Typeahead and [`rovingTabIndex`](/headless/rovingtabindex) navigation work together on the same menu.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { menuTypeahead, rovingTabIndex } from "@hellajs/headless/utils";
+
+const disposals: (() => void)[] = [];
+
+const Menu = () => (
+  <div
+    role="menu"
+    hook:afterMount={(node) => {
+      if (!(node instanceof HTMLElement)) return;
+      const items = () =>
+        Array.from(node.querySelectorAll<HTMLElement>("[data-menu-item]")).map((item) => ({
+          node: item,
+          text: item.textContent ?? "",
+        }));
+      disposals.push(
+        rovingTabIndex(node, { orientation: "vertical" }),
+        menuTypeahead(node, items, (item) => item.node.focus()),
+      );
+    }}
+    hook:beforeDestroy={() => disposals.forEach((dispose) => dispose())}
+  >
+    <button role="menuitem" data-menu-item>Cut</button>
+    <button role="menuitem" data-menu-item>Copy</button>
+  </div>
+);
+
+mount(<Menu />, "#app"); // ArrowDown moves to Copy; "c" after a pause focuses Cut
+```
 
 ## Important Considerations
 
 ### Dispose With the Feature
 
-The keydown listener rides the container. Call the dispose handle when the menu closes or unmounts; the handle also clears a pending buffer timer.
+The keydown listener sits on the container. Call the dispose handle when the menu closes or unmounts; the handle also clears a pending buffer timer.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { menuTypeahead } from "@hellajs/headless/utils";
+
+let disposeTypeahead: (() => void) | undefined;
+
+const Menu = () => (
+  <div
+    role="menu"
+    hook:afterMount={(node) => {
+      if (node instanceof HTMLElement) disposeTypeahead = menuTypeahead(node, () => [], () => {});
+    }}
+    hook:beforeDestroy={() => disposeTypeahead?.()}
+  >
+    <button role="menuitem">Cut</button>
+  </div>
+);
+
+mount(<Menu />, "#app"); // Unmounting the menu removes its keydown listener
+```
 
 ### Input Validation
 
 `menuTypeahead()` throws when `container`, `resolveItems`, or `onSelect` is `null` or `undefined`: `[headless] menuTypeahead: container is required`, `[headless] menuTypeahead: resolveItems is required`, `[headless] menuTypeahead: onSelect is required`.
+
+```typescript
+// ❌ Throws
+menuTypeahead(null, () => [], () => {}); // [headless] menuTypeahead: container is required
+```

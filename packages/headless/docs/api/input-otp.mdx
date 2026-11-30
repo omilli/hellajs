@@ -1,4 +1,4 @@
-Creates the one-time-code root in one call. The closure owns the code value; one transparent input overlays the slots and keeps native caret, selection, and paste working while the slots mirror the code. The display parts (the slot group, the slots, the separator) are the static `OtpRows`.
+Build a one-time-code input in one call: slots that mirror the code typed into one transparent native input.
 
 ## API
 
@@ -35,7 +35,9 @@ const OtpRows: OtpRows
 | `Slot` | One display slot keyed by `index`: the root mirrors its character and active/caret state into it |
 | `Separator` | The `role="separator"` divider rendering the default minus icon |
 
-Every component spreads `class` and native attributes onto its element; components own structure, styling stays in the wrapper. `Root` takes an `inputClass` hook for the control input's hiding and selection styling, and `Slot` takes `caretWrapClass` and `caretClass` hooks for the blinking caret.
+Every component spreads `class` and native attributes onto its element; components own structure, styling stays in the wrapper.
+
+In addition, `Root` takes an `inputClass` hook for the control input's hiding and selection styling, and `Slot` takes `caretWrapClass` and `caretClass` hooks for the blinking caret.
 
 ### Options
 
@@ -53,22 +55,146 @@ Every component spreads `class` and native attributes onto its element; componen
 
 ### One Input Behind the Slots
 
-The code lives in a single transparent input overlaid on the slot row, so native caret movement, selection, and autofill keep working. The root maps collapsed carets onto one-slot selections: typing advances the active slot, backspace clears the active slot and retreats, and the slot under the caret carries `data-active` plus a blinking caret bar while it is empty.
+One transparent input covers the slots, so the native caret, selection, and autofill keep working. The root mirrors each character into its slot and marks the active slot.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { inputOtp, OtpRows } from "@hellajs/headless";
+
+const Code = () => {
+  const Otp = inputOtp({ onValueChange: (next) => console.log(next) });
+
+  return (
+    <Otp.Root>
+      <OtpRows.Group>
+        <OtpRows.Slot index={0} />
+        <OtpRows.Slot index={1} />
+        <OtpRows.Slot index={2} />
+        <OtpRows.Separator />
+        <OtpRows.Slot index={3} />
+        <OtpRows.Slot index={4} />
+        <OtpRows.Slot index={5} />
+      </OtpRows.Group>
+    </Otp.Root>
+  );
+};
+
+mount(<Code />, "#app"); // The first slot carries data-active and shows the blinking caret
+// Typing "1" logs "1", shows 1 in the first slot, and moves the caret to the second
+// Backspace clears the active slot and steps back
+```
 
 ### Paste Fills From the Caret
 
-Pasted text merges at the current selection and clamps to `maxLength`. A `pattern` mask tests every candidate: a merged value the pattern rejects is never accepted and the input reverts to the previous code.
+Pasted text merges at the current selection and is cut to `maxLength`. A `pattern` mask tests every candidate value, and one the pattern rejects is never accepted.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { inputOtp, OtpRows } from "@hellajs/headless";
+
+const Code = () => {
+  const Otp = inputOtp({ maxLength: 2, pattern: "[0-9]*", onValueChange: (next) => console.log(next) });
+
+  return (
+    <Otp.Root>
+      <OtpRows.Group>
+        <OtpRows.Slot index={0} />
+        <OtpRows.Slot index={1} />
+      </OtpRows.Group>
+    </Otp.Root>
+  );
+};
+
+mount(<Code />, "#app");
+// Typing "a" is rejected: the slot stays empty and nothing logs
+// Pasting "123" fills both slots and logs "12"
+```
 
 ### Controlled or Seeded
 
-A static `value` string seeds the internal state. An accessor makes the factory controlled: edits report through `onValueChange` without writing internal state, and accessor changes sync the input and every slot mirror.
+A static `value` string seeds the internal state. An accessor makes the factory controlled: edits report through `onValueChange` without writing state, and accessor changes sync the input and every slot.
+
+```tsx
+import { signal } from "@hellajs/core";
+import { mount } from "@hellajs/dom";
+import { inputOtp, OtpRows } from "@hellajs/headless";
+
+const code = signal("");
+
+const Verify = () => {
+  const Otp = inputOtp({
+    value: () => code(),
+    onValueChange: (next) => code(next),
+    onComplete: (value) => console.log("complete", value),
+  });
+
+  return (
+    <Otp.Root>
+      <OtpRows.Group>
+        <OtpRows.Slot index={0} />
+        <OtpRows.Slot index={1} />
+        <OtpRows.Slot index={2} />
+      </OtpRows.Group>
+      <OtpRows.Separator />
+    </Otp.Root>
+  );
+};
+
+mount(<Verify />, "#app"); // maxLength defaults to 6: typing three digits logs each edit through onValueChange
+code("123456"); // All six slots fill; onComplete does not fire for a controller write
+```
+
+`onComplete` fires once per transition to a full code, on an accepted edit or paste.
 
 ## Important Considerations
 
-### Call the Factory in Component Scope
+### Call It in Component Scope
 
-`inputOtp()` creates the state signals that must dispose with the component that owns them. `Root` drains the selection and mirror wiring when it unmounts; a module-level factory call leaks the signals. Call the factory inside the component that renders the components.
+Call `inputOtp()` inside the component that renders its components, so the signals it creates dispose with it.
 
-### Slots Wire From the Root
+```tsx
+import { mount } from "@hellajs/dom";
+import { inputOtp, OtpRows } from "@hellajs/headless";
 
-`Root` resolves the `Slot` mirrors by their `data-slot` and `data-index` after mount, so every slot must render inside the root's subtree. A slot outside the root never receives its character, ring, or caret state.
+const Code = () => {
+  const Otp = inputOtp();
+
+  return (
+    <Otp.Root>
+      <OtpRows.Group>
+        <OtpRows.Slot index={0} />
+      </OtpRows.Group>
+    </Otp.Root>
+  );
+};
+
+mount(<Code />, "#app"); // Unmounting Code disposes the input's signals
+```
+
+A call at module scope keeps those signals alive for the whole page, and every render shares that one instance.
+
+### Slots Live Inside the Root
+
+`Root` finds its slots by their `data-slot` and `data-index` after mount. A slot rendered outside the root never receives its character, ring, or caret state.
+
+```tsx
+import { mount } from "@hellajs/dom";
+import { inputOtp, OtpRows } from "@hellajs/headless";
+
+const Code = () => {
+  const Otp = inputOtp({ value: "1" });
+
+  return (
+    <div>
+      <Otp.Root>
+        <OtpRows.Group>
+          <OtpRows.Slot index={0} />
+        </OtpRows.Group>
+      </Otp.Root>
+      <OtpRows.Slot index={1} />
+    </div>
+  );
+};
+
+mount(<Code />, "#app"); // The slot inside the root shows 1; the one outside stays empty whatever you type
+```

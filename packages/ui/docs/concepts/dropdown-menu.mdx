@@ -1,10 +1,14 @@
 ## API
 
-The composed `DropdownMenu` wraps its children in the trigger button (Button-wrapped, the outline variant) and takes the items through the `content` prop, portaled into `document.body` while open. Clicking toggles; ArrowDown opens; the trigger carries `data-state`, `aria-expanded`, and `aria-haspopup="menu"`, and focus returns to it when the menu closes.
+Render a menu that opens from a button.
 
-Nine named components ship beside the default `DropdownMenu`: `DropdownMenuGroup`, `DropdownMenuItem`, `DropdownMenuCheckboxItem`, `DropdownMenuRadioGroup`, `DropdownMenuRadioItem`, `DropdownMenuLabel`, `DropdownMenuSeparator`, `DropdownMenuShortcut`, and `DropdownMenuSub`. The components take their state as explicit props: the checkbox item takes a `checked` accessor, the radio group is items-driven, and each sub owns its own open signal.
+The composed `DropdownMenu` wraps its children in the trigger button (a `Button` in the outline variant) and takes the items through the `content` prop, portaled into `document.body` while open. Clicking toggles; ArrowDown opens; the trigger carries `data-state`, `aria-expanded`, and `aria-haspopup="menu"`, and focus returns to it when the menu closes.
+
+Nine named components ship beside the default `DropdownMenu`: `DropdownMenuGroup`, `DropdownMenuItem`, `DropdownMenuCheckboxItem`, `DropdownMenuRadioGroup`, `DropdownMenuRadioItem`, `DropdownMenuLabel`, `DropdownMenuSeparator`, `DropdownMenuShortcut`, and `DropdownMenuSub`. The components take their state as explicit props: the checkbox item takes a `checked` getter, the radio group is items-driven, and each sub owns its own open signal.
 
 ### DropdownMenu
+
+The composed root: a trigger button plus a portaled surface of items.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -13,7 +17,8 @@ Nine named components ship beside the default `DropdownMenu`: `DropdownMenuGroup
 | `content` | `HellaChildren` | `-` |
 | `class` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `button` attributes (forwarded to the root element).
+
+Native `button` attributes pass through to the root element.
 
 A controlled `open` stops the root from writing its internal signal; `onOpenChange` reports every requested open and close flip.
 
@@ -24,7 +29,8 @@ A passthrough grouping `div`.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### DropdownMenuItem
 
@@ -36,9 +42,12 @@ A `role="menuitem"` row; activation closes every open layer.
 | `inset` | `boolean` | `-` |
 | `shortcut` | `string` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-A user `on:click` chains with the owned close (it fires before the close-all activation event); `destructive` renders the destructive `data-variant` treatment; `inset` renders `data-inset="true"` for the indented alignment; `disabled` renders `data-disabled` plus `aria-disabled` and blocks the user's `on:click` and the close; `shortcut` renders as a trailing shortcut span (`data-slot="menu-shortcut"`, styled by the item's descendant rules); the standalone `DropdownMenuShortcut` component stays available for manual composition.
+Native `div` attributes pass through to the root element.
+
+A user `on:click` chains with the owned close: it fires before the close-all activation event. A `destructive` prop renders the destructive `data-variant` treatment. An `inset` prop renders `data-inset="true"` for the indented alignment.
+
+The `disabled` attribute renders `data-disabled` plus `aria-disabled` and blocks both the user's `on:click` and the close. A `shortcut` prop renders as a trailing shortcut span (`data-slot="menu-shortcut"`). The standalone `DropdownMenuShortcut` component stays available for manual composition.
 
 ### DropdownMenuCheckboxItem
 
@@ -49,9 +58,10 @@ A `role="menuitemcheckbox"` row with the check indicator.
 | `checked` | `boolean \| (() => boolean)` | `-` |
 | `onCheckedChange` | `(checked: boolean) => void` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-A boolean `checked` seeds the internal signal; an accessor makes the item controlled - activation then only reports through `onCheckedChange`, which fires on every requested flip before every open layer closes.
+Native `div` attributes pass through to the root element.
+
+A boolean `checked` seeds the internal signal; a getter makes the item controlled. A controlled item only reports through `onCheckedChange`, which fires on every requested flip before every open layer closes.
 
 ### DropdownMenuRadioGroup
 
@@ -64,7 +74,8 @@ A group rendering one radio item per entry.
 | `value` | `() => string` | `-` |
 | `onValueChange` | `(value: string) => void` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 A controlled `value` stops the group from writing its internal signal; `onValueChange` reports the requested selection.
 
@@ -78,9 +89,10 @@ A `role="menuitemradio"` row with the circle indicator.
 | `checked` | `boolean \| (() => boolean)` | `-` |
 | `onSelect` | `() => void` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-`checked` reads statically as a boolean; an accessor keeps the row reactive against its owning group. `onSelect` is called on click when the row is enabled.
+Native `div` attributes pass through to the root element.
+
+A `checked` boolean reads statically; a getter keeps the row reactive against its owning group. The `onSelect` callback runs on click when the row is enabled.
 
 ### DropdownMenuLabel
 
@@ -90,13 +102,14 @@ A section label.
 | ---- | ---- | ------- |
 | `inset` | `boolean` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
+
+Native `div` attributes pass through to the root element.
 
 ### DropdownMenuSeparator
 
 A hairline between groups.
 
-Accepts all native `div` attributes (forwarded to the root element).
+Native `div` attributes pass through to the root element.
 
 ### DropdownMenuShortcut
 
@@ -105,29 +118,35 @@ The trailing key-hint span inside a row.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `span` attributes (forwarded to the root element).
+
+Native `span` attributes pass through to the root element.
 
 ### DropdownMenuSub
 
-A sub-trigger plus its portaled sub-content; open state owned here. The sub opens on hover after roughly 100ms of rest, on click, or on ArrowRight; leaving the trigger schedules a close that entering the sub-content cancels.
+A sub-trigger plus its portaled sub-content, owning its own open state.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `content` | `HellaChildren` | `-` |
 | `children` | `HellaChildren` | `-` |
-Accepts all native `div` attributes (forwarded to the root element).
 
-Every component also takes a `class` string, landing last in its style composition.
+Native `div` attributes pass through to the root element.
 
-The sub-content registers its own [`layerDismissal`](/headless/layerdismissal) layer, so Escape pops one level at a time and an outside press closes the sub before the parent.
+The sub opens on hover after roughly 100ms of rest, on click, or on ArrowRight; leaving the trigger schedules a close that entering the sub-content cancels. The sub-content registers its own [`layerDismissal`](/headless/layerdismissal) layer, so Escape pops one level at a time and an outside press closes the sub before the parent.
+
+Every component also takes a `class` string for your own classes.
 
 ## Dismissal and Positioning
 
-Dismissal runs through `layerDismissal`: Escape and a pointerdown outside the panel ask the top layer to close, so stacked menus and popovers dismiss one layer at a time. Activating an item closes every open menu layer through a document-level activation event, which is also how Enter and Space close from the keyboard. Closing starts the exit - the panel stays mounted under `data-state="closed"` until its animation ends, with dismissal wiring down while it leaves.
+Dismissal runs through `layerDismissal`: Escape and a pointerdown outside the panel ask the top layer to close, so stacked menus and popovers dismiss one layer at a time.
+
+Activating an item closes every open menu layer; Enter and Space close the same way from the keyboard. The panel stays mounted under `data-state="closed"` until its animation ends, with dismissal wiring down while it leaves.
 
 The panel positions through [`anchorPosition`](/headless/anchorposition): fixed coordinates against the trigger, flipping on viewport collision, repositioning on scroll and resize. The menu is non-modal: there is no focus trap, and focus moves to the first activatable item on open.
 
 ## Keyboard Interaction
+
+ArrowDown opens the closed menu from the trigger; the keys below act inside it.
 
 | Key | Behavior |
 |---|---|
@@ -141,7 +160,7 @@ The panel positions through [`anchorPosition`](/headless/anchorposition): fixed 
 
 ## Dynamic items
 
-The radio group's `items` reads once at mount when passed a plain array; pass a signal accessor and the items re-render as the list grows, shrinks, or reorders:
+The radio group's `items` reads once at mount when passed a plain array; pass a signal getter and the items re-render as the list grows, shrinks, or reorders:
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -153,8 +172,9 @@ const themes = signal([
 
 <DropdownMenuRadioGroup items={themes} keyBy="value" />;
 
-// Appends a live item without remounting the existing ones.
-themes([...themes(), { value: "dark", label: "Dark" }]);
+themes([...themes(), { value: "dark", label: "Dark" }]); // A "Dark" item appears; the "Light" item stays mounted
 ```
 
-By default items key by array index: a reorder rebuilds them, losing transient state such as focus (the checked state re-derives from the group's value either way). `keyBy="value"` reuses each item's DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. Order always follows the array, never the key history. An item reused under the same `value` keeps its rendered children, so swapping an entry's `label` under a repeated value needs a getter for that content to reach the DOM.
+By default each item keys by array index, so a reorder rebuilds the items and loses transient state such as focus. With `keyBy="value"`, each item keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. The checked state follows the group's value either way.
+
+Order always follows the array, never the key history. An item reused under the same `value` keeps its rendered children, so a changed `label` under a repeated `value` needs a getter to reach the DOM.

@@ -1,11 +1,15 @@
 ## API
 
-The root carries `data-slot="textarea"`, and `value` accepts a plain string or a bare signal, binding as the element's value property so a controlled textarea reads and writes like Input. Typed input flows back through `on:input`, where the handler reads `(e.target as HTMLTextAreaElement).value`. Auto-sizing comes from `field-sizing: content` with a `min-height` floor; cap growth with a `max-h` class override.
+Render a multi-line text field that grows with its content.
+
+The root carries `data-slot="textarea"`. `value` takes a string or a signal getter and binds as the element's value, like the [Input](/ui/input) field. Typed input arrives through `on:input`; read it with `(e.target as HTMLTextAreaElement).value`.
 
 ### Textarea
+
+The styled `textarea` element.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `class` | `string` | `-` |
 
-Accepts all native `textarea` attributes (forwarded to the root element): `placeholder`, `rows`, `id`, `value`, `aria-label`, and friends ride the spread. The invalid treatment matches Input: the native `aria-invalid` attribute recolors the border and, once focused, the ring.
+Native `textarea` attributes pass through to the root element. The field grows with its content and stops at a `min-height` of 4rem; cap it with a `max-h` class. The native `aria-invalid="true"` attribute colors the border and the focus ring destructive.

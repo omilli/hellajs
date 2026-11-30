@@ -1,6 +1,6 @@
 # ForEach
 
-Render a list that tracks a signal: each item gets its own DOM node, keyed so updates reuse nodes instead of rebuilding the list.
+Render a list from a signal, and each item keeps its DOM node when the list changes.
 
 ## Basic Usage
 
@@ -8,19 +8,22 @@ Pass the signal to `each` and a renderer to `use`.
 
 ```jsx
 import { signal } from "@hellajs/core";
-import { ForEach } from "@hellajs/dom";
+import { ForEach, mount } from "@hellajs/dom";
 
-const items = signal(["Apple", "Banana", "Cherry"]);
+const fruits = signal(["Apple", "Banana"]);
 
-<ul>
-  <ForEach
-    each={items}
-    use={(fruit: string) => <li>{fruit}</li>}
-  />
-</ul>
+const List = () => (
+  <ul>
+    <ForEach each={fruits} use={(fruit: string) => <li>{fruit}</li>} />
+  </ul>
+);
+
+mount(List); // #app holds two <li>s: "Apple" and "Banana"
+
+fruits([...fruits(), "Cherry"]); // A third <li> appears: "Cherry"
 ```
 
-When the signal changes, the list updates in place: same-key items keep their DOM nodes.
+A write replaces the array. `ForEach` adds the new item and leaves the other nodes in place.
 
 ## API
 
@@ -33,51 +36,58 @@ function ForEach<T>(props: {
 ```
 - `each`: An array, a [`signal`](/reference/core/signal) containing an array, or a function returning an array.
 - `use`: Called per item; returns the item's rendered node.
-- `key`: Optional key extractor, taking precedence over the rendered element's `key` prop, the item's `id`, and the array index. Client-side reconciliation metadata; SSR ignores it.
+- `key`: Optional key extractor, taking precedence over the rendered element's `key` prop, the item's `id`, and the array index. Keys decide which DOM node an item reuses; SSR ignores them.
 
 ## Key Concepts
 
 ### Keys Decide Reuse
 
-Keys tell `ForEach` which old item a new item replaces. A retained key keeps its live DOM node; only new items render. Resolution order:
+A key tells `ForEach` which old item a new item replaces. A key that stays keeps its DOM node, so only new items render. `ForEach` looks for a key in this order:
 
 1. The `ForEach` `key` extractor prop
 2. The `key` prop on the rendered element
 3. The `id` property on the source item
 4. Array index (fallback)
 
-The `key` prop is metadata only: it never appears as a DOM attribute, in mounted or server-rendered HTML.
-
 ```jsx
 import { signal } from "@hellajs/core";
-import { ForEach } from "@hellajs/dom";
+import { ForEach, mount } from "@hellajs/dom";
 
 const rows = signal([
   { id: 1, label: "Foo" },
   { id: 2, label: "Bar" },
 ]);
 
-<ul>
-  <ForEach
-    each={rows}
-    use={(row: { id: number; label: string }) => <li key={row.id}>{row.label}</li>}
-  />
-</ul>
+const RowList = () => (
+  <ul>
+    <ForEach
+      each={rows}
+      use={(row: { id: number; label: string }) => <li key={row.id}>{row.label}</li>}
+    />
+  </ul>
+);
+
+mount(RowList); // #app holds <li>Foo</li> and <li>Bar</li>
 ```
 
-Items with an `id` property are keyed automatically; no explicit key needed.
+Items with an `id` property are keyed automatically. The `key` prop never reaches the DOM as an attribute.
+
+The same keys let [`hydrate`](/reference/dom/hydrate) keep the items the server rendered when there is exactly one node per item. On a count mismatch, the list rebuilds fresh and logs a warning.
 
 ### One Root per Item
 
-Each item renders exactly one root node. A `use` returning a fragment, an array, or multiple roots throws `[dom] ForEach: use must return a single element`; wrap the markup in a single element instead.
+Each item renders exactly one root node. A `use` that returns a fragment or several roots throws `[dom] ForEach: use must return a single element`, so wrap the markup in one element.
 
 ```jsx
+import { signal } from "@hellajs/core";
+import { ForEach } from "@hellajs/dom";
+
 const rows = signal([
   { id: 1, title: "Alpha", note: "first" },
   { id: 2, title: "Beta", note: "second" },
 ]);
 
-// ❌ Throws: two roots (dt + dd)
+// ❌ Throws: two roots (dt and dd)
 <ForEach
   each={rows}
   use={(row: { id: number; title: string; note: string }) => (
@@ -100,48 +110,58 @@ const rows = signal([
 />
 ```
 
-### Updates Flow Through Signals
+### Changes Flow Through Signals
 
-A reused node is not re-rendered: `use` runs only for new items, so changing content must flow through signals inside the item, not through new item objects.
+A key that stays keeps its DOM node exactly as it was. A new item object with the same key does not change what the node shows, so put changing content in signals inside the item.
 
 ```jsx
 import { signal } from "@hellajs/core";
 import type { Signal } from "@hellajs/core";
-import { ForEach } from "@hellajs/dom";
+import { ForEach, mount } from "@hellajs/dom";
 
 const items = signal([
   { id: 1, name: signal("Alice") },
   { id: 2, name: signal("Bob") },
 ]);
 
-// name changes update in place, even when the array is rebuilt
-<ForEach
-  each={items}
-  use={(item: { id: number; name: Signal<string> }) => <li key={item.id}>{item.name}</li>}
-/>
+const Names = () => (
+  <ul>
+    <ForEach
+      each={items}
+      use={(item: { id: number; name: Signal<string> }) => <li key={item.id}>{item.name}</li>}
+    />
+  </ul>
+);
+
+mount(Names); // #app holds <li>Alice</li> and <li>Bob</li>
+
+items()[0]?.name("Alicia"); // The first <li> now reads "Alicia"
 ```
 
 ## Important Considerations
 
-### Pass the Signal, Not the Array
+### Pass the Signal
 
-`each` needs the reactive source itself. `each={items()}` calls the signal during the build and hands `ForEach` a plain array: the list renders once, then signal writes never reconcile it again, and no error flags it.
+`each` needs the signal itself. `each={items()}` hands `ForEach` a plain array, so the list renders once and later writes to the signal never reach it. No error flags this.
 
 ```jsx
+import { signal } from "@hellajs/core";
+import { ForEach } from "@hellajs/dom";
+
 const items = signal(["a", "b"]);
 
-// ❌ Snapshot: renders once; pushing "c" later never reaches the DOM
+// ❌ Renders once; pushing "c" later never reaches the DOM
 <ForEach each={items()} use={(item: string) => <li>{item}</li>} />
 
-// ✅ The signal: every write reconciles the list in place
+// ✅ The signal: every write updates the list in place
 <ForEach each={items} use={(item: string) => <li>{item}</li>} />
 ```
 
-The same rule holds wherever a prop documents accepting a signal. A plain array is legal and renders statically, for lists that never change.
+The same rule holds wherever a prop accepts a signal. A plain array is legal and renders a list that never changes.
 
 ### New Arrays, Not Mutations
 
-Signals fire on reassignment; mutating the array in place triggers nothing.
+Signals fire on reassignment. Mutating the array in place fires nothing.
 
 ```jsx
 // ✅ Create a new array
@@ -151,28 +171,46 @@ todos([...todos(), newItem]);
 todos().push(newItem);
 ```
 
-### Key Stability
+### Stable Keys
 
-Use stable, unique keys (database IDs), never array indices. Index keys compare by reference: a new item at the same index reuses the old node and leaves non-signal content stale.
+Use a key that stays with the item, such as a database `id`. A key equal to the array index names a position, not an item: after a reorder, each position keeps the content it was built with.
 
 ```jsx
-// ✅ Stable keys: same key reuses the node regardless of reference
+// ✅ Stable keys: an item keeps its node wherever it moves
 <ForEach
   each={items}
   use={(item) => <li key={item.id}>{item.name}</li>}
 />
 
-// ❌ Index keys: the old node survives with stale content
+// ❌ Index keys: after a reorder, each position keeps its old content
 <ForEach
   each={items}
   use={(item, index) => <li key={index}>{item.name}</li>}
 />
 ```
 
-### Hydration Adopts Matching Lists
-
-When hydrating server-rendered HTML, `ForEach` adopts the existing nodes when the region holds exactly one node per item. On a count mismatch, the list rebuilds fresh and logs a warning.
-
 ### Automatic Cleanup
 
-Removed items are cleaned up with their effects and handlers. No manual teardown for list elements.
+An item that leaves the list takes its effects, handlers, and hooks with it. List elements need no manual teardown.
+
+```jsx
+import { signal } from "@hellajs/core";
+import { ForEach, mount } from "@hellajs/dom";
+
+const ids = signal([1, 2]);
+
+const List = () => (
+  <ul>
+    <ForEach
+      each={ids}
+      use={(id: number) => (
+        <li hook:afterDestroy={() => console.log("removed", id)}>{id}</li>
+      )}
+    />
+  </ul>
+);
+
+mount(List); // #app holds <li>1</li> and <li>2</li>
+
+ids([2]); // Logs "removed 1"; its hooks and effects are disposed
+```

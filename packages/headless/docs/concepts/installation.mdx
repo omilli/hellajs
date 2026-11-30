@@ -1,19 +1,16 @@
 # Installation
 
-`@hellajs/headless` installs as an npm package alongside its peers. Build tooling stays whatever your project already uses; the vite and rollup plugins pick the JSX transform up next:
+Install `@hellajs/headless` with its peers. Your build tooling stays as it is, and the vite and rollup plugins pick up the JSX transform.
 
 ```bash
 npm install @hellajs/core @hellajs/dom @hellajs/headless
 ```
 
-Build-tool wiring lives in the [Plugins](/plugins) section, not here.
+Build-tool setup lives in the [Plugins](/plugins) section, not here.
 
 ## Two Import Paths
 
-The package has two entry points, and each maps to one tier:
-
-- **Components** (the factories that render structure) import from the root barrel: `@hellajs/headless`.
-- **Utils** (the plain dispose-handle functions) import from the subpath: `@hellajs/headless/utils`.
+The package has two entry points, one per kind of export. Components import from the root barrel, `@hellajs/headless`. Utils import from the subpath, `@hellajs/headless/utils`.
 
 A component, straight from the barrel:
 
@@ -24,21 +21,24 @@ import { popover, PopoverRows } from "@hellajs/headless";
 
 const open = signal(false);
 
-const Popover = popover({
-  open: () => open(),
-  onOpenChange: (next) => open(next),
-});
+const Settings = () => {
+  const Popover = popover({
+    open: () => open(),
+    onOpenChange: (next) => open(next),
+  });
 
-mount(
-  <div>
-    <Popover.Trigger>Settings</Popover.Trigger>
-    <Popover.Content side="bottom">
-      <PopoverRows.Title>Dimensions</PopoverRows.Title>
-      <PopoverRows.Description>Set the layer size.</PopoverRows.Description>
-    </Popover.Content>
-  </div>,
-  "#app",
-);
+  return (
+    <div>
+      <Popover.Trigger>Settings</Popover.Trigger>
+      <Popover.Content side="bottom">
+        <PopoverRows.Title>Dimensions</PopoverRows.Title>
+        <PopoverRows.Description>Set the layer size.</PopoverRows.Description>
+      </Popover.Content>
+    </div>
+  );
+};
+
+mount(<Settings />, "#app"); // The trigger reads aria-expanded="false"; clicking it renders the panel in document.body
 ```
 
 A util, from its own path:
@@ -61,7 +61,7 @@ const Panel = () => (
   </div>
 );
 
-mount(<Panel />, "#app");
+mount(<Panel />, "#app"); // Focus lands on the input; Tab from Submit wraps back to it
 ```
 
-Both paths also work per file (`@hellajs/headless/utils/trapFocus`) and every name stays re-exported from the root barrel, so an existing `import { trapFocus } from "@hellajs/headless"` keeps working; the two paths above are the documented forms.
+Both paths also work per file, as in `@hellajs/headless/utils/trapFocus`. Every name is also re-exported from the root barrel, so an existing `import { trapFocus } from "@hellajs/headless"` keeps working. The two paths above are the documented forms.

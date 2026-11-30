@@ -1,23 +1,28 @@
 # signalArray
 
-Holds an array with one signal per element, so writing one element wakes only that element's readers and structural operations like `push` and `splice` need no cloning.
+Hold an array where writing one element updates only the code reading that element.
 
 ## Basic Usage
 
-Create granular arrays and read single elements without waking unrelated readers.
+Create an array signal with `signalArray`, read one element with `get`, and write it with `set`. The examples call [`flush`](/reference/core/flush) after each write, so the next line shows the result.
 
 ```typescript
-import { signalArray, effect } from '@hellajs/core';
+import { signalArray, effect, flush } from '@hellajs/core';
 
 const items = signalArray([1, 2, 3]);
 
-effect(() => console.log('First:', items.get(0))); // Logs: "First: 1"
+effect(() => console.log('First:', items.get(0))); // Initial run: "First: 1"
 
-items.set(0, 9); // Logs: "First: 9" - only index-0 readers wake
-items.set(1, 20); // No log: index-0 readers stay asleep
-items.push(4); // Logs: "First: 9" - structural ops wake positional readers
+items.set(1, 20); // Index 0 is unchanged
+flush(); // Nothing logged: readers of index 0 do not read index 1
 
-console.log(items()); // [9, 2, 4] - fresh plain array, tracks everything
+items.set(0, 9); // Index 0 is written
+flush(); // Logs: "First: 9"
+
+items.push(4); // The array grows
+flush(); // Logs: "First: 9": readers of a position re-run on any length change
+
+console.log(items()); // [9, 20, 3, 4]
 ```
 
 ## API
@@ -50,29 +55,46 @@ interface SignalArray<T, W = T> {
 }
 ```
 
-The write-side parameter exists for host packages converting elements on entry: `@hellajs/store` instantiates it so writes accept raw objects while reads return element stores. Standalone usage never sees it, because `W` defaults to `T`.
+`W` is the type that writes accept. It defaults to `T`, so app code never sets it. `@hellajs/store` sets it, so writes take plain objects while reads return stores.
 
 ## Key Concepts
 
 ### Value Writes Wake One Element
 
-Each element lives in its own child signal. `set(i, v)` writes exactly one child, so an effect reading `get(i)` reruns only when that element changes.
+Each element has its own signal. `set(i, v)` writes that one signal, so only readers of `get(i)` re-run.
 
 ```typescript
-import { signalArray, effect } from '@hellajs/core';
+import { signalArray, effect, flush } from '@hellajs/core';
 
 const items = signalArray(['a', 'b', 'c']);
 
-effect(() => console.log(items.get(0))); // Logs: "a"
-items.set(2, 'z'); // No rerun: index 2 is not tracked
-items.set(0, 'x'); // Logs: "x"
+effect(() => console.log(items.get(0))); // Initial run: "a"
+
+items.set(2, 'z'); // Index 2 is written
+flush(); // Nothing logged: this reader does not read index 2
+
+items.set(0, 'x'); // Index 0 is written
+flush(); // Logs: "x"
 ```
 
-An equal write (by `===` with `NaN` self-equal, or by the per-element `options.equals`) skips the child write entirely: no wake, the old element reference stays.
+An equal write changes nothing. The old element stays, and no reader re-runs. The per-element `options.equals` decides what counts as equal.
 
 ### Structural Operations Wake Positional Readers
 
-`push`, `pop`, `insert`, `splice`, and length-changing setter calls reorder the internal node array and bump a structural version signal with zero child writes. Every positional reader wakes and re-reads its index; node-handle readers never do, because moves write nothing.
+`push`, `pop`, `insert`, `splice`, and a whole-array write of a different length move elements. Every reader of a position re-runs and reads its index again, and a reader of `nodeAt(i)` does not.
+
+```typescript
+import { signalArray, effect, flush } from '@hellajs/core';
+
+const items = signalArray([1, 2, 3]);
+const third = items.nodeAt(2);
+
+effect(() => console.log('index 2:', items.get(2))); // Initial run: "index 2: 3"
+effect(() => console.log('handle:', third?.())); // Initial run: "handle: 3"
+
+items.push(4); // A structural operation
+flush(); // Logs: "index 2: 3": readers of a position re-run, and the handle reader does not
+```
 
 | Operation | Index readers (`get`) | Node readers (`nodeAt`) | Iteration and length readers |
 |---|---|---|---|
@@ -81,93 +103,145 @@ An equal write (by `===` with `NaN` self-equal, or by the per-element `options.e
 | `push` / `pop` / `insert` / `splice` | all | no wake | yes |
 | `items(next)` | position diff | written positions only | on length change |
 
-Out-of-bounds `get(i)` returns `undefined` while still tracking the version, so the reader wakes when growth reaches that index.
+A `get(i)` past the end returns `undefined`. It still re-runs when the array grows to that index.
 
-### The Reconcile Setter
+### Writing a Whole Array
 
-Calling the container with an array reconciles position-wise through the same pipeline as `set`: equal positions write nothing, changed positions write their child, and length changes restructure. A content-equal array with the same length wakes nothing.
-
-```typescript
-import { signalArray, effect } from '@hellajs/core';
-
-const items = signalArray([1, 2, 3]);
-effect(() => console.log('First:', items.get(0))); // Logs: "First: 1"
-
-items([1, 2, 30]); // No rerun for index 0: same length, the value is equal
-items([7, 2, 30]); // Logs: "First: 7"
-items([7]); // Logs: "First: 7" again - the length change wakes positional readers; reads past the end now return undefined
-```
-
-### Identity Handles with nodeAt
-
-`nodeAt(i)` returns the child signal of the element currently at `i`. The handle is stable across moves: reading it never wakes on structural operations, only on writes to that element.
+Call the container with an array to write every position at once. Equal positions are skipped, changed positions are written, and a different length moves elements.
 
 ```typescript
-import { signalArray, effect } from '@hellajs/core';
+import { signalArray, effect, flush } from '@hellajs/core';
 
 const items = signalArray([1, 2, 3]);
+effect(() => console.log('First:', items.get(0))); // Initial run: "First: 1"
 
-effect(() => console.log(items.nodeAt(2)?.())); // Logs: 3
+items([1, 2, 30]); // Same length, and index 0 is equal
+flush(); // Nothing logged
 
-items.splice(0, 1); // The element moved to index 1; no rerun: the handle tracks the element, not the position
-items.set(1, 30); // Logs: 30 - a write to the element the handle follows
+items([7, 2, 30]); // Index 0 changed
+flush(); // Logs: "First: 7"
+
+items([7]); // Index 0 is equal, but the length changed
+flush(); // Logs: "First: 7": any length change wakes readers of a position
+
+console.log(items.get(1)); // undefined: the array now has one element
 ```
 
-Passing a handle to [`effect`](/reference/core/effect) or [`computed`](/reference/core/computed) builds element-precise dependencies that ignore all structural churn.
+### Element Handles with nodeAt
 
-### Element Lifecycle Hooks (wrap and merge)
+`nodeAt(i)` returns the signal of the element at `i`. Reading that signal re-runs only when the element itself is written, never when it moves.
 
-`CollectionOptions` carries two element-lifecycle hooks plus the per-element `equals`. They let a host package layer deep semantics on top without core knowing about it.
+```typescript
+import { signalArray, effect, flush } from '@hellajs/core';
+
+const items = signalArray([1, 2, 3]);
+const third = items.nodeAt(2); // The signal of the element now at index 2
+
+effect(() => console.log(third?.())); // Initial run: 3
+
+items.splice(0, 1); // The element moves to index 1
+flush(); // Nothing logged: the element itself was not written
+
+items.set(1, 30); // Writes the element the handle follows
+flush(); // Logs: 30
+```
+
+Pass a handle to [`effect`](/reference/core/effect) or [`computed`](/reference/core/computed) to follow one element through every move.
+
+### Element Lifecycle Hooks
+
+Two options run on values entering the array. `wrap` converts every value before it is stored, and `merge` handles a write to an existing element.
 
 ```typescript
 interface CollectionOptions<T> extends EqualsOptions<T> {
-  equals?: (oldValue: T, newValue: T) => boolean; // per element, gates each child write
-  wrap?: (element: T) => T; // transforms every value entering a node
-  merge?: (prev: T, next: T) => boolean; // in-place update attempt
+  equals?: (oldValue: T, newValue: T) => boolean;
+  wrap?: (element: T) => T;
+  merge?: (prev: T, next: T) => boolean;
 }
 ```
 
-The write pipeline for an existing element runs in a fixed order:
+For a write to an existing element, `merge` runs first with the stored element and the new value as it was passed. When `merge` returns `true`, the write is handled and nothing is stored. Otherwise `wrap` converts the new value, and the result is written to the element.
 
-1. `merge(prev, next)`: returning `true` marks the write handled. No child write, no version bump; the mutation is visible through the node value.
-2. `wrap(next)`: transforms the raw incoming value.
-3. Child write: the per-element `equals` decides whether propagation happens.
-
-The merge-before-wrap order is deliberate: `merge` sees the raw incoming value against the stored (already wrapped) element, which is exactly what a host package needs to match raw input against its own converted nodes.
+New elements never pass through `merge`: the initial array, `push`, `insert`, `splice` inserts, and the positions a whole-array write adds. `wrap` converts each one before it is stored.
 
 ```typescript
-import { signalArray, effect } from '@hellajs/core';
+import { signalArray, effect, flush } from '@hellajs/core';
 
-type Todo = { id: number; text: string; done: boolean };
+type Task = { title: string };
 
-const drafts: Todo[] = [{ id: 1, text: 'Write docs', done: false }];
-const toStore = (element: Todo): Todo => ({ ...element, stored: true }) as Todo;
-const patchInPlace = (prev: Todo, next: Todo): boolean => {
-  prev.text = next.text; // patch fields in place
-  return true;
-};
-
-const todos = signalArray<Todo>(drafts, {
-  wrap: (element) => toStore(element), // every element entering a node
-  merge: (prev, next) => patchInPlace(prev, next), // writes to existing nodes
+const tasks = signalArray<Task>([{ title: 'Write docs' }], {
+  wrap: task => ({ ...task, title: task.title.toUpperCase() }), // Converts every value before it is stored
+  merge: (stored, incoming) => {
+    stored.title = incoming.title.toUpperCase(); // Patches the stored element
+    return true; // Handled: nothing is stored, so no reader re-runs
+  },
 });
 
-todos.set(0, { id: 1, text: 'Ship it', done: false });
-console.log(todos.get(0)?.text); // "Ship it" - patched in place, readers never woke
+effect(() => console.log('First:', tasks.get(0)?.title)); // Initial run: "First: WRITE DOCS"
+
+tasks.set(0, { title: 'Ship it' }); // merge patches the stored element in place
+console.log(tasks.get(0)?.title); // "SHIP IT"
+flush(); // Nothing logged: merge handled the write
 ```
 
-New elements (initial values, `push`, `insert`, `splice` inserts, reconcile additions) skip `merge` and go straight through `wrap`. The `@hellajs/store` package builds its deep collection reactivity on these two hooks.
+`@hellajs/store` builds its deep collection reactivity on these two hooks.
 
 ## Important Considerations
 
-### Elements Stay Raw
+### In-Place Changes Do Nothing
 
-`signalArray` stores elements as-is (after `wrap`). It does not proxy objects or arrays: a mutation like `items.get(0).text = 'x'` changes the object but wakes nothing. Write through `set`, the reconcile setter, or supply `wrap`/`merge` from a host package such as `@hellajs/store`.
+Elements are stored as given, after `wrap`. Changing an element object in place changes no reference, so nothing updates.
+
+```typescript
+import { signalArray, effect, flush } from '@hellajs/core';
+
+const items = signalArray([{ text: 'a' }]);
+
+effect(() => console.log(items.get(0)?.text)); // Initial run: "a"
+
+const first = items()[0]; // The stored object
+if (first) first.text = 'x'; // In-place change: the reference is the same
+flush(); // Nothing logged
+
+items.set(0, { text: 'x' }); // A new object through set
+flush(); // Logs: "x"
+```
+
+Write a new object with `set` or a whole-array write. `@hellajs/store` supplies `wrap` and `merge` for deep updates.
 
 ### Whole-Value Reads Track Everything
 
-Calling `items()` returns a fresh plain array and subscribes the caller to the version and every element: any write reruns the reader. Prefer `get`, `map`, or `nodeAt` inside hot effects. Because the snapshot is fresh, mutating it never touches the container.
+Calling `items()` returns a new plain array with every element. The caller then re-runs on any change to any element or to the length.
 
-### Index Past the End Extends the Array
+```typescript
+import { signalArray, effect, flush } from '@hellajs/core';
 
-`set(i, v)` with `i >= length` grows the array like native indexed assignment, filling gaps with `undefined` elements; negative indices never address an element and do nothing. `splice` and `insert` clamp their positions exactly like the native `Array` methods.
+const items = signalArray([1, 2]);
+effect(() => console.log(items())); // Initial run: [1, 2]
+
+items.set(1, 20); // Any element write re-runs a whole-array reader
+flush(); // Logs: [1, 20]
+
+items.push(3); // So does any length change
+flush(); // Logs: [1, 20, 3]
+```
+
+Inside an effect, read `get`, `map`, or `nodeAt` when only some elements matter. The returned array is a copy, so changing it never touches the array signal.
+
+### Writing Past the End
+
+`set(i, v)` with `i` past the last index grows the array like a native indexed assignment, and the gaps hold `undefined`. A negative `i` does nothing.
+
+```typescript
+import { signalArray } from '@hellajs/core';
+
+const items = signalArray(['a']);
+
+items.set(2, 'c'); // Grows the array, and index 1 holds undefined
+console.log(items()); // ['a', undefined, 'c']
+
+items.set(-1, 'x'); // Nothing happens
+console.log(items.length()); // 3
+```
+
+`splice` and `insert` clamp their positions exactly like the native `Array` methods.

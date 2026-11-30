@@ -1,6 +1,10 @@
 ## API
 
-An opinionated toast queue: `toast()` calls stack as cards on a screen edge, auto-dismiss on a pausable countdown, and swipe away past a distance threshold. The queue lives in `@hellajs/headless` as a module-level singleton, and the copied file re-exports `toast`, so one app owns one queue no matter how many components import it. Mount one `<Toaster />` high in the app (it portals the stack into `document.body`), then call `toast()` from anywhere that imports the copied file or `@hellajs/headless`.
+Render a stack of toast notifications that dismiss on a countdown or a swipe.
+
+Call `toast()` to stack a card on a screen edge. Mount one `<Toaster />` high in the app; it portals the stack into `document.body`. Call `toast()` from anywhere that imports the copied file or `@hellajs/headless`.
+
+The queue lives in `@hellajs/headless` as one shared queue, and the copied file re-exports `toast`, so one app owns one queue no matter how many components import it.
 
 `toast(message, options)` returns a `{ id, dismiss() }` handle:
 
@@ -11,11 +15,13 @@ An opinionated toast queue: `toast()` calls stack as cards on a screen edge, aut
 | `action` | - | `{ label, onclick }` rendered as a button; firing it also dismisses the toast |
 | `duration` | `4000` | Milliseconds before auto-dismiss; `Infinity` sticks |
 
-The countdown pauses while the pointer hovers the toast and resumes from the frozen remainder on leave. `toast.dismiss(id)` retires one toast; blanket `toast.dismiss()` retires everything.
+The countdown pauses while the pointer hovers the toast and resumes from the frozen remainder on leave. A `toast.dismiss(id)` call retires one toast; a blanket `toast.dismiss()` call retires everything.
 
 `toast.promise(promise, messages)` shows a sticky loading toast with a spinning loader, then swaps the flavor and message on settle: `success` and `error` take a string or a function of the settled value. The loading phase never auto-dismisses; the settled phase arms the normal duration. Dismissing before settle keeps the toast retired: a late settle never revives it.
 
 ### Toaster
+
+The portaled stack that renders the queue.
 
 | Prop | Type | Default |
 | ---- | ---- | ------- |
@@ -23,11 +29,13 @@ The countdown pauses while the pointer hovers the toast and resumes from the fro
 | `richColors` | `boolean` | `-` |
 | `class` | `string` | `-` |
 
-Accepts all native `ol` attributes (forwarded to the portaled stack element).
+Native `ol` attributes pass through to the portaled stack element.
 
-`richColors` tints the whole card per flavor; without it the card stays neutral and only the icon carries the hue.
+The `richColors` prop tints the whole card per flavor; without it the card stays neutral and only the icon carries the hue.
 
 ## Queue Semantics
+
+The queue caps, orders, and dismisses its toasts by fixed rules.
 
 | Behavior | Contract |
 |---|---|
@@ -38,4 +46,4 @@ Accepts all native `ol` attributes (forwarded to the portaled stack element).
 | Swipe | Horizontal drag follows the pointer (`data-dragging` suspends transitions); release past 45% of the toast width dismisses, under it springs back |
 | Close | An X button appears on hover and on keyboard focus |
 
-Buttons inside a toast (action, close) never start a swipe: the drag ignores pointerdowns on interactive elements, the same rule the drawer uses. The swipe-dismiss physics ride on [`onDrag`](/headless/ondrag), and the queue, timers, and thresholds live in `@hellajs/headless` next to them. Every card carries `data-type`, `data-depth`, `data-removed`, and `data-dragging`, so user CSS can key off the same state.
+Buttons inside a toast (action, close) never start a swipe: the drag ignores pointerdowns on interactive elements, the same rule the drawer uses. The swipe dismissal rides on [`onDrag`](/headless/ondrag). Every card carries `data-type`, `data-depth`, `data-removed`, and `data-dragging`, so user CSS can key off the same state.

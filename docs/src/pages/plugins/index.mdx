@@ -1,22 +1,20 @@
 ---
 layout: ../../layouts/MainLayout.astro
-title: Build Tools Plugins
-description: Official plugins for integrating HellaJS with popular build tools including Vite, Rollup, and Astro for seamless JSX transformation and development experience.
+title: Build Tool Plugins
+description: "Add a HellaJS plugin to your build tool to compile the JSX in .jsx and .tsx files."
 ---
 
 import Plugins from "../../components/Plugins.astro"
 
 # Build Tool Plugins
 
-Official plugins that compile HellaJS JSX at build time. The `hellajs-compiler` engine does the compiling: it emits the HellaNode AST that `@hellajs/ssr` stringifies for server builds, and imperative `@hellajs/dom/runtime` construction for client builds. The Vite and Rollup wrappers drive it per build environment.
-
-Install, add to your build tool, done: the wrappers resolve the emission target automatically. Pass an explicit `target` option to override.
+Add a HellaJS plugin to your build tool to compile the JSX in `.jsx` and `.tsx` files. The Vite, Rollup, and Astro plugins all call one package, `hellajs-compiler`.
 
 <Plugins/>
 
 ## TypeScript Configuration
 
-All plugins support TypeScript out of the box. Add HellaJS types to your project.
+Add two settings to `tsconfig.json` so TypeScript checks JSX against the HellaJS types.
 
 ```json
 // tsconfig.json
@@ -27,3 +25,5 @@ All plugins support TypeScript out of the box. Add HellaJS types to your project
   }
 }
 ```
+
+`jsx` set to `preserve` leaves the JSX for the plugin to compile. `types` loads the JSX types from `@hellajs/dom`.
