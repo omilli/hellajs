@@ -11,7 +11,7 @@ import type {
   PartVariant,
 } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Kbd variant (mirrors the emitted KbdProps). */
+/** Prop object shared by every compiled Kbd variant (mirrors the emitted KbdProps). */
 export interface KbdVariantProps extends HTMLAttributes<"kbd"> {
   class?: string;
   children?: HellaChildren;

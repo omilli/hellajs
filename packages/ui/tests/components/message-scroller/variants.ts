@@ -9,7 +9,7 @@ import type {
   ScrollerObserve,
 } from "../../helpers/variants-core";
 
-/** Prop bag for the compiled MessageScroller root (mirrors the emitted props). */
+/** Prop object for the compiled MessageScroller root (mirrors the emitted props). */
 export interface MessageScrollerVariantProps extends CardPartProps {
   atBottom?: Signal<boolean>;
   scrollToBottom?: () => void;

@@ -108,12 +108,12 @@ export function buildHead(head: HeadOptions | undefined): string {
 /**
  * @internal
  * Hoist pass for the sync walk — attempts to collect a head-eligible element (`<title>`/`<meta>`/
- * `<link>`/`<style>`) into the `{ head }` bag instead of emitting it. Props and children resolve via
+ * `<link>`/`<style>`) into the `{ head }` collection instead of emitting it. Props and children resolve via
  * `resolveValue` (current value — a Promise stringifies, as everywhere under the sync walk). Only text
  * children hoist for `<title>`/`<style>`; any other child (an element, raw HTML) leaves the tag
- * rendered in place. Missing bag arrays are created on first push, so a hand-written bag works too.
+ * rendered in place. Missing collection arrays are created on first push, so a hand-written collection works too.
  * @param node The element the walk encountered.
- * @param head The collection bag (from `ssr.head()`).
+ * @param head The head collection (from `ssr.head()`).
  * @returns True when the node was hoisted (the walker omits it from the body); false when it stays in place.
  */
 export function hoistHead(node: HellaNode, head: HeadOptions): boolean {
@@ -172,7 +172,7 @@ export function hoistHead(node: HellaNode, head: HeadOptions): boolean {
  * Hoist pass for the shared async walker — the awaited pair of `hoistHead`: props and children resolve
  * via `resolveAsync` (a Promise value is awaited, then stringified). Collection rules are identical.
  * @param node The element the walk encountered.
- * @param head The collection bag (from `ssr.head()`).
+ * @param head The head collection (from `ssr.head()`).
  * @returns A Promise resolving true when the node was hoisted (the walker omits it from the body); false when it stays in place.
  */
 export async function hoistHeadAsync(node: HellaNode, head: HeadOptions): Promise<boolean> {

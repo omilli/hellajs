@@ -5,7 +5,7 @@ import * as InputOtpTailwindJsx from "../../../dist/registry/input-otp/tailwind/
 import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import type { AnyModule, ComponentVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled InputOTP variant (mirrors the emitted InputOTPProps). */
+/** Prop object shared by every compiled InputOTP variant (mirrors the emitted InputOTPProps). */
 export interface InputOtpVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;

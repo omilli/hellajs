@@ -3,7 +3,7 @@ import { Button as ButtonTailwindJsx } from "../../../dist/registry/button/tailw
 import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import type { ChildrenVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Button variant (mirrors the emitted ButtonProps). */
+/** Prop object shared by every compiled Button variant (mirrors the emitted ButtonProps). */
 export interface ButtonVariantProps extends HTMLAttributes<"button"> {
   class?: string;
   children?: HellaChildren;

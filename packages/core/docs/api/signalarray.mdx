@@ -34,7 +34,7 @@ import type { Signal, SignalArray, CollectionOptions } from '@hellajs/core';
 function signalArray<T>(initial?: T[], options?: CollectionOptions<T>): SignalArray<T>;
 ```
 - `initial`: Initial elements; each passes through `wrap` before entering its node.
-- `options`: Optional `CollectionOptions` bag: per-element `equals`, plus element-lifecycle `wrap`/`merge` hooks.
+- `options`: Optional `CollectionOptions` object: per-element `equals`, plus element-lifecycle `wrap`/`merge` hooks.
 - **Returns**: A `SignalArray<T>`: a callable signal carrying granular collection methods.
 
 ```typescript

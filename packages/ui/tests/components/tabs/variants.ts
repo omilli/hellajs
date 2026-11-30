@@ -9,7 +9,7 @@ export interface TabsItem {
   label: string;
   content: HellaChild | (() => HellaChild);
 }
-/** Prop bag shared by every compiled Tabs variant (mirrors the emitted TabsProps). */
+/** Prop object shared by every compiled Tabs variant (mirrors the emitted TabsProps). */
 export interface TabsVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   items: TabsItem[] | (() => TabsItem[]);

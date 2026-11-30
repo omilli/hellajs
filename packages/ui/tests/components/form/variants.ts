@@ -5,7 +5,7 @@ import type { UiStyle } from "@hellajs/ui";
 import { partVariants } from "../../helpers/variants-core";
 import type { AnyModule, PartVariant } from "../../helpers/variants-core";
 
-/** Superset prop bag across Form parts (mirrors the emitted part props). */
+/** Superset prop object across Form parts (mirrors the emitted part props). */
 export interface FormPartVariantProps extends GlobalHTMLAttributes {
   error?: boolean | (() => boolean);
   invalid?: boolean | (() => boolean);

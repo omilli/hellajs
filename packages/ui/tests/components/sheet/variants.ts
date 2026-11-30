@@ -6,7 +6,7 @@ import type { GlobalHTMLAttributes, HTMLAttributes, HellaChild, HellaChildren } 
 import { partVariants } from "../../helpers/variants-core";
 import type { AnyModule, ChildrenVariant, PartVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Sheet variant (mirrors the emitted SheetProps). */
+/** Prop object shared by every compiled Sheet variant (mirrors the emitted SheetProps). */
 export interface SheetVariantProps extends HTMLAttributes<"div"> {
   open: () => boolean;
   onClose: () => void;
@@ -19,7 +19,7 @@ export interface SheetVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChild | HellaChild[];
 }
-/** Superset prop bag across Sheet parts (mirrors the emitted part props). */
+/** Superset prop object across Sheet parts (mirrors the emitted part props). */
 export interface SheetPartVariantProps extends GlobalHTMLAttributes {
   children?: HellaChildren;
   class?: string;

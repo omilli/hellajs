@@ -3,7 +3,7 @@ import { Spinner as SpinnerTailwindJsx } from "../../../dist/registry/spinner/ta
 import type { HTMLAttributes } from "@hellajs/dom";
 import type { ComponentVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Spinner variant (mirrors the emitted SpinnerProps). */
+/** Prop object shared by every compiled Spinner variant (mirrors the emitted SpinnerProps). */
 export interface SpinnerVariantProps extends HTMLAttributes<"svg"> {
   class?: string;
 }

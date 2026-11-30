@@ -5,7 +5,7 @@ import * as CalendarTailwindJsx from "../../../dist/registry/calendar/tailwind/c
 import type { HTMLAttributes } from "@hellajs/dom";
 import type { ComponentVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Calendar variant (mirrors the emitted CalendarProps). */
+/** Prop object shared by every compiled Calendar variant (mirrors the emitted CalendarProps). */
 export interface CalendarVariantProps extends HTMLAttributes<"div"> {
   mode?: "single" | "multiple" | "range";
   selected?: Date | Date[] | { from?: Date; to?: Date };
@@ -21,7 +21,7 @@ export interface CalendarVariantProps extends HTMLAttributes<"div"> {
   classNames?: Partial<Record<string, string>>;
   class?: string;
 }
-/** Prop bag for the compiled CalendarDayButton part (mirrors the emitted props). */
+/** Prop object for the compiled CalendarDayButton part (mirrors the emitted props). */
 export interface CalendarDayButtonVariantProps extends HTMLAttributes<"button"> {
   day: Date;
   selectedSingle?: boolean | (() => boolean);

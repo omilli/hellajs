@@ -3,7 +3,7 @@ import { Label as LabelTailwindJsx } from "../../../dist/registry/label/tailwind
 import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import type { ChildrenVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Label variant (mirrors the emitted LabelProps). */
+/** Prop object shared by every compiled Label variant (mirrors the emitted LabelProps). */
 export interface LabelVariantProps extends HTMLAttributes<"label"> {
   class?: string;
   children?: HellaChildren;

@@ -11,7 +11,7 @@ import type {
   PartVariant,
 } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Alert variant (mirrors the emitted AlertProps). */
+/** Prop object shared by every compiled Alert variant (mirrors the emitted AlertProps). */
 export interface AlertVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;

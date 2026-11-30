@@ -6,7 +6,7 @@ import type { GlobalHTMLAttributes, HTMLAttributes, HellaChild, HellaChildren } 
 import { partVariants } from "../../helpers/variants-core";
 import type { AnyModule, ChildrenVariant, PartVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Dialog variant (mirrors the emitted DialogProps). */
+/** Prop object shared by every compiled Dialog variant (mirrors the emitted DialogProps). */
 export interface DialogVariantProps extends HTMLAttributes<"div"> {
   open: () => boolean;
   onClose: () => void;
@@ -18,7 +18,7 @@ export interface DialogVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChild | HellaChild[];
 }
-/** Superset prop bag across Dialog parts (mirrors the emitted part props). */
+/** Superset prop object across Dialog parts (mirrors the emitted part props). */
 export interface DialogPartVariantProps extends GlobalHTMLAttributes {
   children?: HellaChildren;
   class?: string;

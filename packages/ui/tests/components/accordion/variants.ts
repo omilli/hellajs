@@ -10,7 +10,7 @@ export interface AccordionEntryVariant {
   content: HellaChildren;
   disabled?: boolean;
 }
-/** Prop bag shared by every compiled Accordion variant (mirrors the emitted AccordionProps). */
+/** Prop object shared by every compiled Accordion variant (mirrors the emitted AccordionProps). */
 export interface AccordionVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   items: AccordionEntryVariant[] | (() => AccordionEntryVariant[]);

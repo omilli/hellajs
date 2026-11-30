@@ -3,7 +3,7 @@ import { Checkbox as CheckboxTailwindJsx } from "../../../dist/registry/checkbox
 import type { HTMLAttributes } from "@hellajs/dom";
 import type { ComponentVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Checkbox variant (mirrors the emitted CheckboxProps). */
+/** Prop object shared by every compiled Checkbox variant (mirrors the emitted CheckboxProps). */
 export interface CheckboxVariantProps extends HTMLAttributes<"button"> {
   class?: string;
   checked?: boolean | (() => boolean);

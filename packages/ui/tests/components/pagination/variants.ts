@@ -11,30 +11,30 @@ import type {
   PartVariant,
 } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Pagination variant (mirrors the emitted PaginationProps). */
+/** Prop object shared by every compiled Pagination variant (mirrors the emitted PaginationProps). */
 export interface PaginationVariantProps extends HTMLAttributes<"nav"> {
   class?: string;
   children?: HellaChildren;
 }
-/** Prop bag for the compiled PaginationLink part (mirrors the emitted props). */
+/** Prop object for the compiled PaginationLink part (mirrors the emitted props). */
 export interface PaginationLinkVariantProps extends HTMLAttributes<"a"> {
   class?: string;
   children?: HellaChildren;
   isActive?: boolean;
   size?: "default" | "xs" | "sm" | "lg" | "icon" | "icon-xs" | "icon-sm" | "icon-lg";
 }
-/** Prop bag for the compiled PaginationPrevious/Next parts (mirrors the emitted props). */
+/** Prop object for the compiled PaginationPrevious/Next parts (mirrors the emitted props). */
 export interface PaginationNavVariantProps extends HTMLAttributes<"a"> {
   class?: string;
   isActive?: boolean;
 }
-/** Prop bag for the compiled PaginationContent/PaginationItem parts (mirrors the emitted props). */
+/** Prop object for the compiled PaginationContent/PaginationItem parts (mirrors the emitted props). */
 export interface PaginationContentVariantProps extends CardPartProps {}
-/** Prop bag for the compiled PaginationEllipsis part (mirrors the emitted props). */
+/** Prop object for the compiled PaginationEllipsis part (mirrors the emitted props). */
 export interface PaginationEllipsisVariantProps extends HTMLAttributes<"span"> {
   class?: string;
 }
-/** Superset prop bag across Pagination parts. */
+/** Superset prop object across Pagination parts. */
 export type PaginationPartVariantProps = PaginationLinkVariantProps &
   PaginationNavVariantProps &
   PaginationContentVariantProps &

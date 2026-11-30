@@ -165,7 +165,7 @@ const page = doc({ body: ssr(<p>Hi</p>), head: { title: 'a <b> "c"', scripts: [{
 
 `doc` takes a finished CSS string in `styles`. It does not track [`css`](/reference/css/css) or [`vars`](/reference/css/vars) calls. Collect their output with `cssText` and send it in a `<style>` element with id `hella-css`, so hydration adopts the delivered rules instead of adding them again.
 
-Head entries can come from the tree. [`ssr.head`](/reference/ssr/ssr#head) plus `ssr(node, { head })` fills a bag this `head` option takes directly.
+Head entries can come from the tree. [`ssr.head`](/reference/ssr/ssr#head) plus `ssr(node, { head })` fills a collection this `head` option takes directly.
 
 ```jsx
 import { ssr, doc } from '@hellajs/ssr';
@@ -176,7 +176,7 @@ const page = doc({ body, head, mount: '#app' });
 // "<!DOCTYPE html><html><head><title>Collected</title><meta name=\"description\" content=\"d\"><style></style></head><body><div id=\"app\"><div><p>x</p></div></div></body></html>"
 ```
 
-The bag's empty `styles` array renders an empty `<style>` element.
+The collection's empty `styles` array renders an empty `<style>` element.
 
 ### `mount` Syntax
 

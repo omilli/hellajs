@@ -17,7 +17,7 @@ export function part<P extends NavigationMenuPartVariantProps>(
   const found = navigationMenuPartVariants.find(
     (candidate) => candidate.part === name && candidate.style === variant.style,
   )!;
-  return (found.render as unknown as (bag: P) => JSX.Element)(props);
+  return (found.render as unknown as (props: P) => JSX.Element)(props);
 }
 
 export interface NavFixture {

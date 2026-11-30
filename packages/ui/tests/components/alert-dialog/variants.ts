@@ -11,7 +11,7 @@ import type {
   PartVariant,
 } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled AlertDialog variant (mirrors the emitted AlertDialogProps). */
+/** Prop object shared by every compiled AlertDialog variant (mirrors the emitted AlertDialogProps). */
 export interface AlertDialogVariantProps extends HTMLAttributes<"div"> {
   open: () => boolean;
   onClose: () => void;

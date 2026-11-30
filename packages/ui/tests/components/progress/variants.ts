@@ -3,7 +3,7 @@ import { Progress as ProgressTailwindJsx } from "../../../dist/registry/progress
 import type { HTMLAttributes } from "@hellajs/dom";
 import type { ComponentVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Progress variant (mirrors the emitted ProgressProps). */
+/** Prop object shared by every compiled Progress variant (mirrors the emitted ProgressProps). */
 export interface ProgressVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   /** 0-100; null (or a reactive fn reading null) drives the indeterminate state. */

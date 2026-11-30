@@ -3,7 +3,7 @@ import * as PopoverTailwindJsx from "../../../dist/registry/popover/tailwind/pop
 import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import type { AnyModule, ComponentVariant, MenuModuleTable } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Popover variant (mirrors the emitted PopoverProps). */
+/** Prop object shared by every compiled Popover variant (mirrors the emitted PopoverProps). */
 export interface PopoverVariantProps extends HTMLAttributes<"button"> {
   open?: () => boolean;
   onOpenChange?: (open: boolean) => void;

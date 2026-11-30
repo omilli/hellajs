@@ -27,7 +27,7 @@ describe("style layer", () => {
     );
   });
 
-  test("a label and layer bag applies both options", () => {
+  test("a label and a layer in the options object apply both options", () => {
     const obj = { padding: "4px" };
     const labeled = style(obj, { label: "btn" });
     const layered = style(obj, { label: "btn", layer: "hella" });
@@ -38,7 +38,7 @@ describe("style layer", () => {
     );
   });
 
-  test("a positional label composes with a layer bag", () => {
+  test("a positional label composes with a layer option", () => {
     const cls = style("card", { color: "red" }, { layer: "hella" });
     expect(cls).toMatch(/^card-[a-z]+$/);
     expect(cssText()).toBe(`@layer hella {\n  .${cls} {\n    color: red;\n  }\n}`);

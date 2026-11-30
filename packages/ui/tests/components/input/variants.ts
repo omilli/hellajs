@@ -3,7 +3,7 @@ import { Input as InputTailwindJsx } from "../../../dist/registry/input/tailwind
 import type { HTMLAttributes } from "@hellajs/dom";
 import type { ComponentVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Input variant (mirrors the emitted InputProps). */
+/** Prop object shared by every compiled Input variant (mirrors the emitted InputProps). */
 export interface InputVariantProps extends HTMLAttributes<"input"> {
   class?: string;
 }

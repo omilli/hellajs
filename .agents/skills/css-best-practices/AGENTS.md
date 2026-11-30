@@ -91,7 +91,7 @@ const card = style("card", {
 });
 ```
 
-Nested keys compose under the generated class: `&` refers to the class at every occurrence, plain keys become descendants, every comma-separated part composes on its own (`'h1, h2'` scopes both parts, no `&` repetition needed), and conditional at-rules (`@media`, `@container`, `@supports`) inherit it. The options-bag form with a `label` key is equivalent to the positional label.
+Nested keys compose under the generated class: `&` refers to the class at every occurrence, plain keys become descendants, every comma-separated part composes on its own (`'h1, h2'` scopes both parts, no `&` repetition needed), and conditional at-rules (`@media`, `@container`, `@supports`) inherit it. The options-object form with a `label` key is equivalent to the positional label.
 
 Reference: `packages/css/lib/style.ts` and `packages/css/lib/internal/identity.ts scopedClassName` and `packages/css/docs/api/style.mdx`
 
@@ -228,7 +228,7 @@ const dense = style([base, {
 }]);
 ```
 
-After the array, the second argument is always the options bag (`label`, `layer`, `host`). The array takes style objects only: class strings and other non-objects throw, and so does an empty array. A positional string first argument is a label, never a base.
+After the array, the second argument is always the options object (`label`, `layer`, `host`). The array takes style objects only: class strings and other non-objects throw, and so does an empty array. A positional string first argument is a label, never a base.
 
 Reference: `packages/css/lib/style.ts mergeStyles` and `packages/css/docs/concepts/styling.mdx`
 
@@ -596,7 +596,7 @@ Reference: `packages/css/lib/css.ts UNITLESS_PROPERTIES` and `packages/css/docs/
 
 **Impact: LOW** - single-line object props bury selectors and variant selections inside dense one-liners, and a dangling call line with the object on its own line stretches one call across two extra lines the reader must rejoin
 
-Every object literal in styling code breaks across lines, one property per line, at every nesting depth: the `css()` / `style()` / `keyframes()` object and its nested selector blocks, `cva()` configs and their variant maps and selections, `vars()` token objects, and the options bags (`{ label }`, `{ host, scoped }`). Single-property objects are included. The object's opening brace hugs its call: on the call's line for a sole argument (`style({`), on the preceding argument's line otherwise (`style("card", {`, `vars(tokens, {`), with consecutive object arguments joined `}, {` and the closing `}` beside the `)` (`});`). Type literals (`{ title: string }` prop annotations, `type X = { … }` declarations) and comments showing output shapes are not object literals; they stay compact.
+Every object literal in styling code breaks across lines, one property per line, at every nesting depth: the `css()` / `style()` / `keyframes()` object and its nested selector blocks, `cva()` configs and their variant maps and selections, `vars()` token objects, and the options objects (`{ label }`, `{ host, scoped }`). Single-property objects are included. The object's opening brace hugs its call: on the call's line for a sole argument (`style({`), on the preceding argument's line otherwise (`style("card", {`, `vars(tokens, {`), with consecutive object arguments joined `}, {` and the closing `}` beside the `)` (`});`). Type literals (`{ title: string }` prop annotations, `type X = { … }` declarations) and comments showing output shapes are not object literals; they stay compact.
 
 **Incorrect (what is wrong):**
 
@@ -614,7 +614,7 @@ const card = style(
   },
 );
 
-// Options bags collapsed onto one line
+// Options objects collapsed onto one line
 const theme = vars({ accent: "#3b82f6" }, { scoped: ".card" });
 ```
 

@@ -9,7 +9,7 @@ export interface ComboboxEntryVariant {
   label?: string;
   disabled?: boolean;
 }
-/** Prop bag shared by every compiled Combobox variant (mirrors the emitted ComboboxProps). */
+/** Prop object shared by every compiled Combobox variant (mirrors the emitted ComboboxProps). */
 export interface ComboboxVariantProps extends HTMLAttributes<"div"> {
   items?: ComboboxEntryVariant[] | (() => ComboboxEntryVariant[]);
   keyBy?: "value";

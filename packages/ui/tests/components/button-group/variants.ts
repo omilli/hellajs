@@ -11,20 +11,20 @@ import type {
   PartVariant,
 } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled ButtonGroup variant (mirrors the emitted ButtonGroupProps). */
+/** Prop object shared by every compiled ButtonGroup variant (mirrors the emitted ButtonGroupProps). */
 export interface ButtonGroupVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;
   orientation?: "horizontal" | "vertical";
 }
-/** Prop bag for the compiled ButtonGroupText part (mirrors the emitted props). */
+/** Prop object for the compiled ButtonGroupText part (mirrors the emitted props). */
 export interface ButtonGroupTextVariantProps extends CardPartProps {}
-/** Prop bag for the compiled ButtonGroupSeparator part (mirrors the emitted props). */
+/** Prop object for the compiled ButtonGroupSeparator part (mirrors the emitted props). */
 export interface ButtonGroupSeparatorVariantProps extends HTMLAttributes<"div"> {
   orientation?: "horizontal" | "vertical";
   class?: string;
 }
-/** Superset prop bag across ButtonGroup parts. */
+/** Superset prop object across ButtonGroup parts. */
 export type ButtonGroupPartVariantProps = ButtonGroupTextVariantProps &
   ButtonGroupSeparatorVariantProps;
 /** The named ButtonGroup parts (the other ButtonGroup exports). */

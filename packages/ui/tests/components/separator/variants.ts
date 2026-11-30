@@ -3,7 +3,7 @@ import { Separator as SeparatorTailwindJsx } from "../../../dist/registry/separa
 import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import type { ChildrenVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Separator variant (mirrors the emitted SeparatorProps). */
+/** Prop object shared by every compiled Separator variant (mirrors the emitted SeparatorProps). */
 export interface SeparatorVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;

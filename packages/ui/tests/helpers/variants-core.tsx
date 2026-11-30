@@ -5,7 +5,7 @@ import { mount, peekState } from "@hellajs/dom";
 import type { GlobalHTMLAttributes, HTMLAttributes, HellaChild, HellaChildren } from "@hellajs/dom";
 import type { UiStyle } from "@hellajs/ui";
 
-/** Prop bag shared by every compiled Card part (mirrors the emitted CardPartProps). */
+/** Prop object shared by every compiled Card part (mirrors the emitted CardPartProps). */
 export interface CardPartProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;
@@ -101,7 +101,7 @@ export function assertStructuralParity<P extends object>(
 }
 /**
  * Renders every suite with `props` and asserts `attr` landed on each rendered root with `value`.
- * Suites carrying a `child` bag get the bag's content injected ("Forwarded").
+ * Suites carrying a `child` object get its content injected ("Forwarded").
  * @param suites Compiled variants to render.
  * @param props Props handed to every variant (includes the forwarded user attr).
  * @param attr Attribute name expected on the rendered root.
@@ -151,7 +151,7 @@ export function assertHandlerForwarded<P extends object>(
 }
 /** Injectable content watcher seam shared by the scroller viewport and composed root (mirrors the emitted prop). */
 export type ScrollerObserve = (target: Element, onGrow: () => void) => () => void;
-/** Anchored-overlay side/align unions shared by the tooltip/hover-card/popover prop bags (mirrors the emitted unions). */
+/** Anchored-overlay side/align unions shared by the tooltip/hover-card/popover prop objects (mirrors the emitted unions). */
 export type AnchoredSide = "top" | "bottom" | "left" | "right";
 export type AnchoredAlign = "start" | "center" | "end";
 /** Module table backing one menu component: [style] resolves the compiled namespace, so tests compose content trees from the same style as the root. */
@@ -173,7 +173,7 @@ export interface MenuRadioEntryVariant {
   label?: HellaChildren;
   disabled?: boolean;
 }
-/** Superset prop bag across AlertDialog parts (mirrors the emitted part props). */
+/** Superset prop object across AlertDialog parts (mirrors the emitted part props). */
 export interface AlertDialogPartVariantProps extends GlobalHTMLAttributes {
   children?: HellaChildren;
   class?: string;

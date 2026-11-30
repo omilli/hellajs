@@ -4,7 +4,7 @@ import { menuModulePart, renderVariant, type ComponentVariant } from "../../help
 import { contextMenuModules, type ContextMenuVariantProps } from "./variants";
 import { awaitPortaled } from "../../helpers/anchored";
 
-/** Local prop bag for building content-tree items through menuModulePart (mirrors the part props). */
+/** Local prop object for building content-tree items through menuModulePart (mirrors the part props). */
 interface ItemProps {
   children?: HellaChildren;
   destructive?: boolean;

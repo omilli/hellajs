@@ -66,9 +66,9 @@ Traverse when deciding the shape of a new or changed signature. Derived from §T
 New/changed signature?
 ├─ Object shape → interface (declaration merging, cleaner errors)
 ├─ Union / intersection / mapped / conditional → type
-├─ Options bag (passed once to a factory) → {Name}Options
-├─ Runtime-config bag (shaped over a lifetime) → {Name}Config
-├─ Component/element prop bag → {Name}Props (reserved)
+├─ Options object (passed once to a factory) → {Name}Options
+├─ Runtime-config object (shaped over a lifetime) → {Name}Config
+├─ Component/element prop object → {Name}Props (reserved)
 ├─ Function-valued type → {Name}Fn (pick one suffix per package; never mix Fn/Handler/Callback)
 ├─ Public overloads → overload signatures before implementation; JSDoc on each overload
 └─ Returns or accepts a named shape → reference the type by name, never re-inline
@@ -290,8 +290,8 @@ Enforcement: the `hella/no-raw-typeof-compare` JS-plugin rule (`lint/hellajs.js`
 ### Types
 
 - **`Fn` suffix** for function-valued types, one suffix per package — never mix `Fn`/`Handler`/`Callback`/`Listener` for the same concept
-- **`Options`** for a creation-parameter bag passed once to a factory; **`Config`** for fields shaping runtime behavior over a lifetime — decide by what the fields do
-- **`Props`** reserved for component/element prop bags
+- **`Options`** for a creation-parameter object passed once to a factory; **`Config`** for fields shaping runtime behavior over a lifetime — decide by what the fields do
+- **`Props`** reserved for component/element prop objects
 - On scoped packages (`@hellajs/dom`), the scope already namespaces — don't brand-prefix every type; qualify/prefix only DOM/JS-builtin collisions (`Node`, `Element`, `Event`)
 
 ### Files

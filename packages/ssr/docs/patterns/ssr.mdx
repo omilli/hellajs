@@ -182,7 +182,7 @@ userResource.isLoading(); // false; initialData counts as data
 
 ### Per-route head entries
 
-Let each route component carry its own `<title>` and `<meta>`. [`ssr.head`](/reference/ssr/ssr#head) creates the bag, the walk fills it with the tree's head tags, and `doc` emits them.
+Let each route component carry its own `<title>` and `<meta>`. [`ssr.head`](/reference/ssr/ssr#head) creates the collection, the walk fills it with the tree's head tags, and `doc` emits them.
 
 ```jsx
 import { createServer } from 'node:http';
@@ -208,7 +208,7 @@ createServer(async (req, res) => {
 }).listen(3000);
 ```
 
-Each route view owns its entries the same way in the [Routing](/learn/patterns/routing) SSR recipes. Under [`ssr.stream`](/reference/ssr/ssr#stream) the head must be known up front, because a streamed document sends its `<head>` before the body. Fill the bag with one non-streaming pass first, then stream the same tree.
+Each route view owns its entries the same way in the [Routing](/learn/patterns/routing) SSR recipes. Under [`ssr.stream`](/reference/ssr/ssr#stream) the head must be known up front, because a streamed document sends its `<head>` before the body. Fill the collection with one non-streaming pass first, then stream the same tree.
 
 ```jsx
 import { ssr, doc } from '@hellajs/ssr';
@@ -220,7 +220,7 @@ const Page = () => (
   </div>
 );
 
-// One non-streaming pass fills the bag; the streamed document emits it up front
+// One non-streaming pass fills the collection; the streamed document emits it up front
 const head = ssr.head();
 await ssr.async(Page(), { head });
 const page = doc({ body: ssr.stream(Page()), head, mount: '#app' });

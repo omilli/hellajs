@@ -29,7 +29,7 @@ function part(
   const found = breadcrumbPartVariants.find(
     (candidate) => candidate.part === name && candidate.style === variant.style,
   )!;
-  return (found.render as unknown as (bag: Record<string, unknown>) => JSX.Element)(props);
+  return (found.render as unknown as (props: Record<string, unknown>) => JSX.Element)(props);
 }
 
 describe("breadcrumb", () => {

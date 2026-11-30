@@ -47,6 +47,6 @@ const dense = style([base, {
 }]);
 ```
 
-After the array, the second argument is always the options bag (`label`, `layer`, `host`). The array takes style objects only: class strings and other non-objects throw, and so does an empty array. A positional string first argument is a label, never a base.
+After the array, the second argument is always the options object (`label`, `layer`, `host`). The array takes style objects only: class strings and other non-objects throw, and so does an empty array. A positional string first argument is a label, never a base.
 
 Reference: `packages/css/lib/style.ts mergeStyles` and `packages/css/docs/concepts/styling.mdx`

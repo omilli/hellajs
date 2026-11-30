@@ -190,11 +190,11 @@ describe("style", () => {
       expect(getStylesheet("hella-css")).toBe(`.${cls}{padding:0px}`);
     });
 
-    test("a positional label and the bag label share one registration", () => {
+    test("a positional label and a label in the options object share one registration", () => {
       const styles = { color: "red" };
       const positional = style("card", styles);
-      const bag = style(styles, { label: "card" });
-      expect(bag).toBe(positional);
+      const labeled = style(styles, { label: "card" });
+      expect(labeled).toBe(positional);
       expect(getStylesheet("hella-css")).toBe(`.${positional}{color:red}`);
       removeStyle("card", styles);
       expect(getStylesheet("hella-css")).toBe(`.${positional}{color:red}`);
@@ -202,7 +202,7 @@ describe("style", () => {
       expect(getStylesheet("hella-css")).toBe("");
     });
 
-    test("a positional label sanitizes invalid characters like the bag label", () => {
+    test("a positional label sanitizes invalid characters like a label in the options object", () => {
       const cls = style("Card Title!", { color: "red" });
       expect(cls).toMatch(/^Card-Title-[a-z]+$/);
     });

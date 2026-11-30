@@ -61,7 +61,7 @@ function hasLabel(token: string | undefined, label: string): boolean {
   return token !== undefined && token.slice(0, token.lastIndexOf("-")) === label;
 }
 
-/** The children bag every render needs. */
+/** The props object every render needs. */
 function propsOf(
   variant: (typeof buttonVariants)[number],
   extra: Partial<ButtonVariantProps>,

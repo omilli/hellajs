@@ -3,7 +3,7 @@ import { Toggle as ToggleTailwindJsx } from "../../../dist/registry/toggle/tailw
 import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import type { ChildrenVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Toggle variant (mirrors the emitted ToggleProps). */
+/** Prop object shared by every compiled Toggle variant (mirrors the emitted ToggleProps). */
 export interface ToggleVariantProps extends HTMLAttributes<"button"> {
   class?: string;
   children?: HellaChildren;

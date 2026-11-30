@@ -109,7 +109,7 @@ describe("astro", () => {
       );
     });
 
-    test("folds same-module const bindings: object merge, positional label, and options bag", () => {
+    test("folds same-module const bindings: object merge, positional label, and options object", () => {
       const { code, css } = run(
         compiled(
           [`import { style } from "@hellajs/css";`],

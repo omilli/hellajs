@@ -3,7 +3,7 @@ import { Badge as BadgeTailwindJsx } from "../../../dist/registry/badge/tailwind
 import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import type { ChildrenVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Badge variant (mirrors the emitted BadgeProps). */
+/** Prop object shared by every compiled Badge variant (mirrors the emitted BadgeProps). */
 export interface BadgeVariantProps extends HTMLAttributes<"span"> {
   class?: string;
   children?: HellaChildren;

@@ -365,7 +365,7 @@ describe("doc", () => {
     );
   });
 
-  test("emits a bag collected by ssr into <head> end-to-end (string mode)", () => {
+  test("emits a collection filled by ssr into <head> end-to-end (string mode)", () => {
     const head = ssr.head();
     const body = ssr(
       <div>

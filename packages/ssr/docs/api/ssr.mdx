@@ -33,13 +33,13 @@ declare const ssr: {
 };
 
 interface SsrOptions {
-  /** Head bag (from `ssr.head()`); hoists <title>/<meta>/<link>/<style> from the tree */
+  /** Head collection (from `ssr.head()`); hoists <title>/<meta>/<link>/<style> from the tree */
   head?: HeadOptions;
 }
 ```
 
 - `node`: The element to render. Build it from JSX with the HellaJS plugin for your build tool.
-- `options`: `head` takes a bag from [`ssr.head`](#head) and fills it with the tree's `<title>`, `<meta>`, `<link>`, and `<style>` elements instead of rendering them. Every member accepts it.
+- `options`: `head` takes a collection from [`ssr.head`](#head) and fills it with the tree's `<title>`, `<meta>`, `<link>`, and `<style>` elements instead of rendering them. Every member accepts it.
 - **Returns**: The rendered HTML string.
 
 ### async
@@ -122,11 +122,11 @@ Without a `nonce`, the swap scripts carry no `nonce` attribute.
 
 The `head` option works under `ssr.stream` too, with one limit. A streamed document sends its `<head>` before the body, so entries collected during the walk arrive too late.
 
-When streaming, pass head entries to [`doc`](/reference/ssr/doc) yourself (see [`head`](#head)). Run one [`ssr.async`](#async) pass with `{ head }` over the same tree first and hand the filled bag to `doc` (see [Per-route head entries](/learn/patterns/ssr)).
+When streaming, pass head entries to [`doc`](/reference/ssr/doc) yourself (see [`head`](#head)). Run one [`ssr.async`](#async) pass with `{ head }` over the same tree first and hand the filled collection to `doc` (see [Per-route head entries](/learn/patterns/ssr)).
 
 ### head
 
-`ssr.head()` returns an empty bag: `{ meta: [], links: [], styles: [] }`. Pass it to any member as `{ head }`. The walk moves the tree's `<title>`, `<meta>`, `<link>`, and `<style>` elements into the bag instead of rendering them. `doc` takes the filled bag as its `head` option, so a page component can own its head entries.
+`ssr.head()` returns an empty collection: `{ meta: [], links: [], styles: [] }`. Pass it to any member as `{ head }`. The walk moves the tree's `<title>`, `<meta>`, `<link>`, and `<style>` elements into the collection instead of rendering them. `doc` takes the filled collection as its `head` option, so a page component can own its head entries.
 
 ```typescript
 declare namespace ssr {

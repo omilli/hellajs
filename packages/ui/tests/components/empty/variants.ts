@@ -6,12 +6,12 @@ import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import { partVariants } from "../../helpers/variants-core";
 import type { AnyModule, ChildrenVariant, PartVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Empty part (mirrors the emitted EmptyPartProps). */
+/** Prop object shared by every compiled Empty part (mirrors the emitted EmptyPartProps). */
 export interface EmptyPartProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;
 }
-/** Prop bag for the compiled EmptyMedia part (mirrors the emitted EmptyMediaProps). */
+/** Prop object for the compiled EmptyMedia part (mirrors the emitted EmptyMediaProps). */
 export interface EmptyMediaVariantProps extends EmptyPartProps {
   variant?: "default" | "icon";
 }

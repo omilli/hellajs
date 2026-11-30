@@ -287,10 +287,10 @@ describe("ssr.async", () => {
   });
 
   test.each(headParityCases)("head parity: ssr.async matches ssr for $name", async ({ node }) => {
-    const syncBag = ssr.head();
-    const asyncBag = ssr.head();
-    const syncBody = ssr(node, { head: syncBag });
-    expect(await ssr.async(node, { head: asyncBag })).toBe(syncBody); // identical body HTML…
-    expect(asyncBag).toEqual(syncBag); // …and identical resulting bag
+    const syncCollection = ssr.head();
+    const asyncCollection = ssr.head();
+    const syncBody = ssr(node, { head: syncCollection });
+    expect(await ssr.async(node, { head: asyncCollection })).toBe(syncBody); // identical body HTML…
+    expect(asyncCollection).toEqual(syncCollection); // …and identical resulting collection
   });
 });

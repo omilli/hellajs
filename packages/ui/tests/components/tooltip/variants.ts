@@ -3,7 +3,7 @@ import { Tooltip as TooltipTailwindDefault } from "../../../dist/registry/toolti
 import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import type { AnchoredAlign, AnchoredSide, ComponentVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Tooltip variant (mirrors the emitted TooltipProps). */
+/** Prop object shared by every compiled Tooltip variant (mirrors the emitted TooltipProps). */
 export interface TooltipVariantProps extends HTMLAttributes<"span"> {
   content: HellaChildren;
   delayDuration?: number;

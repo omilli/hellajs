@@ -43,17 +43,17 @@ function mergeStyles(base: StyleObject, override: StyleObject): StyleObject {
  * @internal
  * Normalizes the shared style()/removeStyle() overloads and derives their
  * deterministic identity — no registration, no DOM. A string base is a
- * positional label (it wins over a bag `label`); an array base deep-merges
+ * positional label (it wins over a `label` in the options object); an array base deep-merges
  * its style objects left to right into one class; a lone object hashes
  * directly. The class is derived from the object alone (never the emitted
  * text), so the same arguments always resolve identically — which is what
  * lets removeStyle() locate what style() registered.
  * @param fn Caller name for error messages
  * @param base Style object, an array of style objects, or a label for the generated class
- * @param objOrOptions Style object under a positional label, otherwise the options bag
+ * @param objOrOptions Style object under a positional label, otherwise the options object
  * @param optionsArg Options under a positional label
  * @returns The resolved class list, rule text, and host
- * @throws {Error} When base is neither a string, a plain object, nor a non-empty array of plain objects, when a label-form style object is not a plain object, or when the options bag `label` is not a string.
+ * @throws {Error} When base is neither a string, a plain object, nor a non-empty array of plain objects, when a label-form style object is not a plain object, or when the options object's `label` is not a string.
  */
 export function resolveStyle(
   fn: string,
@@ -119,10 +119,10 @@ export function resolveStyle(
 export function style(obj: StyleObject, options?: StyleOptions): string;
 /**
  * Creates a scoped style under a positional label — the string wins over a
- * bag `label`. Same derivation and options as the options-bag form.
- * @param label Readable segment embedded in the class name (`{label}-{hash}`); sanitized exactly like the bag `label`
+ * `label` in the options object. Same derivation and options as the options-object form.
+ * @param label Readable segment embedded in the class name (`{label}-{hash}`); sanitized exactly like a `label` in the options object
  * @param obj Style object to scope under the generated class
- * @param options Optional configuration. `layer` wraps the emitted rules in a named `@layer` (layered rules lose to unlayered author CSS); `host` creates the `<style>` element in a shadow root or other parent node instead of `document.head`. A bag `label` loses to the positional one.
+ * @param options Optional configuration. `layer` wraps the emitted rules in a named `@layer` (layered rules lose to unlayered author CSS); `host` creates the `<style>` element in a shadow root or other parent node instead of `document.head`. A `label` in the options object loses to the positional one.
  * @returns The class name (`{label}-{hash}` / a bare letter-only `{hash}` when the label sanitizes to nothing) for `class` attributes.
  * @throws {Error} When obj is not a plain object, or when a property value is a function — use `vars()` for reactive values.
  */

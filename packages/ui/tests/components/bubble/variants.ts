@@ -4,16 +4,16 @@ import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import { partVariants } from "../../helpers/variants-core";
 import type { AnyModule, CardPartProps, PartVariant } from "../../helpers/variants-core";
 
-/** Prop bag for the compiled Bubble part (mirrors the emitted props). */
+/** Prop object for the compiled Bubble part (mirrors the emitted props). */
 export interface BubbleVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;
   variant?: "default" | "secondary" | "muted" | "tinted" | "outline" | "ghost" | "destructive";
   align?: "start" | "end";
 }
-/** Prop bag shared by every compiled Bubble part except Bubble itself (mirrors the emitted props). */
+/** Prop object shared by every compiled Bubble part except Bubble itself (mirrors the emitted props). */
 export type BubblePartProps = CardPartProps;
-/** Prop bag for the compiled BubbleReactions part (mirrors the emitted props). */
+/** Prop object for the compiled BubbleReactions part (mirrors the emitted props). */
 export interface BubbleReactionsVariantProps extends BubblePartProps {
   side?: "top" | "bottom";
   align?: "start" | "end";

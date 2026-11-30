@@ -36,7 +36,7 @@ export function createVersion(): { read: Signal<number>; bump: () => void } {
  * @internal
  * @template T
  * @param name Calling export name, for error messages.
- * @param options The user options bag.
+ * @param options The user options object.
  * @returns The normalized hooks.
  * @throws {Error} When `equals`, `wrap`, or `merge` is present and not a function.
  */

@@ -11,7 +11,7 @@ import type {
   PartVariant,
 } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled NativeSelect variant (mirrors the emitted NativeSelectProps). */
+/** Prop object shared by every compiled NativeSelect variant (mirrors the emitted NativeSelectProps). */
 export interface NativeSelectVariantProps extends HTMLAttributes<"select"> {
   class?: string;
   children?: HellaChildren;

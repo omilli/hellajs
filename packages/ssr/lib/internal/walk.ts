@@ -199,7 +199,7 @@ async function* walkChildrenGen(
  * Serializes a HellaNode AST into HTML chunks — async generator; the single async walker shared by
  * `ssr.async` (collect-wrapper) and `ssr.stream` (ReadableStream wrapper). Each resolved value (child,
  * `each`, `show`) is awaited when it is a Promise. Marker wrapping is byte-identical to `ssr`. When
- * `head` is present, head-eligible elements hoist into the bag (`hoistHeadAsync`) instead of emitting.
+ * `head` is present, head-eligible elements hoist into the collection (`hoistHeadAsync`) instead of emitting.
  */
 export async function* ssrNodeGen(
   node: HellaNode,
@@ -211,7 +211,7 @@ export async function* ssrNodeGen(
     yield* walkChildrenGen(node.children, pending, head);
     return;
   } // fragment — concatenate, no markers
-  if (head !== undefined && (await hoistHeadAsync(node, head))) return; // head-eligible element collected into the bag — omitted from the body
+  if (head !== undefined && (await hoistHeadAsync(node, head))) return; // head-eligible element collected into the collection — omitted from the body
   let open = `<${tag}`;
   if (node.props) {
     const keys = Object.keys(node.props);

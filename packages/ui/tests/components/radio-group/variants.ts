@@ -9,7 +9,7 @@ export interface RadioGroupEntryVariant {
   label: string;
   disabled?: boolean;
 }
-/** Prop bag shared by every compiled RadioGroup variant (mirrors the emitted RadioGroupProps). */
+/** Prop object shared by every compiled RadioGroup variant (mirrors the emitted RadioGroupProps). */
 export interface RadioGroupVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   items: RadioGroupEntryVariant[] | (() => RadioGroupEntryVariant[]);

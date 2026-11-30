@@ -304,7 +304,7 @@ describe("ssr", () => {
   });
 
   test("warns once per occurrence and still stringifies a Promise-resolving hoisted meta/link attr under sync ssr", () => {
-    // The head-hoist path warns like the inline one — each Promise-resolving getter, the bag still receives the stringified attr.
+    // The head-hoist path warns like the inline one — each Promise-resolving getter, the collection still receives the stringified attr.
     const suppressed = suppressConsole();
     try {
       const head = ssr.head();
@@ -449,10 +449,10 @@ describe("ssr", () => {
     expect(() => ssr({} as HellaNode)).toThrow(/^\[ssr\] ssr: node must be a HellaNode/);
   });
 
-  test("ssr.head() returns a fresh empty bag each call", () => {
+  test("ssr.head() returns a fresh empty collection each call", () => {
     const a = ssr.head();
     const b = ssr.head();
-    expect(a).not.toBe(b); // fresh — two walks never share a bag
+    expect(a).not.toBe(b); // fresh — two walks never share a collection
     expect(a.meta).toEqual([]);
     expect(a.links).toEqual([]);
     expect(a.styles).toEqual([]);
@@ -460,11 +460,11 @@ describe("ssr", () => {
   });
 
   test.each(headParityCases)(
-    "hoists $name into the bag and omits them from the body",
-    ({ node, body, bag }) => {
+    "hoists $name into the collection and omits them from the body",
+    ({ node, body, collection }) => {
       const head = ssr.head();
       expect(ssr(node, { head })).toBe(body); // exact body — hoisted tags absent, sibling markers unchanged / non-text tags in place
-      expect(head).toEqual(bag); // exact bag — resolved attrs, resolved title text, unescaped CSS ('>' survives)
+      expect(head).toEqual(collection); // exact collection — resolved attrs, resolved title text, unescaped CSS ('>' survives)
     },
   );
 

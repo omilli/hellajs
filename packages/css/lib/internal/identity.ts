@@ -22,7 +22,7 @@ export function scopedClassName(obj: StyleObject, label?: string): string {
 
 /**
  * @internal
- * Derivation options accepted by `scopedRule`. `host` is part of the bag so
+ * Derivation options accepted by `scopedRule`. `host` is part of the options object so
  * callers forward their full resolved options in one argument; it does not
  * participate in derivation — sheet placement happens at registration.
  */
@@ -58,7 +58,7 @@ export interface ScopedRule {
  * always derive the same pair, which is what lets `removeStyle()` locate
  * what either API registered.
  * @param obj Style object to scope under the generated class
- * @param options Optional derivation bag — `label`, `media`, `layer`, `host`
+ * @param options Optional derivation options — `label`, `media`, `layer`, `host`
  * @returns The scoped class name and its emitted rule text
  */
 export function scopedRule(obj: StyleObject, options: ScopedRuleOptions = {}): ScopedRule {

@@ -9,13 +9,13 @@ import type {
   ScrollerObserve,
 } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled ScrollArea variant (mirrors the emitted ScrollAreaProps). */
+/** Prop object shared by every compiled ScrollArea variant (mirrors the emitted ScrollAreaProps). */
 export interface ScrollAreaVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;
   observe?: ScrollerObserve;
 }
-/** Prop bag shared by every compiled ScrollBar variant (mirrors the emitted ScrollBarProps). */
+/** Prop object shared by every compiled ScrollBar variant (mirrors the emitted ScrollBarProps). */
 export interface ScrollBarVariantProps extends GlobalHTMLAttributes {
   class?: string;
   orientation?: "vertical" | "horizontal";

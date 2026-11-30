@@ -4,27 +4,27 @@ import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import { partVariants } from "../../helpers/variants-core";
 import type { AnyModule, PartVariant } from "../../helpers/variants-core";
 
-/** Prop bag for the compiled FieldSet/FieldGroup/FieldContent parts (mirrors the emitted props). */
+/** Prop object for the compiled FieldSet/FieldGroup/FieldContent parts (mirrors the emitted props). */
 export interface FieldPartProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;
 }
-/** Prop bag for the compiled FieldLegend part (mirrors the emitted props). */
+/** Prop object for the compiled FieldLegend part (mirrors the emitted props). */
 export interface FieldLegendVariantProps extends FieldPartProps {
   variant?: "legend" | "label";
 }
-/** Prop bag for the compiled Field root (mirrors the emitted FieldProps). */
+/** Prop object for the compiled Field root (mirrors the emitted FieldProps). */
 export interface FieldVariantProps extends FieldPartProps {
   orientation?: "vertical" | "horizontal" | "responsive";
   invalid?: boolean;
 }
-/** Prop bag for the compiled FieldLabel part (mirrors the emitted props). */
+/** Prop object for the compiled FieldLabel part (mirrors the emitted props). */
 export interface FieldLabelVariantProps extends FieldPartProps {}
-/** Prop bag for the compiled FieldError part (mirrors the emitted props). */
+/** Prop object for the compiled FieldError part (mirrors the emitted props). */
 export interface FieldErrorVariantProps extends FieldPartProps {
   errors?: Array<{ message?: string } | undefined>;
 }
-/** Superset prop bag across Field parts. */
+/** Superset prop object across Field parts. */
 export type FieldPartVariantProps = FieldLegendVariantProps &
   FieldVariantProps &
   FieldLabelVariantProps &

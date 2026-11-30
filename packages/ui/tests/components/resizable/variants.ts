@@ -6,7 +6,7 @@ import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import { partVariants } from "../../helpers/variants-core";
 import type { AnyModule, ChildrenVariant, PartVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled ResizablePanelGroup variant (mirrors the emitted ResizablePanelGroupProps). */
+/** Prop object shared by every compiled ResizablePanelGroup variant (mirrors the emitted ResizablePanelGroupProps). */
 export interface ResizableVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;
@@ -37,7 +37,7 @@ export const resizableVariants: ChildrenVariant<ResizableVariantProps>[] = [
     ],
   },
 ];
-/** Superset prop bag across Resizable parts (mirrors the emitted part props). */
+/** Superset prop object across Resizable parts (mirrors the emitted part props). */
 export interface ResizablePartVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;

@@ -22,7 +22,7 @@ const Card = ({ title }: { title: string }) => (
 );
 ```
 
-The same call takes an options bag instead of the leading string:
+The same call takes an options object instead of the leading string:
 
 ```jsx
 import { style } from '@hellajs/css';
@@ -42,14 +42,14 @@ const card = style({
 // From a single style object
 function style(obj: StyleObject, options?: StyleOptions): string;
 
-// Positional label: the string wins over a bag `label`
+// Positional label: the string wins over an options-object `label`
 function style(label: string, obj: StyleObject, options?: StyleOptions): string;
 
 // Merging: an array of style objects deep-merges into one class
 function style(objs: readonly StyleObject[], options?: StyleOptions): string;
 ```
 - `obj`: Style object to scope under the generated class
-- `label`: Readable segment embedded in the class name; wins over a bag `label`
+- `label`: Readable segment embedded in the class name; wins over a `label` in the options object
 - `objs`: One or more style objects merged left to right (later entries win, nested plain objects merge, arrays and scalars replace; class strings are rejected, compose existing classes with [`cx`](/reference/css/cx))
 - `options`: Optional configuration
   - `label`: Segment embedded in the class name (`{label}-{hash}`), sanitized to `[a-zA-Z0-9-]`; a label empty after sanitization is treated as absent

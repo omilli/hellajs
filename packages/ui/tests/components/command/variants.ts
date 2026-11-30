@@ -13,7 +13,7 @@ export interface CommandItemDataVariant {
   disabled?: boolean;
   onSelect?: () => void;
 }
-/** Prop bag shared by every compiled Command variant (mirrors the emitted CommandProps). */
+/** Prop object shared by every compiled Command variant (mirrors the emitted CommandProps). */
 export interface CommandVariantProps extends HTMLAttributes<"div"> {
   items?: CommandItemDataVariant[] | (() => CommandItemDataVariant[]);
   filter?: (items: CommandItemDataVariant[], query: string) => CommandItemDataVariant[];
@@ -23,7 +23,7 @@ export interface CommandVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;
 }
-/** Prop bag shared by every compiled Command dialog variant (mirrors the emitted CommandDialogProps). */
+/** Prop object shared by every compiled Command dialog variant (mirrors the emitted CommandDialogProps). */
 export interface CommandDialogVariantProps extends HTMLAttributes<"div"> {
   items?: CommandItemDataVariant[] | (() => CommandItemDataVariant[]);
   filter?: (items: CommandItemDataVariant[], query: string) => CommandItemDataVariant[];

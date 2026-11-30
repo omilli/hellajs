@@ -10,7 +10,7 @@ import type {
   PartVariant,
 } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled ContextMenu variant (mirrors the emitted ContextMenuProps). */
+/** Prop object shared by every compiled ContextMenu variant (mirrors the emitted ContextMenuProps). */
 export interface ContextMenuVariantProps extends HTMLAttributes<"span"> {
   open?: () => boolean;
   onOpenChange?: (open: boolean) => void;
@@ -18,7 +18,7 @@ export interface ContextMenuVariantProps extends HTMLAttributes<"span"> {
   content?: HellaChildren;
   class?: string;
 }
-/** Superset prop bag across ContextMenu parts (mirrors the emitted part props). */
+/** Superset prop object across ContextMenu parts (mirrors the emitted part props). */
 export interface ContextMenuPartVariantProps extends GlobalHTMLAttributes {
   inset?: boolean;
   destructive?: boolean;

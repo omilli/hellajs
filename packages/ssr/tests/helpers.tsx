@@ -124,45 +124,49 @@ export const attributeCases: { name: string; node: HellaNode }[] = [
 ];
 
 /**
- * Head-collection parity cases — trees every walker must hoist identically into an `ssr.head()` bag.
- * `body`/`bag` pin the sync walk's exact output (the baseline the async and stream members are compared
+ * Head-collection parity cases — trees every walker must hoist identically into an `ssr.head()` collection.
+ * `body`/`collection` pin the sync walk's exact output (the baseline the async and stream members are compared
  * against live): getter attrs resolve, reactive title text resolves, marker wrapping of the reactive
  * sibling is unchanged, and non-text children leave a `<title>`/`<style>` rendered in place.
  */
-export const headParityCases: { name: string; node: HellaNode; body: string; bag: HeadOptions }[] =
-  [
-    {
-      name: "head tags among body content",
-      node: (
-        <div>
-          <title>Page - {signal("Home")}</title>
-          <meta charset="utf-8" />
-          <meta name={() => "viewport"} content={() => "width=device-width"} />
-          <link rel="icon" href="/f.ico" />
-          <style>{"a > b { color: red }"}</style>
-          <p>count: {signal(5)}</p>
-        </div>
-      ),
-      body: "<div><p>count: <!--[-->5<!--]--></p></div>",
-      bag: {
-        title: "Page - Home",
-        meta: [{ charset: "utf-8" }, { name: "viewport", content: "width=device-width" }],
-        links: [{ rel: "icon", href: "/f.ico" }],
-        styles: ["a > b { color: red }"],
-      },
+export const headParityCases: {
+  name: string;
+  node: HellaNode;
+  body: string;
+  collection: HeadOptions;
+}[] = [
+  {
+    name: "head tags among body content",
+    node: (
+      <div>
+        <title>Page - {signal("Home")}</title>
+        <meta charset="utf-8" />
+        <meta name={() => "viewport"} content={() => "width=device-width"} />
+        <link rel="icon" href="/f.ico" />
+        <style>{"a > b { color: red }"}</style>
+        <p>count: {signal(5)}</p>
+      </div>
+    ),
+    body: "<div><p>count: <!--[-->5<!--]--></p></div>",
+    collection: {
+      title: "Page - Home",
+      meta: [{ charset: "utf-8" }, { name: "viewport", content: "width=device-width" }],
+      links: [{ rel: "icon", href: "/f.ico" }],
+      styles: ["a > b { color: red }"],
     },
-    {
-      name: "non-text head children stay in place",
-      node: (
-        <div>
-          <title>{<b>T</b>}</title>
-          <style>{<i>s</i>}</style>keep
-        </div>
-      ),
-      body: "<div><title><b>T</b></title><style><i>s</i></style>keep</div>",
-      bag: { title: undefined, meta: [], links: [], styles: [] },
-    },
-  ];
+  },
+  {
+    name: "non-text head children stay in place",
+    node: (
+      <div>
+        <title>{<b>T</b>}</title>
+        <style>{<i>s</i>}</style>keep
+      </div>
+    ),
+    body: "<div><title><b>T</b></title><style><i>s</i></style>keep</div>",
+    collection: { title: undefined, meta: [], links: [], styles: [] },
+  },
+];
 
 /** Builds a HellaNode wrapping an isDynamic function with an unknown ssr kind (renders an empty region; the walk warns). */
 export function unknownKindNode(): HellaNode {

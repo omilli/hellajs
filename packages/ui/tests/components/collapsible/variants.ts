@@ -3,7 +3,7 @@ import { Collapsible as CollapsibleTailwindDefault } from "../../../dist/registr
 import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import type { ComponentVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Collapsible variant (mirrors the emitted CollapsibleProps). */
+/** Prop object shared by every compiled Collapsible variant (mirrors the emitted CollapsibleProps). */
 export interface CollapsibleVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   /** Controlled open state. When given, the root never writes its internal signal and `onOpenChange` reports the requested flip. */

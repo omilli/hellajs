@@ -10,7 +10,7 @@ import type {
   PartVariant,
 } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled DropdownMenu variant (mirrors the emitted DropdownMenuProps). */
+/** Prop object shared by every compiled DropdownMenu variant (mirrors the emitted DropdownMenuProps). */
 export interface DropdownMenuVariantProps extends HTMLAttributes<"button"> {
   open?: () => boolean;
   onOpenChange?: (open: boolean) => void;
@@ -18,7 +18,7 @@ export interface DropdownMenuVariantProps extends HTMLAttributes<"button"> {
   content?: HellaChildren;
   class?: string;
 }
-/** Superset prop bag across DropdownMenu parts (mirrors the emitted part props). */
+/** Superset prop object across DropdownMenu parts (mirrors the emitted part props). */
 export interface DropdownMenuPartVariantProps extends GlobalHTMLAttributes {
   inset?: boolean;
   destructive?: boolean;

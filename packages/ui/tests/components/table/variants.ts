@@ -10,7 +10,7 @@ import type {
   PartVariant,
 } from "../../helpers/variants-core";
 
-/** Prop bag for compiled TableHead/TableCell parts (mirrors the emitted props). */
+/** Prop object for compiled TableHead/TableCell parts (mirrors the emitted props). */
 export interface TableCellVariantProps extends CardPartProps {}
 /** The named Table parts (the other Table exports). */
 export const TABLE_PARTS = ["Header", "Body", "Footer", "Row", "Head", "Cell", "Caption"] as const;

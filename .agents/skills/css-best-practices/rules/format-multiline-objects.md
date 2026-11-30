@@ -7,7 +7,7 @@ tags: css, style, cva, vars, keyframes, formatting
 
 ## Break every styling object across lines and hug its call
 
-Every object literal in styling code breaks across lines, one property per line, at every nesting depth: the `css()` / `style()` / `keyframes()` object and its nested selector blocks, `cva()` configs and their variant maps and selections, `vars()` token objects, and the options bags (`{ label }`, `{ host, scoped }`). Single-property objects are included. The object's opening brace hugs its call: on the call's line for a sole argument (`style({`), on the preceding argument's line otherwise (`style("card", {`, `vars(tokens, {`), with consecutive object arguments joined `}, {` and the closing `}` beside the `)` (`});`). Type literals (`{ title: string }` prop annotations, `type X = { … }` declarations) and comments showing output shapes are not object literals; they stay compact.
+Every object literal in styling code breaks across lines, one property per line, at every nesting depth: the `css()` / `style()` / `keyframes()` object and its nested selector blocks, `cva()` configs and their variant maps and selections, `vars()` token objects, and the options objects (`{ label }`, `{ host, scoped }`). Single-property objects are included. The object's opening brace hugs its call: on the call's line for a sole argument (`style({`), on the preceding argument's line otherwise (`style("card", {`, `vars(tokens, {`), with consecutive object arguments joined `}, {` and the closing `}` beside the `)` (`});`). Type literals (`{ title: string }` prop annotations, `type X = { … }` declarations) and comments showing output shapes are not object literals; they stay compact.
 
 **Incorrect (what is wrong):**
 
@@ -25,7 +25,7 @@ const card = style(
   },
 );
 
-// Options bags collapsed onto one line
+// Options objects collapsed onto one line
 const theme = vars({ accent: "#3b82f6" }, { scoped: ".card" });
 ```
 

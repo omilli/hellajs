@@ -3,7 +3,7 @@ import * as SonnerTailwind from "../../../dist/registry/sonner/tailwind/sonner";
 import type { HTMLAttributes } from "@hellajs/dom";
 import type { ComponentVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Sonner variant (mirrors the emitted ToasterProps). */
+/** Prop object shared by every compiled Sonner variant (mirrors the emitted ToasterProps). */
 export interface SonnerVariantProps extends HTMLAttributes<"ol"> {
   class?: string;
   position?:

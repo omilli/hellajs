@@ -62,8 +62,8 @@ const HS_SWAP_SCRIPT = `function $hs(id){
  * @param options Stream options — `nonce` threads a CSP `nonce="…"` attribute (escaped) onto the `$hs`
  * bootstrap and every per-swap `<script>`, so a strict `Content-Security-Policy` (no `unsafe-inline`)
  * still lets the progressive swaps run; omitted emits them unattributed (byte-identical output). `head`
- * hoists head-eligible elements into the bag (from `ssr.head()`) like the other members — staged
- * `<Suspense>` swaps keep filling it as they resolve — but the bag is post-hoc under streaming: a
+ * hoists head-eligible elements into the collection (from `ssr.head()`) like the other members — staged
+ * `<Suspense>` swaps keep filling it as they resolve — but the collection is post-hoc under streaming: a
  * streamed document emits its `<head>` up front, so collected entries cannot join it; streaming
  * callers pass head entries to `doc` explicitly.
  * @returns A `ReadableStream<string>` of HTML chunks

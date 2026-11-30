@@ -1,15 +1,15 @@
 /**
- * Options for the `ssr` and `ssr.async` walks. Head collection is opt-in: without a `head` bag every
+ * Options for the `ssr` and `ssr.async` walks. Head collection is opt-in: without a `head` collection every
  * element renders inline, byte-identical to calling with no options at all.
  */
 export interface SsrOptions {
   /**
-   * Head collection bag (from `ssr.head()`) — when present, the walk hoists `<title>`/`<meta>`/`<link>`/
-   * `<style>` elements it encounters into the bag instead of emitting them: `<title>` text children land
+   * Head collection (from `ssr.head()`) — when present, the walk hoists `<title>`/`<meta>`/`<link>`/
+   * `<style>` elements it encounters into the collection instead of emitting them: `<title>` text children land
    * concatenated in `title` (last wins), `<meta>`/`<link>` attribute maps append to `meta`/`links`
    * (falsy values dropped, as `doc`'s head builder omits them), and `<style>` CSS text appends to
    * `styles` unescaped (styles are CSS text, never HTML). Only text children hoist for
-   * `<title>`/`<style>` — an element child leaves the tag rendered in place. Pass the filled bag
+   * `<title>`/`<style>` — an element child leaves the tag rendered in place. Pass the filled collection
    * straight to `doc({ head })`.
    */
   head?: HeadOptions;

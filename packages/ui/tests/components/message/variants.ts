@@ -3,7 +3,7 @@ import * as MessageTailwindJsx from "../../../dist/registry/message/tailwind/mes
 import { partVariants } from "../../helpers/variants-core";
 import type { AnyModule, CardPartProps, PartVariant } from "../../helpers/variants-core";
 
-/** Prop bag for the compiled Message root (mirrors the emitted props). */
+/** Prop object for the compiled Message root (mirrors the emitted props). */
 export interface MessageVariantProps extends CardPartProps {
   align?: "start" | "end";
 }

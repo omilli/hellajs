@@ -6,13 +6,13 @@ import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import { partVariants } from "../../helpers/variants-core";
 import type { AnyModule, ChildrenVariant, PartVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Marker variant (mirrors the emitted MarkerProps). */
+/** Prop object shared by every compiled Marker variant (mirrors the emitted MarkerProps). */
 export interface MarkerVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;
   variant?: "default" | "separator" | "border";
 }
-/** Prop bag for the compiled MarkerIcon/MarkerContent parts (mirrors the emitted props). */
+/** Prop object for the compiled MarkerIcon/MarkerContent parts (mirrors the emitted props). */
 export interface MarkerPartProps extends HTMLAttributes<"span"> {
   class?: string;
   children?: HellaChildren;

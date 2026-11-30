@@ -14,7 +14,7 @@ export interface SidebarThreadedState {
   setOpenMobile: (open: boolean) => void;
   onToggle: () => void;
 }
-/** Prop bag for the compiled SidebarProvider (mirrors the emitted SidebarProviderProps). */
+/** Prop object for the compiled SidebarProvider (mirrors the emitted SidebarProviderProps). */
 export interface SidebarProviderVariantProps {
   open?: () => boolean;
   defaultOpen?: boolean;
@@ -22,7 +22,7 @@ export interface SidebarProviderVariantProps {
   children: (state: SidebarThreadedState) => HellaChildren;
   class?: string;
 }
-/** Prop bag for the compiled Sidebar root part (mirrors the emitted SidebarProps). */
+/** Prop object for the compiled Sidebar root part (mirrors the emitted SidebarProps). */
 export interface SidebarVariantProps extends HTMLAttributes<"div"> {
   open?: () => boolean;
   mobile?: () => boolean;
@@ -34,7 +34,7 @@ export interface SidebarVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;
 }
-/** Prop bag for the compiled SidebarMenuButton part (mirrors the emitted props). */
+/** Prop object for the compiled SidebarMenuButton part (mirrors the emitted props). */
 export interface SidebarMenuButtonVariantProps extends HTMLAttributes<"button"> {
   active?: boolean;
   tooltip?: HellaChildren;
@@ -46,7 +46,7 @@ export interface SidebarMenuButtonVariantProps extends HTMLAttributes<"button"> 
   class?: string;
   children?: HellaChildren;
 }
-/** Superset prop bag across Sidebar parts (variant unions conflict between the Sidebar root and its button parts, so both are omitted). */
+/** Superset prop object across Sidebar parts (variant unions conflict between the Sidebar root and its button parts, so both are omitted). */
 export type SidebarPartVariantProps = Omit<SidebarVariantProps, "variant"> &
   Omit<SidebarMenuButtonVariantProps, "variant"> & {
     showOnHover?: boolean;
@@ -118,7 +118,7 @@ export const sidebarModuleVariants: SidebarModuleVariant[] = [
   { style: "css", mod: SidebarCssJsx as unknown as AnyModule },
   { style: "tailwind", mod: SidebarTailwindJsx as unknown as AnyModule },
 ];
-/** Resolves one same-style Sidebar part render fn with its prop bag typed. */
+/** Resolves one same-style Sidebar part render fn with its prop object typed. */
 export function sidebarModulePart<P extends object>(
   variant: SidebarModuleVariant,
   name: string,

@@ -73,7 +73,7 @@ describe("core", () => {
       expect(runs).toHaveBeenCalledTimes(3);
     });
 
-    test("signal without initial value accepts an options bag", () => {
+    test("signal without initial value accepts an options object", () => {
       const s = signal<string | undefined>(undefined, { equals: Object.is });
 
       expect(s()).toBeUndefined();

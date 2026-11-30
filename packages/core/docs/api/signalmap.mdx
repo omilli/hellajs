@@ -31,7 +31,7 @@ import type { Signal, SignalMap, CollectionOptions } from '@hellajs/core';
 function signalMap<K, V>(initial?: Iterable<readonly [K, V]>, options?: CollectionOptions<V>): SignalMap<K, V>;
 ```
 - `initial`: Initial entries as `[key, value]` pairs (an array of tuples or a `Map`); each value passes through `wrap`.
-- `options`: Optional `CollectionOptions` bag: per-value `equals`, plus element-lifecycle `wrap`/`merge` hooks.
+- `options`: Optional `CollectionOptions` object: per-value `equals`, plus element-lifecycle `wrap`/`merge` hooks.
 - **Returns**: A `SignalMap<K, V>`: a callable signal carrying granular map methods.
 
 ```typescript

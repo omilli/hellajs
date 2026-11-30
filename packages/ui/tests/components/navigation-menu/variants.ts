@@ -4,7 +4,7 @@ import type { GlobalHTMLAttributes, HTMLAttributes, HellaChildren } from "@hella
 import { partVariants } from "../../helpers/variants-core";
 import type { AnyModule, ComponentVariant, PartVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled NavigationMenu variant (mirrors the emitted NavigationMenuProps). */
+/** Prop object shared by every compiled NavigationMenu variant (mirrors the emitted NavigationMenuProps). */
 export interface NavigationMenuVariantProps extends HTMLAttributes<"div"> {
   value?: () => string;
   onValueChange?: (value: string) => void;
@@ -12,7 +12,7 @@ export interface NavigationMenuVariantProps extends HTMLAttributes<"div"> {
   children?: HellaChildren;
   class?: string;
 }
-/** Superset prop bag across NavigationMenu parts (mirrors the emitted part props). */
+/** Superset prop object across NavigationMenu parts (mirrors the emitted part props). */
 export interface NavigationMenuPartVariantProps extends GlobalHTMLAttributes {
   value?: string;
   active?: boolean | (() => boolean);

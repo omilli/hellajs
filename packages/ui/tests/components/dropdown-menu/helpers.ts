@@ -9,7 +9,7 @@ import {
 import { dropdownMenuModules, type DropdownMenuVariantProps } from "./variants";
 import { awaitPortaled } from "../../helpers/anchored";
 
-/** Local prop bag for building content-tree items through menuModulePart (mirrors the part props). */
+/** Local prop object for building content-tree items through menuModulePart (mirrors the part props). */
 interface ItemProps {
   children?: HellaChildren;
   destructive?: boolean;
@@ -26,7 +26,7 @@ interface SubProps {
   class?: string;
 }
 
-/** Local prop bag for the RadioGroup under test (mirrors the emitted RadioGroupProps). */
+/** Local prop object for the RadioGroup under test (mirrors the emitted RadioGroupProps). */
 export interface RadioGroupProps {
   items?: MenuRadioEntryVariant[] | (() => MenuRadioEntryVariant[]);
   keyBy?: "value";

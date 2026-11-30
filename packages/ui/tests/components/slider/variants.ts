@@ -3,7 +3,7 @@ import { Slider as SliderTailwindDefault } from "../../../dist/registry/slider/t
 import type { HTMLAttributes } from "@hellajs/dom";
 import type { ComponentVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Slider variant (mirrors the emitted SliderProps). */
+/** Prop object shared by every compiled Slider variant (mirrors the emitted SliderProps). */
 export interface SliderVariantProps extends HTMLAttributes<"span"> {
   class?: string;
   value?: number[] | (() => number[]);

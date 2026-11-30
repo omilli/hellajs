@@ -9,7 +9,7 @@ export interface SelectEntryVariant {
   label?: HellaChildren;
   disabled?: boolean;
 }
-/** Prop bag shared by every compiled Select variant (mirrors the emitted SelectProps). */
+/** Prop object shared by every compiled Select variant (mirrors the emitted SelectProps). */
 export interface SelectVariantProps extends HTMLAttributes<"button"> {
   items?: SelectEntryVariant[] | (() => SelectEntryVariant[]);
   keyBy?: "value";

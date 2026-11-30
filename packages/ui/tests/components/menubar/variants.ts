@@ -10,14 +10,14 @@ import type {
   PartVariant,
 } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Menubar variant (mirrors the emitted MenubarProps). */
+/** Prop object shared by every compiled Menubar variant (mirrors the emitted MenubarProps). */
 export interface MenubarVariantProps extends HTMLAttributes<"div"> {
   value?: () => string;
   onValueChange?: (value: string) => void;
   children?: HellaChildren;
   class?: string;
 }
-/** Superset prop bag across Menubar parts (mirrors the emitted part props). */
+/** Superset prop object across Menubar parts (mirrors the emitted part props). */
 export interface MenubarPartVariantProps extends GlobalHTMLAttributes {
   value?: string;
   open?: () => boolean;

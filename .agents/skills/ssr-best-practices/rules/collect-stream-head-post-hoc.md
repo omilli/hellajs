@@ -7,7 +7,7 @@ tags: collect, head, stream, post-hoc
 
 ## Head collection is post-hoc under ssr.stream
 
-The `{ head }` bag fills as the walk proceeds on every member, but a streamed document emits its `<head>` prefix before any body chunk: whatever the walk collects later (including staged `<Suspense>` swaps that keep filling the bag) arrives after the head is already on the wire. Under streaming the bag is post-hoc inspection only. Declare the head entries on `doc` explicitly - either statically, or by running one non-streaming pass (`ssr`/`ssr.async`) with `{ head }` over the same tree first and handing the filled bag to `doc`. Note the second walk re-reads every getter: use it only when the tree genuinely owns its head entries and the getters are cheap or pure.
+The `{ head }` collection fills as the walk proceeds on every member, but a streamed document emits its `<head>` prefix before any body chunk: whatever the walk collects later (including staged `<Suspense>` swaps that keep filling the collection) arrives after the head is already on the wire. Under streaming the collection is post-hoc inspection only. Declare the head entries on `doc` explicitly - either statically, or by running one non-streaming pass (`ssr`/`ssr.async`) with `{ head }` over the same tree first and handing the filled collection to `doc`. Note the second walk re-reads every getter: use it only when the tree genuinely owns its head entries and the getters are cheap or pure.
 
 **Incorrect (what is wrong):**
 
@@ -39,7 +39,7 @@ const Page = () => (
   </main>
 );
 
-// One non-streaming pass fills the bag first; doc then emits the collected
+// One non-streaming pass fills the collection first; doc then emits the collected
 // head up front and the streamed body follows.
 const head = ssr.head();
 await ssr.async(Page(), { head });

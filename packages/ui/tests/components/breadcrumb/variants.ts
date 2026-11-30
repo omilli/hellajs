@@ -4,12 +4,12 @@ import type { GlobalHTMLAttributes, HTMLAttributes, HellaChildren } from "@hella
 import { partVariants } from "../../helpers/variants-core";
 import type { AnyModule, ComponentVariant, PartVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Breadcrumb variant (mirrors the emitted BreadcrumbProps). */
+/** Prop object shared by every compiled Breadcrumb variant (mirrors the emitted BreadcrumbProps). */
 export interface BreadcrumbVariantProps extends HTMLAttributes<"nav"> {
   children?: HellaChildren;
   class?: string;
 }
-/** Superset prop bag across Breadcrumb parts (mirrors the emitted part props). */
+/** Superset prop object across Breadcrumb parts (mirrors the emitted part props). */
 export interface BreadcrumbPartVariantProps extends GlobalHTMLAttributes {
   children?: HellaChildren;
   href?: string;

@@ -3,7 +3,7 @@ import * as HoverCardTailwindJsx from "../../../dist/registry/hover-card/tailwin
 import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import type { AnyModule, ComponentVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled HoverCard variant (mirrors the emitted HoverCardProps). */
+/** Prop object shared by every compiled HoverCard variant (mirrors the emitted HoverCardProps). */
 export interface HoverCardVariantProps extends HTMLAttributes<"span"> {
   open?: () => boolean;
   onOpenChange?: (open: boolean) => void;

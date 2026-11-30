@@ -3,7 +3,7 @@ import { DirectionProvider as DirectionTailwindDefault } from "../../../dist/reg
 import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import type { ChildrenVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled DirectionProvider variant (mirrors the emitted DirectionProviderProps). */
+/** Prop object shared by every compiled DirectionProvider variant (mirrors the emitted DirectionProviderProps). */
 export interface DirectionVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;

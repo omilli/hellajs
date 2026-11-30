@@ -31,7 +31,7 @@ Best practices for @hellajs/ssr, the pure HellaNode-to-HTML stringifier: picking
   - 2.3 Encode string streams through TextEncoderStream for the wire (`doc-stream-to-response`)
 - 3. CSS and head collection
   - 3.1 Deliver cssText through a hella-css tagged style element (`collect-csstext-hella-css-id`)
-  - 3.2 Hoist route head entries with the ssr.head bag (`collect-head-bag-hoist`)
+  - 3.2 Hoist route head entries with the ssr.head collection (`collect-head-collection-hoist`)
   - 3.3 Head collection is post-hoc under ssr.stream (`collect-stream-head-post-hoc`)
 - 4. Islands and hydration parity
   - 4.1 Hydrate server HTML; never mount over it (`islnd-hydrate-not-mount`)
@@ -435,11 +435,11 @@ const page = doc({
 
 Reference: `packages/css/docs/api/csstext.mdx` and `packages/ssr/docs/api/ssr.mdx`
 
-### 3.2 Hoist route head entries with the ssr.head bag
+### 3.2 Hoist route head entries with the ssr.head collection
 
 **Impact: MEDIUM** - hand-assembled head entries drift from the tree, and expecting a non-text title or style child to hoist silently leaves it in the body
 
-`ssr.head()` returns a fresh bag (`{ meta: [], links: [], styles: [] }`), structurally what `doc({ head })` consumes. Pass it as `{ head }` to any member and the walk hoists the tree's `<title>`/`<meta>`/`<link>`/`<style>` elements into it instead of emitting them - so a route component owns its head entries. Collection rules: `<title>` text children concatenate into `head.title` with the last title winning; `<meta>`/`<link>` attribute maps append in order with falsy values dropped; `<style>` text appends unescaped; and only text children hoist for `<title>`/`<style>` - any other child (an element) leaves the tag rendered in the body rather than silently dropped.
+`ssr.head()` returns a fresh collection (`{ meta: [], links: [], styles: [] }`), structurally what `doc({ head })` consumes. Pass it as `{ head }` to any member and the walk hoists the tree's `<title>`/`<meta>`/`<link>`/`<style>` elements into it instead of emitting them - so a route component owns its head entries. Collection rules: `<title>` text children concatenate into `head.title` with the last title winning; `<meta>`/`<link>` attribute maps append in order with falsy values dropped; `<style>` text appends unescaped; and only text children hoist for `<title>`/`<style>` - any other child (an element) leaves the tag rendered in the body rather than silently dropped.
 
 **Incorrect (what is wrong):**
 
@@ -491,7 +491,7 @@ Reference: `packages/ssr/lib/internal/head.ts hoistHead` and `packages/ssr/docs/
 
 **Impact: MEDIUM** - a streamed document emits its head up front, so entries the walk collects later - title included - never join it and the page ships without them
 
-The `{ head }` bag fills as the walk proceeds on every member, but a streamed document emits its `<head>` prefix before any body chunk: whatever the walk collects later (including staged `<Suspense>` swaps that keep filling the bag) arrives after the head is already on the wire. Under streaming the bag is post-hoc inspection only. Declare the head entries on `doc` explicitly - either statically, or by running one non-streaming pass (`ssr`/`ssr.async`) with `{ head }` over the same tree first and handing the filled bag to `doc`. Note the second walk re-reads every getter: use it only when the tree genuinely owns its head entries and the getters are cheap or pure.
+The `{ head }` collection fills as the walk proceeds on every member, but a streamed document emits its `<head>` prefix before any body chunk: whatever the walk collects later (including staged `<Suspense>` swaps that keep filling the collection) arrives after the head is already on the wire. Under streaming the collection is post-hoc inspection only. Declare the head entries on `doc` explicitly - either statically, or by running one non-streaming pass (`ssr`/`ssr.async`) with `{ head }` over the same tree first and handing the filled collection to `doc`. Note the second walk re-reads every getter: use it only when the tree genuinely owns its head entries and the getters are cheap or pure.
 
 **Incorrect (what is wrong):**
 
@@ -523,7 +523,7 @@ const Page = () => (
   </main>
 );
 
-// One non-streaming pass fills the bag first; doc then emits the collected
+// One non-streaming pass fills the collection first; doc then emits the collected
 // head up front and the streamed body follows.
 const head = ssr.head();
 await ssr.async(Page(), { head });

@@ -1647,7 +1647,7 @@ export interface OtpRows {
 /** Per-field validator: receives the field value and the full values snapshot, returns the error message or null when the value is clean. */
 export type FormValidator<T> = (value: T[keyof T], values: T) => string | null;
 
-/** Options bag for createForm. */
+/** Options object for createForm. */
 export interface FormOptions<T> {
   /** Per-field validators; a field without one is always clean. */
   validators?: Partial<Record<keyof T, FormValidator<T>>>;

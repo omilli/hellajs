@@ -11,19 +11,19 @@ import type {
   PartVariant,
 } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled InputGroup variant (mirrors the emitted InputGroupProps). */
+/** Prop object shared by every compiled InputGroup variant (mirrors the emitted InputGroupProps). */
 export interface InputGroupVariantProps extends HTMLAttributes<"div"> {
   children?: HellaChildren;
   disabled?: boolean;
   class?: string;
 }
-/** Prop bag for the compiled InputGroupAddon part (mirrors the emitted props). */
+/** Prop object for the compiled InputGroupAddon part (mirrors the emitted props). */
 export interface InputGroupAddonVariantProps {
   children?: HellaChildren;
   align?: "inline-start" | "inline-end" | "block-start" | "block-end";
   class?: string;
 }
-/** Prop bag for the compiled InputGroupButton part (mirrors the emitted props). */
+/** Prop object for the compiled InputGroupButton part (mirrors the emitted props). */
 export interface InputGroupButtonVariantProps {
   children?: HellaChildren;
   type?: string;
@@ -32,9 +32,9 @@ export interface InputGroupButtonVariantProps {
   class?: string;
   onclick?: () => void;
 }
-/** Prop bag for the compiled InputGroupText part (mirrors the emitted props). */
+/** Prop object for the compiled InputGroupText part (mirrors the emitted props). */
 export interface InputGroupTextVariantProps extends CardPartProps {}
-/** Prop bag for the compiled InputGroupInput part (mirrors the emitted props). */
+/** Prop object for the compiled InputGroupInput part (mirrors the emitted props). */
 export interface InputGroupInputVariantProps {
   value?: string | (() => string);
   type?: string;
@@ -45,7 +45,7 @@ export interface InputGroupInputVariantProps {
   class?: string;
   oninput?: (v: string) => void;
 }
-/** Prop bag for the compiled InputGroupTextarea part (mirrors the emitted props). */
+/** Prop object for the compiled InputGroupTextarea part (mirrors the emitted props). */
 export interface InputGroupTextareaVariantProps {
   value?: string | (() => string);
   placeholder?: string;
@@ -56,7 +56,7 @@ export interface InputGroupTextareaVariantProps {
   class?: string;
   oninput?: (v: string) => void;
 }
-/** Superset prop bag across InputGroup parts. */
+/** Superset prop object across InputGroup parts. */
 export type InputGroupPartVariantProps = InputGroupAddonVariantProps &
   InputGroupButtonVariantProps &
   InputGroupTextVariantProps &

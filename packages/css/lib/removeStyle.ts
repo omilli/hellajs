@@ -20,7 +20,7 @@ export function removeStyle(obj: StyleObject, options?: StyleOptions): void;
  * `removeStyle("card", obj)` locates what `style("card", obj)` registered.
  * @param label Label used when creating the style
  * @param obj Style object to remove (structurally identical objects match, same reference not required)
- * @param options Optional configuration object (must match the options used in style(); a bag `label` loses to the positional one)
+ * @param options Optional configuration object (must match the options used in style(); a `label` in it loses to the positional one)
  * @throws {Error} When obj is not a plain object, or when a property value is a function — use `vars()` for reactive values.
  */
 export function removeStyle(label: string, obj: StyleObject, options?: StyleOptions): void;

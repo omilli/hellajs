@@ -274,8 +274,8 @@ describe("ssr.stream", () => {
     },
   );
 
-  test("fills the head bag during the stream and omits hoisted tags from the chunks", async () => {
-    // Stream limitation: the bag fills as the walk proceeds, but a streamed document emits its <head>
+  test("fills the head collection during the stream and omits hoisted tags from the chunks", async () => {
+    // Stream limitation: the collection fills as the walk proceeds, but a streamed document emits its <head>
     // up front (doc's prefix) — collected entries are post-hoc; streaming callers pass head entries to
     // `doc` explicitly. See the ssr reference's stream section.
     const head = ssr.head();
@@ -294,11 +294,11 @@ describe("ssr.stream", () => {
   test.each(headParityCases)(
     "head parity: collecting ssr.stream matches ssr for $name",
     async ({ node }) => {
-      const syncBag = ssr.head();
-      const streamBag = ssr.head();
-      const syncBody = ssr(node, { head: syncBag });
-      expect(await collect(ssr.stream(node, { head: streamBag }))).toBe(syncBody); // identical body HTML…
-      expect(streamBag).toEqual(syncBag); // …and identical resulting bag
+      const syncCollection = ssr.head();
+      const streamCollection = ssr.head();
+      const syncBody = ssr(node, { head: syncCollection });
+      expect(await collect(ssr.stream(node, { head: streamCollection }))).toBe(syncBody); // identical body HTML…
+      expect(streamCollection).toEqual(syncCollection); // …and identical resulting collection
     },
   );
 });

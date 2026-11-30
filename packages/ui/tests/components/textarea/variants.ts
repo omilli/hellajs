@@ -3,7 +3,7 @@ import { Textarea as TextareaTailwindJsx } from "../../../dist/registry/textarea
 import type { HTMLAttributes } from "@hellajs/dom";
 import type { ComponentVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Textarea variant (mirrors the emitted TextareaProps). */
+/** Prop object shared by every compiled Textarea variant (mirrors the emitted TextareaProps). */
 export interface TextareaVariantProps extends HTMLAttributes<"textarea"> {
   class?: string;
 }

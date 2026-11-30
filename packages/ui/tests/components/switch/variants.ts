@@ -3,7 +3,7 @@ import { Switch as SwitchTailwindJsx } from "../../../dist/registry/switch/tailw
 import type { HTMLAttributes } from "@hellajs/dom";
 import type { ComponentVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Switch variant (mirrors the emitted SwitchProps). */
+/** Prop object shared by every compiled Switch variant (mirrors the emitted SwitchProps). */
 export interface SwitchVariantProps extends HTMLAttributes<"button"> {
   class?: string;
   checked?: boolean | (() => boolean);

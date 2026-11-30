@@ -3,7 +3,7 @@ import { Skeleton as SkeletonTailwindJsx } from "../../../dist/registry/skeleton
 import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import type { ChildrenVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Skeleton variant (mirrors the emitted SkeletonProps). */
+/** Prop object shared by every compiled Skeleton variant (mirrors the emitted SkeletonProps). */
 export interface SkeletonVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;

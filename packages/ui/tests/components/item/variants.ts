@@ -4,26 +4,26 @@ import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import { partVariants } from "../../helpers/variants-core";
 import type { AnyModule, PartVariant } from "../../helpers/variants-core";
 
-/** Prop bag for the compiled ItemGroup/ItemContent/ItemTitle/ItemDescription/ItemActions/ItemHeader/ItemFooter parts (mirrors the emitted props). */
+/** Prop object for the compiled ItemGroup/ItemContent/ItemTitle/ItemDescription/ItemActions/ItemHeader/ItemFooter parts (mirrors the emitted props). */
 export interface ItemPartProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;
 }
-/** Prop bag for the compiled Item root (mirrors the emitted ItemProps). */
+/** Prop object for the compiled Item root (mirrors the emitted ItemProps). */
 export interface ItemVariantProps extends ItemPartProps {
   variant?: "default" | "outline" | "muted";
   size?: "default" | "sm";
   selected?: boolean | (() => boolean);
 }
-/** Prop bag for the compiled ItemSeparator part (mirrors the emitted props). */
+/** Prop object for the compiled ItemSeparator part (mirrors the emitted props). */
 export interface ItemSeparatorVariantProps {
   class?: string;
 }
-/** Prop bag for the compiled ItemMedia part (mirrors the emitted props). */
+/** Prop object for the compiled ItemMedia part (mirrors the emitted props). */
 export interface ItemMediaVariantProps extends ItemPartProps {
   variant?: "default" | "icon" | "image";
 }
-/** Superset prop bag across Item parts (variant unions conflict between Item root and ItemMedia, so the root's is omitted). */
+/** Superset prop object across Item parts (variant unions conflict between Item root and ItemMedia, so the root's is omitted). */
 export type ItemPartVariantProps = Omit<ItemVariantProps, "variant"> &
   ItemSeparatorVariantProps &
   ItemMediaVariantProps;

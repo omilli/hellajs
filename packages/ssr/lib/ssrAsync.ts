@@ -12,7 +12,7 @@ import type { SsrOptions } from "./types";
  * before the string returns). Marker wrapping is byte-identical to `ssr`, so `hydrate` consumes the output
  * unchanged. Walk failures (including rejected Promises) propagate to the caller (no try/catch).
  * @param node The HellaNode AST to serialize
- * @param options Walk options — `head` hoists head-eligible elements (`<title>`/`<meta>`/`<link>`/`<style>`) from the tree into the bag (from `ssr.head()`) instead of emitting them, same rules as the sync call; pass the filled bag to `doc({ head })`.
+ * @param options Walk options — `head` hoists head-eligible elements (`<title>`/`<meta>`/`<link>`/`<style>`) from the tree into the collection (from `ssr.head()`) instead of emitting them, same rules as the sync call; pass the filled collection to `doc({ head })`.
  * @returns A Promise resolving to the rendered HTML string
  * @throws {Error} When `node` is null, undefined, or not a HellaNode (an object with a `tag`).
  */

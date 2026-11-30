@@ -6,7 +6,7 @@ import type { GlobalHTMLAttributes, HTMLAttributes, HellaChild, HellaChildren } 
 import { partVariants } from "../../helpers/variants-core";
 import type { AnyModule, ChildrenVariant, PartVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled Drawer variant (mirrors the emitted DrawerProps). */
+/** Prop object shared by every compiled Drawer variant (mirrors the emitted DrawerProps). */
 export interface DrawerVariantProps extends HTMLAttributes<"div"> {
   open: () => boolean;
   onClose: () => void;
@@ -18,7 +18,7 @@ export interface DrawerVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChild | HellaChild[];
 }
-/** Superset prop bag across Drawer parts (mirrors the emitted part props). */
+/** Superset prop object across Drawer parts (mirrors the emitted part props). */
 export interface DrawerPartVariantProps extends GlobalHTMLAttributes {
   children?: HellaChildren;
   class?: string;

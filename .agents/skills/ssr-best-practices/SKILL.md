@@ -6,7 +6,7 @@ description: >
 
 # ssr-best-practices
 
-Grounded rules for `@hellajs/ssr`: the `ssr` callable namespace (sync `ssr(node)`, awaiting `ssr.async(node)`, progressive `ssr.stream(node)`, the `ssr.head()` collection bag) and `doc()` document assembly (string and streaming overloads). A pure stringifier with zero runtime imports - it walks a HellaNode AST to HTML, wrapping every dynamic region in `<!--[-->…<!--]-->` markers `@hellajs/dom`'s `hydrate` claims in place. Every rule is derived from the package source and its test suite; each rule file cites the symbols and tests that pin it.
+Grounded rules for `@hellajs/ssr`: the `ssr` callable namespace (sync `ssr(node)`, awaiting `ssr.async(node)`, progressive `ssr.stream(node)`, the `ssr.head()` collection) and `doc()` document assembly (string and streaming overloads). A pure stringifier with zero runtime imports - it walks a HellaNode AST to HTML, wrapping every dynamic region in `<!--[-->…<!--]-->` markers `@hellajs/dom`'s `hydrate` claims in place. Every rule is derived from the package source and its test suite; each rule file cites the symbols and tests that pin it.
 
 ## When to Apply
 
@@ -57,7 +57,7 @@ Not for: client rendering and hydration mechanics (`dom-best-practices`), the re
 ### CSS and head collection (collect)
 
 - `collect-csstext-hella-css-id` - Deliver cssText through a hella-css tagged style element
-- `collect-head-bag-hoist` - Hoist route head entries with the ssr.head bag
+- `collect-head-collection-hoist` - Hoist route head entries with the ssr.head collection
 - `collect-stream-head-post-hoc` - Head collection is post-hoc under ssr.stream
 
 ### Islands and hydration parity (islnd)

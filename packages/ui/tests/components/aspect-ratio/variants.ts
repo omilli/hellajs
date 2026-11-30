@@ -3,7 +3,7 @@ import { AspectRatio as AspectRatioTailwindJsx } from "../../../dist/registry/as
 import type { HTMLAttributes, HellaChildren } from "@hellajs/dom";
 import type { ChildrenVariant } from "../../helpers/variants-core";
 
-/** Prop bag shared by every compiled AspectRatio variant (mirrors the emitted AspectRatioProps). */
+/** Prop object shared by every compiled AspectRatio variant (mirrors the emitted AspectRatioProps). */
 export interface AspectRatioVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   children?: HellaChildren;

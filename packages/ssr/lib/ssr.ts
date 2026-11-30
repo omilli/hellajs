@@ -130,7 +130,7 @@ interface SsrFn {
    * Pure stringifier with zero runtime imports from any `@hellajs/*` package — only a type-only
    * `HellaNode` import (erased at compile time). Walk failures propagate to the caller (no try/catch).
    * @param node The HellaNode AST to serialize
-   * @param options Walk options — `head` hoists head-eligible elements (`<title>`/`<meta>`/`<link>`/`<style>`) from the tree into the bag (from `ssr.head()`) instead of emitting them; pass the filled bag to `doc({ head })`. Omitted renders every element inline (byte-identical to before the option existed).
+   * @param options Walk options — `head` hoists head-eligible elements (`<title>`/`<meta>`/`<link>`/`<style>`) from the tree into the collection (from `ssr.head()`) instead of emitting them; pass the filled collection to `doc({ head })`. Omitted renders every element inline (byte-identical to before the option existed).
    * @returns The rendered HTML string
    * @throws {Error} When `node` is null, undefined, or not a HellaNode (an object with a `tag`).
    */
@@ -144,7 +144,7 @@ interface SsrFn {
    * byte-identical to the sync call, so `hydrate` consumes the output unchanged. Walk failures
    * (including rejected Promises) propagate to the caller (no try/catch).
    * @param node The HellaNode AST to serialize
-   * @param options Walk options — `head` hoists head-eligible elements from the tree into the bag (from `ssr.head()`) instead of emitting them, same rules as the sync call; pass the filled bag to `doc({ head })`.
+   * @param options Walk options — `head` hoists head-eligible elements from the tree into the collection (from `ssr.head()`) instead of emitting them, same rules as the sync call; pass the filled collection to `doc({ head })`.
    * @returns A Promise resolving to the rendered HTML string
    * @throws {Error} When `node` is null, undefined, or not a HellaNode (an object with a `tag`).
    */
@@ -162,7 +162,7 @@ interface SsrFn {
    * `new TextEncoderStream()` for a `Response` body. Pass `{ nonce }` to thread a CSP `nonce="…"` attribute
    * onto the `$hs` bootstrap and every per-swap `<script>` — required when the response ships a strict
    * `Content-Security-Policy` (no `unsafe-inline`); omitted emits them unattributed. Pass `head` (from
-   * `ssr.head()`) to hoist head-eligible elements into the bag like the other members — the bag fills
+   * `ssr.head()`) to hoist head-eligible elements into the collection like the other members — the collection fills
    * as the walk proceeds (staged `<Suspense>` swaps included), but a streamed document emits its
    * `<head>` up front, so collected entries are post-hoc inspection; streaming callers pass head
    * entries to `doc` explicitly.
@@ -173,13 +173,13 @@ interface SsrFn {
    */
   stream(node: HellaNode, options?: StreamOptions): ReadableStream<string>;
   /**
-   * Creates a fresh head collection bag — `{ meta: [], links: [], styles: [] }`, structurally the
+   * Creates a fresh head collection — `{ meta: [], links: [], styles: [] }`, structurally the
    * `HeadOptions` `doc({ head })` already consumes. Pass it as `{ head }` to any member: the walk
    * hoists the tree's `<title>`/`<meta>`/`<link>`/`<style>` elements into it (title text into `title`,
    * last wins; attribute maps appended to `meta`/`links`; CSS text appended unescaped to `styles`) and
-   * omits them from the body — so a route component owns its head entries. Under `ssr.stream` the bag
+   * omits them from the body — so a route component owns its head entries. Under `ssr.stream` the collection
    * fills during the walk (post-hoc — a streamed document's `<head>` is emitted up front).
-   * @returns A fresh, empty head bag.
+   * @returns A fresh, empty head collection.
    */
   head(): HeadOptions;
 }
@@ -187,7 +187,7 @@ interface SsrFn {
 /**
  * Serializes a HellaNode AST into an HTML string. Callable namespace: the base call is the synchronous
  * stringifier; `ssr.async(node)` awaits the Promises in the tree; `ssr.stream(node)` returns a streaming
- * response; `ssr.head()` creates the head collection bag any member accepts as `{ head }`. Each member's
+ * response; `ssr.head()` creates the head collection any member accepts as `{ head }`. Each member's
  * full contract lives on `SsrFn`.
  */
 export const ssr: SsrFn = Object.assign(
@@ -202,7 +202,7 @@ export const ssr: SsrFn = Object.assign(
 function ssrImpl(node: HellaNode, options?: SsrOptions): string {
   const tag = node.tag;
   if (tag === "$") return walkChildren(node.children, options); // fragment — concatenate, no markers
-  if (options?.head !== undefined && hoistHead(node, options.head)) return ""; // head-eligible element collected into the bag — omitted from the body
+  if (options?.head !== undefined && hoistHead(node, options.head)) return ""; // head-eligible element collected into the collection — omitted from the body
   let open = `<${tag}`;
   if (node.props) {
     const keys = Object.keys(node.props);

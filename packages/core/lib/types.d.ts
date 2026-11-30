@@ -10,7 +10,7 @@ export type Signal<T> = {
 };
 
 /**
- * Options bag for reactive primitives with an equality override.
+ * Options object for reactive primitives with an equality override.
  * @template T
  */
 export interface EqualsOptions<T> {
@@ -22,7 +22,7 @@ export interface EqualsOptions<T> {
 }
 
 /**
- * Options bag for effect creation.
+ * Options object for effect creation.
  */
 export interface EffectOptions {
   /**
@@ -34,7 +34,7 @@ export interface EffectOptions {
 }
 
 /**
- * Options bag for collection signals. `equals` applies per element (each child
+ * Options object for collection signals. `equals` applies per element (each child
  * signal receives it); `wrap` and `merge` are element-lifecycle hooks that let a
  * host package layer deep semantics on top without core knowing about it.
  * @template T

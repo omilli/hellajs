@@ -10,7 +10,7 @@ export interface ToggleGroupEntryVariant {
   pressed?: boolean;
   disabled?: boolean;
 }
-/** Prop bag shared by every compiled ToggleGroup variant (mirrors the emitted ToggleGroupProps). */
+/** Prop object shared by every compiled ToggleGroup variant (mirrors the emitted ToggleGroupProps). */
 export interface ToggleGroupVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   items: ToggleGroupEntryVariant[] | (() => ToggleGroupEntryVariant[]);
