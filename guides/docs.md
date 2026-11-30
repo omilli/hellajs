@@ -619,6 +619,7 @@ Well-known math names (`x` for coordinate, `i` for index, `fn` for function para
 
 - Comments explain **why**, not what. Terse and conversational.
 - Inline comments for output expectations: `// Logs: "The count is: 5"`
+- **Confirm output comments by running the block**: effect re-runs are batched (a log appears only after `flush()` or at the end of the synchronous code), so a `// Logs:` comment on a write line is false when a later line runs first. Call `flush()` after the write when the next line must show the result. `vp run doc-snippets` only typechecks: execute plain `ts`/`js` blocks under `node` against the built `dist/` (a scratch `.mts` under gitignored `.cache/`, browser globals stubbed), and pin JSX blocks in a test.
 - **Never** use test-framework assertions (`expect`, `toBe`, `toThrow`, `describe`, `it`, `test`) in documentation. Use comments and `console.log` output instead.
 
 ```typescript
@@ -833,6 +834,7 @@ Run this when holding a Docs file (`.mdx` / `.md`). Each item is a yes/no or a c
 - [ ] Prop-table Default cells hold actual default values only; end-user slot rows (`children`, children-passing `content`/`trigger`) show `-`, with the slot's role or behavior in the surrounding prose (§Tables)
 - [ ] Interface signatures match the actual exported types verbatim (wrapper types named, never substituted)
 - [ ] No claim contradicts the implementation — cross-checked against source and tests
+- [ ] Every result comment (`// Logs:`, `// 0`, `// Nothing logged`) in a new or rewritten block was confirmed by executing it; a write line's `// Logs:` is true only after `flush()` or at the end of the code (§Code Examples → Comment Style & No Test Assertions)
 - [ ] Callback parameter types match what the implementation passes
 
 **Cross-references & tone**

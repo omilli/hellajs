@@ -70,7 +70,7 @@ Read every prose paragraph against `rules/sent-short-sentences.md`, `rules/sent-
 
 - **Guards**: `vp run doc-snippets`, `vp run lint:structure`, `vp run doc-links`, `vp run em-dash` (AGENTS.md §Scripts).
 - **Content rules**: a prose probe over the page (paragraphs over three sentences, sentences over thirty words, headings over five words or scaffolded, heading into list/fence/table, emphasis in prose, internals vocabulary, re-linked API names) reads zero, or every remaining hit is a cited template exception. Plan contracts carry their own probe; `plans/` is not an artifact class the probe sweeps.
-- **Accuracy**: re-read every claim against the Step 1 source read; every code block against the exported signatures.
+- **Accuracy**: re-read every claim against the Step 1 source read; every code block against the exported signatures; execute each block to confirm its result comments (`doc-snippets` only typechecks).
 - **Checklist**: tick `guides/docs.md` §Verification Checklist for the doc type, the Prose block included.
 
 ## Revising an existing page
