@@ -25,8 +25,7 @@ console.log(resourceCache.config.maxSize); // still 1000
 import { resourceCache } from "@hellajs/resource";
 
 resourceCache.setConfig({ maxSize: 5000, enableLRU: true });
-const size = resourceCache.map.size; // total entries across all fetcher scopes
-console.log(size, resourceCache.config.maxSize); // 5000
+console.log(resourceCache.config.maxSize); // 5000
 ```
 
 Reference: `packages/resource/lib/resourceCache.ts setConfig` and `packages/resource/tests/cache.test.ts`

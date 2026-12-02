@@ -30,17 +30,17 @@ const hero = style({ color: tokens["foreground"] });
 import { style } from "@hellajs/css";
 import { tokens } from "../styles/tokens";
 
-// literals, member chains on imported vars() objects, and const bindings fold
-const hero = style("hero", { color: tokens.foreground });
+// literals, member chains on imported objects, and const bindings fold
+const hero = style("hero", {
+  color: tokens.foreground,
+});
 ---
 <div class={hero}>Hi</div>
 ```
 
 ```ts
 // src/styles/tokens.ts - imported bindings fold through their source module
-import { vars } from "@hellajs/css";
-
-export const tokens = vars({ foreground: "#111111", background: "#fafafa" });
+export const tokens = { foreground: "#111111", background: "#fafafa" };
 ```
 
 Reference: `plugins/astro/evaluate.mjs extractFrontmatter` and `plugins/astro/tests/frontmatter.test.ts` and `plugins/astro/README.md`

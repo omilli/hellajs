@@ -7,7 +7,7 @@ tags: compiler, testing, snapshots, astring
 
 ## Assert compiler output structurally, never byte-for-byte
 
-astring is the engine's printer and its formatting is printer freedom: parsed string literals keep their authored quotes (astring prints `node.raw`), spacing and wrapping shift with printer versions. The engine's own suite never asserts byte-level output; it normalizes whitespace or compares structure, and the engine's `tests/helpers.ts` exports the `normalize` driver for exactly that. Integration tests over compiler output should assert on shape: which imports were injected, that a `mark(` build fn exists, that the emitted output re-transforms to null (the JSX-free contract).
+astring is the engine's printer and its formatting is printer freedom: parsed string literals keep their authored quotes (astring prints `node.raw`), spacing and wrapping shift with printer versions. The engine's own suite never asserts byte-level output; it normalizes whitespace or compares structure, and the engine's `tests/helpers.ts` exports the `normalize` driver for exactly that. Integration tests over compiler output should assert on shape: which imports were injected, that a `mark`-built fn exists (`_hellaMark(` in the output), that the emitted output re-transforms to null (the JSX-free contract).
 
 **Incorrect (what is wrong):**
 

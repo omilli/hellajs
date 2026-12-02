@@ -171,7 +171,7 @@ effect(() => {
   console.log(appStore.$snapshot()); // { user: { name: 'Alice' } }
 });
 
-userStore.name('Bob'); // triggers the effect; snapshot is reactive across composed stores
+userStore.name('Bob'); // Logs { user: { name: 'Bob' } }: reactive across composed stores
 ```
 
 ### `$update`
@@ -230,9 +230,10 @@ Call it when the store is no longer used, to release the nested stores and the e
 
 ### `$subscribe`
 
-Runs a callback when one property changes. The callback receives the next and previous values, and subscribing does not fire it.
+Runs a callback when one property changes. The callback receives the next and previous values, and subscribing does not fire it. The example calls [`flush`](/reference/core/flush) after the write, so the callback logs before the unsubscribe.
 
 ```typescript
+import { flush } from '@hellajs/core';
 import { store } from '@hellajs/store';
 
 const appStore = store({ count: 0 });
@@ -241,7 +242,8 @@ const unsub = appStore.$subscribe('count', (next, prev) => {
   console.log(prev, '→', next);
 });
 
-appStore.count(5); // Logs: 0 → 5
+appStore.count(5); // The callback waits for the batch
+flush(); // Logs: 0 → 5
 unsub();
 appStore.count(6); // silent; unsubscribed
 ```
@@ -445,13 +447,13 @@ Middleware runs before a value is stored, so it suits validation and transformat
 import { effect } from '@hellajs/core';
 import { store } from '@hellajs/store';
 
-const data = store({ count: 3 }, {
+const counter = store({ count: 3 }, {
   middleware: { count: (v) => Math.max(0, v) }
 });
 
 effect(() => {
-  console.log('Count changed:', data.count()); // "Count changed: 3"
+  console.log('Count changed:', counter.count()); // "Count changed: 3"
 });
 
-data.count(-5); // "Count changed: 0": middleware clamps the value before storing it
+counter.count(-5); // "Count changed: 0": middleware clamps the value before storing it
 ```

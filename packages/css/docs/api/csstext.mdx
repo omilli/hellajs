@@ -146,7 +146,7 @@ console.log(cssText.css());
 
 `cssText.css()` and `cssText.vars()` return the rules half and the variables half on their own. The browser keeps rules and custom properties in two style elements, `hella-css` first and `hella-vars` second. Emit two tags to mirror that order:
 
-```js
+```typescript
 import { css, cssText, vars } from '@hellajs/css';
 
 css({

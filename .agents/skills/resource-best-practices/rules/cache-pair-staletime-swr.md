@@ -31,7 +31,9 @@ const user = resource(() => fetch("/api/user").then((r) => r.json()), {
   staleTime: 30_000, // 30s-5min stale: cached data now + background refetch
 });
 await user.fetch(); // network
-await user.fetch(); // stale window: returns cached data, refetches behind it
+await user.fetch(); // within 30s: fresh, an instant cache hit with no request
+// 31 seconds later
+await user.fetch(); // stale: returns the cached data at once and refetches behind it
 ```
 
 Reference: `packages/resource/lib/resource.ts` cache phase and `packages/resource/tests/stale.test.ts`

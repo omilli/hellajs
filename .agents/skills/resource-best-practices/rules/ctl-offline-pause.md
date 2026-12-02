@@ -25,14 +25,18 @@ const feed = resource(() => fetch("/api/feed").then((r) => r.json()), {
 ```ts
 import { resource, resourceCache } from "@hellajs/resource";
 
+window.dispatchEvent(new Event("offline")); // the browser goes offline
+
 const feed = resource(() => fetch("/api/feed").then((r) => r.json()), {
   pauseWhenOffline: true,
   refetchInterval: 10_000,
 });
-const unsubscribe = resourceCache.onOnlineChange((online) => {
-  // Offline ticks defer (isPaused() true); reconnect replays the deferred fetch
-  if (!online) console.log("offline - feed deferred:", feed.isPaused());
-});
+feed.fetch(); // deferred: no request, no error state
+console.log(feed.isPaused()); // true
+
+const unsubscribe = resourceCache.onOnlineChange((online) => console.log("online:", online)); // a connection banner
+window.dispatchEvent(new Event("online")); // Logs "online: true"; the deferred fetch replays
+console.log(feed.isPaused()); // false
 unsubscribe();
 ```
 

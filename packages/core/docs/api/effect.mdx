@@ -80,7 +80,7 @@ flush(); // Nothing logged
 Return a function from the effect to clean up. It runs before each re-run and when the effect is disposed.
 
 ```typescript
-import { signal, effect } from '@hellajs/core';
+import { signal, effect, flush } from '@hellajs/core';
 
 const active = signal(true);
 
@@ -90,8 +90,10 @@ const cleanup = effect(() => {
   return () => clearInterval(id); // Runs before each re-run and on disposal
 });
 
-active(false); // The interval is cleared, and the re-run returns nothing
-cleanup(); // Disposes the effect: nothing is left to clean up
+active(false);
+flush(); // The re-run clears the interval and returns nothing
+
+cleanup(); // Disposes the effect: no cleanup is left to run
 ```
 
 ### Separate Effects

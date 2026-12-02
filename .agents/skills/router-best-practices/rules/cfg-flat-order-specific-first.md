@@ -34,7 +34,7 @@ router({
   routes: {
     "/users/new": () => view("create"), // specific first
     "/users/:id": () => view("detail"),
-    // or nest under "/users" - children are specificity-sorted for you
+    // nesting works too: "/files" children are specificity-sorted for you
     "/files": {
       handler: () => view("browser"),
       children: {

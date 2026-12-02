@@ -15,11 +15,11 @@ tags: ForEach, lists, signals, reactivity
 import { ForEach } from "@hellajs/dom";
 import { signal } from "@hellajs/core";
 
-const items = signal(["a", "b"]);
-// items() snapshots now: pushing "c" later never updates the list.
+const fruits = signal(["Apple", "Banana"]);
+// fruits() snapshots now: pushing "Cherry" later never updates the list.
 const List = () => (
   <ul>
-    <ForEach each={items()} use={(item: string) => <li>{item}</li>} />
+    <ForEach each={fruits()} use={(item: string) => <li>{item}</li>} />
   </ul>
 );
 ```
@@ -30,11 +30,11 @@ const List = () => (
 import { ForEach } from "@hellajs/dom";
 import { signal } from "@hellajs/core";
 
-const items = signal(["a", "b"]);
+const fruits = signal(["Apple", "Banana"]);
 // The signal itself: every write reconciles the list in place (keyed, minimal moves).
 const List = () => (
   <ul>
-    <ForEach each={items} use={(item: string) => <li>{item}</li>} />
+    <ForEach each={fruits} use={(item) => <li>{item}</li>} />
   </ul>
 );
 ```

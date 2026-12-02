@@ -70,6 +70,6 @@ import { afterEach } from "vitest";
 import { resetRouter } from "@hellajs/router";
 
 afterEach(() => {
-  resetRouter();
+  resetRouter(); // Each test starts from a router with no routes, hooks, or listeners
 });
 ```

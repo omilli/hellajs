@@ -976,11 +976,11 @@ Reference: `packages/css/lib/keyframes.ts` and `packages/css/docs/api/keyframes.
 
 **Impact: CRITICAL** - variant classes are static once resolved, so computing the class string once freezes the variant for the component's lifetime and signal changes never restyle
 
-A `cva()` recipe resolves props to a composed class string and nothing more: the classes it returns are static strings, and the recipe carries no subscription to the signals that produced them. Reactivity rides the caller. Bind `class` as a function so each signal change re-runs the resolution: `class={() => button({ size: size() })}`. Resolving the class once outside a reactive binding (or passing a resolved string into a static `class` attribute) pins the variant at its first value. The `class` attribute accepts a function or an array, recalculating when signals change.
+A `cva()` recipe resolves props to a composed class string and nothing more: the classes it returns are static strings, and the recipe carries no subscription to the signals that produced them. Reactivity rides the caller. Bind `class` to the recipe call itself so each signal change re-runs the resolution: `class={button({ size: size() })}`. A call-bearing attribute value is reactive by construction (`maybeReactive` in the compiler wraps it), so a function wrapper is never needed. Resolving the class once outside a reactive binding (or passing a resolved string into a static `class` attribute) pins the variant at its first value. The `class` attribute accepts a function or an array, recalculating when signals change.
 
 **Incorrect (what is wrong):**
 
-```jsx
+```tsx
 import { signal } from "@hellajs/core";
 import { cva } from "@hellajs/css";
 
@@ -1008,7 +1008,7 @@ const cls = button({
 
 **Correct (what is right):**
 
-```jsx
+```tsx
 import { signal } from "@hellajs/core";
 import { cva } from "@hellajs/css";
 
@@ -1026,8 +1026,8 @@ const button = cva({
   },
 });
 
-// Re-resolved inside a function class binding on every signal change
-<button class={() => button({
+// Re-resolved inside the class attribute on every signal change
+<button class={button({
   size: size(),
 })}>Save</button>;
 ```

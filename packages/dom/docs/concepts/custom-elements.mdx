@@ -33,6 +33,7 @@ element("my-greeter", (props: { name: () => string | null }) => (
     {() => `Hello, ${props.name() ?? "World"}!`}
   </div>
 ));
+// Renders <div>Hello, World!</div>; name="Alice" shows "Hello, Alice!"
 ```
 
 `setAttribute` and `removeAttribute` update the element at once. An effect that reads an attribute runs again right away.

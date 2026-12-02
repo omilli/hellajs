@@ -82,8 +82,10 @@ import { signal } from "@hellajs/core";
 import { resource } from "@hellajs/resource";
 
 interface Row { id: number; label: string; }
+const fetchRows = async (p: number): Promise<Row[]> =>
+  (await fetch(`/api/rows?page=${p}`)).json();
 const page = signal(1);
-const rows = resource((p: number) => fetch(`/api/rows?page=${p}`).then((r) => r.json()), {
+const rows = resource(fetchRows, {
   key: () => page(),
   refetchOnKeyChange: true,
   keepPreviousData: false, // page switch: data clears, status "loading" until settled
@@ -346,8 +348,7 @@ console.log(resourceCache.config.maxSize); // still 1000
 import { resourceCache } from "@hellajs/resource";
 
 resourceCache.setConfig({ maxSize: 5000, enableLRU: true });
-const size = resourceCache.map.size; // total entries across all fetcher scopes
-console.log(size, resourceCache.config.maxSize); // 5000
+console.log(resourceCache.config.maxSize); // 5000
 ```
 
 Reference: `packages/resource/lib/resourceCache.ts setConfig` and `packages/resource/tests/cache.test.ts`
@@ -410,7 +411,9 @@ const user = resource(() => fetch("/api/user").then((r) => r.json()), {
   staleTime: 30_000, // 30s-5min stale: cached data now + background refetch
 });
 await user.fetch(); // network
-await user.fetch(); // stale window: returns cached data, refetches behind it
+await user.fetch(); // within 30s: fresh, an instant cache hit with no request
+// 31 seconds later
+await user.fetch(); // stale: returns the cached data at once and refetches behind it
 ```
 
 Reference: `packages/resource/lib/resource.ts` cache phase and `packages/resource/tests/stale.test.ts`
@@ -562,9 +565,11 @@ await todos.fetch();
 // New array identity through setData: the signal fires, the cache entry follows
 todos.setData((old) => [...(old ?? []), { id: 4, text: "Ship it", done: false }]);
 // Cross-cutting write against the entry itself
-resourceCache.updateMultiple<Todo>([
-  { key: "todo-3", updater: { id: 3, text: "Renamed", done: true } },
+resourceCache.updateMultiple<Todo[]>([
+  { key: "todos", updater: (old) => [...(old ?? []), { id: 5, text: "Rename", done: true }] },
 ]);
+console.log(resourceCache.get<Todo[]>("todos")?.length); // 3: the entry changed
+console.log(todos.data()?.length); // 2: the resource's own data() did not
 ```
 
 Reference: `packages/resource/lib/resource.ts setData` and `packages/resource/tests/resource-cache-update.test.ts`
@@ -775,7 +780,7 @@ const session = resource(() => fetch("/api/session").then((r) => r.json()), {
   refetchInterval: 5000,
 });
 await session.fetch({ force: true }); // timeout aborts after 5s; error() stays undefined
-controller.abort(); // coordinated external cancel: data resets to initialData
+controller.abort(); // cancels any request wired to this signal; data stays as it was
 session.dispose(); // unmount teardown; does not abort in-flight, does not clear cache
 ```
 
@@ -875,14 +880,18 @@ const feed = resource(() => fetch("/api/feed").then((r) => r.json()), {
 ```ts
 import { resource, resourceCache } from "@hellajs/resource";
 
+window.dispatchEvent(new Event("offline")); // the browser goes offline
+
 const feed = resource(() => fetch("/api/feed").then((r) => r.json()), {
   pauseWhenOffline: true,
   refetchInterval: 10_000,
 });
-const unsubscribe = resourceCache.onOnlineChange((online) => {
-  // Offline ticks defer (isPaused() true); reconnect replays the deferred fetch
-  if (!online) console.log("offline - feed deferred:", feed.isPaused());
-});
+feed.fetch(); // deferred: no request, no error state
+console.log(feed.isPaused()); // true
+
+const unsubscribe = resourceCache.onOnlineChange((online) => console.log("online:", online)); // a connection banner
+window.dispatchEvent(new Event("online")); // Logs "online: true"; the deferred fetch replays
+console.log(feed.isPaused()); // false
 unsubscribe();
 ```
 
@@ -934,9 +943,8 @@ Reference: `packages/resource/lib/internal/polling.ts createPolling` and `packag
 import { resource } from "@hellajs/resource";
 
 // Retries 404s three times: the resource will never appear
-const user = resource((id: string) => fetch(`/api/users/${id}`).then((r) => r.json()), {
-  retry: 3,
-});
+const user = resource("/api/users/1", { retry: 3 });
+await user.fetch({ force: true }); // four attempts, all 404
 ```
 
 **Correct (what is right):**
@@ -944,11 +952,11 @@ const user = resource((id: string) => fetch(`/api/users/${id}`).then((r) => r.js
 ```ts
 import { resource } from "@hellajs/resource";
 
-const resilient = resource(() => fetch("/api/data").then((r) => r.json()), {
+const resilient = resource("/api/data", {
   retry: (count, error) => error.category !== "not_found" && count < 3,
   retryDelay: (attempt) => Math.min(1000 * 2 ** (attempt - 1), 30_000),
 });
-await resilient.fetch({ force: true });
+await resilient.fetch({ force: true }); // a 404 is not retried; a 500 is, up to twice
 ```
 
 Reference: `packages/resource/lib/internal/retry.ts fetchWithRetry` and `packages/resource/tests/retry.test.ts`
@@ -968,9 +976,9 @@ import { resource } from "@hellajs/resource";
 const report = resource(() => fetch("/api/report").then((r) => r.json()), {
   refetchInterval: 5000,
 });
-// Every poll: fresh row references, this computed re-runs even when
+// Every poll: fresh array references, this computed re-runs even when
 // no row changed - and everything reading it re-renders
-const rowCount = computed(() => report.data()?.rows.length ?? 0);
+const rows = computed(() => report.data()?.rows ?? []);
 ```
 
 **Correct (what is right):**

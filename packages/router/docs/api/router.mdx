@@ -156,7 +156,7 @@ Hooks run at three points: `leave` when leaving a route, `before` before the new
 Set hooks on one route or on every navigation:
 
 ```typescript
-import { router } from "@hellajs/router";
+import { router, navigate } from "@hellajs/router";
 import { signal } from "@hellajs/core";
 
 const currentView = signal("");
@@ -176,6 +176,8 @@ router({
     after: () => console.log("Global after")
   }
 });
+
+navigate("/dashboard"); // Logs "Global before", "viewed dashboard", "Global after"
 ```
 
 Route-level `leave` hooks run child→parent after the global `leave`, with the departed route's params and query. See [Leave Guards](/learn/concepts/routing#leave-guards).
@@ -184,7 +186,7 @@ Global hooks receive `(to, from)` paths, and `to` carries the query string. A lo
 
 ```typescript
 import { signal } from "@hellajs/core";
-import { router } from "@hellajs/router";
+import { router, navigate } from "@hellajs/router";
 
 const user = signal<string | null>(null);
 
@@ -200,6 +202,8 @@ router({
         : `/login?next=${encodeURIComponent(to)}`
   }
 });
+
+navigate("/admin"); // Redirects to /login?next=%2Fadmin; the /login handler logs "Continue to /admin"
 ```
 
 Hooks that declare no parameters keep working; the paths are extra arguments.
@@ -281,6 +285,7 @@ router({
   routes: { "/": () => {} },
   intercept: false
 });
+// Same-origin <a> clicks now do a full page load
 ```
 
 Clicks with a modifier key, cross-origin links, `target="_blank"`, and `download` links keep the browser default. In hash mode a plain `#anchor` link is ignored. In history mode a link that changes only the hash keeps the native jump.
@@ -403,15 +408,15 @@ router({ routes, url: pathname + search });
 Params and query values are strings. Convert them before comparing numbers.
 
 ```typescript
-import { router } from "@hellajs/router";
+import { router, navigate } from "@hellajs/router";
 
 router({
   routes: {
-    "/users/:id": ({ id }) => {
-      console.log(Number(id)); // 7 at /users/7
-    }
+    "/users/:id": ({ id }) => console.log(Number(id))
   }
 });
+
+navigate("/users/7"); // Logs 7
 ```
 
 ### Handler Arguments

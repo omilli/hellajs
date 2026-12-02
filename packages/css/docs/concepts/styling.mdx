@@ -24,6 +24,10 @@ const card = style('card', {
     backgroundColor: '#e9ecef',
   },
 });
+// "card-mktfrec"
+// Generated: .card-mktfrec { padding: 1rem; border-radius: 0.5rem; background-color: #f8f9fa; }
+//   .card-mktfrec h2 { margin: 0 0 0.5rem 0; }
+//   .card-mktfrec:hover { background-color: #e9ecef; }
 
 const Card = ({ title }: { title: string }) => (
   <div class={card}>
@@ -277,14 +281,10 @@ const button = cva({
       sm: {
         padding: '0.25rem 0.5rem',
       },
-      lg: {
-        padding: '0.75rem 1.5rem',
-      },
+      //...
     },
     tone: {
-      primary: {
-        background: '#3b82f6',
-      },
+      //...
       danger: {
         background: '#dc2626',
       },
@@ -300,15 +300,14 @@ const button = cva({
 })}>
   Delete
 </button>
-// "size-sm-… tone-danger-…": size falls back to its default
-// "base-… size-lg-… tone-danger-…"
+// "size-sm-fmeehmg tone-danger-gtxsajj": size falls back to its default
 ```
 
 Each selection resolves to its own class, so variants stack on the element instead of competing in one rule. Selections you never make never generate CSS, and an omitted prop falls back to `defaultVariants`.
 
 When the selection depends on state, call the recipe at the attribute and the class re-derives when the signal changes.
 
-```jsx
+```tsx
 import { signal } from '@hellajs/core';
 import { cva } from '@hellajs/css';
 
@@ -335,6 +334,7 @@ const toggle = cva({
 })}>
   Sized by state
 </button>
+// "base-gfuurrk size-lg-gietsug", then "base-gfuurrk size-sm-befbqvr" once size flips to 'sm'
 ```
 
 Recipes also take a `media` map for responsive selections and `compoundVariants` for combinations.
@@ -356,6 +356,7 @@ const tokens = vars({
   bg: () => isDark() ? '#1a1a1a' : '#ffffff',
   text: () => isDark() ? '#e5e7eb' : '#111827',
 });
+// tokens.bg === 'var(--bg)'; tokens.text === 'var(--text)'
 
 const panel = style('panel', {
   background: tokens.bg,
@@ -367,6 +368,7 @@ const panel = style('panel', {
 <button class={panel} on:click={() => theme(isDark() ? 'light' : 'dark')}>
   Toggle theme
 </button>
+// Click rewrites --bg and --text on :root; the .panel-lzzdorb rule never changes
 ```
 
 Static values are plain. Function values re-run when their signals change, so one custom property updates and no rule is rebuilt. This is the only reactive path: function values inside `style` and `css` objects throw.
@@ -408,6 +410,7 @@ const spin = keyframes({
     transform: 'rotate(360deg)',
   },
 });
+// "kf-uwtnhf"
 
 const spinner = style('spinner', {
   width: '2rem',
@@ -468,6 +471,8 @@ const TodoItem = ({ todo }: TodoItemProps) => (
     {todo().text}
   </div>
 );
+// done false, priority 'low': <div class="todo-item">Buy milk</div>
+// done true, priority 'high': <div class="todo-item completed priority-high">Buy milk</div>
 ```
 
 ## Web Components and Shadow DOM
@@ -515,6 +520,7 @@ const card = style('card', {
 element('info-card', (props: { children?: Node[] }) => (
   <div class={card}>{props.children}</div>
 ));
+// The element renders <info-card><div class="card-drokihk">Hello</div></info-card>
 ```
 
 Pass `{ shadow: true }` to `element()` for encapsulation. Its render function receives props only, never the root, so pair `host` styling with a root you created yourself. See [Custom Elements](/learn/concepts/custom-elements) for the element flow.

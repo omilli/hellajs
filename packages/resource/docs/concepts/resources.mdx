@@ -130,10 +130,16 @@ Each `mutate()` call runs on its own: a second call never cancels the first, and
 Double-clicks fire two mutations. Guard a trigger that must not overlap, such as a payment or a row creation:
 
 ```typescript
+const addTodo = resource((draft: { text: string }) =>
+  fetch('/api/todos', { method: 'POST', body: JSON.stringify(draft) }).then((r) => r.json()));
+
 const submitTodo = () => {
   if (addTodo.isFetching()) return; // A second click while the first request runs does nothing
-  addTodo.mutate({ text: 'Learn mutations', completed: false }).catch(() => { /* handled in onSettled */ });
+  addTodo.mutate({ text: 'Learn mutations' }).catch(() => { /* handled in onSettled */ });
 };
+
+submitTodo();
+submitTodo(); // One POST in all: the second call returns early
 ```
 
 ## Refetching
@@ -171,8 +177,10 @@ const user = resource(() => fetch('/api/user').then((r) => r.json()), { retry: 3
 // A function decides per failure: no retry for a missing resource, and a growing delay
 const resilient = resource(() => fetch('/api/data').then((r) => r.json()), {
   retry: (count, error) => error.category !== 'not_found' && count < 3,
-  retryDelay: (attempt) => Math.min(1000 * Math.pow(2, attempt - 1), 30000), // 1s, 2s, 4s
+  retryDelay: (attempt) => Math.min(1000 * Math.pow(2, attempt - 1), 30000), // 1s, then 2s: the third failure is not retried
 });
+
+console.log(await resilient.fetch()); // undefined: three attempts in all, 1s and then 2s apart
 ```
 
 A function receives the failure count, starting at `1`, and the error. Calling `abort()` also cancels a request that waits between attempts.
@@ -181,7 +189,10 @@ A function receives the failure count, starting at `1`, and the error. Calling `
 const slow = resource(() => fetch('/api/slow').then((r) => r.json()), { retry: 10, retryDelay: 5000 });
 
 slow.fetch();
-setTimeout(() => slow.abort(), 2000); // Cancels the request, or the wait before its next retry
+setTimeout(() => {
+  slow.abort(); // Cancels the request, or the wait before its next retry
+  console.log(slow.isFetching(), slow.error()); // false undefined: canceled with no error
+}, 2000);
 ```
 
 ### Polling / Interval Refetch
@@ -190,11 +201,13 @@ setTimeout(() => slow.abort(), 2000); // Cancels the request, or the wait before
 
 ```typescript
 const stockPrice = resource(() => fetch('/api/stock/price').then((r) => r.json()), { refetchInterval: 5000 });
+stockPrice.fetch(); // The first load; the interval fetches again every 5 seconds
 
 // A function sets the next interval from the current data
 const health = resource(() => fetch('/api/health').then((r) => r.json()), {
   refetchInterval: (data) => data?.status === 'unhealthy' ? 1000 : 30000, // Every second while unhealthy
 });
+health.fetch(); // Loads once; polls every 30s while the status is 'ok'
 ```
 
 Polling pauses while the tab is hidden unless `refetchIntervalInBackground: true`. A `reset()` call restarts polling, and `abort()` stops it for good, so create a new resource to poll again. Call `dispose()` when the resource leaves the page.
@@ -258,8 +271,8 @@ const fetchUser = () => fetch('/api/user').then((r) => r.json());
 const userName = resource(fetchUser, { key: 'user-1', cacheTime: 60000, transform: (user) => user.name });
 const userEmail = resource(fetchUser, { key: 'user-1', cacheTime: 60000, transform: (user) => user.email });
 
-userName.fetch();
-userEmail.fetch(); // Joins the same request; each data() returns its own field
+await Promise.all([userName.fetch(), userEmail.fetch()]); // One request for both
+console.log(userName.data(), userEmail.data()); // John john@example.com: each data() returns its own field
 ```
 
 Keep the fetcher returning the server's shape. Mapping inside the fetcher stores the mapped shape in the cache, so another resource on the same entry gets the wrong shape. Only resources with the same fetcher share an entry.
@@ -320,6 +333,7 @@ const saveUser = resource(async () => ({ ok: true }), {
 });
 
 await saveUser.mutate({ action: 'save' }); // On success, 'user:1' and 'posts:1' are gone
+console.log(resourceCache.map.size); // 0
 ```
 
 Both match string keys only; [`resourceCache`](/reference/resource/resourcecache) has the two methods. The `invalidates` option deletes cache entries only: a resource showing a cleared key keeps its data until its next `fetch()` or `invalidate()`. Nothing is cleared when the mutation fails or is aborted.

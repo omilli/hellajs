@@ -112,13 +112,12 @@ Returns the data stored under a key, or `undefined` when no live entry matches. 
 ```typescript
 resourceCache.set('user:123', { name: 'John' }, 60000);
 
-// Get cached data
 const user = resourceCache.get<{ name: string }>('user:123');
-if (user) console.log('Cached user:', user.name);
+if (user) console.log('Cached user:', user.name); // Logs: "Cached user: John"
 
-// Object keys compare structurally; same shape hits
 resourceCache.set({ team: 1 }, [{ id: 1, name: 'Ada' }], 60000);
 const roster = resourceCache.get<{ id: number; name: string }[]>({ team: 1 });
+console.log(roster?.[0]?.name); // Ada: an equal-shaped key hits
 ```
 
 ### `isOnline`
@@ -138,14 +137,11 @@ Updates the settings. Pass one setting or both.
 ```typescript
 import { resourceCache } from '@hellajs/resource';
 
-// Update cache configuration
-resourceCache.setConfig({
-  maxSize: 2000,      // Maximum cache entries
-  enableLRU: true     // Enable LRU eviction
-});
+resourceCache.setConfig({ maxSize: 2000, enableLRU: true });
+console.log(resourceCache.config.maxSize); // 2000
 
-// Partial updates work too
-resourceCache.setConfig({ maxSize: 5000 });
+resourceCache.setConfig({ maxSize: 5000 }); // A partial update merges with the current settings
+console.log(resourceCache.config.maxSize); // 5000
 ```
 
 Invalid input throws: `config` must be an object, `maxSize` a non-negative number, and `enableLRU` a boolean.
@@ -155,14 +151,11 @@ Invalid input throws: `config` must be an object, `maxSize` a non-negative numbe
 Stores data under a key for `cacheTime` milliseconds, with an optional `staleTime`. The `cacheTime` argument is required: omitting it throws. A `cacheTime` of `0` stores nothing and still returns the key.
 
 ```typescript
-// Set with TTL (5 minutes) and stale time (30 seconds)
-resourceCache.set('user:123', { name: 'John' }, 300000, 30000);
+resourceCache.set('user:123', { name: 'John' }, 300000, 30000); // Fresh for 30s, kept for 5min
+resourceCache.set('config', { theme: 'dark' }, 60000); // staleTime defaults to 0: always stale on the next fetch
 
-// Set with TTL only (staleTime defaults to 0 = always stale on next fetch)
-resourceCache.set('config', { theme: 'dark' }, 60000);
-
-// explicit cacheTime 0 → nothing is stored (no-op), key still returned
-resourceCache.set('temp', { data: 'gone' }, 0);
+const key = resourceCache.set('temp', { data: 'gone' }, 0); // A cacheTime of 0 stores nothing and still returns the key
+console.log(key, resourceCache.get('temp')); // temp undefined
 ```
 
 `staleTime` defaults to `0` here, so a manual entry is stale at once. A resource defaults `staleTime` to `Infinity` and is never stale.
@@ -176,7 +169,7 @@ resourceCache.set('user:123', { name: 'John' }, 60000); // seed the entry
 const updated = resourceCache.update<{ name: string; lastSeen?: number }>('user:123',
   old => ({ ...old, lastSeen: Date.now() }));
 console.log(updated); // Logs: true
-resourceCache.update('user:123', { name: 'Johnny' }); // direct value works too
+resourceCache.update('user:123', { name: 'Johnny' }); // true as well
 ```
 
 `update` changes the cache entry only. A resource showing that data keeps its own copy until its next fetch or a `setData` call.
@@ -186,17 +179,17 @@ resourceCache.update('user:123', { name: 'Johnny' }); // direct value works too
 Updates several entries in one call. Each item names a key and a new value or updater.
 
 ```typescript
-// Seed cache entries first
 resourceCache.set('user:1', { name: 'Alice' }, 60000);
 resourceCache.set('user:2', { name: 'Bob' }, 60000);
 
-// Batch update multiple users
 type UserRecord = { name: string; online?: boolean };
 
 resourceCache.updateMultiple<UserRecord>([
   { key: 'user:1', updater: user => ({ ...user, online: true }) },
   { key: 'user:2', updater: user => ({ ...user, online: false }) }
 ]);
+console.log(resourceCache.get<UserRecord>('user:1')?.online); // true
+console.log(resourceCache.get<UserRecord>('user:2')?.online); // false
 ```
 
 ### `cleanup`
@@ -240,11 +233,11 @@ console.log(resourceCache.get('user:123')); // Logs: undefined; the entry is gon
 Removes every entry in a list of keys.
 
 ```typescript
-// Seed cache entries first
 resourceCache.set('user:1', { name: 'Alice' }, 60000);
 resourceCache.set('posts:user:1', [{ id: 1 }], 60000);
 
 resourceCache.invalidateMultiple(['user:1', 'posts:user:1']);
+console.log(resourceCache.map.size); // 0
 ```
 
 ### `invalidateByPrefix`
@@ -280,8 +273,11 @@ console.log(count); // 2 (todos-1, todos-2)
 Removes every entry and returns how many.
 
 ```typescript
+resourceCache.set('user:1', { name: 'Alice' }, 60000);
+resourceCache.set('posts:1', [{ id: 1 }], 60000);
+
 const count = resourceCache.invalidateAll();
-console.log(`Cleared ${count} entries`);
+console.log(`Cleared ${count} entries`); // Cleared 2 entries
 console.log(resourceCache.map.size); // 0
 ```
 
@@ -292,13 +288,13 @@ Calls `invalidate()` on each resource in the list, so each one clears its entry 
 ```typescript
 import { resourceCache, resource } from '@hellajs/resource';
 
-const fetchUser = (id: string) => fetch(`/api/users/${id}`).then(r => r.json());
-const fetchUserPosts = (id: string) => fetch(`/api/users/${id}/posts`).then(r => r.json());
+const fetchUser = () => fetch('/api/user').then(r => r.json());
+const fetchUserPosts = () => fetch('/api/user/posts').then(r => r.json());
 
 const userResource = resource(fetchUser);
 const userPostsResource = resource(fetchUserPosts);
 
-resourceCache.invalidateResources([userResource, userPostsResource]);
+resourceCache.invalidateResources([userResource, userPostsResource]); // Fetches both at once
 ```
 
 ### Online Status
@@ -312,7 +308,9 @@ const unsubscribe = resourceCache.onOnlineChange((online) => {
   if (online) console.log('Back online - refreshing data');
   else console.log('Gone offline - using cached data');
 });
-unsubscribe(); // Clean up subscription
+window.dispatchEvent(new Event('offline')); // Logs: "Gone offline - using cached data"
+unsubscribe(); // Removes the callback
+window.dispatchEvent(new Event('online')); // Nothing logged: the callback is gone
 ```
 
 ## Key Concepts
@@ -364,7 +362,7 @@ const clearUserData = (userId: number) => {
     `user:${userId}`,
     `user:${userId}:posts`,
     `user:${userId}:settings`,
-  ]); // The user's entries are gone; every other entry stays
+  ]);
 };
 
 const updateUserStatuses = (updates: Array<{ id: number, online: boolean }>) => {
@@ -373,8 +371,18 @@ const updateUserStatuses = (updates: Array<{ id: number, online: boolean }>) => 
       key: `user:${id}`,
       updater: (user: { online?: boolean } | undefined) => ({ ...user, online }),
     }))
-  ); // Every listed entry is updated in one pass
+  );
 };
+
+resourceCache.set('user:1', { name: 'Alice' }, 60000);
+resourceCache.set('user:1:posts', [{ id: 10 }], 60000);
+resourceCache.set('post:1', { title: 'Hello' }, 60000);
+clearUserData(1);
+console.log(resourceCache.map.size); // 1: the user's entries are gone, every other entry stays
+
+resourceCache.set('user:2', { name: 'Bob' }, 60000);
+updateUserStatuses([{ id: 2, online: true }]);
+console.log(resourceCache.get('user:2')); // { name: 'Bob', online: true }
 ```
 
 ### Consistent Key Design

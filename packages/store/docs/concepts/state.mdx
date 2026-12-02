@@ -11,7 +11,6 @@ import { store } from '@hellajs/store';
 
 const counter = store({
   count: 0,
-  step: 1,
   guards: { min: 0, max: 10 }
 });
 
@@ -168,7 +167,9 @@ const user = store({
 
 user.name('  John  ');      // stored as 'John'
 user.email('John@Example.com'); // stored as 'john@example.com'
-user.age(-5);               // Throws Error 'Age cannot be negative'; age stays 0
+try {
+  user.age(-5); // Throws Error 'Age cannot be negative'; age stays 0
+} catch {}
 
 user.$update({ name: '  Jane  ', age: 30 }); // stored as name 'Jane', age 30
 user.$update(draft => { draft.email = 'JANE@Example.com'; });
@@ -181,25 +182,18 @@ A nested store takes a nested middleware object, one function per property:
 import { store } from '@hellajs/store';
 
 const app = store({
-  user: { name: '', email: '' },
-  settings: { theme: 'light' }
+  user: { name: '', email: '' }
 }, {
   middleware: {
     user: {
       name: (v) => v.trim(),
       email: (v) => v.toLowerCase()
-    },
-    settings: {
-      theme: (v) => {
-        if (!['light', 'dark'].includes(v)) throw new Error('Invalid theme');
-        return v;
-      }
     }
   }
 });
 
 app.user.name('  Bob  ');     // stored as 'Bob'
-app.settings.theme('blue');   // Throws Error 'Invalid theme'; theme stays 'light'
+app.user.email('BOB@Example.com'); // stored as 'bob@example.com'
 ```
 
 Middleware runs before a value is stored, so it suits validation and transformation. An effect runs after a change; see [Reactivity](/learn/concepts/reactivity) for logging and derived state. To save every change to storage, use [`persistStore`](/reference/store/persiststore).
@@ -211,8 +205,7 @@ Middleware runs before a value is stored, so it suits validation and transformat
 A synchronous adaptor such as `localStorage` loads before `persistStore` returns. An async one such as IndexedDB loads later, and `hydrated()` flips to `true` when it lands:
 
 ```typescript
-import { store } from '@hellajs/store';
-import { persistStore, localStorageAdaptor } from '@hellajs/store';
+import { localStorageAdaptor, persistStore, store } from '@hellajs/store';
 
 const settings = store({ theme: 'light', fontSize: 12 });
 const persist = persistStore(settings, localStorageAdaptor('settings'));
@@ -224,24 +217,32 @@ Corrupt or outdated stored state never blocks the app: storage is cleared, the i
 
 ## Write Equality
 
-A direct write compares by reference, so a new array with the same content still wakes every reader of that key. The `equals` option turns on content comparison per key. Reach for it when a key holds an object, array, `Date`, `Map`, or class instance that is replaced wholesale on every save:
+A direct write compares by reference, so a new array with the same content still wakes every reader of that key. The `equals` option turns on content comparison per key. The example calls [`flush`](/reference/core/flush) after each write, so the next line shows the result. Reach for it when a key holds an object, array, `Date`, `Map`, or class instance that is replaced wholesale on every save:
 
 ```typescript
-import { effect } from '@hellajs/core';
+import { effect, flush } from '@hellajs/core';
 import { store } from '@hellajs/store';
 
-const appStore = store({ items: [1, 2], user: { name: 'a' } }, {
+const appStore = store({ items: [1, 2], user: { name: 'ada' } }, {
   equals: {
     items: 'structural', // compares by content
     user: { name: (prev, next) => prev.toLowerCase() === next.toLowerCase() }, // reaches the nested store
   },
 });
 
-effect(() => console.log(appStore.items())); // Logs [1, 2]
+effect(() => console.log(appStore.items(), appStore.user.name())); // Initial run: [1, 2] 'ada'
 
-appStore.items([1, 2]); // [1, 2]: same content, so the write is skipped and nothing re-runs
-appStore.items([1, 3]); // [1, 3]: changed, so the effect runs
-appStore.user.name('A'); // nothing re-runs: 'A' equals 'a' under the comparator
+appStore.items([1, 2]); // Same content: the write is skipped
+flush(); // Nothing logged
+
+appStore.items([1, 3]); // Changed content: the effect re-runs
+flush(); // Logs [1, 3] 'ada'
+
+appStore.user.name('Ada'); // 'Ada' equals 'ada' under the comparator: the write is skipped
+flush(); // Nothing logged
+
+appStore.user.name('Amy'); // A different name: the effect re-runs
+flush(); // Logs [1, 3] 'Amy'
 ```
 
 A comparator receives `(previous, next)` and returns `true` to skip the write. Every write path applies it: direct calls, `$update(partial)`, and drafts. It runs after middleware, so it sees the transformed value.
@@ -345,9 +346,10 @@ app.user.name(); // 'Alice'
 
 ## Subscriptions
 
-`$subscribe` runs a callback when one property changes, without reading the rest of the store. The callback receives the next and previous values, and subscribing does not fire it.
+`$subscribe` runs a callback when one property changes, without reading the rest of the store. The callback receives the next and previous values, and subscribing does not fire it. The example calls `flush()` after the write, so the callback logs before the unsubscribe.
 
 ```typescript
+import { flush } from '@hellajs/core';
 import { store } from '@hellajs/store';
 
 const appStore = store({ count: 0, user: { name: 'Alice' } });
@@ -356,7 +358,8 @@ const unsub = appStore.$subscribe('count', (next, prev) => {
   console.log(prev, '→', next);
 });
 
-appStore.count(5); // Logs 0 → 5
+appStore.count(5); // The callback waits for the batch
+flush(); // Logs 0 → 5
 unsub();
 appStore.count(6); // Logs nothing: unsubscribed
 ```
@@ -464,27 +467,24 @@ Function properties are the exception. They stay writable so a handler can be sw
 A function in the initial object stays as it is. It is not a signal, and `$snapshot()` returns the original function even after a later swap (`appStore.onSave = newHandler`).
 
 ```typescript
-import { computed } from '@hellajs/core';
 import { store, type Store } from '@hellajs/store';
 
-type DataStore = Store<{
+type CounterStore = Store<{
   count: number;
-  double: () => number;
   logCount: () => void;
 }>;
 
-const data: DataStore = store({
+const counter: CounterStore = store({
   count: 0,
-  double: computed(() => data.count() * 2),
-  logCount: () => console.log('Count is', data.count()),
+  logCount: () => console.log('Count is', counter.count()),
 });
 
-data.count(1);
-data.logCount(); // Count is 1
-data.double();   // 2
+counter.count(1);
+counter.logCount(); // Count is 1
 
-const snap = data.$snapshot();
-snap.logCount(); // Count is 1: the function stays callable in the snapshot
+counter.logCount = () => console.log('Swapped');
+counter.logCount(); // Swapped: the property is writable
+counter.$snapshot().logCount(); // Count is 1: the snapshot keeps the original function
 ```
 
 ### Reserved Keys
@@ -494,6 +494,6 @@ snap.logCount(); // Count is 1: the function stays callable in the snapshot
 ```typescript
 import { store } from '@hellajs/store';
 
-store({ $snapshot: 1, name: 'test' }); // Throws '[store] store: reserved key collision, received "$snapshot"'
 store({ data: 123, info: 'hello' });   // Works: ordinary names are fine
+store({ $snapshot: 1, name: 'test' }); // Throws '[store] store: reserved key collision, received "$snapshot"'
 ```

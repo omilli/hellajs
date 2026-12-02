@@ -52,19 +52,18 @@ import { ssr, doc } from '@hellajs/ssr';
 
 const App = () => <div><h1>Dashboard</h1></div>;
 
-const page = doc({
-  lang: 'en',
-  mount: '#app',
-  head: {
-    title: 'Dashboard',
-    scripts: [{ type: 'module', src: '/client.js' }],
-  },
-  body: ssr.stream(App()),
-});
-
 createServer((req, res) => {
   res.setHeader('content-type', 'text/html');
-  Readable.fromWeb(page.pipeThrough(new TextEncoderStream())).pipe(res);
+  const page = doc({
+    lang: 'en',
+    mount: '#app',
+    head: {
+      title: 'Dashboard',
+      scripts: [{ type: 'module', src: '/client.js' }],
+    },
+    body: ssr.stream(App()),
+  });
+  Readable.fromWeb(page.pipeThrough(new TextEncoderStream())).pipe(res); // first chunk: "<!DOCTYPE html><html lang=\"en\"><head><title>Dashboard</title><script type=\"module\" src=\"/client.js\"></script></head><body><div id=\"app\">"
 }).listen(3000);
 ```
 
@@ -118,7 +117,7 @@ import { ssr, doc } from '@hellajs/ssr';
 
 // Server: the fetched user ships with the markup
 const user = await fetch('/api/users/1').then(r => r.json());
-const page = doc({ mount: '#app', data: { user }, body: ssr(<h1>Hello {user.name}</h1>) });
+const page = doc({ mount: '#app', data: { user }, body: ssr(<h1>Hello {user.name}</h1>) }); // "…<body><div id=\"app\"><h1>Hello Ada</h1></div><script type=\"application/json\" id=\"hella-data\">{\"user\":{\"name\":\"Ada\"}}</script></body></html>"
 ```
 
 ```js
@@ -171,9 +170,9 @@ Head entries can come from the tree. [`ssr.head`](/reference/ssr/ssr#head) plus 
 import { ssr, doc } from '@hellajs/ssr';
 
 const head = ssr.head();
-const body = ssr(<div><title>Collected</title><meta name="description" content="d" /><p>x</p></div>, { head });
+const body = ssr(<div><title>Collected</title><meta name="description" content="Ada's profile" /><p>Ada</p></div>, { head });
 const page = doc({ body, head, mount: '#app' });
-// "<!DOCTYPE html><html><head><title>Collected</title><meta name=\"description\" content=\"d\"><style></style></head><body><div id=\"app\"><div><p>x</p></div></div></body></html>"
+// "<!DOCTYPE html><html><head><title>Collected</title><meta name=\"description\" content=\"Ada's profile\"><style></style></head><body><div id=\"app\"><div><p>Ada</p></div></div></body></html>"
 ```
 
 The collection's empty `styles` array renders an empty `<style>` element.

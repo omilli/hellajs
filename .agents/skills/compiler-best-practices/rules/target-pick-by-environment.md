@@ -26,9 +26,12 @@ return result ? { code: result.code, map: result.map } : null;
 ```ts
 import { transform } from "hellajs-compiler";
 
-// Resolve the target per environment like vite-plugin-hellajs: server
-// consumers get the ast HellaNode currency, the client the dom build.
-const server = ssr === true || environment?.config?.consumer === "server";
+// Inside a Vite plugin's transform(code, id, transformOptions) hook, resolve
+// the target per environment like vite-plugin-hellajs: server consumers get
+// the ast HellaNode currency, the client the dom build.
+const server =
+  transformOptions?.ssr === true ||
+  this.environment?.config?.consumer === "server";
 const result = transform(code, {
   filename: id,
   lang: "tsx",

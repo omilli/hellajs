@@ -55,7 +55,7 @@ import { resourceCache, resetResource } from '@hellajs/resource';
 resourceCache.onOnlineChange((online) => console.log('online:', online));
 
 resourceCache.invalidateAll();
-window.dispatchEvent(new Event('online')); // Logs "online: true": the callback survived
+window.dispatchEvent(new Event('online')); // Logs: "online: true": the callback survived
 
 resetResource();
 window.dispatchEvent(new Event('online')); // Nothing logged: the callback is gone

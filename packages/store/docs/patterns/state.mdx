@@ -48,8 +48,8 @@ app.user.name(); // 'Bob'
 app.user.role(); // 'viewer': left out, so unchanged
 app.theme();     // 'dark'
 
-const grown = app.$update({ newProp: 'value' });
-grown.newProp(); // 'value': the returned store is typed with the added key
+const grown = app.$update({ locale: 'en' });
+grown.locale(); // 'en': the returned store is typed with the added key
 ```
 
 ### Declaring Future Keys
@@ -67,8 +67,8 @@ effect(() => {
 });
 // Logs "tags: undefined"
 
-app.$update({ tags: ['a'] }); // Logs "tags: [ 'a' ]": the snapshot sees the added key
-app.tags?.(); // [ 'a' ], typed string[] | undefined
+app.$update({ tags: ['a'] }); // Logs "tags: ['a']": the snapshot sees the added key
+app.tags?.(); // ['a'], typed string[] | undefined
 ```
 
 ### Mutable Draft Updates
@@ -148,8 +148,7 @@ Pass the collection to `ForEach` and close over the element store for field-leve
 
 ```tsx
 import { ForEach } from '@hellajs/dom';
-import { store } from '@hellajs/store';
-import type { Store } from '@hellajs/store';
+import { store, type Store } from '@hellajs/store';
 
 type Todo = { id: number; text: string; completed: boolean };
 
@@ -165,6 +164,7 @@ const todos = store({
     )}
   />
 </ul>;
+// Renders <ul><li class="">write plans</li></ul>
 ```
 
 Element stores keep the same reference across reads (`todos.todos()[0] === todos.todos()[0]`), so a keyed list can key by the element.
@@ -258,6 +258,7 @@ appStore.ui.theme(); // 'dark'
 Observe one property when the side effect needs the previous value. The callback receives `(next, prev)`, does not fire on subscribe, and the returned function stops the notifications.
 
 ```typescript
+import { flush } from '@hellajs/core';
 import { store } from '@hellajs/store';
 
 const cart = store({
@@ -269,7 +270,8 @@ const trackDiscount = cart.$subscribe('discount', (next, prev) => {
   console.log(`discount: ${prev} → ${next}`);
 });
 
-cart.discount(0.2); // Logs "discount: 0.1 → 0.2"
+cart.discount(0.2); // The callback waits for the batch
+flush(); // Logs "discount: 0.1 → 0.2"
 trackDiscount();
 cart.discount(0.3); // nothing logged: unsubscribed
 ```
@@ -303,8 +305,7 @@ total(); // 24
 One call saves a store to `localStorage` and loads it back on the next visit. Every change writes through.
 
 ```typescript
-import { store } from '@hellajs/store';
-import { persistStore, localStorageAdaptor } from '@hellajs/store';
+import { localStorageAdaptor, persistStore, store } from '@hellajs/store';
 
 const settings = store({ theme: 'light', fontSize: 12 });
 const persist = persistStore(settings, localStorageAdaptor('settings'));
@@ -317,8 +318,7 @@ settings.theme('dark'); // localStorage "settings": {"theme":"dark","fontSize":1
 Keep volatile or non-serializable keys out of storage. Only the projected keys are written, and a change to any other key writes nothing.
 
 ```typescript
-import { store } from '@hellajs/store';
-import { persistStore, localStorageAdaptor } from '@hellajs/store';
+import { localStorageAdaptor, persistStore, store } from '@hellajs/store';
 
 const editor = store({
   document: { title: 'Untitled', body: '' },
@@ -338,8 +338,7 @@ editor.$update({ document: { title: 'Draft', body: 'Hello' } }); // localStorage
 Cross-tab sync is not built in. Listen to the browser's `storage` event and apply the other tab's value with `$update()`. This tab's own write-through then stores the same string, so the two tabs agree.
 
 ```typescript
-import { store } from '@hellajs/store';
-import { persistStore, localStorageAdaptor } from '@hellajs/store';
+import { localStorageAdaptor, persistStore, store } from '@hellajs/store';
 
 const counter = store({ count: 0 });
 const adaptor = localStorageAdaptor('shared-count');
@@ -347,6 +346,6 @@ const persist = persistStore(counter, adaptor);
 
 window.addEventListener('storage', (event) => {
   if (event.key !== 'shared-count' || event.newValue === null) return;
-  counter.$update(JSON.parse(event.newValue));
+  counter.$update(JSON.parse(event.newValue)); // the write-through then stores the same string: the tabs agree
 });
 ```

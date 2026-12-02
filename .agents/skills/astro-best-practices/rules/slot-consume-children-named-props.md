@@ -25,16 +25,20 @@ const Card: ComponentFn = (props) => {
 **Correct (what is right):**
 
 ```tsx
-import type { ComponentFn, HellaNode } from "@hellajs/dom";
+import type { HellaChildren, HellaNode } from "@hellajs/dom";
+
+type CardProps = { header?: HellaChildren; children?: HellaChildren };
 
 // default slot -> props.children, named slots -> props[name]:
 // render the child arrays as-is
-const Card: ComponentFn = (props) => (
-  <main>
-    <header>{props.header as HellaNode[]}</header>
-    {props.children as HellaNode[]}
-  </main>
-);
+export default function Card(props: CardProps): HellaNode {
+  return (
+    <main>
+      <header>{props.header}</header>
+      {props.children}
+    </main>
+  );
+}
 ```
 
 Used as `<Card><h1>Hi</h1><p slot="header">Title</p></Card>` in the `.astro` page.

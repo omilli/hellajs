@@ -165,20 +165,12 @@ An equal object in any key order matches the same registration.
 Pass `host` to create the `<style>` element inside a shadow root instead of `document.head`. Each host owns its own sheet and its own reference counts.
 
 ```jsx
-import { css, vars } from '@hellajs/css';
+import { css } from '@hellajs/css';
 
 class MyCard extends HTMLElement {
   connectedCallback() {
     const root = this.attachShadow({
       mode: 'open',
-    });
-
-    // Shadow roots don't match :root; scope the vars to the host element
-    const theme = vars({
-      accent: '#3b82f6',
-    }, {
-      host: root,
-      scoped: ':host',
     });
 
     css({
@@ -192,6 +184,7 @@ class MyCard extends HTMLElement {
     }, {
       host: root,
     });
+    // Two rules in a <style> inside root; document.head holds none
 
     root.innerHTML = '<div class="content"><slot></slot></div>';
   }

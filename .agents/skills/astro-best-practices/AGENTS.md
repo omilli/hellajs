@@ -268,16 +268,20 @@ const Card: ComponentFn = (props) => {
 **Correct (what is right):**
 
 ```tsx
-import type { ComponentFn, HellaNode } from "@hellajs/dom";
+import type { HellaChildren, HellaNode } from "@hellajs/dom";
+
+type CardProps = { header?: HellaChildren; children?: HellaChildren };
 
 // default slot -> props.children, named slots -> props[name]:
 // render the child arrays as-is
-const Card: ComponentFn = (props) => (
-  <main>
-    <header>{props.header as HellaNode[]}</header>
-    {props.children as HellaNode[]}
-  </main>
-);
+export default function Card(props: CardProps): HellaNode {
+  return (
+    <main>
+      <header>{props.header}</header>
+      {props.children}
+    </main>
+  );
+}
 ```
 
 Used as `<Card><h1>Hi</h1><p slot="header">Title</p></Card>` in the `.astro` page.
@@ -354,7 +358,9 @@ import { styles } from "../theme";
 // src/theme.ts - create and collect in a module the page imports
 import { cssText, style } from "@hellajs/css";
 
-export const hero = style("hero", { color: "#111111" });
+export const hero = style("hero", {
+  color: "#111111",
+});
 export const styles = cssText();
 ```
 
@@ -387,17 +393,17 @@ const hero = style({ color: tokens["foreground"] });
 import { style } from "@hellajs/css";
 import { tokens } from "../styles/tokens";
 
-// literals, member chains on imported vars() objects, and const bindings fold
-const hero = style("hero", { color: tokens.foreground });
+// literals, member chains on imported objects, and const bindings fold
+const hero = style("hero", {
+  color: tokens.foreground,
+});
 ---
 <div class={hero}>Hi</div>
 ```
 
 ```ts
 // src/styles/tokens.ts - imported bindings fold through their source module
-import { vars } from "@hellajs/css";
-
-export const tokens = vars({ foreground: "#111111", background: "#fafafa" });
+export const tokens = { foreground: "#111111", background: "#fafafa" };
 ```
 
 Reference: `plugins/astro/evaluate.mjs extractFrontmatter` and `plugins/astro/tests/frontmatter.test.ts` and `plugins/astro/README.md`
@@ -429,7 +435,9 @@ const hero = style({ color: tokens.foreground });
 import { styles, tokens } from "../styles/sheet";
 import { style } from "@hellajs/css";
 
-const hero = style("hero", { color: tokens.foreground });
+const hero = style("hero", {
+  color: tokens.foreground,
+});
 ---
 <head>
   <style is:inline set:html={styles} />
@@ -440,7 +448,9 @@ const hero = style("hero", { color: tokens.foreground });
 // src/styles/sheet.ts - the vars sheet and its flush travel together
 import { cssText, vars } from "@hellajs/css";
 
-export const tokens = vars({ foreground: "#111111" });
+export const tokens = vars({
+  foreground: "#111111",
+});
 export const styles = cssText();
 ```
 

@@ -34,6 +34,7 @@ router({
   },
   notFound: (path) => currentView(<NotFound attempted={path} />)
 });
+// At /about currentView holds <AboutPage />; at /missing it holds <div>Not found: /missing</div>
 ```
 
 `notFound` runs when no pattern matches. It receives the attempted path, or a string replaces the URL with a redirect: `notFound: '/404'` sends every unmatched URL to the `/404` route.
@@ -221,7 +222,7 @@ A nested match always beats a flat one. When two flat patterns compete for the s
 A route object carries `before`, `after`, and `leave` hooks. A `before` hook that blocks or redirects the navigation is a guard, and it acts by what it returns.
 
 ```jsx
-import { router } from '@hellajs/router';
+import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
 const isAuthenticated = () => true;
@@ -240,6 +241,8 @@ router({
     }
   }
 });
+
+navigate('/profile'); // currentView holds <UserProfile /> and "viewed profile" is logged
 ```
 
 Return the redirect path from the hook instead of calling `navigate` inside it. A `navigate` call inside a hook starts a second navigation while the first is still resolving, and the hook's own verdict then commits on top of it.
@@ -258,7 +261,7 @@ Hooks run in this order:
 The `hooks` option runs the same three hooks on every navigation.
 
 ```jsx
-import { router } from '@hellajs/router';
+import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
 const HomePage = () => <div>Home</div>;
@@ -274,6 +277,8 @@ router({
     after: () => loading(false)
   }
 });
+
+navigate('/'); // before sets loading true, then after sets it back to false
 ```
 
 Global hooks receive `(to, from)` paths. `to` is the incoming path with its query string, and `from` is the path being left.
@@ -283,10 +288,10 @@ A `before` hook still sees the previous route in `route()`. By the time `after` 
 A login redirect keeps the attempted destination in `to`:
 
 ```jsx
-import { router } from '@hellajs/router';
+import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
-const user = signal(null);
+const user = signal<{ name: string } | null>(null);
 const LoginPage = () => <div>Login</div>;
 const Dashboard = () => <div>Dashboard</div>;
 const currentView = signal(<div>Loading…</div>);
@@ -303,6 +308,8 @@ router({
         : `/login?next=${encodeURIComponent(to)}`
   }
 });
+
+navigate('/dashboard'); // Redirects to /login?next=%2Fdashboard; currentView holds <LoginPage />
 ```
 
 The login handler reads the encoded target from `query.next` and navigates back after sign-in. Hooks that declare no parameters keep working; the paths are extra arguments.
@@ -322,11 +329,11 @@ A `before` hook returns a verdict. The router reads it before the route commits.
 Block an unauthenticated visit:
 
 ```jsx
-import { router } from '@hellajs/router';
+import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
 const LoginPage = () => <div>Login</div>;
-const Dashboard = ({ user }: { user?: unknown }) => <div>Dashboard</div>;
+const Dashboard = ({ user }: { user?: { name: string } | null }) => <div>Dashboard for {user?.name}</div>;
 
 const user = signal<{ name: string; isAdmin?: boolean } | null>(null);
 const currentView = signal(<div>Loading</div>);
@@ -342,16 +349,18 @@ router({
     }
   }
 });
+
+navigate('/dashboard'); // Cancelled: the URL and the view stay as they were
 ```
 
 Redirect to the login page instead:
 
 ```jsx
-import { router } from '@hellajs/router';
+import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
 const LoginPage = () => <div>Login</div>;
-const Dashboard = ({ user }: { user?: unknown }) => <div>Dashboard</div>;
+const Dashboard = ({ user }: { user?: { name: string } | null }) => <div>Dashboard for {user?.name}</div>;
 
 const user = signal<{ name: string; isAdmin?: boolean } | null>(null);
 const currentView = signal(<div>Loading…</div>);
@@ -367,12 +376,14 @@ router({
     }
   }
 });
+
+navigate('/dashboard'); // Redirects to /login: currentView holds <LoginPage />
 ```
 
 A `before` hook that returns a `Promise` waits. `route().pending` is `true` while the previous route stays current, and the resolved value is the verdict. A rejected `Promise` cancels and logs.
 
 ```jsx
-import { router } from '@hellajs/router';
+import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
 const LoginPage = () => <div>Login</div>;
@@ -393,6 +404,8 @@ router({
     '/login': () => currentView(<LoginPage />)
   }
 });
+
+navigate('/protected'); // route().pending is true until checkAuth resolves
 ```
 
 The handler runs only after the hook passes, so it needs no check of its own. On the server an async hook cannot block a synchronous render; navigation proceeds and only a rejection is logged. On Back or Forward, a cancelled hook puts the previous URL back.
@@ -400,7 +413,7 @@ The handler runs only after the hook passes, so it needs no check of its own. On
 Nested routes stack their hooks, and the first verdict that is not a pass stops the chain:
 
 ```jsx
-import { router } from '@hellajs/router';
+import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
 const user = signal<{ name: string; isAdmin?: boolean } | null>(null);
@@ -409,16 +422,18 @@ const currentView = signal(<div>Loading…</div>);
 const requireAuth = () => {
   if (!user()) return '/login';
 };
+const LoginPage = () => <div>Login</div>;
 const AdminSettings = () => <div>Admin settings</div>;
 
 router({
   routes: {
+    '/login': () => currentView(<LoginPage />),
     '/admin': {
       before: requireAuth,
       children: {
         '/settings': {
           before: () => {
-            if (!user()?.isAdmin) return '/dashboard';
+            if (!user()?.isAdmin) return '/login';
           },
           handler: () => currentView(<AdminSettings />)
         }
@@ -426,6 +441,8 @@ router({
     }
   }
 });
+
+navigate('/admin/settings'); // requireAuth returns /login, so the child's before hook never runs
 ```
 
 If `requireAuth` returns a redirect, the child's `before` hook never runs.
@@ -472,7 +489,8 @@ A route map entry can be a string instead of a handler. The router then replaces
 import { router } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
-const Archive = () => <div>Archive</div>;
+const HomePage = () => <div>Home</div>;
+const Profile = () => <div>Profile</div>;
 const TodoList = () => <div>Todos</div>;
 const currentView = signal(<div>Loading…</div>);
 
@@ -480,6 +498,8 @@ router({
   routes: {
     '/home': '/',              // /home lands on /
     '/profile': '/user/me',    // /profile lands on /user/me
+    '/': () => currentView(<HomePage />),
+    '/user/me': () => currentView(<Profile />),
     '/todos': () => currentView(<TodoList />)
   }
 });
@@ -539,7 +559,7 @@ type Todo = { id: number; text: string };
 
 const TodoList = ({ todos }: { todos: Todo[] }) => {
   const viewTodo = (id: number) => {
-    navigate('/todos/:id', { params: { id: String(id) } });
+    navigate('/todos/:id', { params: { id: String(id) } }); // Clicking View on todo 7 navigates to /todos/7
   };
 
   return (
@@ -574,7 +594,7 @@ effect(() => {
 const Breadcrumbs = () => (
   <nav>
     <span>Path: {route().path}</span>
-    {route().params.id && <span> / Item {route().params.id ?? ''}</span>}
+    {route().params.id && <span> / Item {route().params.id}</span>}
   </nav>
 );
 ```
@@ -584,7 +604,7 @@ const Breadcrumbs = () => (
 Attach `meta` to a route and read it from `route().meta`:
 
 ```jsx
-import { router } from '@hellajs/router';
+import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
 const AboutPage = () => <div>About</div>;
@@ -603,6 +623,8 @@ router({
     }
   }
 });
+
+navigate('/about'); // route().meta is { title: 'About Us', requiresAuth: false }
 ```
 
 Without `inheritMeta`, only the deepest matched route's `meta` is exposed. Set `inheritMeta: true` on the router to merge parent meta into its children, with child keys overriding parent keys:
@@ -739,7 +761,9 @@ router({
   }
 });
 
-navigate('/long-page', { scroll: 'top' });
+navigate('/feed'); // Keeps the scroll position
+navigate('/chat'); // Leaves the scroll position alone
+navigate('/long-page', { scroll: 'top' }); // Scrolls to the top
 ```
 
 A custom function receives `(to, from, savedPosition)` and returns `{ top, left? }` or `null` to skip. The `savedPosition` argument is where the page was scrolled when the user last left it, or `null` on a push or a replace. Returning it gives top-on-push and restore-on-Back:
@@ -755,4 +779,5 @@ router({
   scrollBehavior: (to, from, savedPosition) => savedPosition ?? { top: 0 },
   routes: { '/': () => currentView(<HomePage />) }
 });
+// Top on a push, the saved position on Back
 ```

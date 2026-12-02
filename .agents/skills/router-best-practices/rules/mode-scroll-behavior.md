@@ -38,7 +38,7 @@ router({
     "/list": { handler: () => {}, scroll: "preserve" }, // route override
   },
 });
-navigate("/chat", { scroll: false }); // per-navigation disable (live updates)
+navigate("/list", { scroll: false }); // inline wins over the route's "preserve" and the global fn
 ```
 
 Reference: `packages/router/lib/internal/scroll.ts handleScroll` and `packages/router/lib/types.d.ts ScrollBehavior` and `packages/router/tests/scroll.test.ts`

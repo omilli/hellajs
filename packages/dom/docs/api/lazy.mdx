@@ -17,6 +17,8 @@ const App = () => (
     />
   </div>
 );
+
+// Shows "Loading..." until ./HeavyComponent resolves, then its markup
 ```
 
 ## API
@@ -61,12 +63,15 @@ const loadProfile = async (): Promise<ComponentFn> => {
   props={{ userId: 123, theme: "dark" }}
   loading={<div>Loading profile...</div>}
 />
+// Shows "Loading profile..." until the import resolves, then <div class="profile profile-dark">Loading profile for user: 123</div>
 ```
 
 The loaded component receives the props:
 
 ```jsx
-const UserProfile = ({ userId, theme }: { userId: number; theme: string }) => (
+type ProfileProps = { userId: number; theme: string };
+
+const UserProfile = ({ userId, theme }: ProfileProps) => (
   <div class={`profile profile-${theme}`}>
     Loading profile for user: {userId}
   </div>
@@ -87,6 +92,7 @@ When the parent element is removed during loading, the load is cancelled. The op
   loading={<div>Loading...</div>}
   fallback={<div>Failed to load</div>}
 />
+// Shows "Loading...", then the fetched text; if the parent unmounts first, the fetch aborts and nothing renders
 ```
 
 Loaders that ignore the options argument keep working unchanged.
@@ -132,9 +138,9 @@ On the client, [`hydrate`](/reference/dom/hydrate) runs the loader again, becaus
 
 ### In Lists
 
-`Lazy` composes with [`ForEach`](/reference/dom/foreach) for per-item deferred loading:
+`Lazy` composes with [`ForEach`](/reference/dom/foreach) for per-item deferred loading. Each item wraps its `Lazy` in one host element, because a `use` callback must return a single element:
 
-```jsx
+```tsx
 import { signal } from "@hellajs/core";
 import { ForEach, Lazy } from "@hellajs/dom";
 import type { ComponentFn } from "@hellajs/dom";
@@ -149,10 +155,10 @@ const lazyItems = signal<LazyItem[]>([
 <ForEach
   each={lazyItems}
   use={(item: LazyItem) => (
-    <Lazy
-      loader={item.loader}
-      fallback={<div>Failed to load {item.id}</div>}
-    />
+    <div>
+      <Lazy loader={item.loader} fallback={<div>Failed to load {item.id}</div>} />
+    </div>
   )}
 />
+// Each item shows its component once its loader resolves; a failed load shows "Failed to load <id>"
 ```

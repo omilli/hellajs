@@ -40,7 +40,7 @@ const todos = signal<Todo[]>([
 // keeps its DOM node (and its inline edit) across any reorder.
 const List = () => (
   <ul>
-    <ForEach each={todos} key={(todo: Todo) => todo.id} use={(todo: Todo) => <li>{todo.text}</li>} />
+    <ForEach each={todos} use={(todo: Todo) => <li>{todo.text}</li>} />
   </ul>
 );
 ```

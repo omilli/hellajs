@@ -28,7 +28,6 @@ const page = doc({ body: ssr(<h1>Hello {user.name}</h1>) });
 **Correct (what is right):**
 
 ```tsx
-import { resource } from "@hellajs/resource";
 import { ssr, doc } from "@hellajs/ssr";
 
 interface User {

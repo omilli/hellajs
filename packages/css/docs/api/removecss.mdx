@@ -16,10 +16,9 @@ const styles = {
   },
 };
 
-css(styles);
+css(styles); // One reference; the body rule is in the sheet
 
-// Later, when the rules are no longer needed
-removeCss(styles);
+removeCss(styles); // Zero references; the body rule leaves the sheet
 ```
 
 The object does not have to be the same reference. An equal object in any key order matches.
@@ -111,6 +110,7 @@ removeCss({
 }, {
   host: shadowRoot,
 });
+// Zero references in the shadow root's sheet; document.head never held these rules
 ```
 
 ## Important Considerations

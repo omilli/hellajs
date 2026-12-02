@@ -8,11 +8,12 @@ Register effects and lifecycle hooks on DOM elements directly, cleaned up when t
 
 ## Basic Usage
 
-Pass the element and a function. The effect re-runs with its signals, and both clean up when the element leaves the DOM.
+Pass the element and a function. The effect re-runs with its signals, and both clean up when the element leaves the DOM. A direct `addHook` call needs the hooks feature imported; `hook:` JSX or a `$ref` call loads it for you.
 
 ```tsx
-import { signal } from "@hellajs/core";
+import { flush, signal } from "@hellajs/core";
 import { mount, registry } from "@hellajs/dom";
+import "@hellajs/dom/features/hooks";
 
 const count = signal(0);
 
@@ -24,7 +25,8 @@ registry.addEffect(button, () => {
   button.setAttribute("data-count", String(count()));
 });
 
-count(1); // The button now has data-count="1"
+count(1);
+flush(); // The button now has data-count="1"
 
 // Lifecycle hook: afterMount on a mounted element fires at once
 registry.addHook(button, "afterMount", (el) => {
@@ -56,13 +58,17 @@ type HookType =
 Registers a reactive effect on an element, stacking with any effects already registered there. The effect is disposed when the element is removed from the DOM.
 
 ```js
+import { signal } from "@hellajs/core";
 import { registry } from "@hellajs/dom";
 
-const element = document.createElement("div");
+const node = document.createElement("div");
+const count = signal(0);
 
-registry.addEffect(element, () => {
-  element.textContent = `Count: ${count}`;
+registry.addEffect(node, () => {
+  node.textContent = `Count: ${count()}`;
 });
+
+count(1); // node.textContent is "Count: 1"
 ```
 
 While the element is mounted, each run of the effect is bracketed by the element's `beforeUpdate` and `afterUpdate` hooks. Changes driven by [`ForEach`](/reference/dom/foreach) or [`Transition`](/reference/dom/transition) run on their own, so a parent element's update hooks do not fire for them.
@@ -72,12 +78,17 @@ While the element is mounted, each run of the effect is bracketed by the element
 Registers a lifecycle hook on an element. Multiple hooks of the same type stack: all execute, in registration order.
 
 ```js
-registry.addHook(element, "afterMount", () => {
-  console.log("Element mounted");
+import { registry } from "@hellajs/dom";
+import "@hellajs/dom/features/hooks";
+
+const node = document.body.appendChild(document.createElement("div"));
+
+registry.addHook(node, "afterMount", () => {
+  console.log("Element mounted"); // Logs at once: the node is already in the document
 });
 
-registry.addHook(element, "beforeDestroy", (node) => {
-  console.log("About to remove:", node);
+registry.addHook(node, "beforeDestroy", (element) => {
+  console.log("About to remove:", element); // Runs before cleanup when the node leaves the DOM
 });
 ```
 

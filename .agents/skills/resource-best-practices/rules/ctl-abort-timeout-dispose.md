@@ -33,7 +33,7 @@ const session = resource(() => fetch("/api/session").then((r) => r.json()), {
   refetchInterval: 5000,
 });
 await session.fetch({ force: true }); // timeout aborts after 5s; error() stays undefined
-controller.abort(); // coordinated external cancel: data resets to initialData
+controller.abort(); // cancels any request wired to this signal; data stays as it was
 session.dispose(); // unmount teardown; does not abort in-flight, does not clear cache
 ```
 

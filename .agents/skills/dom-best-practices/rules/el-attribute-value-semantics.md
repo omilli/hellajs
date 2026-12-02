@@ -32,10 +32,10 @@ import { signal } from "@hellajs/core";
 
 const count = signal(0);
 const active = signal(false);
-// 0 renders "0"; units are explicit; the class getter is reactive, so the
+// 0 renders "0"; units are explicit; the array's call keeps class reactive, so the
 // toggle re-renders (null removes, arrays space-join filtering falsy).
 const App = () => (
-  <div data-count={count} style={{ fontSize: "12px" }} class={() => [active() ? "on" : null]}>
+  <div data-count={count} style={{ fontSize: "12px" }} class={[active() ? "on" : null]}>
     Badge
   </div>
 );

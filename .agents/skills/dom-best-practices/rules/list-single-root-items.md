@@ -15,7 +15,7 @@ ForEach tracks exactly one DOM node per item (`keyToNode`), so the `use` callbac
 import { ForEach } from "@hellajs/dom";
 import { signal } from "@hellajs/core";
 
-const rows = signal(["a", "b"]);
+const rows = signal(["Alpha", "Beta"]);
 // Two roots per item: the fragment throws the single-element error at build.
 const Table = () => (
   <tbody>
@@ -38,11 +38,11 @@ const Table = () => (
 import { ForEach } from "@hellajs/dom";
 import { signal } from "@hellajs/core";
 
-const rows = signal(["a", "b"]);
+const rows = signal(["Alpha", "Beta"]);
 // One root per item: the tracked node is the row itself.
 const Table = () => (
   <tbody>
-    <ForEach each={rows} use={(row: string) => <tr><td>{row}</td></tr>} />
+    <ForEach each={rows} use={(row) => <tr><td>{row}</td></tr>} />
   </tbody>
 );
 ```

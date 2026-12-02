@@ -15,11 +15,11 @@ user.fetch(); // isLoading() is true from here until the request settles
 
 effect(() => {
   if (user.isLoading()) {
-    console.log('Loading...'); // Logs "Loading..." on the first run
+    console.log('Loading...'); // Logs: "Loading..." on the first run
   } else if (user.error()) {
     console.error('Failed:', user.error()?.message);
   } else if (user.data()) {
-    console.log('Name:', user.data()?.name); // Logs "Name: <the user's name>" once loaded
+    console.log('Name:', user.data()?.name); // Logs: "Name: <the user's name>" once loaded
   }
 });
 ```
@@ -138,7 +138,7 @@ const userResource = resource(() => fetch('/api/user').then(r => r.json()));
 userResource.fetch();
 effect(() => {
   const user = userResource.data();
-  if (user) console.log('Name:', user.name);
+  if (user) console.log('Name:', user.name); // Logs: "Name: John"
 });
 ```
 
@@ -147,13 +147,14 @@ effect(() => {
 Holds the error of a failed request, with its `message`, `category`, and `statusCode` when the server sent one. An aborted request never sets it; see [Aborted Requests Set No Error](#aborted-requests-set-no-error).
 
 ```typescript
-const userResource = resource(() => fetch('/api/user').then(r => r.json()));
-userResource.fetch();
-// After a failed request:
+const userResource = resource('/api/user');
+await userResource.fetch(); // Resolves undefined: the server answered 500
+
 const error = userResource.error();
 if (error) {
-  console.log(error.category); // 'server', 'client', 'not_found', or 'unknown'
-  console.log(error.statusCode); // e.g. 500, when the server reported one
+  console.log(error.message); // 'HTTP 500: Server Error'
+  console.log(error.category); // 'server' (404 is 'not_found', another 4xx is 'client', no status is 'unknown')
+  console.log(error.statusCode); // 500
 }
 ```
 
@@ -229,9 +230,9 @@ await user.fetch(); // Network request
 await user.fetch(); // Cache hit within cacheTime - no network
 user.fetch({ force: true }); // Bypasses cache lookup and dedup lookup
 
-const bad = resource(() => fetch('/api/broken').then(r => r.json()));
+const bad = resource('/api/broken');
 await bad.fetch(); // Resolves undefined; the failure surfaces in bad.error()
-console.log(bad.error()?.category);
+console.log(bad.error()?.category); // 'server'
 ```
 
 The call resolves with the data on success or a cache hit, and with `undefined` on error, skip, or abort. It never rejects: the error is in `error()` and reaches `onError`.
@@ -268,7 +269,9 @@ Sets the data to a new value, or to the result of an updater function that recei
 type User = { id: number; name: string; lastSeen?: number };
 const userResource = resource<User>(() => fetch('/api/user').then(r => r.json()), { cacheTime: 300000 });
 userResource.setData({ id: 1, name: 'Updated Name' });
+console.log(userResource.data()?.name); // 'Updated Name'
 userResource.setData(old => ({ ...old, lastSeen: Date.now() }) as User);
+console.log(userResource.data()?.lastSeen !== undefined); // true: the updater received the value set above
 ```
 
 When `cacheTime` is `0`, the default, `setData` changes the data and writes nothing to the cache. The updater reads the cached value first when a cache entry exists.
@@ -295,7 +298,8 @@ Runs the fetcher with the given variables, skipping the cache and request sharin
 const saveUser = resource((data) =>
   fetch('/api/user', { method: 'PUT', body: JSON.stringify(data) }).then(r => r.json()));
 
-await saveUser.mutate({ name: 'John Doe' });
+const saved = await saveUser.mutate({ name: 'John Doe' });
+console.log(saved); // { id: 1, name: 'John Doe' }: the fetcher's result
 ```
 
 A successful mutation fires `onSuccess` with the result, like a fetch, and retries apply as they do to reads. An aborted mutation skips `onSettled`, even after `onMutate` ran.
@@ -355,16 +359,22 @@ While the background request runs, `isLoading()` stays `false` and `data()` keep
 
 ### Keep Previous Data
 
-On a key-change refetch the previous key's data stays visible by default: `data()` holds it, `isLoading()` is `false`, and `isFetching()` is `true`.
+On a key-change refetch the previous key's data stays visible by default: `data()` holds it, `isLoading()` is `false`, and `isFetching()` is `true`. The example calls [`flush`](/reference/core/flush) after the write, so the next line shows the result.
 
 ```typescript
+import { flush, signal } from '@hellajs/core';
+
+const userId = signal(1);
 const user = resource((id) => fetch(`/api/users/${id}`).then((r) => r.json()), {
   key: () => userId(),
   refetchOnKeyChange: true,
   keepPreviousData: false,
 });
+await user.fetch(); // Resolves with user 1, now in data()
 
-userId(2); // data() is undefined and isLoading() is true until user 2 arrives
+userId(2); // A key change clears the previous data
+flush();
+console.log(user.data(), user.isLoading()); // undefined true, until user 2 arrives
 ```
 
 With `keepPreviousData: false`, `data()` is `undefined` and `status()` is `'loading'` until the new key's data arrives, which suits pagination and search. The `initialData` option is not applied again, because a key change is a refetch.
@@ -416,6 +426,7 @@ const notifications = resource(() => fetch('/api/notifications').then((r) => r.j
   refetchInterval: 5000, // A fetch every 5 seconds
   refetchOnWindowFocus: true, // A fetch when the tab or window regains focus
 });
+notifications.fetch(); // The first load; the interval and the focus listener refetch from here
 ```
 
 ### Timeouts and Shared Requests
@@ -441,7 +452,7 @@ See [timeout and abort control](/learn/concepts/resources#timeout-and-abort-cont
 
 ```typescript
 const todos = resource<string[]>(() => fetch('/api/todos').then((r) => r.json()));
-todos.fetch();
+await todos.fetch(); // Loads ['First', 'Second']
 
 // ❌ Same reference: nothing updates
 todos.data()?.push('New item');
@@ -456,14 +467,13 @@ When `abort()`, `timeout`, or an external `abortSignal` cancels a request, `erro
 
 ```typescript
 const request = resource(() => fetch('/api/user').then((r) => r.json()), { timeout: 5000 });
-request.fetch(); // The timeout cancels the request after 5 seconds
+await request.fetch(); // Resolves undefined after 5 seconds: the timeout canceled the request
 
-// 5 seconds later
 // ❌ error() is still undefined, so this branch never runs
 if (request.error()) console.log('failed');
 
 // ✅ An idle resource with nothing in flight was canceled or never started
-if (request.isIdle() && !request.isFetching()) console.log('canceled'); // Logs "canceled"
+if (request.isIdle() && !request.isFetching()) console.log('canceled'); // Logs: "canceled"
 ```
 
 ### Manual vs Key-Change Fetching
@@ -502,6 +512,9 @@ Reads do nothing on the server, so a resource in a server-rendered tree never ma
 `mutate()` is not guarded. A call from a component body or an effect that runs during server rendering sends a real request, so keep `mutate()` in event handlers.
 
 ```typescript
+const saveNote = resource((data) =>
+  fetch('/api/notes', { method: 'POST', body: JSON.stringify(data) }).then(r => r.json()));
+
 function NoteEditor() {
   saveNote.mutate({ text: 'hello' }); // ❌ Runs on the server too: a real POST per render
 }
@@ -509,6 +522,7 @@ function NoteEditor() {
 function onSave() {
   saveNote.mutate({ text: 'hello' }).catch(() => { /* handled in onSettled */ }); // ✅ Runs in the browser only
 }
+onSave(); // One POST, from the browser
 ```
 
 ### Cache Keys and Memory

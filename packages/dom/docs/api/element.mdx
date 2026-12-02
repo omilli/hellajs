@@ -101,7 +101,7 @@ element("my-slider", (props: SliderProps) => {
   const max = () => Number(props.max?.() ?? 100);
   const value = signal(Number(props.value?.() ?? 50));
 
-  return <input type="range" min={min()} max={max()} value={value} />;
+  return <input type="range" min={min()} max={max()} value={value} />; // With no attributes: min="0" max="100" and the value 50
 });
 ```
 
@@ -143,7 +143,7 @@ Pass a `ShadowRootInit` object instead to reach `attachShadow` as written, so `m
 
 Signals, [`ForEach`](/reference/dom/foreach), events, and slots all work inside the render function:
 
-```jsx
+```tsx
 import { signal } from "@hellajs/core";
 import { element, ForEach } from "@hellajs/dom";
 
@@ -160,15 +160,8 @@ element("todo-list", () => {
 
   return (
     <div class="todo-list">
-      <div class="input-group">
-        <input
-          type="text"
-          value={input}
-          on:keydown={(e) => e.key === "Enter" && addItem()}
-        />
-        <button on:click={addItem}>Add</button>
-      </div>
-
+      {/* ... an <input value={input}> that calls addItem on Enter ... */}
+      <button on:click={addItem}>Add</button>
       <ul>
         <ForEach
           each={items}

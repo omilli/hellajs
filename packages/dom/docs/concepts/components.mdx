@@ -79,13 +79,12 @@ import { mount } from "@hellajs/dom";
 import { signal } from "@hellajs/core";
 import type { Signal } from "@hellajs/core";
 
-type Todo = { id: number; text: string; priority: string; done: boolean };
+type Todo = { id: number; text: string; done: boolean };
 type TodoCardProps = { todo: Signal<Todo> };
 
 const TodoCard = ({ todo }: TodoCardProps) => (
   <div class="todo-card">
     <h3>{todo().text}</h3>
-    <p>Priority: {todo().priority}</p>
     <span class={`status ${todo().done ? "completed" : "pending"}`}>
       {todo().done ? "Completed" : "Pending"}
     </span>
@@ -93,30 +92,19 @@ const TodoCard = ({ todo }: TodoCardProps) => (
 );
 
 const TodoApp = () => {
-  const selectedTodo = signal({
-    id: 1,
-    text: "Learn HellaJS",
-    priority: "high",
-    done: false,
-  });
+  const selectedTodo = signal({ id: 1, text: "Learn HellaJS", done: false });
 
   return (
     <div class="todo-app">
       <TodoCard todo={selectedTodo} />
-      <button on:click={() => selectedTodo({
-        id: 2,
-        text: "Build awesome app",
-        priority: "medium",
-        done: true,
-      })}>
+      <button on:click={() => selectedTodo({ id: 2, text: "Build an app", done: true })}>
         Switch Todo
       </button>
     </div>
   );
 };
 
-mount(TodoApp, "#app");
-// Clicking "Switch Todo" swaps the card to "Build awesome app"
+mount(TodoApp, "#app"); // Clicking "Switch Todo" swaps the card to "Build an app"
 ```
 
 ### Props Are Not Auto-Wrapped

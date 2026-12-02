@@ -11,8 +11,6 @@ import { signal } from "@hellajs/core";
 import { $ref } from "@hellajs/dom";
 
 const count = signal(0);
-
-// Select the first button with class "btn"
 const button = $ref(".btn");
 
 button.text(() => `Count: ${count()}`); // The button reads "Count: 0"
@@ -60,7 +58,8 @@ $ref(".counter")
   .text(() => `Count: ${count()}`)
   .attr({ class: () => count() > 10 ? "high" : "low" })
   .on("click", () => count(count() + 1))
-  .hooks({ afterMount: () => console.log("ready") });
+  .hooks({ afterMount: () => console.log("ready") }); // Logs "ready" when .counter is already in the page
+// .counter reads "Count: 0" with class "low"
 ```
 
 ### Reactive Bindings
@@ -95,7 +94,7 @@ $ref(".btn").attr({
 
 ```js
 $ref(".btn").on("click", function (event) {
-  console.log("Clicked:", this); // "this" is the element
+  console.log("Clicked:", this); // Logs "Clicked:" <button class="btn">; "this" is the element
   console.log("Event:", event);
 });
 
@@ -125,7 +124,7 @@ Add lifecycle hooks with `.hooks()`. The six hooks are `beforeMount`, `afterMoun
 
 ```js
 $ref(".card").hooks({
-  afterMount: () => console.log("Card mounted"),
+  afterMount: () => console.log("Card mounted"), // Logs "Card mounted" at once for an element already in the page
   afterDestroy: () => console.log("Card removed"),
 });
 ```
@@ -148,6 +147,7 @@ document.body.appendChild(button);
 $ref(button)
   .text(() => `Count: ${count()}`)
   .on("click", () => count(count() + 1));
+// The button reads "Count: 0"; clicking it bumps the text
 ```
 
 ## Important Considerations

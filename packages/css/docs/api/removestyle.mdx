@@ -15,10 +15,9 @@ const buttonStyle = {
   padding: '0.5rem 1rem',
 };
 
-const className = style('btn', buttonStyle);
+const className = style('btn', buttonStyle); // "btn-mvljkzo"; one reference
 
-// Later, when the owning component goes away
-removeStyle('btn', buttonStyle);
+removeStyle('btn', buttonStyle); // Zero references: the rule leaves the sheet
 ```
 
 The object does not have to be the same reference. An equal object in any key order matches.

@@ -34,10 +34,10 @@ Each control-flow component has one rule on the server.
 import { ForEach } from '@hellajs/dom';
 import { ssr } from '@hellajs/ssr';
 
-const items = ['a', 'b'];
+const items = ['Ada', 'Grace'];
 const body = ssr(
   <ul><ForEach each={items} use={(item: string) => <li>{item}</li>} /></ul>,
-); // "<ul><!--[--><li>a</li><li>b</li><!--]--></ul>"
+); // "<ul><!--[--><li>Ada</li><li>Grace</li><!--]--></ul>"
 ```
 
 ## Raw HTML Children
@@ -65,7 +65,7 @@ import { ssr, doc } from '@hellajs/ssr';
 export const App = () => <h1>Hello</h1>;
 
 // Server: the app renders inside the #app wrapper
-const page = doc({ mount: '#app', body: ssr(<App />) });
+const page = doc({ mount: '#app', body: ssr(<App />) }); // "<!DOCTYPE html><html><head></head><body><div id=\"app\"><h1>Hello</h1></div></body></html>"
 ```
 
 ```jsx

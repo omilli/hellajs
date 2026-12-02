@@ -524,10 +524,11 @@ const Page = () => (
 );
 
 // One non-streaming pass fills the collection first; doc then emits the collected
-// head up front and the streamed body follows.
+// head up front and the streamed body follows. The stream gets its own (discarded)
+// collection so the <title> stays out of the body it would otherwise render inline.
 const head = ssr.head();
-await ssr.async(Page(), { head });
-const page = doc({ body: ssr.stream(Page()), head });
+ssr(Page(), { head });
+const page = doc({ body: ssr.stream(Page(), { head: ssr.head() }), head });
 ```
 
 Reference: `packages/ssr/lib/types.d.ts StreamOptions` and `packages/ssr/docs/api/ssr.mdx`
@@ -602,7 +603,6 @@ const page = doc({ body: ssr(<h1>Hello {user.name}</h1>) });
 **Correct (what is right):**
 
 ```tsx
-import { resource } from "@hellajs/resource";
 import { ssr, doc } from "@hellajs/ssr";
 
 interface User {

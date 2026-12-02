@@ -47,8 +47,7 @@ const Status = () => <p>Ready</p>;
 
 const app = mount(<Status />);
 
-// Removes the tree and disposes every effect, handler, and hook in it
-app.unmount();
+app.unmount(); // #app is empty; every effect, handler, and hook is disposed
 ```
 
 ## API

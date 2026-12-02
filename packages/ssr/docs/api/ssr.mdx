@@ -93,7 +93,7 @@ const page = (id: string) => <div><h1>Hello</h1><p>{() => user(id)}</p></div>;
 createServer((req, res) => {
   const id = new URL(req.url, `http://${req.headers.host}`).searchParams.get('id') ?? '1';
   res.setHeader('content-type', 'text/html');
-  Readable.fromWeb(ssr.stream(page(id)).pipeThrough(new TextEncoderStream())).pipe(res);
+  Readable.fromWeb(ssr.stream(page(id)).pipeThrough(new TextEncoderStream())).pipe(res); // "<div><h1>Hello</h1><p>" flushes first, then "<!--[-->", "Ada", "<!--]-->", "</p>", "</div>"
 }).listen(3000);
 ```
 
@@ -106,15 +106,18 @@ Under a strict `Content-Security-Policy` without `unsafe-inline`, the browser bl
 ```jsx
 import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
+import { Suspense } from '@hellajs/dom';
 import { ssr } from '@hellajs/ssr';
 
-const page = () => <div><h1>Hello</h1></div>;
+const page = () => (
+  <div><h1>Hello</h1><Suspense fallback={<span>loading</span>}>{() => Promise.resolve(<b>data</b>)}</Suspense></div>
+);
 
 createServer((req, res) => {
   const nonce = crypto.randomUUID();   // fresh per response
   res.setHeader('content-type', 'text/html');
   res.setHeader('content-security-policy', `script-src 'self' 'nonce-${nonce}'`);
-  Readable.fromWeb(ssr.stream(page(), { nonce }).pipeThrough(new TextEncoderStream())).pipe(res);
+  Readable.fromWeb(ssr.stream(page(), { nonce }).pipeThrough(new TextEncoderStream())).pipe(res); // the swap scripts carry it: <script nonce="…">$hs("hs0")</script>
 }).listen(3000);
 ```
 
@@ -148,7 +151,7 @@ const Page = () => (
 );
 
 const head = ssr.head();
-const body = await ssr.async(Page(), { head });    // the tree's <title>/<meta>/<link>/<style> hoist
+const body = ssr(Page(), { head });    // the tree's <title>/<meta>/<link>/<style> hoist
 const page = doc({ body, head, mount: '#app' });
 // <head><title>Profile - Ada</title><meta name="description" content="Ada's profile">
 // <link rel="canonical" href="/users/1"><style>.card { border: 1px solid #ccc }</style></head>
@@ -203,12 +206,13 @@ The markers are part of the output. Keep them when you post-process the HTML, an
 
 The same component renders on the server and hydrates on the client. Register `vite-plugin-hellajs` or `rollup-plugin-hellajs` on the server build too. The plugin turns JSX into the tree `ssr` reads.
 
-```jsx
-import { ssr } from '@hellajs/ssr';
+```js
+import { defineConfig } from 'vite';
+import viteHellaJS from 'vite-plugin-hellajs';
 
-const App = ({ name }: { name: string }) => <div><h1>Hello {name}</h1></div>;
-
-const body = ssr(<App name="World" />); // "<div><h1>Hello World</h1></div>"
+export default defineConfig({
+  plugins: [viteHellaJS()] // Picks the target from the build environment: dom for the client, ast for the server
+});
 ```
 
 Without the plugin, JSX never becomes a tree `ssr` can read. See [Render from JSX](/learn/patterns/ssr) for a full recipe.
@@ -219,14 +223,14 @@ Without the plugin, JSX never becomes a tree `ssr` can read. See [Render from JS
 
 ```jsx
 import { style, cssText } from '@hellajs/css';
-import { ssr } from '@hellajs/ssr';
+import { ssr, doc } from '@hellajs/ssr';
 
 const btn = style('btn', {
   color: 'red',
 }); // "btn-…": the class name, not the CSS text
 
 const body = ssr(<button class={btn}>Click</button>); // "<button class=\"btn-…\">Click</button>"
-const page = `<style id="hella-css">${cssText()}</style><div id="app">${body}</div>`; // the ".btn-…" rule ships with the markup
+const page = doc({ body, head: { raw: `<style id="hella-css">${cssText()}</style>` } }); // "<!DOCTYPE html><html><head><style id=\"hella-css\">.btn-… { color: red; }</style></head><body><button class=\"btn-…\">Click</button></body></html>"
 ```
 
 ## Important Considerations
@@ -239,7 +243,7 @@ const page = `<style id="hella-css">${cssText()}</style><div id="app">${body}</d
 import { Portal } from '@hellajs/dom';
 import { ssr } from '@hellajs/ssr';
 
-const body = ssr(<div><Portal to="#x"><p>p</p></Portal></div>); // "<div><!--[--><!--]--></div>"
+const body = ssr(<div><Portal to="#modal-root"><div class="modal">Terms of service</div></Portal></div>); // "<div><!--[--><!--]--></div>"
 ```
 
 Render portal content inline in the template if it must appear in the HTML.
@@ -271,7 +275,7 @@ import { hydrate, mount } from '@hellajs/dom';
 
 const App = () => <h1>Hello</h1>;
 
-mount(App, '#app'); // ❌ Throws the server HTML inside #app away
+mount(App, '#app'); // ❌ Replaces the server HTML inside #app: the shipped markup is discarded
 hydrate(<App />, '#app'); // ✅ Binds the existing nodes in place
 ```
 

@@ -195,6 +195,7 @@ const Toast = ({ message, kind }: ToastProps) => (
 const host = document.createElement("div");
 host.id = "modals";
 document.body.append(host);
+// A portal into #modals now finds its target
 ```
 
 ### Cleanup Follows the Portal

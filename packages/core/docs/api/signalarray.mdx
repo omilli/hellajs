@@ -19,10 +19,7 @@ flush(); // Nothing logged: readers of index 0 do not read index 1
 items.set(0, 9); // Index 0 is written
 flush(); // Logs: "First: 9"
 
-items.push(4); // The array grows
-flush(); // Logs: "First: 9": readers of a position re-run on any length change
-
-console.log(items()); // [9, 20, 3, 4]
+console.log(items()); // [9, 20, 3]
 ```
 
 ## API
@@ -66,15 +63,15 @@ Each element has its own signal. `set(i, v)` writes that one signal, so only rea
 ```typescript
 import { signalArray, effect, flush } from '@hellajs/core';
 
-const items = signalArray(['a', 'b', 'c']);
+const names = signalArray(['Ada', 'Grace', 'Barbara']);
 
-effect(() => console.log(items.get(0))); // Initial run: "a"
+effect(() => console.log(names.get(0))); // Initial run: "Ada"
 
-items.set(2, 'z'); // Index 2 is written
+names.set(2, 'Barb'); // Index 2 is written
 flush(); // Nothing logged: this reader does not read index 2
 
-items.set(0, 'x'); // Index 0 is written
-flush(); // Logs: "x"
+names.set(0, 'Ada Lovelace'); // Index 0 is written
+flush(); // Logs: "Ada Lovelace"
 ```
 
 An equal write changes nothing. The old element stays, and no reader re-runs. The per-element `options.equals` decides what counts as equal.
@@ -195,16 +192,16 @@ Elements are stored as given, after `wrap`. Changing an element object in place 
 ```typescript
 import { signalArray, effect, flush } from '@hellajs/core';
 
-const items = signalArray([{ text: 'a' }]);
+const items = signalArray([{ text: 'Learn HellaJS' }]);
 
-effect(() => console.log(items.get(0)?.text)); // Initial run: "a"
+effect(() => console.log(items.get(0)?.text)); // Initial run: "Learn HellaJS"
 
 const first = items()[0]; // The stored object
-if (first) first.text = 'x'; // In-place change: the reference is the same
+if (first) first.text = 'Learn signals'; // In-place change: the reference is the same
 flush(); // Nothing logged
 
-items.set(0, { text: 'x' }); // A new object through set
-flush(); // Logs: "x"
+items.set(0, { text: 'Learn signals' }); // A new object through set
+flush(); // Logs: "Learn signals"
 ```
 
 Write a new object with `set` or a whole-array write. `@hellajs/store` supplies `wrap` and `merge` for deep updates.
@@ -235,12 +232,12 @@ Inside an effect, read `get`, `map`, or `nodeAt` when only some elements matter.
 ```typescript
 import { signalArray } from '@hellajs/core';
 
-const items = signalArray(['a']);
+const items = signalArray(['first']);
 
-items.set(2, 'c'); // Grows the array, and index 1 holds undefined
-console.log(items()); // ['a', undefined, 'c']
+items.set(2, 'third'); // Grows the array, and index 1 holds undefined
+console.log(items()); // ['first', undefined, 'third']
 
-items.set(-1, 'x'); // Nothing happens
+items.set(-1, 'never'); // Nothing happens
 console.log(items.length()); // 3
 ```
 

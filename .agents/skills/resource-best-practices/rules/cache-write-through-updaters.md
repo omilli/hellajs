@@ -36,9 +36,11 @@ await todos.fetch();
 // New array identity through setData: the signal fires, the cache entry follows
 todos.setData((old) => [...(old ?? []), { id: 4, text: "Ship it", done: false }]);
 // Cross-cutting write against the entry itself
-resourceCache.updateMultiple<Todo>([
-  { key: "todo-3", updater: { id: 3, text: "Renamed", done: true } },
+resourceCache.updateMultiple<Todo[]>([
+  { key: "todos", updater: (old) => [...(old ?? []), { id: 5, text: "Rename", done: true }] },
 ]);
+console.log(resourceCache.get<Todo[]>("todos")?.length); // 3: the entry changed
+console.log(todos.data()?.length); // 2: the resource's own data() did not
 ```
 
 Reference: `packages/resource/lib/resource.ts setData` and `packages/resource/tests/resource-cache-update.test.ts`

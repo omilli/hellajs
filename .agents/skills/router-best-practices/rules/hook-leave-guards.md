@@ -44,6 +44,8 @@ router({
   },
 });
 
+navigate("/editor");
+dirty(true);
 navigate("/dashboard"); // cancelled while dirty: route and URL unchanged
 navigate("/dashboard", { force: true }); // after user confirms discard
 ```

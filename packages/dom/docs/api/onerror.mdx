@@ -126,7 +126,7 @@ An element's own [`error:fallback`](/reference/dom/error) is reached from the gl
 onError((error, context) =>
   context.config?.fallback?.(error)
     ?? <div class="error">Something went wrong</div>
-);
+); // An element with error:fallback shows its own; every other error shows "Something went wrong"
 ```
 
 ## Important Considerations

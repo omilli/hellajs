@@ -30,8 +30,8 @@ const taskClasses = () => [
   "task-item",
   status() === "active" && "task-active",
   status() === "done" && "task-done",
-  status() === "error" && "task-error"
-].filter(Boolean).join(" ");
+  status() === "error" && "task-error",
+];
 
 const template = <div class={taskClasses}>Task</div>;
 
@@ -42,7 +42,7 @@ mount(template, "#app"); // The div has class "task-item task-active"
 
 Combine `value` with `on:input` for controlled inputs.
 
-```jsx
+```tsx
 import { signal } from "@hellajs/core";
 import { mount } from "@hellajs/dom";
 

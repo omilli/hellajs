@@ -24,6 +24,7 @@ router({
   },
   notFound: () => currentView(<NotFound />)
 });
+// At /users/7, currentView holds <UserProfile id="7" />
 ```
 
 ### 404 Page
@@ -42,6 +43,7 @@ router({
   routes: { '/': () => currentView(<HomePage />) },
   notFound: () => currentView(<NotFound />)
 });
+// At /missing: currentView holds <NotFound />
 
 router({
   routes: {
@@ -50,6 +52,7 @@ router({
   },
   notFound: '/404'
 });
+// At /missing: the URL becomes /404 and currentView holds <NotFound />
 ```
 
 ### Auth Guard
@@ -57,11 +60,11 @@ router({
 A `before` hook that can block a route is a guard. Return `false` from it to block the route.
 
 ```jsx
-import { router } from '@hellajs/router';
+import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
 const LoginPage = () => <div>Login</div>;
-const Dashboard = ({ user }: { user?: unknown }) => <div>Dashboard</div>;
+const Dashboard = ({ user }: { user?: { name: string } | null }) => <div>Dashboard for {user?.name}</div>;
 
 const user = signal<{ name: string } | null>(null);
 const currentView = signal(<div>Loading</div>);
@@ -77,16 +80,18 @@ router({
     }
   }
 });
+
+navigate('/dashboard'); // Cancelled: the URL and the view stay as they were
 ```
 
 Return a path from the hook to redirect to the login page instead:
 
 ```jsx
-import { router } from '@hellajs/router';
+import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
 const LoginPage = () => <div>Login</div>;
-const Dashboard = ({ user }: { user?: unknown }) => <div>Dashboard</div>;
+const Dashboard = ({ user }: { user?: { name: string } | null }) => <div>Dashboard for {user?.name}</div>;
 
 const user = signal<{ name: string } | null>(null);
 const currentView = signal(<div>Loading</div>);
@@ -102,6 +107,8 @@ router({
     }
   }
 });
+
+navigate('/dashboard'); // Redirects to /login: currentView holds <LoginPage />
 ```
 
 An async hook waits for its `Promise`, so return the verdict from the hook itself:
@@ -111,7 +118,7 @@ import { router } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
 const LoginPage = () => <div>Login</div>;
-const Dashboard = ({ user }: { user?: unknown }) => <div>Dashboard</div>;
+const Dashboard = ({ user }: { user?: { name: string } | null }) => <div>Dashboard for {user?.name}</div>;
 
 const user = signal<{ name: string } | null>(null);
 const currentView = signal(<div>Loading</div>);
@@ -130,6 +137,8 @@ router({
     }
   }
 });
+
+navigate('/dashboard'); // route().pending is true until the hook resolves
 ```
 
 While the hook waits, [`route`](/reference/router/route) holds the previous match with `pending` `true` (see [Pending State](/reference/router/route#pending-state)). The handler runs only after the hook passes, so it needs no check of its own.
@@ -198,6 +207,7 @@ import { signal } from '@hellajs/core';
 
 const HomePage = () => <div>Home</div>;
 const AboutPage = () => <div>About</div>;
+const TodoList = () => <div>Todos</div>;
 const currentView = signal(<div>Loading…</div>);
 
 router({
@@ -205,7 +215,8 @@ router({
     '/': () => currentView(<HomePage />),
     '/home': '/',            // /home lands on /
     '/old-about': '/about',  // /old-about lands on /about
-    '/about': () => currentView(<AboutPage />)
+    '/about': () => currentView(<AboutPage />),
+    '/todos': () => currentView(<TodoList />)
   },
   redirects: [
     { from: ['/tasks', '/items'], to: '/todos' }
@@ -244,6 +255,9 @@ router({
   }
 });
 
+navigate('/feed'); // Keeps the scroll position
+navigate('/chat'); // Leaves the scroll position alone
+navigate('/docs/a/b'); // Scrolls to 80px
 navigate('/long-page', { scroll: 'top' }); // Scrolls to the top, whatever the route or global setting says
 ```
 
@@ -281,6 +295,7 @@ router({
   routes: { '/': () => currentView(<HomePage />) },
   intercept: false
 });
+// Same-origin <a> clicks now do a full page load
 ```
 
 ### Active Links
@@ -293,14 +308,12 @@ import { signal } from '@hellajs/core';
 
 const Dashboard = () => <div>Dashboard</div>;
 const Users = () => <div>Users</div>;
-const Settings = () => <div>Settings</div>;
 const currentView = signal(<div>Loading…</div>);
 
 router({
   routes: {
     '/dashboard': () => currentView(<Dashboard />),
-    '/dashboard/users': () => currentView(<Users />),
-    '/dashboard/settings': () => currentView(<Settings />)
+    '/dashboard/users': () => currentView(<Users />)
   }
 });
 
@@ -308,16 +321,13 @@ type NavItem = { path: string; label: string };
 
 const navItems: NavItem[] = [
   { path: '/dashboard', label: 'Dashboard' },
-  { path: '/dashboard/users', label: 'Users' },
-  { path: '/dashboard/settings', label: 'Settings' }
+  { path: '/dashboard/users', label: 'Users' }
 ];
 
 const Nav = () => (
   <nav>
     {navItems.map(item => (
-      <a href={item.path} class={route().active(item.path) ? 'active' : ''}>
-        {item.label}
-      </a>
+      <a href={item.path} class={route().active(item.path) ? 'active' : ''}>{item.label}</a>
     ))}
   </nav>
 );
@@ -364,7 +374,7 @@ One module defines the view signal, the route map, and the shell, for the server
 
 ```jsx
 import { signal } from '@hellajs/core';
-import { router, route } from '@hellajs/router';
+import { route } from '@hellajs/router';
 import type { Params } from '@hellajs/router';
 
 const currentView = signal(<h1>Loading…</h1>);
@@ -465,21 +475,16 @@ import { ssr, doc } from '@hellajs/ssr';
 
 const loadName = (id: string) => fetch(`/api/users/${id}`).then((res) => res.text());
 const Profile = ({ id }: { id: string }) => (
-  <Suspense fallback={<p>Loading…</p>}>
-    {() => loadName(id).then((name) => <h1>{name}</h1>)}
-  </Suspense>
+  <Suspense fallback={<p>Loading…</p>}>{() => loadName(id).then((name) => <h1>{name}</h1>)}</Suspense>
 );
 
 const currentView = signal(<h1>Loading…</h1>);
-const routes = {
-  '/users/:id': (params: Params) => currentView(<Profile id={params.id ?? ''} />)
-};
+const routes = { '/users/:id': (params: Params) => currentView(<Profile id={params.id ?? ''} />) };
 const App = () => <main>{currentView}</main>;
 
 createServer((req, res) => {
   const { pathname, search } = new URL(req.url, `http://${req.headers.host}`);
   router({ routes, url: pathname + search });
-
   res.setHeader('content-type', 'text/html');
   Readable.fromWeb(
     doc({

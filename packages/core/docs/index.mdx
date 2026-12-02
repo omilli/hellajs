@@ -12,43 +12,25 @@ npm install @hellajs/core
 ### Example
 
 ```typescript
-import { signal, computed, effect, flush, untracked, scope } from "@hellajs/core";
+import { signal, computed, effect, flush } from '@hellajs/core';
 
-// A price with a member discount, and an id used only for logging
+// A price with a member discount
 const quantity = signal(1);
 const price = signal(49.99);
 const discount = signal(0); // 0..1 (e.g., 0.15 = 15%)
-const userId = signal("guest-123"); // logging-only context
 
 const total = computed(() => quantity() * price() * (1 - discount()));
 
-const cleanup = effect(() => {
-  // userId is read without tracking it, so changing it never re-runs the effect
-  const uid = untracked(() => userId());
-  console.log(`[${uid}] qty=${quantity()} price=$${price().toFixed(2)} -> total=$${total().toFixed(2)}`);
-}); // Initial run: "[guest-123] qty=1 price=$49.99 -> total=$49.99"
+effect(() => {
+  console.log(`qty=${quantity()} price=$${price().toFixed(2)} -> total=$${total().toFixed(2)}`);
+}); // Initial run: "qty=1 price=$49.99 -> total=$49.99"
 
 // Two writes in one go: both land before the effect re-runs
 quantity(3);
 discount(0.10);
 
 // flush() runs the effect now, before the next line
-flush(); // Logs: "[guest-123] qty=3 price=$49.99 -> total=$134.97"
-
-// total is 121.47 from the next read on: 3 * 44.99 * 0.9
-price(44.99);
-
-// No re-run: userId is not tracked
-userId("member-777");
-
-// Effects created in the scope are stopped together
-const stopAll = scope(() => {
-  effect(() => console.log(`qty: ${quantity()}`)); // Initial run: "qty: 3"
-});
-stopAll(); // Stops the scoped effect
-
-// Stop the first effect when it is no longer needed
-cleanup();
+flush(); // Logs: "qty=3 price=$49.99 -> total=$134.97"
 ```
 
 ### API

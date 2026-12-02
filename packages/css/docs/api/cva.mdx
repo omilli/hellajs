@@ -189,16 +189,14 @@ const grid = cva({
   media: MEDIA,
   variants: {
     cols: {
-      one: {
-        gridTemplateColumns: '1fr',
-      },
+      //...
       two: {
         gridTemplateColumns: '1fr 1fr',
       },
     },
   },
   compoundVariants: [
-    // Wide gap only from md up
+    // Matches once the selection names md: "two"; its class registers un-wrapped
     {
       cols: {
         md: 'two',
@@ -209,6 +207,13 @@ const grid = cva({
     },
   ],
 });
+
+grid({
+  cols: {
+    md: 'two',
+  },
+});
+// "cols-two-fuccmoi cols-md-two-kpyuotb": cols-two sits under @media (min-width: 768px), the gap class does not
 ```
 
 ### Classes Generate on First Use
@@ -274,7 +279,7 @@ input({
 
 Props are plain values, so a recipe stays static like [`style`](/reference/css/style). Call it inside the `class` attribute and the class re-derives when the signal changes:
 
-```jsx
+```tsx
 import { signal } from '@hellajs/core';
 import { cva } from '@hellajs/css';
 
@@ -301,6 +306,7 @@ const button = cva({
 })}>
   Resize me
 </button>
+// "base-gfuurrk size-sm-befbqvr", then "base-gfuurrk size-lg-gietsug" once size flips to 'lg'
 ```
 
 For reactive values inside declarations, use [`vars`](/reference/css/vars).
@@ -334,4 +340,5 @@ const isFullWidth = true;
 )}>
   Content
 </div>
+// The div carries class="base-mtwwq tone-info-naruodp w-full"
 ```

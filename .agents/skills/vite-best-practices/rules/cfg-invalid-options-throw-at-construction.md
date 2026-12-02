@@ -31,7 +31,7 @@ export default defineConfig({ plugins });
 import { defineConfig } from "vite";
 import viteHellaJS from "vite-plugin-hellajs";
 
-// An invalid option throws at this call, during config load, naming the
+// An invalid `target` throws at this call, during config load, naming the
 // option; a valid config needs no defensive code around it.
 export default defineConfig({
   plugins: [viteHellaJS()],

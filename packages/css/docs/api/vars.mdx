@@ -91,6 +91,7 @@ const tokens = vars({
   text: () => isDark() ? '#e5e7eb' : '#111827',
   primary: '#3b82f6',  // static values mix in freely
 });
+// tokens.background === 'var(--background)'; tokens.text === 'var(--text)'
 
 const panel = style('panel', {
   background: tokens.background,
@@ -101,6 +102,7 @@ const panel = style('panel', {
 <button class={panel} on:click={() => isDark(!isDark())}>
   Toggle theme
 </button>
+// Click rewrites --background and --text on :root; the .panel-mpxscvz rule never changes
 ```
 
 Writes made together reach the style sheet in one update, after the current synchronous code ends. Core's [`flush`](/reference/core/flush) forces it synchronously.

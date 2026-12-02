@@ -15,9 +15,8 @@ tags: retry, retryDelay, backoff, ResourceError
 import { resource } from "@hellajs/resource";
 
 // Retries 404s three times: the resource will never appear
-const user = resource((id: string) => fetch(`/api/users/${id}`).then((r) => r.json()), {
-  retry: 3,
-});
+const user = resource("/api/users/1", { retry: 3 });
+await user.fetch({ force: true }); // four attempts, all 404
 ```
 
 **Correct (what is right):**
@@ -25,11 +24,11 @@ const user = resource((id: string) => fetch(`/api/users/${id}`).then((r) => r.js
 ```ts
 import { resource } from "@hellajs/resource";
 
-const resilient = resource(() => fetch("/api/data").then((r) => r.json()), {
+const resilient = resource("/api/data", {
   retry: (count, error) => error.category !== "not_found" && count < 3,
   retryDelay: (attempt) => Math.min(1000 * 2 ** (attempt - 1), 30_000),
 });
-await resilient.fetch({ force: true });
+await resilient.fetch({ force: true }); // a 404 is not retried; a 500 is, up to twice
 ```
 
 Reference: `packages/resource/lib/internal/retry.ts fetchWithRetry` and `packages/resource/tests/retry.test.ts`

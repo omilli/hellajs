@@ -13,9 +13,9 @@ const button = style('btn', {
   background: 'blue',
   color: 'white',
 });
+// "btn-hmcxakj"; one reference
 
-// Later: everything css-side goes at once
-resetCss();
+resetCss(); // Zero css-side rules; the hella-css element stays, emptied
 ```
 
 The `hella-css` style element stays in the DOM, emptied. [`vars`](/reference/css/vars) registrations stay.

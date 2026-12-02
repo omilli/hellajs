@@ -15,7 +15,8 @@ tags: compiler, options, validation
 import { transform } from "hellajs-compiler";
 
 // Typo ("targets") plus a swallow: the probe throws, the catch logs it,
-// and the build proceeds with the engine default target.
+// and the same typo resurfaces at the first JSX file instead of failing at
+// config load.
 try {
   transform("", { filename: "probe.js", targets: target });
 } catch (error) {

@@ -14,7 +14,7 @@ const page = (name: string) => <div><h1>Hello {name}</h1></div>;
 
 createServer((req, res) => {
   res.setHeader('content-type', 'text/html');
-  res.end(doc({ head: { title: 'Hello' }, body: ssr(page('World')) }));
+  res.end(doc({ head: { title: 'Hello' }, body: ssr(page('World')) })); // "<!DOCTYPE html><html><head><title>Hello</title></head><body><div><h1>Hello World</h1></div></body></html>"
 }).listen(3000);
 ```
 
@@ -62,7 +62,7 @@ import { ssr, doc } from '@hellajs/ssr';
 
 const app = express();
 app.get('/', (req, res) => {
-  const body = ssr(<div><h1>Hello {req.query.name ?? 'World'}</h1></div>);
+  const body = ssr(<div><h1>Hello {req.query.name ?? 'World'}</h1></div>); // GET / → "<div><h1>Hello World</h1></div>"
   res.send(doc({ head: { title: 'Hello' }, body }));
 });
 app.listen(3000);
@@ -78,7 +78,7 @@ import { ssr, doc } from '@hellajs/ssr';
 
 const app = new Hono();
 app.get('/', (c) => {
-  const body = ssr(<div><h1>Hello {c.req.query('name') ?? 'World'}</h1></div>);
+  const body = ssr(<div><h1>Hello {c.req.query('name') ?? 'World'}</h1></div>); // GET / → "<div><h1>Hello <!--[-->World<!--]--></h1></div>"
   return c.html(doc({ head: { title: 'Hello' }, body }));
 });
 export default app; // mount anywhere: @hono/node-server, Deno, workers
@@ -92,7 +92,7 @@ Bind an existing server-rendered node into reactivity on the client.
 import { ssr } from '@hellajs/ssr';
 
 // Server
-const body = ssr(<div id="app"><span id="count">0</span></div>);
+const body = ssr(<div id="app"><span id="count">0</span></div>); // "<div id=\"app\"><span id=\"count\">0</span></div>"
 ```
 
 ```typescript
@@ -112,7 +112,7 @@ Leave an empty placeholder on the server and mount a reactive island into it on 
 import { ssr } from '@hellajs/ssr';
 
 // Server leaves an empty slot
-const body = ssr(<div><h1>Post</h1><div id="slot"></div></div>);
+const body = ssr(<div><h1>Post</h1><div id="slot"></div></div>); // "<div><h1>Post</h1><div id=\"slot\"></div></div>"
 ```
 
 ```jsx
@@ -136,11 +136,12 @@ import { ssr, doc } from '@hellajs/ssr';
 const App = () => <h1>Profile</h1>;
 
 // Server: the app renders inside the #app wrapper
-const page = doc({ mount: '#app', body: ssr(<App />) });
+const page = doc({ mount: '#app', body: ssr(<App />) }); // "<!DOCTYPE html><html><head></head><body><div id=\"app\"><h1>Profile</h1></div></body></html>"
 ```
 
 ```jsx
 import { hydrate } from '@hellajs/dom';
+import { App } from './App';
 
 // Client attaches effects/handlers to the existing nodes
 hydrate(<App />, '#app');
@@ -200,11 +201,11 @@ const Profile = (user: ProfileUser) => (
 );
 
 createServer(async (req, res) => {
-  const user = await fetch('/api/users/1').then(r => r.json());
+  const user = await fetch('/api/users/1').then(r => r.json()); // { name: 'Ada', tagline: 'Engineer', id: '1' }
   const head = ssr.head();
-  const body = await ssr.async(Profile(user), { head });   // <title>/<meta>/<link> hoist out of the body
+  const body = ssr(Profile(user), { head }); // "<div><h1>Ada</h1></div>": the <title>/<meta>/<link> hoisted out
   res.setHeader('content-type', 'text/html');
-  res.end(doc({ body, head, mount: '#app' }));
+  res.end(doc({ body, head, mount: '#app' })); // <head><title>Ada - Profile</title><meta name="description" content="Engineer"><link rel="canonical" href="/users/1"><style></style></head>
 }).listen(3000);
 ```
 
@@ -222,8 +223,9 @@ const Page = () => (
 
 // One non-streaming pass fills the collection; the streamed document emits it up front
 const head = ssr.head();
-await ssr.async(Page(), { head });
-const page = doc({ body: ssr.stream(Page()), head, mount: '#app' });
+ssr(Page(), { head });
+// The stream gets its own collection so the body stays free of the head tags
+const page = doc({ body: ssr.stream(Page(), { head: ssr.head() }), head, mount: '#app' }); // first chunk: "<!DOCTYPE html><html><head><title>Dashboard</title><style></style></head><body><div id=\"app\">"
 ```
 
 ### Streaming responses
@@ -239,7 +241,7 @@ const page = (id: string) => <div><h1>Hello</h1><p>{() => user(id)}</p></div>;
 createServer((req, res) => {
   const id = new URL(req.url, `http://${req.headers.host}`).searchParams.get('id') ?? '1';
   res.setHeader('content-type', 'text/html');
-  Readable.fromWeb(ssr.stream(page(id)).pipeThrough(new TextEncoderStream())).pipe(res);
+  Readable.fromWeb(ssr.stream(page(id)).pipeThrough(new TextEncoderStream())).pipe(res); // "<div><h1>Hello</h1><p>" flushes first, then "<!--[-->", "Ada", "<!--]-->", "</p>", "</div>"
 }).listen(3000);
 ```
 
@@ -261,7 +263,7 @@ createServer((req, res) => {
       head: { scripts: [{ type: 'module', src: '/client.js' }] },
       body: ssr.stream(page(id)),
     }).pipeThrough(new TextEncoderStream())
-  ).pipe(res);
+  ).pipe(res); // first chunk: "<!DOCTYPE html><html lang=\"en\"><head><script type=\"module\" src=\"/client.js\"></script></head><body><div id=\"app\">"
 }).listen(3000);
 ```
 
@@ -311,7 +313,7 @@ import { ssr } from '@hellajs/ssr';
 const fetchName = () => fetch('/api/missing').then(r => r.json()).then(d => d.name);
 
 async function respond() {
-  const stream = ssr.stream(<p>{fetchName}</p>).pipeThrough(new TextEncoderStream());
+  const stream = ssr.stream(<p>{fetchName}</p>).pipeThrough(new TextEncoderStream()); // chunks: "<p>", "<!--[-->", then the rejection errors the stream
   try {
     for await (const chunk of stream) { /* write chunk to the response body */ }
   } catch (err) {

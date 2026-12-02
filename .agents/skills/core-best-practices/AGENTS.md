@@ -487,15 +487,16 @@ Reference: `packages/core/lib/internal/scheduler.ts scheduleFlush` and `packages
 **Incorrect (what is wrong):**
 
 ```ts
-import { effect, flush, signal } from "@hellajs/core";
+import { effect, signal } from "@hellajs/core";
 
 const count = signal(0);
 effect(() => {
   if (count() === 1) throw new Error("boom");
 });
+effect(() => console.log("after", count()));
 count(1); // The scheduled drain aborts at the throw (unhandled rejection)
-// Swallowed: effects queued after the throwing one never ran and stay
-// queued until some later write happens to drain them
+// Swallowed: the effect queued after the throwing one never ran ("after 1" is
+// never logged) and stays queued until some later write happens to drain it
 ```
 
 **Correct (what is right):**
@@ -507,11 +508,12 @@ const count = signal(0);
 effect(() => {
   if (count() === 1) throw new Error("boom");
 });
+effect(() => console.log("after", count()));
 count(1); // Schedules the drain
 try {
   flush(); // The manual drain aborts at the throw; later-queued effects survive
 } catch {
-  flush(); // Recovers the surviving queue entries, each exactly once
+  flush(); // Logs: "after 1": the surviving queue entry runs, exactly once
 }
 ```
 

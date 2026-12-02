@@ -108,7 +108,7 @@ Every part of a comma group composes on its own, so no part escapes the scope. V
 Pass an array of objects to deep-merge them into one class. Later entries win, nested blocks merge key by key, and arrays replace.
 
 ```typescript
-import { cva, style } from '@hellajs/css';
+import { style } from '@hellajs/css';
 
 // Authored once, never registered on its own
 const fieldBase = {
@@ -121,20 +121,6 @@ const errorField = style([fieldBase, {
   borderColor: '#dc2626',
 }], {
   label: 'field-error',
-});
-
-// A recipe base merges the same defaults with overrides
-const field = cva({
-  base: style([fieldBase, {
-    padding: '0.5rem',
-  }]),
-  variants: {
-    state: {
-      invalid: {
-        borderColor: '#dc2626',
-      },
-    },
-  },
 });
 ```
 
@@ -174,9 +160,8 @@ import { cssText, style } from '@hellajs/css';
 
 const card = style('card', {
   background: 'white',
-});
+}); // "card-mfxdnqu" on the server too: the class string, never the CSS text
 
-// Server: the class string, never the CSS text
 const head = `<style id="hella-css">${cssText()}</style>`;
 ```
 

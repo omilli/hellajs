@@ -29,11 +29,11 @@ const user = resource(
 
 effect(() => {
   if (user.isLoading()) {
-    console.log('Loading user...'); // Logs "Loading user..." until the first user arrives
+    console.log('Loading user...'); // Logs: "Loading user..." until the first user arrives
   } else if (user.error()) {
     console.error('Failed to load user:', user.error()?.message);
   } else if (user.data()) {
-    console.log('User loaded:', user.data()); // Logs "User loaded: <the user>"
+    console.log('User loaded:', user.data()); // Logs: "User loaded: <the user>"
   }
 });
 

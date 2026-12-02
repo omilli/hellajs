@@ -30,8 +30,8 @@ import { store } from "@hellajs/store";
 
 const settings = store({ theme: "light", user: { name: "Ada" } });
 
-const theme: string = settings.theme(); // read
-settings.theme("dark"); // write
+const theme: string = settings.theme(); // "light"
+settings.theme("dark"); // theme is now "dark"
 settings.user.name("Bob"); // nested write wakes only name readers
 ```
 

@@ -17,8 +17,8 @@ const spin = keyframes({
     transform: 'rotate(360deg)',
   },
 });
+// 'kf-uwtnhf'; one reference
 
-// Later, when the animation is no longer needed; key order never matters
 removeKeyframes({
   to: {
     transform: 'rotate(360deg)',
@@ -27,6 +27,7 @@ removeKeyframes({
     transform: 'rotate(0deg)',
   },
 });
+// Zero references: the @keyframes rule leaves the sheet
 ```
 
 The object does not have to be the same reference. An equal object in any key order matches.

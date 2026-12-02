@@ -83,7 +83,7 @@ router({
   routes: {
     "/users/new": () => view("create"), // specific first
     "/users/:id": () => view("detail"),
-    // or nest under "/users" - children are specificity-sorted for you
+    // nesting works too: "/files" children are specificity-sorted for you
     "/files": {
       handler: () => view("browser"),
       children: {
@@ -499,12 +499,11 @@ Reference: `packages/router/lib/internal/path.ts buildPath` and `packages/router
 **Incorrect (what is wrong):**
 
 ```ts
-import { navigate } from "@hellajs/router";
-
 const userId = "42";
 // hand-rolled href: no encoding, no compile-time tie to the pattern,
 // silently wrong the day the route changes shape
-navigate(`/users/${userId}/posts`);
+const link = document.createElement("a");
+link.href = `/users/${userId}/posts`;
 ```
 
 **Correct (what is right):**
@@ -835,6 +834,8 @@ router({
   },
 });
 
+navigate("/editor");
+dirty(true);
 navigate("/dashboard"); // cancelled while dirty: route and URL unchanged
 navigate("/dashboard", { force: true }); // after user confirms discard
 ```
@@ -1004,7 +1005,7 @@ router({
     "/list": { handler: () => {}, scroll: "preserve" }, // route override
   },
 });
-navigate("/chat", { scroll: false }); // per-navigation disable (live updates)
+navigate("/list", { scroll: false }); // inline wins over the route's "preserve" and the global fn
 ```
 
 Reference: `packages/router/lib/internal/scroll.ts handleScroll` and `packages/router/lib/types.d.ts ScrollBehavior` and `packages/router/tests/scroll.test.ts`

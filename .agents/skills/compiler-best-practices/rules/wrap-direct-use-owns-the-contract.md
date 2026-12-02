@@ -12,12 +12,17 @@ Calling `transform` directly means inheriting everything the wrappers otherwise 
 **Incorrect (what is wrong):**
 
 ```ts
+import { readFileSync } from "node:fs";
 import { transform } from "hellajs-compiler";
 
-// No filter (dependencies compiled too), no null handling (plain modules
-// crash the destructuring), map dropped.
+// No filter (dependencies compiled too), hard-coded target (wrong currency
+// for a server build), no null handling (plain modules crash the
+// destructuring).
 export function load(id: string) {
-  const { code, map } = transform(read(id), { filename: id, target: "dom" });
+  const { code, map } = transform(readFileSync(id, "utf8"), {
+    filename: id,
+    target: "dom",
+  });
   return { code, map };
 }
 ```
@@ -25,6 +30,7 @@ export function load(id: string) {
 **Correct (what is right):**
 
 ```ts
+import { readFileSync } from "node:fs";
 import { transform } from "hellajs-compiler";
 
 const langOf = (id: string) =>
@@ -32,7 +38,7 @@ const langOf = (id: string) =>
 
 export function load(id: string, server: boolean) {
   if (!/\.(js|jsx|ts|tsx)$/.test(id) || id.includes("node_modules")) return null;
-  const result = transform(read(id), {
+  const result = transform(readFileSync(id, "utf8"), {
     filename: id,
     lang: langOf(id),
     target: server ? "ast" : "dom",

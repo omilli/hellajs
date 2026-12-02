@@ -221,10 +221,10 @@ import { signal } from "@hellajs/core";
 
 const count = signal(0);
 const active = signal(false);
-// 0 renders "0"; units are explicit; the class getter is reactive, so the
+// 0 renders "0"; units are explicit; the array's call keeps class reactive, so the
 // toggle re-renders (null removes, arrays space-join filtering falsy).
 const App = () => (
-  <div data-count={count} style={{ fontSize: "12px" }} class={() => [active() ? "on" : null]}>
+  <div data-count={count} style={{ fontSize: "12px" }} class={[active() ? "on" : null]}>
     Badge
   </div>
 );
@@ -389,11 +389,11 @@ Reference: `packages/dom/lib/registry.ts registry` and `packages/dom/docs/api/re
 import { ForEach } from "@hellajs/dom";
 import { signal } from "@hellajs/core";
 
-const items = signal(["a", "b"]);
-// items() snapshots now: pushing "c" later never updates the list.
+const fruits = signal(["Apple", "Banana"]);
+// fruits() snapshots now: pushing "Cherry" later never updates the list.
 const List = () => (
   <ul>
-    <ForEach each={items()} use={(item: string) => <li>{item}</li>} />
+    <ForEach each={fruits()} use={(item: string) => <li>{item}</li>} />
   </ul>
 );
 ```
@@ -404,11 +404,11 @@ const List = () => (
 import { ForEach } from "@hellajs/dom";
 import { signal } from "@hellajs/core";
 
-const items = signal(["a", "b"]);
+const fruits = signal(["Apple", "Banana"]);
 // The signal itself: every write reconciles the list in place (keyed, minimal moves).
 const List = () => (
   <ul>
-    <ForEach each={items} use={(item: string) => <li>{item}</li>} />
+    <ForEach each={fruits} use={(item) => <li>{item}</li>} />
   </ul>
 );
 ```
@@ -427,7 +427,7 @@ ForEach tracks exactly one DOM node per item (`keyToNode`), so the `use` callbac
 import { ForEach } from "@hellajs/dom";
 import { signal } from "@hellajs/core";
 
-const rows = signal(["a", "b"]);
+const rows = signal(["Alpha", "Beta"]);
 // Two roots per item: the fragment throws the single-element error at build.
 const Table = () => (
   <tbody>
@@ -450,11 +450,11 @@ const Table = () => (
 import { ForEach } from "@hellajs/dom";
 import { signal } from "@hellajs/core";
 
-const rows = signal(["a", "b"]);
+const rows = signal(["Alpha", "Beta"]);
 // One root per item: the tracked node is the row itself.
 const Table = () => (
   <tbody>
-    <ForEach each={rows} use={(row: string) => <tr><td>{row}</td></tr>} />
+    <ForEach each={rows} use={(row) => <tr><td>{row}</td></tr>} />
   </tbody>
 );
 ```
@@ -498,7 +498,7 @@ const todos = signal<Todo[]>([
 // keeps its DOM node (and its inline edit) across any reorder.
 const List = () => (
   <ul>
-    <ForEach each={todos} key={(todo: Todo) => todo.id} use={(todo: Todo) => <li>{todo.text}</li>} />
+    <ForEach each={todos} use={(todo: Todo) => <li>{todo.text}</li>} />
   </ul>
 );
 ```
@@ -535,19 +535,14 @@ const App = () => (
 
 ```tsx
 import { Lazy } from "@hellajs/dom";
-import type { ComponentFn } from "@hellajs/dom";
-
-const Panel: ComponentFn = () => <section class="panel">Heavy content</section>;
-
-const loadPanel = (options?: { signal?: AbortSignal }): Promise<ComponentFn> =>
-  new Promise((resolve) => {
-    void options?.signal; // forward to the real fetch: abort stops the work
-    setTimeout(() => resolve(Panel), 0);
-  });
 
 const App = () => (
   <Lazy
-    loader={loadPanel}
+    loader={({ signal } = {}) =>
+      fetch("/panel.js", { signal })
+        .then((res) => res.text())
+        .then((html) => () => <section class="panel">{html}</section>)
+    }
     loading={<p>Loading...</p>}
     fallback={<p role="alert">Panel failed to load.</p>}
   />

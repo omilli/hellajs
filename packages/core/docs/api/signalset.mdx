@@ -60,15 +60,15 @@ Every value that `has` reads gets its own membership signal. `add` and `delete` 
 ```typescript
 import { signalSet, effect, flush } from '@hellajs/core';
 
-const tags = signalSet(['a']);
+const tags = signalSet(['urgent']);
 
-effect(() => console.log('Has b:', tags.has('b'))); // Initial run: "Has b: false"
+effect(() => console.log('Has draft:', tags.has('draft'))); // Initial run: "Has draft: false"
 
-tags.add('a'); // a is already present
+tags.add('urgent'); // urgent is already present
 flush(); // Nothing logged anywhere: nothing changed
 
-tags.add('b'); // b is added
-flush(); // Logs: "Has b: true"
+tags.add('draft'); // draft is added
+flush(); // Logs: "Has draft: true"
 ```
 
 A `has` check on a value never added still re-runs when that value arrives.
@@ -80,13 +80,13 @@ A `has` check on a value never added still re-runs when that value arrives.
 ```typescript
 import { signalSet, effect, flush } from '@hellajs/core';
 
-const tags = signalSet(['a']);
+const tags = signalSet(['urgent']);
 effect(() => console.log(tags.size())); // Initial run: 1
 
-tags.add('a'); // A present value changes nothing
+tags.add('urgent'); // A present value changes nothing
 flush(); // Nothing logged
 
-tags.add('b'); // A membership change
+tags.add('draft'); // A membership change
 flush(); // Logs: 2
 ```
 
@@ -104,16 +104,16 @@ Call the container with a `Set` to write every member at once. Values only in th
 ```typescript
 import { signalSet, effect, flush } from '@hellajs/core';
 
-const tags = signalSet(['a', 'b']);
+const tags = signalSet(['urgent', 'draft']);
 effect(() => console.log('Size:', tags.size())); // Initial run: "Size: 2"
 
-tags(new Set(['b', 'c'])); // a is removed, c is added
+tags(new Set(['draft', 'archived'])); // urgent is removed, archived is added
 flush(); // Logs: "Size: 2": membership changed, so size readers re-run
 
-tags(new Set(['b', 'c'])); // The same members
+tags(new Set(['draft', 'archived'])); // The same members
 flush(); // Nothing logged
 
-console.log(tags.has('a')); // false
+console.log(tags.has('urgent')); // false
 ```
 
 ## Important Considerations
@@ -143,12 +143,12 @@ Calling `tags()` returns a new plain `Set`. The caller re-runs on any membership
 ```typescript
 import { signalSet, effect, flush } from '@hellajs/core';
 
-const tags = signalSet(['a']);
-effect(() => console.log(tags())); // Initial run: Set { 'a' }
+const tags = signalSet(['urgent']);
+effect(() => console.log(tags())); // Initial run: Set { 'urgent' }
 
-tags.add('b'); // A membership change re-runs a whole-set reader
-flush(); // Logs: Set { 'a', 'b' }
+tags.add('draft'); // A membership change re-runs a whole-set reader
+flush(); // Logs: Set { 'urgent', 'draft' }
 
-tags.add('a'); // A present value changes nothing
+tags.add('urgent'); // A present value changes nothing
 flush(); // Nothing logged
 ```

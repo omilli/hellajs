@@ -63,7 +63,7 @@ const doubled = computed(() => count() * 2);
 
 effect(() => {
   console.log(`Count: ${count()}, Doubled: ${doubled()}`);
-});
+}); // Initial run: "Count: 0, Doubled: 0"
 
 count(5); // Logs: "Count: 5, Doubled: 10"
 ```
@@ -101,19 +101,24 @@ todos([
 
 Collection signals split the collection into one child `signal` per element: [`signalArray`](/reference/core/signalarray), [`signalMap`](/reference/core/signalmap), and [`signalSet`](/reference/core/signalset).
 
-Writing one element wakes only that element's readers; structural operations (`push`, `splice`, adding keys) wake readers of the collection shape, without cloning anything.
+Writing one element wakes only that element's readers; structural operations (`push`, `splice`, adding keys) wake readers of the collection shape, without cloning anything. Call [`flush`](/reference/core/flush) after each write, so the next line shows the result.
 
 ```typescript
-import { signalArray, effect } from '@hellajs/core';
+import { signalArray, effect, flush } from '@hellajs/core';
 
 const items = signalArray([1, 2, 3]);
 
 // Tracks element 0, not the whole array
 effect(() => console.log('First:', items.get(0))); // Initial run: "First: 1"
 
-items.push(4); // "First: 1"; the shape changed, element 0 did not
-items.set(0, 9); // "First: 9"; only index-0 readers wake
-items([9, 2, 3, 4]); // Equal elements write nothing; nothing wakes
+items.push(4); // The shape changed, element 0 did not
+flush(); // Logs: "First: 1": a shape change wakes every positional reader
+
+items.set(0, 9); // Only index-0 readers wake
+flush(); // Logs: "First: 9"
+
+items([9, 2, 3, 4]); // Equal elements write nothing
+flush(); // Nothing logged
 ```
 
 ## Dependency Tracking
@@ -127,11 +132,7 @@ A `computed` that reads different signals on different branches tracks only what
 ```typescript
 import { signal, computed } from '@hellajs/core';
 
-type Todo = {
-  id: number;
-  text: string;
-  done: boolean;
-};
+type Todo = { id: number; text: string; done: boolean };
 
 const view = signal('counter');
 const count = signal(0);
@@ -146,12 +147,16 @@ const currentTitle = computed(() => {
   return `Todos: ${todos().length}`;
 });
 
+console.log(currentTitle()); // "Count: 0"
+
 todos([...todos(), { id: 1, text: 'New todo', done: false }]);
-// No update: currentTitle does not track todos yet
+console.log(currentTitle()); // "Count: 0": todos is not tracked yet
 
-view('todos'); // Updates; now tracks todos, drops count
+view('todos');
+console.log(currentTitle()); // "Todos: 1": now tracks todos, drops count
 
-count(10); // No update: count is no longer a dependency
+count(10);
+console.log(currentTitle()); // "Todos: 1": count is no longer a dependency
 ```
 
 ### Transformation Chains
@@ -225,7 +230,7 @@ count(2); // Logs: "4 x 6"
 
 ### Draining Effects Early
 
-When the next line needs the effects already run, reading a log written by an `effect`, or handing control to non-reactive code, call [`flush`](/reference/core/flush) to run the queued effects synchronously.
+When the next line needs the effects already run, reading a log written by an `effect`, or handing control to non-reactive code, call `flush()` to run the queued effects synchronously.
 
 ```typescript
 import { signal, effect, flush } from '@hellajs/core';
@@ -304,7 +309,7 @@ count(5);
 console.log(result()); // 50
 
 multiplier(20);
-// No recompute: multiplier is not a dependency
+console.log(result()); // 50: multiplier is not a dependency, so nothing recomputes
 ```
 
 ### Building on the Previous Value
@@ -333,7 +338,7 @@ An error thrown inside an `effect` aborts the current pass. The error surfaces a
 Catch expected failures with `try/catch` inside the `effect` so it keeps running. See [error propagation](/reference/core/effect#error-propagation) and [error recovery](/reference/core/computed#error-recovery) for the full usage rules.
 
 ```typescript
-import { signal, effect } from '@hellajs/core';
+import { signal, effect, flush } from '@hellajs/core';
 
 const raw = signal('{"count":1}');
 
@@ -343,10 +348,13 @@ effect(() => {
   } catch {
     console.log('invalid JSON, skipped');
   }
-});
+}); // Initial run: "count: 1"
 
-raw('oops'); // Logs: "invalid JSON, skipped"; the effect survives, tracking preserved
-raw('{"count":5}'); // Logs: "count: 5"
+raw('oops');
+flush(); // Logs: "invalid JSON, skipped": the effect survives, tracking preserved
+
+raw('{"count":5}');
+flush(); // Logs: "count: 5"
 ```
 
 ## Stopping Effects with scope
@@ -354,16 +362,17 @@ raw('{"count":5}'); // Logs: "count: 5"
 Effects keep running until disposed. [`scope`](/reference/core/scope) collects every `effect` created inside its callback and returns a cleanup that disposes them. See the `scope` reference for nested scopes, lazy scopes, and cleanup edge cases.
 
 ```typescript
-import { signal, effect, scope } from '@hellajs/core';
+import { signal, effect, scope, flush } from '@hellajs/core';
 
 const query = signal('');
 
 const dispose = scope(() => {
-  effect(() => console.log(`Query: ${query()}`));
-  effect(() => console.log(`Results for: ${query()}`));
+  effect(() => console.log(`Query: ${query()}`)); // Initial run: "Query: "
+  effect(() => console.log(`Results for: ${query()}`)); // Initial run: "Results for: "
 });
 
-query('hella'); // Logs: "Query: hella" and "Results for: hella"
+query('hella');
+flush(); // Logs: "Query: hella" and "Results for: hella"
 
 dispose(); // One call stops both effects
 query('js'); // Nothing logged

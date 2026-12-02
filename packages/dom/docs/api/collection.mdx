@@ -11,8 +11,6 @@ import { signal } from "@hellajs/core";
 import { $collection } from "@hellajs/dom";
 
 const count = signal(0);
-
-// Select all buttons with class "btn"
 const buttons = $collection(".btn");
 
 buttons.text(() => `Count: ${count()}`); // Every button reads "Count: 0"
@@ -72,7 +70,8 @@ $collection(".counter")
   .text(() => `Count: ${count()}`)
   .attr({ class: () => count() > 10 ? "high" : "low" })
   .on("click", () => count(count() + 1))
-  .hooks({ afterMount: () => console.log("ready") });
+  .hooks({ afterMount: () => console.log("ready") }); // Logs "ready" when .counter is already in the page
+// .counter reads "Count: 0" with class "low"
 ```
 
 ### Reactive Bindings
@@ -106,7 +105,7 @@ $collection(".btn").attr({
 
 ```js
 $collection(".btn").on("click", function (event) {
-  console.log("Clicked:", this);
+  console.log("Clicked:", this); // Logs "Clicked:" <button class="btn">
   console.log("Event:", event);
 });
 
@@ -123,7 +122,7 @@ Add hooks to all matched elements: `beforeMount`, `afterMount`, `beforeUpdate`, 
 
 ```js
 $collection(".card").hooks({
-  afterMount: () => console.log("Card mounted"),
+  afterMount: () => console.log("Card mounted"), // Logs "Card mounted" at once for an element already in the page
   afterDestroy: () => console.log("Card removed"),
 });
 ```

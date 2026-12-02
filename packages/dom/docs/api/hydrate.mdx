@@ -16,7 +16,7 @@ const App = () => {
 };
 
 // Server: ship the rendered button inside the target element
-const body = ssr(<App />);
+const body = ssr(<App />); // "<button>Clicked <!--[-->0<!--]--> times</button>"
 const page = `<div id="app">${body}</div>`;
 ```
 

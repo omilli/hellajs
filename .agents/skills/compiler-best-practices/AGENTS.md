@@ -89,9 +89,12 @@ return result ? { code: result.code, map: result.map } : null;
 ```ts
 import { transform } from "hellajs-compiler";
 
-// Resolve the target per environment like vite-plugin-hellajs: server
-// consumers get the ast HellaNode currency, the client the dom build.
-const server = ssr === true || environment?.config?.consumer === "server";
+// Inside a Vite plugin's transform(code, id, transformOptions) hook, resolve
+// the target per environment like vite-plugin-hellajs: server consumers get
+// the ast HellaNode currency, the client the dom build.
+const server =
+  transformOptions?.ssr === true ||
+  this.environment?.config?.consumer === "server";
 const result = transform(code, {
   filename: id,
   lang: "tsx",
@@ -152,7 +155,7 @@ import { transform } from "hellajs-compiler";
 // JSX-free files return null: this destructuring throws on the first
 // plain .ts module in the graph.
 const { code, map } = transform(source, { filename: id, lang: "tsx", target: "dom" });
-emit(id, code, map);
+return { code, map };
 ```
 
 **Correct (what is right):**
@@ -168,7 +171,7 @@ const result: TransformResult | null = transform(source, {
 });
 // Null means no JSX: let the host bundler handle the file natively.
 if (result === null) return null;
-emit(id, result.code, result.map);
+return { code: result.code, map: result.map };
 ```
 
 Reference: `plugins/compiler/src/pipeline.mjs transform` and `plugins/compiler/tests/transform.test.ts` and `plugins/vite/index.mjs`
@@ -185,7 +188,8 @@ Reference: `plugins/compiler/src/pipeline.mjs transform` and `plugins/compiler/t
 import { transform } from "hellajs-compiler";
 
 // Typo ("targets") plus a swallow: the probe throws, the catch logs it,
-// and the build proceeds with the engine default target.
+// and the same typo resurfaces at the first JSX file instead of failing at
+// config load.
 try {
   transform("", { filename: "probe.js", targets: target });
 } catch (error) {
@@ -243,7 +247,7 @@ Reference: `plugins/compiler/src/pipeline.mjs buildPrintMap` and `plugins/compil
 
 **Impact: LOW** - byte-pinned goldens break on any engine bump that changes formatting without changing behavior
 
-astring is the engine's printer and its formatting is printer freedom: parsed string literals keep their authored quotes (astring prints `node.raw`), spacing and wrapping shift with printer versions. The engine's own suite never asserts byte-level output; it normalizes whitespace or compares structure, and the engine's `tests/helpers.ts` exports the `normalize` driver for exactly that. Integration tests over compiler output should assert on shape: which imports were injected, that a `mark(` build fn exists, that the emitted output re-transforms to null (the JSX-free contract).
+astring is the engine's printer and its formatting is printer freedom: parsed string literals keep their authored quotes (astring prints `node.raw`), spacing and wrapping shift with printer versions. The engine's own suite never asserts byte-level output; it normalizes whitespace or compares structure, and the engine's `tests/helpers.ts` exports the `normalize` driver for exactly that. Integration tests over compiler output should assert on shape: which imports were injected, that a `mark`-built fn exists (`_hellaMark(` in the output), that the emitted output re-transforms to null (the JSX-free contract).
 
 **Incorrect (what is wrong):**
 
@@ -316,12 +320,17 @@ Calling `transform` directly means inheriting everything the wrappers otherwise 
 **Incorrect (what is wrong):**
 
 ```ts
+import { readFileSync } from "node:fs";
 import { transform } from "hellajs-compiler";
 
-// No filter (dependencies compiled too), no null handling (plain modules
-// crash the destructuring), map dropped.
+// No filter (dependencies compiled too), hard-coded target (wrong currency
+// for a server build), no null handling (plain modules crash the
+// destructuring).
 export function load(id: string) {
-  const { code, map } = transform(read(id), { filename: id, target: "dom" });
+  const { code, map } = transform(readFileSync(id, "utf8"), {
+    filename: id,
+    target: "dom",
+  });
   return { code, map };
 }
 ```
@@ -329,6 +338,7 @@ export function load(id: string) {
 **Correct (what is right):**
 
 ```ts
+import { readFileSync } from "node:fs";
 import { transform } from "hellajs-compiler";
 
 const langOf = (id: string) =>
@@ -336,7 +346,7 @@ const langOf = (id: string) =>
 
 export function load(id: string, server: boolean) {
   if (!/\.(js|jsx|ts|tsx)$/.test(id) || id.includes("node_modules")) return null;
-  const result = transform(read(id), {
+  const result = transform(readFileSync(id, "utf8"), {
     filename: id,
     lang: langOf(id),
     target: server ? "ast" : "dom",

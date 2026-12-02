@@ -14,7 +14,7 @@ const fruits = signal(["Apple", "Banana"]);
 
 const List = () => (
   <ul>
-    <ForEach each={fruits} use={(fruit: string) => <li>{fruit}</li>} />
+    <ForEach each={fruits} use={(fruit) => <li>{fruit}</li>} />
   </ul>
 );
 
@@ -148,13 +148,13 @@ items()[0]?.name("Alicia"); // The first <li> now reads "Alicia"
 import { signal } from "@hellajs/core";
 import { ForEach } from "@hellajs/dom";
 
-const items = signal(["a", "b"]);
+const fruits = signal(["Apple", "Banana"]);
 
-// ❌ Renders once; pushing "c" later never reaches the DOM
-<ForEach each={items()} use={(item: string) => <li>{item}</li>} />
+// ❌ Renders once; pushing "Cherry" later never reaches the DOM
+<ForEach each={fruits()} use={(item: string) => <li>{item}</li>} />
 
 // ✅ The signal: every write updates the list in place
-<ForEach each={items} use={(item: string) => <li>{item}</li>} />
+<ForEach each={fruits} use={(item: string) => <li>{item}</li>} />
 ```
 
 The same rule holds wherever a prop accepts a signal. A plain array is legal and renders a list that never changes.
@@ -164,7 +164,7 @@ The same rule holds wherever a prop accepts a signal. A plain array is legal and
 Signals fire on reassignment. Mutating the array in place fires nothing.
 
 ```jsx
-// ✅ Create a new array
+// ✅ Every write updates the list
 todos([...todos(), newItem]);
 
 // ❌ Mutation does not trigger updates
@@ -203,7 +203,7 @@ const List = () => (
   <ul>
     <ForEach
       each={ids}
-      use={(id: number) => (
+      use={(id) => (
         <li hook:afterDestroy={() => console.log("removed", id)}>{id}</li>
       )}
     />

@@ -28,19 +28,14 @@ const App = () => (
 
 ```tsx
 import { Lazy } from "@hellajs/dom";
-import type { ComponentFn } from "@hellajs/dom";
-
-const Panel: ComponentFn = () => <section class="panel">Heavy content</section>;
-
-const loadPanel = (options?: { signal?: AbortSignal }): Promise<ComponentFn> =>
-  new Promise((resolve) => {
-    void options?.signal; // forward to the real fetch: abort stops the work
-    setTimeout(() => resolve(Panel), 0);
-  });
 
 const App = () => (
   <Lazy
-    loader={loadPanel}
+    loader={({ signal } = {}) =>
+      fetch("/panel.js", { signal })
+        .then((res) => res.text())
+        .then((html) => () => <section class="panel">{html}</section>)
+    }
     loading={<p>Loading...</p>}
     fallback={<p role="alert">Panel failed to load.</p>}
   />

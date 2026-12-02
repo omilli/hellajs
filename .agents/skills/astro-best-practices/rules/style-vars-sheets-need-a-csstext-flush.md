@@ -30,7 +30,9 @@ const hero = style({ color: tokens.foreground });
 import { styles, tokens } from "../styles/sheet";
 import { style } from "@hellajs/css";
 
-const hero = style("hero", { color: tokens.foreground });
+const hero = style("hero", {
+  color: tokens.foreground,
+});
 ---
 <head>
   <style is:inline set:html={styles} />
@@ -41,7 +43,9 @@ const hero = style("hero", { color: tokens.foreground });
 // src/styles/sheet.ts - the vars sheet and its flush travel together
 import { cssText, vars } from "@hellajs/css";
 
-export const tokens = vars({ foreground: "#111111" });
+export const tokens = vars({
+  foreground: "#111111",
+});
 export const styles = cssText();
 ```
 

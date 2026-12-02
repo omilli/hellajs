@@ -32,8 +32,10 @@ import { signal } from "@hellajs/core";
 import { resource } from "@hellajs/resource";
 
 interface Row { id: number; label: string; }
+const fetchRows = async (p: number): Promise<Row[]> =>
+  (await fetch(`/api/rows?page=${p}`)).json();
 const page = signal(1);
-const rows = resource((p: number) => fetch(`/api/rows?page=${p}`).then((r) => r.json()), {
+const rows = resource(fetchRows, {
   key: () => page(),
   refetchOnKeyChange: true,
   keepPreviousData: false, // page switch: data clears, status "loading" until settled

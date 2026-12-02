@@ -15,8 +15,8 @@ const users = resource(() => fetch('/api/users').then((r) => r.json()));
 users.fetch();
 
 effect(() => {
-  if (users.isLoading()) console.log('Loading...'); // Logs "Loading..." until the request settles
-  if (users.data()) console.log('Users:', users.data()); // Logs "Users: [<the users>]" once loaded
+  if (users.isLoading()) console.log('Loading...'); // Logs: "Loading..." until the request settles
+  if (users.data()) console.log('Users:', users.data()); // Logs: "Users: [<the users>]" once loaded
 });
 ```
 
@@ -106,18 +106,11 @@ import { resource } from '@hellajs/resource';
 
 type Todo = { id: number; text: string; done: boolean };
 
-const todos = resource<Todo[]>(
-  () => fetch('/api/todos').then((r) => r.json())
-);
+const todos = resource<Todo[]>(() => fetch('/api/todos').then((r) => r.json()));
 
 const addTodo = resource(
-  async (text) => {
-    const res = await fetch('/api/todos', {
-      method: 'POST',
-      body: JSON.stringify({ text, done: false })
-    });
-    return res.json();
-  },
+  (text) =>
+    fetch('/api/todos', { method: 'POST', body: JSON.stringify({ text, done: false }) }).then((r) => r.json()),
   {
     onMutate: (text) => {
       const temp: Todo = { id: Date.now(), text: String(text), done: false };
@@ -154,7 +147,7 @@ const saveUser = resource(
 );
 
 await saveUser.mutate({ name: 'John Doe' });
-// On success: user:1 and posts:1 are gone; the next fetch for each goes to the network
+console.log(resourceCache.map.size); // 0: both entries are gone, the next fetch for each goes to the network
 ```
 
 ### Error Recovery
@@ -223,14 +216,18 @@ Wait while the browser is offline instead of failing, and run the waiting fetch 
 ```typescript
 import { resource } from '@hellajs/resource';
 
+window.dispatchEvent(new Event('offline')); // The browser goes offline
+
 const feed = resource(
   () => fetch('/api/feed').then((r) => r.json()),
   { pauseWhenOffline: true, refetchOnKeyChange: true }
 );
 
 feed.fetch();
-// While offline: isPaused() is true, no request attempted, no error state
-// On reconnect: the waiting fetch runs and isPaused() is false
+console.log(feed.isPaused()); // true: no request attempted, no error state
+
+window.dispatchEvent(new Event('online')); // The browser reconnects; the waiting fetch runs
+console.log(feed.isPaused()); // false
 ```
 
 ### Structural Sharing

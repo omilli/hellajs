@@ -30,7 +30,7 @@ stopDebounce();
 
 ### Validation With Equality Gate
 
-Show form errors from a [`computed`](/reference/core/computed). Give it an `equals` function that compares content, so a new array with the same messages counts as no change.
+Show form errors from a [`computed`](/reference/core/computed). Give it an `equals` function that compares content, so a new array with the same messages counts as no change. The recipe calls [`flush`](/reference/core/flush) after the writes, so the next line shows the result.
 
 ```typescript
 import { signal, computed, effect, flush } from '@hellajs/core';
@@ -68,7 +68,7 @@ flush(); // Nothing logged
 Fetch again whenever an id changes. Start the request in a synchronous `effect`, and let the cleanup drop any response that arrives too late.
 
 ```typescript
-import { signal, effect } from '@hellajs/core';
+import { signal, effect, flush } from '@hellajs/core';
 
 type Profile = { id: number; name: string };
 
@@ -92,7 +92,8 @@ const stopFetch = effect(() => {
   };
 });
 
-userId(2); // Requests user 2, and a late response for user 1 is dropped
+userId(2);
+flush(); // Requests user 2, and the cleanup marks the request for user 1 as stale
 console.log(loading()); // true, until the response lands
 
 stopFetch();
@@ -260,7 +261,7 @@ stopwatch.stop(); // Stops both effects: the interval is cleared, and nothing is
 
 ### Deterministic Effects in Tests
 
-Call [`flush`](/reference/core/flush) when a test must see an effect's result on the next line. Consecutive writes then lead to one run.
+Call `flush()` when a test must see an effect's result on the next line. Consecutive writes then lead to one run.
 
 ```typescript
 import { signal, effect, flush } from '@hellajs/core';

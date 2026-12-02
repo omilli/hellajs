@@ -18,9 +18,9 @@ import { resource } from "@hellajs/resource";
 const report = resource(() => fetch("/api/report").then((r) => r.json()), {
   refetchInterval: 5000,
 });
-// Every poll: fresh row references, this computed re-runs even when
+// Every poll: fresh array references, this computed re-runs even when
 // no row changed - and everything reading it re-renders
-const rowCount = computed(() => report.data()?.rows.length ?? 0);
+const rows = computed(() => report.data()?.rows ?? []);
 ```
 
 **Correct (what is right):**

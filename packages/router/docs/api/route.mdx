@@ -99,7 +99,7 @@ It flips back to `false` when the navigation commits, is cancelled, or is replac
 
 ```typescript
 import { effect } from '@hellajs/core';
-import { router, route } from '@hellajs/router';
+import { router, navigate, route } from '@hellajs/router';
 
 router({
   routes: {
@@ -111,7 +111,8 @@ effect(() => {
   const { meta } = route();
   document.title = typeof meta?.title === 'string' ? meta.title : 'My App';
 });
-// At /about the document title is "About Us"
+
+navigate('/about'); // The effect runs after the batch: the document title is "About Us"
 ```
 
 ### Handler
@@ -228,7 +229,7 @@ router({ routes: { '/users/:id': () => {} } });
 
 effect(() => {
   const { path, params } = route();
-  console.log(path, params.id); // Never a new path with the previous params
+  console.log(path, params.id); // First run: "/" undefined (the initial route has no params)
 });
 
 navigate('/users/456'); // Logs: "/users/456" "456"

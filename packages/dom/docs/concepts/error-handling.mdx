@@ -11,7 +11,7 @@ import { onError } from "@hellajs/dom";
 
 onError((error, context) => {
   console.error(`[${context.phase}]`, error.message);
-  return <div class="error">Something went wrong</div>;
+  return <div class="error">Something went wrong</div>; // Renders in place of the failing content
 });
 ```
 

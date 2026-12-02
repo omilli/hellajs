@@ -15,14 +15,15 @@ vars({
     secondary: 'blue',
   },
 });
+// One reference; both declarations sit under :root
 
-// Later, when the tokens are no longer needed
 removeVars({
   colors: {
     primary: 'red',
     secondary: 'blue',
   },
 });
+// Zero references; both declarations leave the sheet
 ```
 
 ## API

@@ -38,6 +38,7 @@ const card = style('card', {
     boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
   },
 });
+// "card-efbzhcr"
 
 <div class={card}>
   <h2>Title</h2>
@@ -62,6 +63,7 @@ const isHighlighted = true;
 )}>
   Content
 </div>
+// The div carries class="card-bcgbryh highlighted"
 ```
 
 ### Variant Recipes
@@ -82,9 +84,7 @@ const button = cva({
       },
     },
     tone: {
-      primary: {
-        background: '#3b82f6',
-      },
+      //...
       danger: {
         background: '#dc2626',
       },
@@ -110,6 +110,7 @@ const button = cva({
 })}>
   Delete
 </button>
+// "size-lg-zoeydq tone-danger-gtxsajj size-lg-tone-danger-cmpgbpt"
 ```
 
 ### Responsive Variants
@@ -164,6 +165,7 @@ const tokens = vars({
   bg: () => isDark() ? '#1a1a1a' : '#ffffff',
   text: () => isDark() ? '#e5e7eb' : '#111827',
 });
+// tokens.bg === 'var(--bg)'; tokens.text === 'var(--text)'
 
 const box = style('box', {
   background: tokens.bg,
@@ -174,6 +176,7 @@ const box = style('box', {
 <button class={box} on:click={() => theme(isDark() ? 'light' : 'dark')}>
   Toggle theme
 </button>
+// Click rewrites --bg and --text on :root; no rule is rebuilt
 ```
 
 ### Multi-Scope Theming
@@ -246,6 +249,10 @@ const grid = style('grid', {
     gridTemplateColumns: '1fr 1fr 1fr',
   },
 });
+// "grid-ktagwbt"
+// Generated: .grid-ktagwbt { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+//   @media (min-width: 768px) { .grid-ktagwbt { grid-template-columns: 1fr 1fr; } }
+//   @media (min-width: 1024px) { .grid-ktagwbt { grid-template-columns: 1fr 1fr 1fr; } }
 ```
 
 ### Keyframe Animations
@@ -263,6 +270,7 @@ const spin = keyframes({
     transform: 'rotate(360deg)',
   },
 });
+// "kf-uwtnhf"
 
 const spinner = style('spinner', {
   width: '2rem',
@@ -287,6 +295,8 @@ const tab = style('tab', {
   padding: '0.5rem 1rem',
   borderBottom: isActive ? '2px solid #3b82f6' : undefined,
 });
+// Generated: .tab-kxflzme { padding: 0.5rem 1rem; border-bottom: 2px solid #3b82f6; }
+// With isActive false the property is omitted: .tab-itiwgsb { padding: 0.5rem 1rem; }
 ```
 
 For classes that change at runtime, resolve a `cva` recipe at the call site. For style values that track signals, author the value as a `vars` token.
@@ -304,7 +314,7 @@ const styles = {
 const className = style('error', styles);
 
 // When the owning component goes away
-removeStyle('error', styles);
+removeStyle('error', styles); // Zero references: the rule leaves the sheet
 ```
 
 ### CSS Variable Cleanup

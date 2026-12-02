@@ -32,6 +32,7 @@ Six hooks cover an element's life:
 >
   Content
 </div>
+// Mount logs "Creating element", then "Element size: <width> <height>"; a reactive update logs "About to update", then "Element updated"; removal logs "Cleaning up", then "Element removed"
 ```
 
 ## Key Concepts
@@ -64,6 +65,7 @@ Each hook fires at one moment in the element's life:
 >
   Content
 </div>
+// On mount the div turns red; on removal logs "cleaning up DIV"
 ```
 
 ### Set Up and Tear Down
@@ -103,4 +105,5 @@ Charts, subscriptions, and observers all fit this shape: store the handle in the
     console.log("Dimensions:", width, height);
   }}
 />
+// Logs "Dimensions:" <width> <height>
 ```

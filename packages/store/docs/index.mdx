@@ -10,10 +10,10 @@ npm install @hellajs/core @hellajs/store
 
 ### Example
 
-Create a store, react to a nested property, and update a nested object without touching its other keys.
+Create a store, react to a nested property, and update a nested object without touching its other keys. The example calls [`flush`](/reference/core/flush) after the first write, so the next line shows its own result.
 
 ```typescript
-import { effect } from '@hellajs/core';
+import { effect, flush } from '@hellajs/core';
 import { store } from '@hellajs/store';
 
 const userStore = store({
@@ -23,9 +23,10 @@ const userStore = store({
 
 effect(() => {
   console.log(`${userStore.profile.name()} prefers ${userStore.settings.theme()} theme`);
-});
+}); // Initial run: "John Doe prefers dark theme"
 
-userStore.profile.name('Jane Doe'); // Logs "Jane Doe prefers dark theme": only profile.name changed
+userStore.profile.name('Jane Doe'); // Only profile.name changed
+flush(); // Logs "Jane Doe prefers dark theme"
 
 userStore.$update({
   settings: { theme: 'auto' } // Logs "Jane Doe prefers auto theme"; notifications stays true

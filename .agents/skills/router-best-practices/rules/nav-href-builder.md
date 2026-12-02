@@ -12,12 +12,11 @@ tags: href, anchors, links
 **Incorrect (what is wrong):**
 
 ```ts
-import { navigate } from "@hellajs/router";
-
 const userId = "42";
 // hand-rolled href: no encoding, no compile-time tie to the pattern,
 // silently wrong the day the route changes shape
-navigate(`/users/${userId}/posts`);
+const link = document.createElement("a");
+link.href = `/users/${userId}/posts`;
 ```
 
 **Correct (what is right):**
