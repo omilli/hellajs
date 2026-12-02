@@ -5,6 +5,8 @@ import {
   findUnbrokenLiteralsInBlocks,
   logger,
   projectRoot,
+  ensureDirSync,
+  fileExistsSync,
 } from "./utils/index.ts";
 import { extractBlocks } from "./snippets/blocks.ts";
 import type { MarkdownBlock } from "./snippets/blocks.ts";
@@ -60,7 +62,7 @@ function checkObjectLiterals(skills: SkillSources[]): string[] {
   );
   for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
     const skillMd = path.join(skillsDir, entry.name, "SKILL.md");
-    if (entry.isDirectory() && fs.existsSync(skillMd)) files.add(skillMd);
+    if (entry.isDirectory() && fileExistsSync(skillMd)) files.add(skillMd);
   }
   return [...files]
     .sort()
@@ -161,6 +163,10 @@ function ruleSrcFor(abs: string, line: number): string {
   return breadcrumb;
 }
 
+/**
+ * CLI entry: validate the skills, check object-literal breaks and compiled
+ * `AGENTS.md` freshness, typecheck the rule snippets, report, exit.
+ */
 function main(): void {
   try {
     const entries = listSkills().filter((entry) => entry.hasRules);
@@ -186,17 +192,17 @@ function main(): void {
       process.exit(1);
     }
 
-    fs.mkdirSync(OUT_DIR, { recursive: true });
+    ensureDirSync(OUT_DIR);
     pruneStaleRuns(OUT_DIR);
     const runDir = fs.mkdtempSync(path.join(OUT_DIR, `run-${process.pid}-`));
 
     const stale = skills.filter((skill) => {
       const compiled = compileSkill(skill);
       const scratch = path.join(runDir, "freshness", `${skill.name}.md`);
-      fs.mkdirSync(path.dirname(scratch), { recursive: true });
+      ensureDirSync(path.dirname(scratch));
       fs.writeFileSync(scratch, compiled);
       const committedPath = path.join(skill.dir, "AGENTS.md");
-      const committed = fs.existsSync(committedPath)
+      const committed = fileExistsSync(committedPath)
         ? fs.readFileSync(committedPath, "utf-8")
         : null;
       return committed !== compiled;

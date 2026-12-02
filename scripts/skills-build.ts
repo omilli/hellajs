@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { logger, projectRoot } from "./utils/index.ts";
+import { logger, parseArgs, projectRoot, fileExistsSync, readJsonSync } from "./utils/index.ts";
 import { extractBlocks } from "./snippets/blocks.ts";
 
 /**
@@ -87,7 +87,7 @@ export function listSkills(): SkillEntry[] {
     entries.push({
       name: entry.name,
       dir,
-      hasRules: fs.existsSync(path.join(dir, "rules")),
+      hasRules: fileExistsSync(path.join(dir, "rules")),
     });
   }
   return entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -104,9 +104,9 @@ export function loadSkill(entry: SkillEntry): SkillSources {
   const metadataPath = path.join(entry.dir, "metadata.json");
   let metadata: Record<string, unknown> | null = null;
   let metadataError: string | null = null;
-  if (fs.existsSync(metadataPath)) {
+  if (fileExistsSync(metadataPath)) {
     try {
-      const parsed: unknown = JSON.parse(fs.readFileSync(metadataPath, "utf-8"));
+      const parsed: unknown = readJsonSync(metadataPath);
       if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
         metadata = parsed as Record<string, unknown>;
       } else {
@@ -118,7 +118,7 @@ export function loadSkill(entry: SkillEntry): SkillSources {
   }
   const rulesDir = path.join(entry.dir, "rules");
   const ruleFiles: RuleSource[] = [];
-  if (fs.existsSync(rulesDir)) {
+  if (fileExistsSync(rulesDir)) {
     for (const rule of fs.readdirSync(rulesDir, { withFileTypes: true })) {
       if (!rule.isFile() || !rule.name.endsWith(".md") || rule.name.startsWith("_")) continue;
       const file = path.join(rulesDir, rule.name);
@@ -134,10 +134,10 @@ export function loadSkill(entry: SkillEntry): SkillSources {
   return {
     name: entry.name,
     dir: entry.dir,
-    skillMd: fs.existsSync(skillMdPath) ? fs.readFileSync(skillMdPath, "utf-8") : null,
+    skillMd: fileExistsSync(skillMdPath) ? fs.readFileSync(skillMdPath, "utf-8") : null,
     metadata,
     metadataError,
-    sectionsText: fs.existsSync(path.join(rulesDir, "_sections.md"))
+    sectionsText: fileExistsSync(path.join(rulesDir, "_sections.md"))
       ? fs.readFileSync(path.join(rulesDir, "_sections.md"), "utf-8")
       : null,
     ruleFiles,
@@ -324,7 +324,7 @@ export function validateSkill(sources: SkillSources): string[] {
         problems.push(`${rule.relPath}: Reference: line cites no backticked path`);
       }
       for (const cited of paths) {
-        if (!fs.existsSync(path.resolve(projectRoot, cited))) {
+        if (!fileExistsSync(path.resolve(projectRoot, cited))) {
           problems.push(`${rule.relPath}: Reference path "${cited}" does not resolve in-repo`);
         }
       }
@@ -411,9 +411,14 @@ function ruleTitle(rule: RuleSource): string {
   return parseFrontmatter(rule.text)?.data.get("title") ?? "";
 }
 
+/**
+ * CLI entry: parse args, validate each best-practices skill (or just the named
+ * one), compile its `AGENTS.md` from `rules/`, report, exit.
+ */
 function main(): void {
   try {
-    const skillArg = process.argv.slice(2).find((arg) => !arg.startsWith("--"));
+    const { positionals } = parseArgs(process.argv.slice(2));
+    const skillArg = positionals[0];
     let entries = listSkills().filter((entry) => entry.hasRules);
     if (skillArg !== undefined) {
       entries = entries.filter((entry) => entry.name === skillArg);

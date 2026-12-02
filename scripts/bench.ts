@@ -78,6 +78,10 @@ function parseArgs(argv: string[]): BenchArgs {
   return args;
 }
 
+/**
+ * CLI entry: parse args, build packages and the bench example bundle, run the
+ * selected ops against it, print and append the report.
+ */
 async function main(): Promise<void> {
   try {
     const args = parseArgs(process.argv.slice(2));

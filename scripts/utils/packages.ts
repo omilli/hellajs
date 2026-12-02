@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { packagesDir, pluginsDir, changesetDir } from "./paths.ts";
+import { fileExistsSync } from "./fs.ts";
 
 interface PackageEntry {
   name: string;
@@ -10,6 +11,10 @@ interface PackageEntry {
   type: string;
 }
 
+/**
+ * Every workspace under `packages/` (type `package`) and `plugins/`
+ * (type `plugin`), each carrying its parsed `package.json`.
+ */
 export function getAllPackages(): PackageEntry[] {
   const packages: PackageEntry[] = [];
 
@@ -19,8 +24,14 @@ export function getAllPackages(): PackageEntry[] {
   return packages;
 }
 
+/**
+ * The workspace entries directly under `directory`: every immediate
+ * subdirectory holding a `package.json`. Empty when `directory` is missing.
+ * @param directory Workspace root to list
+ * @param type Discriminator stored on each entry (`package` or `plugin`)
+ */
 function getPackagesFromDirectory(directory: string, type: string): PackageEntry[] {
-  if (!fs.existsSync(directory)) {
+  if (!fileExistsSync(directory)) {
     return [];
   }
 
@@ -28,7 +39,7 @@ function getPackagesFromDirectory(directory: string, type: string): PackageEntry
     const packagePath = path.join(directory, dir);
     return (
       fs.statSync(packagePath).isDirectory() &&
-      fs.existsSync(path.join(packagePath, "package.json"))
+      fileExistsSync(path.join(packagePath, "package.json"))
     );
   });
 
@@ -48,23 +59,43 @@ function getPackagesFromDirectory(directory: string, type: string): PackageEntry
   });
 }
 
+/** Names of the workspace directories under `packages/`. */
 export function getPackageDirectories(): string[] {
-  return getPackageDirsByType(packagesDir);
+  return getWorkspaceDirectories(packagesDir);
 }
 
-function getPackageDirsByType(directory: string): string[] {
-  if (!fs.existsSync(directory)) {
+/**
+ * Lists the workspace directories under `directory`: every immediate
+ * subdirectory holding a `package.json` (names only, no path). An empty array
+ * when `directory` does not exist.
+ * @param directory Absolute path to a workspace root (`packages/` or `plugins/`)
+ * @returns Directory names in readdir order
+ */
+export function getWorkspaceDirectories(directory: string): string[] {
+  if (!fileExistsSync(directory)) {
     return [];
   }
 
   return fs.readdirSync(directory).filter((pkg) => {
     const pkgDir = path.join(directory, pkg);
-    return fs.statSync(pkgDir).isDirectory() && fs.existsSync(path.join(pkgDir, "package.json"));
+    return fs.statSync(pkgDir).isDirectory() && fileExistsSync(path.join(pkgDir, "package.json"));
   });
 }
 
+/**
+ * Lists the plugin directories under `plugins/` (names only, no path).
+ * @returns Directory names in readdir order
+ */
+export function getPluginDirectories(): string[] {
+  return getWorkspaceDirectories(pluginsDir);
+}
+
+/**
+ * Unique published package names cited in the frontmatter of `.changeset/*.md`
+ * (excluding `README.md`). Empty when the directory is missing.
+ */
 export function getPackagesWithChangesets(): string[] {
-  if (!fs.existsSync(changesetDir)) {
+  if (!fileExistsSync(changesetDir)) {
     return [];
   }
 

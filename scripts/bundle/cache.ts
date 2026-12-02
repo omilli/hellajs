@@ -48,6 +48,12 @@ export async function calculatePipelineFingerprint(): Promise<string> {
   return createHash("sha256").update(entries.join("\n")).digest("hex");
 }
 
+/**
+ * The files whose hashes fingerprint a package build: package.json,
+ * tsconfig.json, every `.ts`/`.tsx`/`.js`/`.jsx` under `lib/`, and every
+ * registry asset.
+ * @param packageDir Package directory to collect from
+ */
 async function getAllSourceFiles(packageDir: string): Promise<string[]> {
   const coreFiles = [path.join(packageDir, "package.json"), path.join(packageDir, "tsconfig.json")];
   const sourceFiles = coreFiles.filter(fsStat.existsSync);
@@ -64,6 +70,10 @@ async function getAllSourceFiles(packageDir: string): Promise<string[]> {
   return sourceFiles;
 }
 
+/**
+ * Porcelain `git status` output for `packageDir`; `null` when git cannot run.
+ * @param packageDir Package directory to query
+ */
 async function getGitStatus(packageDir: string): Promise<string | null> {
   try {
     const result = await execCommand("git", ["status", "--porcelain", packageDir], {

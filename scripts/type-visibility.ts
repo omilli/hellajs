@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { logger, packagesDir } from "./utils/index.ts";
+import { logger, packagesDir, getPackageDirectories, fileExistsSync } from "./utils/index.ts";
 
 interface Violation {
   package: string;
@@ -54,26 +54,24 @@ function scanInternalExports(filePath: string): string[] {
  * @returns Array of package name, relative path, and full path
  */
 function findTypeFiles(): Array<{ pkg: string; relPath: string; fullPath: string }> {
-  const entries = fs.readdirSync(packagesDir, { withFileTypes: true });
   const results: Array<{ pkg: string; relPath: string; fullPath: string }> = [];
 
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const libDir = path.join(packagesDir, entry.name, "lib");
-    if (!fs.existsSync(libDir)) continue;
+  for (const pkg of getPackageDirectories()) {
+    const libDir = path.join(packagesDir, pkg, "lib");
+    if (!fileExistsSync(libDir)) continue;
 
     const singleFile = path.join(libDir, "types.d.ts");
-    if (fs.existsSync(singleFile)) {
-      results.push({ pkg: entry.name, relPath: "types.d.ts", fullPath: singleFile });
+    if (fileExistsSync(singleFile)) {
+      results.push({ pkg, relPath: "types.d.ts", fullPath: singleFile });
     }
 
     const typesDir = path.join(libDir, "types");
-    if (fs.existsSync(typesDir)) {
+    if (fileExistsSync(typesDir)) {
       const files = fs.readdirSync(typesDir);
       for (const f of files) {
         if (!f.endsWith(".d.ts")) continue;
         results.push({
-          pkg: entry.name,
+          pkg,
           relPath: `types/${f}`,
           fullPath: path.join(typesDir, f),
         });
@@ -84,6 +82,10 @@ function findTypeFiles(): Array<{ pkg: string; relPath: string; fullPath: string
   return results;
 }
 
+/**
+ * CLI entry: scan wholesale-exported `types*.d.ts` files for `@internal` types,
+ * report each, exit.
+ */
 async function main(): Promise<void> {
   try {
     const violations: Violation[] = [];
@@ -91,7 +93,7 @@ async function main(): Promise<void> {
 
     for (const { pkg, relPath, fullPath } of typeFiles) {
       const indexPath = path.join(packagesDir, pkg, "lib", "index.ts");
-      if (!fs.existsSync(indexPath)) continue;
+      if (!fileExistsSync(indexPath)) continue;
 
       const indexContent = fs.readFileSync(indexPath, "utf-8");
       const typeBase = getTypeBasename(relPath);

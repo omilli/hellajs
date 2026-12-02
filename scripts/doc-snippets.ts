@@ -1,6 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
-import { logger, packagesDir, projectRoot } from "./utils/index.ts";
+import {
+  logger,
+  packagesDir,
+  projectRoot,
+  getPackageDirectories,
+  ensureDirSync,
+  fileExistsSync,
+  walkFiles,
+} from "./utils/index.ts";
 import { extractBlocks } from "./snippets/blocks.ts";
 import type { MarkdownBlock } from "./snippets/blocks.ts";
 import { emitModules, isExecutableBlock, splitImports } from "./snippets/emit.ts";
@@ -73,56 +81,23 @@ const OUT_DIR = path.join(projectRoot, ".doc-snippets");
 const PACKAGES = ["core", "dom", "css", "resource", "router", "store", "ssr"] as const;
 
 /**
- * Recursively collects files under a directory, skipping `node_modules` and
- * `dist`. Same walker the guard scripts use.
- * @param dir The directory to walk
- * @param exts Only collect files with one of these extensions
- * @returns Array of absolute file paths
- */
-function collectFiles(dir: string, exts: string[]): string[] {
-  const results: string[] = [];
-
-  function walk(current: string): void {
-    let entries: fs.Dirent[];
-    try {
-      entries = fs.readdirSync(current, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      if (entry.name === "node_modules" || entry.name === "dist") continue;
-      const fullPath = path.join(current, entry.name);
-      if (entry.isDirectory()) {
-        walk(fullPath);
-      } else if (entry.isFile() && exts.includes(path.extname(entry.name))) {
-        results.push(fullPath);
-      }
-    }
-  }
-
-  walk(dir);
-  return results;
-}
-
-/**
  * Collects the docs in scope: package docs (strict), site pages (strict — the
  * site-authored content ones carry fences too), and tutorials (informational).
  * @returns Object with strictDocs and tutorialDocs absolute paths
  */
 function collectDocs(): { strictDocs: string[]; tutorialDocs: string[] } {
   const strictDocs: string[] = [];
-  for (const pkg of fs.readdirSync(packagesDir, { withFileTypes: true })) {
-    if (!pkg.isDirectory()) continue;
-    strictDocs.push(...collectFiles(path.join(packagesDir, pkg.name, "docs"), [".mdx"]));
+  for (const pkg of getPackageDirectories()) {
+    strictDocs.push(...walkFiles(path.join(packagesDir, pkg, "docs"), [".mdx"]));
   }
-  strictDocs.push(...collectFiles(path.join(projectRoot, "docs", "src", "pages"), [".mdx"]));
+  strictDocs.push(...walkFiles(path.join(projectRoot, "docs", "src", "pages"), [".mdx"]));
 
   const tutorialDocs: string[] = [];
   const examplesDir = path.join(projectRoot, "examples");
   for (const example of fs.readdirSync(examplesDir, { withFileTypes: true })) {
     if (!example.isDirectory()) continue;
     const tutorial = path.join(examplesDir, example.name, "tutorial.mdx");
-    if (fs.existsSync(tutorial)) tutorialDocs.push(tutorial);
+    if (fileExistsSync(tutorial)) tutorialDocs.push(tutorial);
   }
   return { strictDocs, tutorialDocs };
 }
@@ -235,9 +210,13 @@ function resolveDiagnosticFile(file: string, runDir: string): { abs: string; dis
   return { abs, display };
 }
 
+/**
+ * CLI entry: typecheck every package-doc block into a scratch run dir, report
+ * strict-tier findings as the exit gate and tutorial-tier ones informationally.
+ */
 async function main(): Promise<void> {
   try {
-    fs.mkdirSync(OUT_DIR, { recursive: true });
+    ensureDirSync(OUT_DIR);
     pruneStaleRuns(OUT_DIR);
     const runDir = fs.mkdtempSync(path.join(OUT_DIR, `run-${process.pid}-`));
 

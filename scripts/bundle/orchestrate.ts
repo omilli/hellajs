@@ -1,7 +1,13 @@
 import fsStat from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { ensureDir, logger, getPackageInfo, projectRoot } from "../utils/index.ts";
+import {
+  ensureDir,
+  logger,
+  getPackageInfo,
+  projectRoot,
+  getPackageDirectories,
+} from "../utils/index.ts";
 import {
   BUILD_CONFIG,
   derivePackageGraph,
@@ -18,6 +24,7 @@ import { calculateMetrics } from "./metrics.ts";
 
 const PACKAGE_GRAPH = derivePackageGraph();
 
+/** Remove `distDir` when present, then recreate it empty. */
 async function cleanBuildDir(distDir: string): Promise<void> {
   if (fsStat.existsSync(distDir)) {
     await fs.rm(distDir, { recursive: true, force: true });
@@ -25,11 +32,22 @@ async function cleanBuildDir(distDir: string): Promise<void> {
   await ensureDir(distDir);
 }
 
+/**
+ * Whether every dependency of `packageName` in the package graph
+ * is in `completed`.
+ */
 function canBuildPackage(packageName: string, completed: Set<string>): boolean {
   const deps = PACKAGE_GRAPH.getDependencies(packageName);
   return deps.every((dep) => completed.has(dep));
 }
 
+/**
+ * The packages that are neither built nor in flight and whose dependencies
+ * are all built.
+ * @param packages Remaining package names
+ * @param completed Names built so far
+ * @param activeBuilds Names currently building
+ */
 function getReadyPackages(
   packages: string[],
   completed: Set<string>,
@@ -40,6 +58,18 @@ function getReadyPackages(
   );
 }
 
+/**
+ * Build one package end to end: optional clean, cache check, bundle,
+ * individual modules, declarations, registry (`ui` only), validation, metrics,
+ * cache update. A failure retries with exponential backoff up to
+ * `BUILD_CONFIG.maxRetries`, then resolves to a failed result instead of
+ * throwing.
+ * @param packageName Bare directory name under `packages/`
+ * @param cwd Working directory handed to the build steps
+ * @param retryCount Attempts already made; drives the backoff and the retry cap
+ * @param bundleMode `dev` (default) or `size`
+ * @param shouldClean Remove `dist/` and the build cache before building
+ */
 async function buildSinglePackageEntry(
   packageName: string,
   cwd: string,
@@ -157,6 +187,10 @@ export async function buildPackagesParallel(
   return results;
 }
 
+/**
+ * Aggregate build results into totals, success/failure/cache counts,
+ * and the failed packages with their errors.
+ */
 function generateSummary(results: BuildResult[]): BuildSummary {
   const successful = results.filter((r) => r.success);
   const failed = results.filter((r) => !r.success);
@@ -190,17 +224,11 @@ export function buildPackageEntry(
  * Build all available packages in dependency order, then any remaining packages.
  */
 export async function buildAllPackagesFromOrder(
-  packagesDir: string,
   buildOrder: string[],
   bundleMode: string,
   shouldClean: boolean,
 ): Promise<{ results: BuildResult[]; summary: BuildSummary }> {
-  const availablePackages = (await fs.readdir(packagesDir)).filter((pkg) => {
-    const pkgDir = path.join(packagesDir, pkg);
-    return (
-      fsStat.statSync(pkgDir).isDirectory() && fsStat.existsSync(path.join(pkgDir, "package.json"))
-    );
-  });
+  const availablePackages = getPackageDirectories();
 
   const packagesToBuild = [
     ...buildOrder.filter((pkg) => availablePackages.includes(pkg)),
@@ -218,6 +246,10 @@ export async function buildAllPackagesFromOrder(
 
 const METRIC_KEYS = [".min", "min"] as const;
 
+/**
+ * Pull the minified-bundle metrics out of a metrics record.
+ * @returns The `.min` entry, falling back to `min`; `undefined` when neither is present
+ */
 function extractMinified(metrics: Record<string, unknown>): BuildMetrics | undefined {
   for (const key of METRIC_KEYS) {
     const m = metrics[key];
@@ -226,9 +258,12 @@ function extractMinified(metrics: Record<string, unknown>): BuildMetrics | undef
 }
 
 /**
- * Print the build summary and exit with the appropriate code.
+ * Print the build summary and return the exit code.
+ * @param results Every package result; the successful ones are listed
+ * @param summary Aggregated counts and the failed packages
+ * @returns 1 when any package failed, else 0
  */
-export function reportSummary(results: BuildResult[], summary: BuildSummary): void {
+export function reportSummary(results: BuildResult[], summary: BuildSummary): number {
   if (summary.successful > 0) {
     logger.info("\nBuild Summary:");
     results
@@ -245,19 +280,23 @@ export function reportSummary(results: BuildResult[], summary: BuildSummary): vo
 
   if (summary.failed > 0) {
     logger.error(`Some packages failed to build: ${JSON.stringify(summary.failedPackages)}`);
-    process.exit(1);
-  } else {
-    logger.success("All packages built successfully!");
+    return 1;
   }
+
+  logger.success("All packages built successfully!");
+  return 0;
 }
 
 /**
- * Print the single-package build result and exit with the appropriate code.
+ * Print the single-package build result and return the exit code.
+ * @param packageName Name of the package that was built
+ * @param result The package's build result
+ * @returns 1 when the build failed, else 0
  */
-export function reportSingleResult(packageName: string, result: BuildResult): void {
+export function reportSingleResult(packageName: string, result: BuildResult): number {
   if (!result.success) {
     logger.error(`Build failed for package ${packageName}: ${result.error}`);
-    process.exit(1);
+    return 1;
   }
 
   const metrics = result.metrics;
@@ -268,4 +307,5 @@ export function reportSingleResult(packageName: string, result: BuildResult): vo
   }
 
   logger.success(`Successfully built ${packageName}`);
+  return 0;
 }

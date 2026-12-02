@@ -45,6 +45,11 @@ export async function buildWithEsbuild(
   await execCommand(esbuildBin, buildArgs, { cwd });
 }
 
+/**
+ * Every `.ts`/`.tsx` module under `lib/`, excluding `.d.ts`;
+ * empty when `lib/` is missing.
+ * @param packageDir Package directory to collect from
+ */
 async function getAllSourceModules(packageDir: string): Promise<string[]> {
   const libDir = path.join(packageDir, "lib");
   if (!fsStat.existsSync(libDir)) return [];

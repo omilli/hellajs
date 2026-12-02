@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { ensureDirSync } from "../utils/index.ts";
 import type { MarkdownBlock } from "./blocks.ts";
 
 /**
@@ -203,7 +204,7 @@ export function emitModules(
       family === "ts"
         ? `${imports}\n\n${hoisted.join("\n")}\n\nexport async function __doc() {\n${bodyText}\n}\n__doc();\n`
         : `${imports}\n\n${hoisted.join("\n")}\n\n${bodyText}\n`;
-    fs.mkdirSync(path.dirname(file), { recursive: true });
+    ensureDirSync(path.dirname(file));
     fs.writeFileSync(file, content);
     emitted.push({ file, blockCount: familyBlocks.length });
   }

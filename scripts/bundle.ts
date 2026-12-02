@@ -1,5 +1,5 @@
 import fsStat from "node:fs";
-import { logger, projectRoot, packagesDir } from "./utils/index.ts";
+import { logger, projectRoot, packagesDir, parseArgs } from "./utils/index.ts";
 import { derivePackageGraph } from "./bundle/config.ts";
 import {
   buildPackageEntry,
@@ -9,12 +9,16 @@ import {
 } from "./bundle/orchestrate.ts";
 
 const PACKAGE_GRAPH = derivePackageGraph();
-const args = process.argv.slice(2);
-const packageName = args.find((arg) => !arg.startsWith("--"));
+const { positionals, flags } = parseArgs(process.argv.slice(2));
+const packageName = positionals[0];
 const buildAll = !packageName;
-const bundleMode = args.includes("--size-mode") ? "size" : "dev";
-const shouldClean = args.includes("--clean");
+const bundleMode = flags.includes("--size-mode") ? "size" : "dev";
+const shouldClean = flags.includes("--clean");
 
+/**
+ * CLI entry: build the named package, or every package in dependency order
+ * when no name is given, then report and exit.
+ */
 async function main(): Promise<void> {
   try {
     if (buildAll) {
@@ -22,15 +26,16 @@ async function main(): Promise<void> {
         throw new Error("Packages directory not found");
       }
       const { results, summary } = await buildAllPackagesFromOrder(
-        packagesDir,
         PACKAGE_GRAPH.buildOrder,
         bundleMode,
         shouldClean,
       );
-      reportSummary(results, summary);
+      const code = reportSummary(results, summary);
+      if (code !== 0) process.exit(code);
     } else if (packageName) {
       const result = await buildPackageEntry(packageName, projectRoot, bundleMode, shouldClean);
-      reportSingleResult(packageName, result);
+      const code = reportSingleResult(packageName, result);
+      if (code !== 0) process.exit(code);
     }
   } catch (error) {
     logger.error(`Build system failed: ${(error as Error).message}`);

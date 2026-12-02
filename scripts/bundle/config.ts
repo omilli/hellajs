@@ -1,7 +1,7 @@
 import fsStat from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { packagesDir } from "../utils/index.ts";
+import { packagesDir, getPackageDirectories } from "../utils/index.ts";
 
 export interface BuildMetrics {
   bundleSize: number;
@@ -51,14 +51,8 @@ export function derivePackageGraph(): PackageGraph {
   const graph = new Map<string, string[]>();
   const packageNames: string[] = [];
 
-  if (!fsStat.existsSync(packagesDir)) {
-    return { buildOrder: [], getDependencies: () => [] };
-  }
-
-  const entries = fsStat.readdirSync(packagesDir);
-  for (const entry of entries) {
+  for (const entry of getPackageDirectories()) {
     const pkgJsonPath = path.join(packagesDir, entry, "package.json");
-    if (!fsStat.existsSync(pkgJsonPath)) continue;
 
     try {
       const raw = fsStat.readFileSync(pkgJsonPath, "utf8");

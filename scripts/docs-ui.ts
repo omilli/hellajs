@@ -9,7 +9,7 @@
 import { copyFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { addComponent, loadRegistry } from "../packages/ui/dist/index.js";
-import { ensureDir, logger, projectRoot, writeJson } from "./utils/index.ts";
+import { ensureDir, logger, parseArgs, projectRoot, writeJson } from "./utils/index.ts";
 
 /** Generated variants: style combos addComponent produces a canonical file for. */
 const variants = [
@@ -68,8 +68,8 @@ async function generateEntry(name: string, scratchDir: string, outRoot: string):
 
 /** CLI entry: parse args, prepare scratch + output dirs, generate, report. */
 async function main(): Promise<void> {
-  const args = process.argv.slice(2);
-  const names = args.length > 0 ? resolveNames(args) : componentNames();
+  const { positionals } = parseArgs(process.argv.slice(2));
+  const names = positionals.length > 0 ? resolveNames(positionals) : componentNames();
   const scratchDir = join(projectRoot, "docs/.tmp/docs-ui");
   const outRoot = join(projectRoot, "docs/src/ui-install");
   const uiDir = join(projectRoot, "docs/src/components/ui");
@@ -93,7 +93,7 @@ async function main(): Promise<void> {
   rmSync(scratchDir, { recursive: true, force: true });
   await ensureDir(join(scratchDir, "src/components"));
   await writeJson(join(scratchDir, "package.json"), peers);
-  if (args.length === 0) {
+  if (positionals.length === 0) {
     for (const variant of variants) {
       rmSync(join(outRoot, variant.dir), { recursive: true, force: true });
     }

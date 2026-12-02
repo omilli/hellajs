@@ -1,6 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
-import { logger, packagesDir, pluginsDir } from "./utils/index.ts";
+import {
+  logger,
+  packagesDir,
+  pluginsDir,
+  projectRoot,
+  getPackageDirectories,
+  getPluginDirectories,
+  fileExistsSync,
+  walkFiles,
+} from "./utils/index.ts";
 
 /**
  * Out of scope for v1: type-only exports (export type, export interface).
@@ -8,7 +17,6 @@ import { logger, packagesDir, pluginsDir } from "./utils/index.ts";
  * not text analysis.
  */
 
-const projectRoot = path.resolve(process.cwd());
 const docsDir = path.join(projectRoot, "docs");
 const searchBaseDirs = [packagesDir, pluginsDir, docsDir];
 
@@ -26,46 +34,6 @@ interface DeadExport {
 }
 
 /**
- * Recursively collects all files under a directory, skipping
- * node_modules and dist directories.
- * @param dir The directory to walk
- * @param exts Optional filter — only collect files with these extensions
- * @returns Array of absolute file paths
- */
-function collectFiles(dir: string, exts?: string[]): string[] {
-  const results: string[] = [];
-
-  function walk(current: string) {
-    let entries: fs.Dirent[];
-    try {
-      entries = fs.readdirSync(current, { withFileTypes: true });
-    } catch {
-      return;
-    }
-
-    for (const entry of entries) {
-      if (entry.name === "node_modules" || entry.name === "dist") continue;
-      const fullPath = path.join(current, entry.name);
-      if (entry.isDirectory()) {
-        walk(fullPath);
-      } else if (entry.isFile()) {
-        if (!exts) {
-          results.push(fullPath);
-        } else {
-          const ext = path.extname(entry.name);
-          if (exts.includes(ext)) {
-            results.push(fullPath);
-          }
-        }
-      }
-    }
-  }
-
-  walk(dir);
-  return results;
-}
-
-/**
  * Collects declaration source files: lib source per package and
  * plugin source per plugin (not .d.ts).
  * @returns Array of absolute file paths to scan for exports
@@ -74,21 +42,17 @@ function collectDeclFiles(): string[] {
   const results: string[] = [];
 
   // packages/*/lib/**&#47;*.ts
-  const pkgEntries = fs.readdirSync(packagesDir, { withFileTypes: true });
-  for (const entry of pkgEntries) {
-    if (!entry.isDirectory()) continue;
-    const libDir = path.join(packagesDir, entry.name, "lib");
-    if (!fs.existsSync(libDir)) continue;
-    results.push(...collectFiles(libDir, [".ts"]));
+  for (const pkg of getPackageDirectories()) {
+    const libDir = path.join(packagesDir, pkg, "lib");
+    if (!fileExistsSync(libDir)) continue;
+    results.push(...walkFiles(libDir, [".ts"]));
   }
 
   // plugins/*/src/**&#47;*.{ts,mjs}
-  const pluginEntries = fs.readdirSync(pluginsDir, { withFileTypes: true });
-  for (const entry of pluginEntries) {
-    if (!entry.isDirectory()) continue;
-    const srcDir = path.join(pluginsDir, entry.name, "src");
-    if (!fs.existsSync(srcDir)) continue;
-    results.push(...collectFiles(srcDir, [".ts", ".mjs"]));
+  for (const plugin of getPluginDirectories()) {
+    const srcDir = path.join(pluginsDir, plugin, "src");
+    if (!fileExistsSync(srcDir)) continue;
+    results.push(...walkFiles(srcDir, [".ts", ".mjs"]));
   }
 
   return results.filter((f) => !f.endsWith(".d.ts"));
@@ -232,6 +196,10 @@ function countValueRefs(
   return count;
 }
 
+/**
+ * CLI entry: collect declaration files and the reference corpus, report every
+ * export with zero references across source, tests, and docs, exit 1 when any.
+ */
 async function main(): Promise<void> {
   try {
     // Collect declaration files (lib source, plugin source)
@@ -240,7 +208,7 @@ async function main(): Promise<void> {
     // Collect search files for reference scanning
     const searchFiles: string[] = [];
     for (const baseDir of searchBaseDirs) {
-      searchFiles.push(...collectFiles(baseDir));
+      searchFiles.push(...walkFiles(baseDir));
     }
 
     // Enumerate candidate exports (deduped per file)

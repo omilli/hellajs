@@ -1,6 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
-import { logger, packagesDir, pluginsDir, projectRoot } from "./utils/index.ts";
+import {
+  logger,
+  packagesDir,
+  pluginsDir,
+  projectRoot,
+  getPackageDirectories,
+  getPluginDirectories,
+  fileExistsSync,
+  walkFiles,
+} from "./utils/index.ts";
 
 /**
  * Guard (`vp run jsdoc-params`): fail if any `function` declaration's JSDoc carries
@@ -33,36 +42,14 @@ interface Violation {
 function collectDeclFiles(): string[] {
   const results: string[] = [];
 
-  function walk(dir: string, exts: string[]): void {
-    let entries: fs.Dirent[];
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      if (entry.name === "node_modules" || entry.name === "dist") continue;
-      const fullPath = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        walk(fullPath, exts);
-      } else if (entry.isFile() && exts.includes(path.extname(entry.name))) {
-        results.push(fullPath);
-      }
-    }
+  for (const pkg of getPackageDirectories()) {
+    const libDir = path.join(packagesDir, pkg, "lib");
+    if (fileExistsSync(libDir)) results.push(...walkFiles(libDir, [".ts"]));
   }
 
-  const pkgEntries = fs.readdirSync(packagesDir, { withFileTypes: true });
-  for (const entry of pkgEntries) {
-    if (!entry.isDirectory()) continue;
-    const libDir = path.join(packagesDir, entry.name, "lib");
-    if (fs.existsSync(libDir)) walk(libDir, [".ts"]);
-  }
-
-  const pluginEntries = fs.readdirSync(pluginsDir, { withFileTypes: true });
-  for (const entry of pluginEntries) {
-    if (!entry.isDirectory()) continue;
-    const srcDir = path.join(pluginsDir, entry.name, "src");
-    if (fs.existsSync(srcDir)) walk(srcDir, [".ts", ".mjs"]);
+  for (const plugin of getPluginDirectories()) {
+    const srcDir = path.join(pluginsDir, plugin, "src");
+    if (fileExistsSync(srcDir)) results.push(...walkFiles(srcDir, [".ts", ".mjs"]));
   }
 
   return results.filter((f) => !f.endsWith(".d.ts"));
@@ -212,6 +199,10 @@ function extractParamNames(content: string, startChar: number): ParsedParams {
   return parseParamNames(content.slice(openParen + 1, end));
 }
 
+/**
+ * CLI entry: scan function declarations for JSDoc `@param` names matching no
+ * parameter, report each mismatch, exit.
+ */
 async function main(): Promise<void> {
   try {
     const files = collectDeclFiles();

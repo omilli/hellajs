@@ -1,7 +1,6 @@
-import fs from "node:fs";
 import path from "node:path";
 import { getPackagePaths, pluginsDir } from "./paths.ts";
-import { readJson } from "./fs.ts";
+import { fileExistsSync, readJson } from "./fs.ts";
 
 export interface PackageInfo {
   name: string;
@@ -16,6 +15,11 @@ export interface PackageInfo {
   packageJson: Record<string, unknown>;
 }
 
+/**
+ * Load the paths and metadata of one package from its `package.json`.
+ * @param packageName Bare directory name under `packages/`
+ * @param validate Throw when the directory, package.json, entry point, or tsconfig is missing (default `true`)
+ */
 export async function getPackageInfo(packageName: string, validate = true): Promise<PackageInfo> {
   const paths = getPackagePaths(packageName);
 
@@ -28,7 +32,7 @@ export async function getPackageInfo(packageName: string, validate = true): Prom
     ];
 
     for (const { path: filePath, name } of validations) {
-      if (!fs.existsSync(filePath)) {
+      if (!fileExistsSync(filePath)) {
         throw new Error(`${name} not found: ${filePath}`);
       }
     }
@@ -51,9 +55,10 @@ export async function getPackageInfo(packageName: string, validate = true): Prom
   };
 }
 
+/** Whether `packages/<packageName>/` exists and holds a `package.json`. */
 export function isValidPackage(packageName: string): boolean {
   const { packageDir, packageJsonPath } = getPackagePaths(packageName);
-  return fs.existsSync(packageDir) && fs.existsSync(packageJsonPath);
+  return fileExistsSync(packageDir) && fileExistsSync(packageJsonPath);
 }
 
 /**
@@ -65,5 +70,5 @@ export function isValidPackage(packageName: string): boolean {
  */
 export function isValidPlugin(pluginName: string): boolean {
   const pluginDir = path.join(pluginsDir, pluginName);
-  return fs.existsSync(pluginDir) && fs.existsSync(path.join(pluginDir, "package.json"));
+  return fileExistsSync(pluginDir) && fileExistsSync(path.join(pluginDir, "package.json"));
 }

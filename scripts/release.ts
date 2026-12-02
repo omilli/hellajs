@@ -6,6 +6,7 @@ import {
   execCommandInherited,
   getAllPackages,
   getPackagePath,
+  readJsonSync,
 } from "./utils/index.ts";
 
 interface UpdateResult {
@@ -24,7 +25,8 @@ function updatePeerDependencies(
   const packageJsonPath = path.join(packagePath, "package.json");
   if (!fs.existsSync(packageJsonPath)) return { changed: false, changes: [] };
 
-  const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
+  const packageJson =
+    readJsonSync<Record<string, Record<string, string> | undefined>>(packageJsonPath);
   let changed = false;
   const changes: UpdateResult["changes"] = [];
 

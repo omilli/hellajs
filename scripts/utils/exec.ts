@@ -12,6 +12,13 @@ export interface ExecResult {
   code: number;
 }
 
+/**
+ * Run a command with captured stdio; rejects on a non-zero exit or timeout.
+ * @param command Executable to spawn
+ * @param args Arguments passed verbatim
+ * @param options `timeout` in ms (default 120000), `stdio` (default all piped), plus any other `spawn` options
+ * @returns Captured stdout, stderr, and the exit code (always 0 when resolved)
+ */
 export function execCommand(
   command: string,
   args: string[] = [],
@@ -68,11 +75,18 @@ export function execCommand(
   });
 }
 
+/**
+ * Run a command with inherited stdio (terminal passthrough); rejects on a non-zero exit.
+ * @param command Executable to spawn
+ * @param args Arguments passed verbatim
+ * @param options Any `spawn` options beyond `stdio` (e.g. `cwd`)
+ * @returns The exit code (always 0 when resolved)
+ */
 export function execCommandInherited(
   command: string,
   args: string[] = [],
   options: Record<string, unknown> = {},
-): Promise<ExecResult> {
+): Promise<Pick<ExecResult, "code">> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       stdio: "inherit" as const,
@@ -81,9 +95,9 @@ export function execCommandInherited(
 
     child.on("close", (code: number | null) => {
       if (code === 0) {
-        resolve({ code } as ExecResult);
+        resolve({ code });
       } else {
-        reject(new Error(`Command failed with exit code ${code}`));
+        reject(new Error(`Command failed with exit code ${code}: ${command} ${args.join(" ")}`));
       }
     });
 

@@ -4,6 +4,7 @@ import {
   execCommandInherited,
   fileExists,
   logger,
+  parseArgs,
   projectRoot,
 } from "./utils/index.ts";
 
@@ -27,9 +28,9 @@ type ExampleName = (typeof EXAMPLES)[number];
 
 const PLAYWRIGHT_BIN = path.join(projectRoot, "node_modules", ".bin", "playwright");
 
-const args = process.argv.slice(2);
-const exampleArg = args.find((arg) => !arg.startsWith("--"));
-const headed = args.includes("--headed");
+const { positionals, flags } = parseArgs(process.argv.slice(2));
+const exampleArg = positionals[0];
+const headed = flags.includes("--headed");
 
 /** Parsed CLI arguments for the e2e runner. */
 interface E2eArgs {
@@ -40,11 +41,11 @@ interface E2eArgs {
 }
 
 /**
- * Parse and validate CLI arguments: the first non-`--` arg is the example
- * name, `--headed` is a boolean flag.
- * @returns The parsed example selection and flags.
+ * Validate the parsed CLI arguments: the first positional is the example
+ * name and must be in the registry; `--headed` is a boolean flag.
+ * @returns The validated example selection and flags.
  */
-function parseArgs(): E2eArgs {
+function resolveArgs(): E2eArgs {
   if (exampleArg && !(EXAMPLES as readonly string[]).includes(exampleArg)) {
     logger.error(`Unknown example "${exampleArg}". Valid names: ${EXAMPLES.join(", ")}`);
     process.exit(1);
@@ -103,7 +104,7 @@ async function runExample(example: ExampleName, headed: boolean): Promise<boolea
 /** Orchestrate the e2e run: bundle, then per-example install + Playwright run + summary. */
 async function main(): Promise<void> {
   try {
-    const { example, headed } = parseArgs();
+    const { example, headed } = resolveArgs();
     const selected = example ? [example] : [...EXAMPLES];
     await bundlePackages();
     const failures: ExampleName[] = [];

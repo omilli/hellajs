@@ -7,6 +7,11 @@ export const testsDir = path.join(projectRoot, "tests");
 export const scriptsDir = path.join(projectRoot, "scripts");
 export const changesetDir = path.join(projectRoot, ".changeset");
 
+/**
+ * Resolve the workspace directory of a published package name.
+ * @param packageName `@hellajs/<pkg>` or `<name>-plugin-hellajs`
+ * @returns The directory path, or `null` when the name matches neither form
+ */
 export function getPackagePath(packageName: string): string | null {
   if (packageName.startsWith("@hellajs/")) {
     return path.join(packagesDir, packageName.replace("@hellajs/", ""));
@@ -17,6 +22,11 @@ export function getPackagePath(packageName: string): string | null {
   return null;
 }
 
+/**
+ * Resolve the conventional paths inside `packages/<packageName>/`: package.json,
+ * lib, dist, build cache, entry point, tsconfig, and tests.
+ * @param packageName Bare directory name under `packages/`
+ */
 export function getPackagePaths(packageName: string): {
   packageDir: string;
   packageJsonPath: string;

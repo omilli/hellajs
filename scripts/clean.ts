@@ -1,8 +1,15 @@
 import fsStat from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { logger, packagesDir, isValidPackage } from "./utils/index.ts";
+import {
+  logger,
+  packagesDir,
+  isValidPackage,
+  getPackageDirectories,
+  parseArgs,
+} from "./utils/index.ts";
 
+/** Remove the `dist/` and `.build-cache/` directories of one package; true when either existed. */
 async function cleanPackage(packageName: string): Promise<boolean> {
   const packageDir = path.join(packagesDir, packageName);
   const distDir = path.join(packageDir, "dist");
@@ -30,10 +37,14 @@ async function cleanPackage(packageName: string): Promise<boolean> {
   return false;
 }
 
+/**
+ * CLI entry: parse args, remove build artifacts for the named package or for
+ * every package, report, exit.
+ */
 async function main(): Promise<void> {
   try {
-    const args = process.argv.slice(2);
-    const packageName = args.find((arg) => !arg.startsWith("--"));
+    const { positionals } = parseArgs(process.argv.slice(2));
+    const packageName = positionals[0];
 
     if (!fsStat.existsSync(packagesDir)) {
       logger.error("Packages directory not found");
@@ -43,17 +54,9 @@ async function main(): Promise<void> {
     if (!packageName) {
       logger.info("Cleaning build artifacts for all packages...");
 
-      const packages = (await fs.readdir(packagesDir)).filter((pkg) => {
-        const pkgDir = path.join(packagesDir, pkg);
-        return (
-          fsStat.statSync(pkgDir).isDirectory() &&
-          fsStat.existsSync(path.join(pkgDir, "package.json"))
-        );
-      });
-
       let totalCleaned = 0;
 
-      for (const pkg of packages) {
+      for (const pkg of getPackageDirectories()) {
         if (await cleanPackage(pkg)) {
           totalCleaned++;
         }

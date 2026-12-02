@@ -1,7 +1,6 @@
-import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { projectRoot } from "../utils/index.ts";
+import { projectRoot, writeJsonSync } from "../utils/index.ts";
 
 /**
  * The tsc driver for emitted snippet corpora: generated `tsconfig.json`
@@ -59,7 +58,7 @@ export function writeTsconfig(
     exclude: ["tsconfig.json", ...exclude],
   };
   const file = path.join(dir, "tsconfig.json");
-  fs.writeFileSync(file, JSON.stringify(config, null, 2));
+  writeJsonSync(file, config);
   return file;
 }
 

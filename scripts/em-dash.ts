@@ -1,6 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
-import { logger, packagesDir, pluginsDir, changesetDir, projectRoot } from "./utils/index.ts";
+import {
+  logger,
+  packagesDir,
+  pluginsDir,
+  changesetDir,
+  projectRoot,
+  getPackageDirectories,
+  getPluginDirectories,
+  fileExistsSync,
+  walkFiles,
+} from "./utils/index.ts";
 
 /** Ban set: em dash (U+2014), en dash (U+2013), and their HTML entities. Case-insensitive. */
 const DASH_PATTERN = /—|–|&mdash;|&ndash;|&#8212;|&#8213;|&#x2014;|&#x2013;/i;
@@ -8,32 +18,6 @@ const DASH_PATTERN = /—|–|&mdash;|&ndash;|&#8212;|&#8213;|&#x2014;|&#x2013;/
 interface Violation {
   file: string;
   line: number;
-}
-
-/**
- * Collects every `.mdx` file under a directory, recursively, skipping
- * `node_modules` and `dist`.
- * @param dir Directory to walk
- * @returns Array of absolute `.mdx` file paths
- */
-function collectMdxFiles(dir: string): string[] {
-  const results: string[] = [];
-  let entries: fs.Dirent[];
-  try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return results;
-  }
-  for (const entry of entries) {
-    if (entry.name === "node_modules" || entry.name === "dist") continue;
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      results.push(...collectMdxFiles(fullPath));
-    } else if (entry.isFile() && entry.name.endsWith(".mdx")) {
-      results.push(fullPath);
-    }
-  }
-  return results;
 }
 
 /**
@@ -52,37 +36,35 @@ function collectScanFiles(): string[] {
    * @param filePath Absolute path to a candidate file
    */
   const pushIfExists = (filePath: string): void => {
-    if (fs.existsSync(filePath)) results.push(filePath);
+    if (fileExistsSync(filePath)) results.push(filePath);
   };
 
   pushIfExists(path.join(projectRoot, "README.md"));
   pushIfExists(path.join(projectRoot, "docs", "README.md"));
 
-  for (const entry of fs.readdirSync(packagesDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const pkgDir = path.join(packagesDir, entry.name);
-    results.push(...collectMdxFiles(path.join(pkgDir, "docs")));
+  for (const pkg of getPackageDirectories()) {
+    const pkgDir = path.join(packagesDir, pkg);
+    results.push(...walkFiles(path.join(pkgDir, "docs"), [".mdx"]));
     pushIfExists(path.join(pkgDir, "README.md"));
     pushIfExists(path.join(pkgDir, "CHANGELOG.md"));
-    pushIfExists(path.join(pkgDir, `${entry.name}-comparison.md`));
+    pushIfExists(path.join(pkgDir, `${pkg}-comparison.md`));
   }
 
-  for (const entry of fs.readdirSync(pluginsDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    pushIfExists(path.join(pluginsDir, entry.name, "README.md"));
+  for (const plugin of getPluginDirectories()) {
+    pushIfExists(path.join(pluginsDir, plugin, "README.md"));
   }
 
   const examplesDir = path.join(projectRoot, "examples");
-  if (fs.existsSync(examplesDir)) {
+  if (fileExistsSync(examplesDir)) {
     for (const entry of fs.readdirSync(examplesDir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       pushIfExists(path.join(examplesDir, entry.name, "tutorial.mdx"));
     }
   }
 
-  results.push(...collectMdxFiles(path.join(projectRoot, "docs", "src", "pages")));
+  results.push(...walkFiles(path.join(projectRoot, "docs", "src", "pages"), [".mdx"]));
 
-  if (fs.existsSync(changesetDir)) {
+  if (fileExistsSync(changesetDir)) {
     for (const name of fs.readdirSync(changesetDir)) {
       if (name.endsWith(".md")) results.push(path.join(changesetDir, name));
     }
@@ -107,6 +89,7 @@ function scanFile(filePath: string): Violation[] {
   return hits;
 }
 
+/** CLI entry: scan user-facing docs for em/en dashes, report each line, exit. */
 async function main(): Promise<void> {
   try {
     const files = collectScanFiles();

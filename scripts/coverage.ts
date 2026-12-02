@@ -5,6 +5,7 @@ import {
   execCommandInherited,
   isValidPackage,
   isValidPlugin,
+  parseArgs,
   projectRoot,
   packagesDir,
   pluginsDir,
@@ -136,9 +137,13 @@ async function runExamplesE2e(): Promise<void> {
   }
 }
 
+/**
+ * CLI entry: bundle, then run the test gate for the named package or plugin
+ * (scoped coverage), or for the whole repo plus the examples e2e stage (unscoped).
+ */
 async function main(): Promise<void> {
-  const args = process.argv.slice(2);
-  const scopeName = args.find((arg) => !arg.startsWith("--"));
+  const { positionals } = parseArgs(process.argv.slice(2));
+  const scopeName = positionals[0];
 
   if (!scopeName) {
     logger.info("Running full coverage...");

@@ -1,6 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
-import { logger, packagesDir, pluginsDir, projectRoot } from "./utils/index.ts";
+import {
+  logger,
+  packagesDir,
+  pluginsDir,
+  projectRoot,
+  getPackageDirectories,
+  getPluginDirectories,
+  fileExistsSync,
+  walkFiles,
+} from "./utils/index.ts";
 
 /**
  * Guard (`vp run doc-links`): two checks over every docs surface.
@@ -75,38 +84,6 @@ function readFileOrNull(filePath: string): string | null {
 }
 
 /**
- * Recursively collects files under a directory, skipping `node_modules` and
- * `dist`. Same walker `dead-exports.ts` / `jsdoc-params.ts` use.
- * @param dir The directory to walk
- * @param exts Only collect files with one of these extensions
- * @returns Array of absolute file paths
- */
-function collectFiles(dir: string, exts: string[]): string[] {
-  const results: string[] = [];
-
-  function walk(current: string): void {
-    let entries: fs.Dirent[];
-    try {
-      entries = fs.readdirSync(current, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      if (entry.name === "node_modules" || entry.name === "dist") continue;
-      const fullPath = path.join(current, entry.name);
-      if (entry.isDirectory()) {
-        walk(fullPath);
-      } else if (entry.isFile() && exts.includes(path.extname(entry.name))) {
-        results.push(fullPath);
-      }
-    }
-  }
-
-  walk(dir);
-  return results;
-}
-
-/**
  * Collects the files scanned for doc links: every `.mdx` under each package's
  * `docs/`, every `.ts` (including `.d.ts`) under each package's `lib/`, every
  * `.ts` / `.mjs` under each plugin's `src/`, every website page under
@@ -117,31 +94,27 @@ function collectFiles(dir: string, exts: string[]): string[] {
 function collectScanFiles(): string[] {
   const results: string[] = [];
 
-  const pkgEntries = fs.readdirSync(packagesDir, { withFileTypes: true });
-  for (const entry of pkgEntries) {
-    if (!entry.isDirectory()) continue;
-    const pkgDir = path.join(packagesDir, entry.name);
+  for (const pkg of getPackageDirectories()) {
+    const pkgDir = path.join(packagesDir, pkg);
     const docsDir = path.join(pkgDir, "docs");
-    if (fs.existsSync(docsDir)) results.push(...collectFiles(docsDir, [".mdx"]));
+    if (fileExistsSync(docsDir)) results.push(...walkFiles(docsDir, [".mdx"]));
     const libDir = path.join(pkgDir, "lib");
-    if (fs.existsSync(libDir)) results.push(...collectFiles(libDir, [".ts"]));
+    if (fileExistsSync(libDir)) results.push(...walkFiles(libDir, [".ts"]));
   }
 
-  const pluginEntries = fs.readdirSync(pluginsDir, { withFileTypes: true });
-  for (const entry of pluginEntries) {
-    if (!entry.isDirectory()) continue;
-    const srcDir = path.join(pluginsDir, entry.name, "src");
-    if (fs.existsSync(srcDir)) results.push(...collectFiles(srcDir, [".ts", ".mjs"]));
+  for (const plugin of getPluginDirectories()) {
+    const srcDir = path.join(pluginsDir, plugin, "src");
+    if (fileExistsSync(srcDir)) results.push(...walkFiles(srcDir, [".ts", ".mjs"]));
   }
 
-  if (fs.existsSync(docsPagesDir)) results.push(...collectFiles(docsPagesDir, [".mdx"]));
+  if (fileExistsSync(docsPagesDir)) results.push(...walkFiles(docsPagesDir, [".mdx"]));
 
   const examplesDir = path.join(projectRoot, "examples");
-  if (fs.existsSync(examplesDir)) {
+  if (fileExistsSync(examplesDir)) {
     for (const entry of fs.readdirSync(examplesDir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       const tutorial = path.join(examplesDir, entry.name, "tutorial.mdx");
-      if (fs.existsSync(tutorial)) results.push(tutorial);
+      if (fileExistsSync(tutorial)) results.push(tutorial);
     }
   }
 
@@ -206,7 +179,7 @@ function collectBarrelExports(pkg: string): Set<string> {
   for (const m of content.matchAll(/export\s+type\s+\*\s*from\s*["']([^"']+)["']/g)) {
     const base = path.join(packagesDir, pkg, "lib", m[1]!);
     const candidates = [`${base}.d.ts`, path.join(base, "index.d.ts")];
-    const dts = candidates.find((c) => fs.existsSync(c));
+    const dts = candidates.find((c) => fileExistsSync(c));
     if (!dts) continue;
     const dtsContent = readFileOrNull(dts);
     if (dtsContent === null) continue;
@@ -329,7 +302,7 @@ function extractSiteUrls(content: string): string[] {
  */
 function buildSitePages(): Set<string> {
   const pages = new Set<string>();
-  for (const file of collectFiles(docsPagesDir, [".mdx", ".astro"])) {
+  for (const file of walkFiles(docsPagesDir, [".mdx", ".astro"])) {
     const rel = path.relative(docsPagesDir, file).replace(/\.(mdx|astro)$/, "");
     pages.add(`/${rel}`);
     if (rel === "index" || rel.endsWith("/index")) {
@@ -339,14 +312,13 @@ function buildSitePages(): Set<string> {
   return pages;
 }
 
+/**
+ * CLI entry: scan docs for link display names that are not barrel exports of
+ * their target package and for site URLs matching no page, report, exit.
+ */
 async function main(): Promise<void> {
   try {
-    const packageDirs = new Set(
-      fs
-        .readdirSync(packagesDir, { withFileTypes: true })
-        .filter((e) => e.isDirectory())
-        .map((e) => e.name),
-    );
+    const packageDirs = new Set(getPackageDirectories());
 
     const files = collectScanFiles();
     const sitePages = buildSitePages();

@@ -5,3 +5,4 @@ export * from "./exec.ts";
 export * from "./paths.ts";
 export * from "./packages.ts";
 export * from "./package-info.ts";
+export * from "./args.ts";
