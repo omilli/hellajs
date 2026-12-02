@@ -84,7 +84,10 @@ Reference: `plugins/astro/index.mjs` and `plugins/astro/server.mjs check` and `p
 import hellajs from "astro-plugin-hellajs";
 
 // invented options: silently ignored - no scoping, no target, no exclusions
-hellajs({ include: ["src/islands/**"], target: "dom" });
+hellajs({
+  include: ["src/islands/**"],
+  target: "dom",
+});
 ```
 
 **Correct (what is right):**
@@ -270,7 +273,10 @@ const Card: ComponentFn = (props) => {
 ```tsx
 import type { HellaChildren, HellaNode } from "@hellajs/dom";
 
-type CardProps = { header?: HellaChildren; children?: HellaChildren };
+type CardProps = {
+  header?: HellaChildren;
+  children?: HellaChildren;
+};
 
 // default slot -> props.children, named slots -> props[name]:
 // render the child arrays as-is
@@ -403,7 +409,10 @@ const hero = style("hero", {
 
 ```ts
 // src/styles/tokens.ts - imported bindings fold through their source module
-export const tokens = { foreground: "#111111", background: "#fafafa" };
+export const tokens = {
+  foreground: "#111111",
+  background: "#fafafa",
+};
 ```
 
 Reference: `plugins/astro/evaluate.mjs extractFrontmatter` and `plugins/astro/tests/frontmatter.test.ts` and `plugins/astro/README.md`

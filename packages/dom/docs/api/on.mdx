@@ -89,7 +89,10 @@ Browsers treat `touchstart`, `touchmove`, and `wheel` listeners on `document.bod
 
 // ✅ A direct listener opts out with passive: false
 <div
-  e:touchmove={{ handler: (event) => event.preventDefault(), options: { passive: false } }}
+  e:touchmove={{
+    handler: (event) => event.preventDefault(),
+    options: { passive: false },
+  }}
 >
   Drag to reorder
 </div>

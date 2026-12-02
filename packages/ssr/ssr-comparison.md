@@ -198,7 +198,11 @@ const body = ssr(page(1));                    // sync string
 const asyncBody = await ssr.async(page(1));   // awaits the user() Promise
 const chunks = ssr.stream(page(1));           // ReadableStream<string>
 
-doc({ mount: '#app', head: { title: 'Home' }, body: ssr.stream(page(1)) });
+doc({
+  mount: '#app',
+  head: { title: 'Home' },
+  body: ssr.stream(page(1)),
+});
 // streaming document: shell first, closing tags after the last staged swap
 ```
 

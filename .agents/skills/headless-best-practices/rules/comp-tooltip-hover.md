@@ -32,7 +32,10 @@ const Host = () => (
 ```tsx
 import { hoverCard, tooltip } from "@hellajs/headless";
 
-const Tip = tooltip({ delay: 300, closeDelay: 0 });
+const Tip = tooltip({
+  delay: 300,
+  closeDelay: 0,
+});
 const Card = hoverCard(); // 200 open / 300 close, crossing contract included
 
 const HoverHost = () => (

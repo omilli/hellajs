@@ -23,7 +23,10 @@ const body = ssr(greet('World')); // "<div><h1>Hello World</h1><p>Count: <!--[--
 const page = doc({
   lang: 'en',
   mount: '#app',
-  head: { title: 'Hello', meta: [{ charset: 'utf-8' }] },
+  head: {
+    title: 'Hello',
+    meta: [{ charset: 'utf-8' }],
+  },
   body,
 }); // "<!DOCTYPE html><html lang=\"en\"><head><title>Hello</title><meta charset=\"utf-8\"></head><body><div id=\"app\">…</div></body></html>"
 ```

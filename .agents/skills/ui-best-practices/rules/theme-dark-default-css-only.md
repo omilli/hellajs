@@ -17,7 +17,10 @@ import { addComponent } from "@hellajs/ui";
 // Throws at add time: [ui] addComponent: themeMode "dark" supports the css
 // style only, received style "tailwind". Tailwind dark mode is the .dark
 // class contract on the default theme.css - there is no dark sheet for it.
-addComponent(["theme"], { style: "tailwind", themeMode: "dark" });
+addComponent(["theme"], {
+  style: "tailwind",
+  themeMode: "dark",
+});
 ```
 
 **Correct (what is right):**

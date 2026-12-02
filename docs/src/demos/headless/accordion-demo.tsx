@@ -2,7 +2,10 @@ import { style } from "@hellajs/css";
 import { accordion } from "@hellajs/headless";
 
 export function AccordionDemo() {
-  const Accordion = accordion({ type: "single", collapsible: true });
+  const Accordion = accordion({
+    type: "single",
+    collapsible: true,
+  });
 
   const accordionDemo = style({
     width: "300px",

@@ -17,7 +17,10 @@ import { transform } from "hellajs-compiler";
 // Byte-golden: the next engine bump reformats (astring printer freedom)
 // and this fails even though behavior is unchanged.
 const golden = readFileSync("golden.txt", "utf8");
-const result = transform("<div>{count()}</div>", { filename: "a.jsx", target: "ast" })!;
+const result = transform("<div>{count()}</div>", {
+  filename: "a.jsx",
+  target: "ast",
+})!;
 if (result.code !== golden) throw new Error("output drifted");
 ```
 
@@ -28,9 +31,15 @@ import { transform } from "hellajs-compiler";
 
 // Structural assertions: the component import landed, and the emitted
 // program carries no JSX so it re-transforms to null.
-const result = transform("<Button />", { filename: "a.jsx", target: "ast" })!;
+const result = transform("<Button />", {
+  filename: "a.jsx",
+  target: "ast",
+})!;
 if (!result.code.includes("@hellajs/dom")) throw new Error("component import missing");
-if (transform(result.code, { filename: "a.jsx", target: "ast" }) !== null) {
+if (transform(result.code, {
+  filename: "a.jsx",
+  target: "ast",
+}) !== null) {
   throw new Error("emitted output still carries JSX");
 }
 ```

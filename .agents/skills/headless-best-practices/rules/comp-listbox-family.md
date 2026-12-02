@@ -41,8 +41,14 @@ import { command, combobox, select } from "@hellajs/headless";
 
 const picked = signal("");
 const fruits = [
-  { value: "apple", label: "Apple" },
-  { value: "banana", label: "Banana" },
+  {
+    value: "apple",
+    label: "Apple",
+  },
+  {
+    value: "banana",
+    label: "Banana",
+  },
 ];
 
 const FruitCombo = combobox({
@@ -50,11 +56,24 @@ const FruitCombo = combobox({
   value: () => picked(),
   onValueChange: (next) => picked(typeof next === "string" ? next : ""),
 });
-const FruitSelect = select({ value: () => picked(), onValueChange: (next) => picked(next) });
+const FruitSelect = select({
+  value: () => picked(),
+  onValueChange: (next) => picked(next),
+});
 const Actions = command({
   items: () => [
-    { value: "save", label: "Save", group: "File", onSelect: () => undefined },
-    { value: "close", label: "Close", group: "File", onSelect: () => undefined },
+    {
+      value: "save",
+      label: "Save",
+      group: "File",
+      onSelect: () => undefined,
+    },
+    {
+      value: "close",
+      label: "Close",
+      group: "File",
+      onSelect: () => undefined,
+    },
   ],
 });
 

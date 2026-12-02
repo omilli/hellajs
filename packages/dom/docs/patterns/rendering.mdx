@@ -88,10 +88,19 @@ import { signal } from "@hellajs/core";
 import { mount, ForEach } from "@hellajs/dom";
 
 const items = signal([
-  { id: 1, text: "First" },
-  { id: 2, text: "Second" }
+  {
+    id: 1,
+    text: "First",
+  },
+  {
+    id: 2,
+    text: "Second",
+  }
 ]);
-const renderItem = (item: { id: number; text: string }) => <li key={item.id}>{item.text}</li>;
+const renderItem = (item: {
+  id: number;
+  text: string;
+}) => <li key={item.id}>{item.text}</li>;
 
 const template = <ul>
   <ForEach each={items} use={renderItem} />

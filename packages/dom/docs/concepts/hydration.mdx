@@ -66,13 +66,25 @@ Items that [`ForEach`](/reference/dom/foreach) rendered on the server are kept a
 import { signal } from "@hellajs/core";
 import { ForEach } from "@hellajs/dom";
 
-const items = signal([{ id: 1, label: "First" }, { id: 2, label: "Second" }]);
+const items = signal([
+  {
+    id: 1,
+    label: "First",
+  },
+  {
+    id: 2,
+    label: "Second",
+  },
+]);
 
 const ItemList = () => (
   <ul>
     <ForEach
       each={items}
-      use={(item: { id: number; label: string }) => <li key={item.id}>{item.label}</li>}
+      use={(item: {
+        id: number;
+        label: string;
+      }) => <li key={item.id}>{item.label}</li>}
     />
   </ul>
 );

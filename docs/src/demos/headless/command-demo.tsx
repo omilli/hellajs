@@ -3,9 +3,24 @@ import { command } from "@hellajs/headless";
 
 export function CommandDemo() {
   const items = [
-    { value: "theme-light", label: "Light theme", group: "Theme", shortcut: "Cmd+1" },
-    { value: "theme-dark", label: "Dark theme", group: "Theme", shortcut: "Cmd+2" },
-    { value: "deploy", label: "Deploy site", group: "Actions", keywords: ["publish", "ship"] },
+    {
+      value: "theme-light",
+      label: "Light theme",
+      group: "Theme",
+      shortcut: "Cmd+1",
+    },
+    {
+      value: "theme-dark",
+      label: "Dark theme",
+      group: "Theme",
+      shortcut: "Cmd+2",
+    },
+    {
+      value: "deploy",
+      label: "Deploy site",
+      group: "Actions",
+      keywords: ["publish", "ship"],
+    },
   ];
 
   const Command = command({ items });

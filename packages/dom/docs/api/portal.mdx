@@ -130,7 +130,10 @@ A dialog backs the whole page with a click-to-close layer. The caller owns the o
 import { Portal } from "@hellajs/dom";
 import type { HellaChildren } from "@hellajs/dom";
 
-type DialogProps = { onClose: () => void; children?: HellaChildren };
+type DialogProps = {
+  onClose: () => void;
+  children?: HellaChildren;
+};
 
 const Dialog = ({ onClose, children }: DialogProps) => (
   <div class="dialog-backdrop" on:click={onClose}>
@@ -150,7 +153,11 @@ A tooltip renders next to the pointer instead of inside a clipped parent:
 ```jsx
 import { Portal } from "@hellajs/dom";
 
-type TooltipProps = { x: number; y: number; label: string };
+type TooltipProps = {
+  x: number;
+  y: number;
+  label: string;
+};
 
 const Tooltip = ({ x, y, label }: TooltipProps) => (
   <Portal to="body">
@@ -168,7 +175,10 @@ A toast prepends, so the newest toast shows first:
 ```jsx
 import { Portal } from "@hellajs/dom";
 
-type ToastProps = { message: string; kind: string };
+type ToastProps = {
+  message: string;
+  kind: string;
+};
 
 const Toast = ({ message, kind }: ToastProps) => (
   <Portal to="#toast-root" type="prepend">

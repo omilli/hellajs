@@ -152,7 +152,11 @@ const Page = () => (
 
 const head = ssr.head();
 const body = ssr(Page(), { head });    // the tree's <title>/<meta>/<link>/<style> hoist
-const page = doc({ body, head, mount: '#app' });
+const page = doc({
+  body,
+  head,
+  mount: '#app',
+});
 // <head><title>Profile - Ada</title><meta name="description" content="Ada's profile">
 // <link rel="canonical" href="/users/1"><style>.card { border: 1px solid #ccc }</style></head>
 ```
@@ -230,7 +234,10 @@ const btn = style('btn', {
 }); // "btn-…": the class name, not the CSS text
 
 const body = ssr(<button class={btn}>Click</button>); // "<button class=\"btn-…\">Click</button>"
-const page = doc({ body, head: { raw: `<style id="hella-css">${cssText()}</style>` } }); // "<!DOCTYPE html><html><head><style id=\"hella-css\">.btn-… { color: red; }</style></head><body><button class=\"btn-…\">Click</button></body></html>"
+const page = doc({
+  body,
+  head: { raw: `<style id="hella-css">${cssText()}</style>` },
+}); // "<!DOCTYPE html><html><head><style id=\"hella-css\">.btn-… { color: red; }</style></head><body><button class=\"btn-…\">Click</button></body></html>"
 ```
 
 ## Important Considerations

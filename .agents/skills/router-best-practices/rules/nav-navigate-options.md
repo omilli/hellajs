@@ -27,7 +27,10 @@ import { navigate } from "@hellajs/router";
 navigate("/dashboard", {
   replace: true, // overwrites /login in history
   scroll: "top", // this navigation only
-  meta: { title: "Dashboard", section: "app" }, // merges over route meta
+  meta: {
+    title: "Dashboard",
+    section: "app",
+  }, // merges over route meta
 });
 ```
 

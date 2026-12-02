@@ -15,7 +15,10 @@ The two request paths have opposite rejection contracts. `fetch(options)` never 
 import { resource } from "@hellajs/resource";
 
 const addTodo = resource(
-  async (draft: { text: string }) => (await fetch("/api/todos", { method: "POST", body: JSON.stringify(draft) })).json(),
+  async (draft: { text: string }) => (await fetch("/api/todos", {
+    method: "POST",
+    body: JSON.stringify(draft),
+  })).json(),
   {},
 );
 addTodo.mutate({ text: "Learn mutations" }); // unhandled rejection on failure
@@ -26,10 +29,16 @@ addTodo.mutate({ text: "Learn mutations" }); // unhandled rejection on failure
 ```ts
 import { resource } from "@hellajs/resource";
 
-interface Todo { id: number; text: string; }
+interface Todo {
+  id: number;
+  text: string;
+}
 const addTodo = resource(
   async (draft: Omit<Todo, "id">): Promise<Todo> =>
-    (await fetch("/api/todos", { method: "POST", body: JSON.stringify(draft) })).json() as Promise<Todo>,
+    (await fetch("/api/todos", {
+      method: "POST",
+      body: JSON.stringify(draft),
+    })).json() as Promise<Todo>,
   {},
 );
 // fetch() never rejects; mutate() does - catch every fire-and-forget call

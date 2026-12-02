@@ -74,7 +74,10 @@ const hellajsJsx = (target) => ({
         target: target ?? "ast",
       });
       if (!result) return undefined;
-      return { contents: result.code, loader: "js" };
+      return {
+        contents: result.code,
+        loader: "js",
+      };
     });
   },
 });
@@ -184,7 +187,10 @@ Create `src/theme.js`:
 import { css, vars } from "@hellajs/css";
 
 export const tokens = vars({
-  color: { primary: "#2563eb", text: "#333" },
+  color: {
+    primary: "#2563eb",
+    text: "#333",
+  },
   space: { nav: "1rem" },
 });
 
@@ -250,7 +256,11 @@ app.get("/client.js", (c) =>
 app.get("*", (c) => {
   const { pathname, search } = new URL(c.req.url);
 
-  router({ routes, url: pathname + search, notFound });
+  router({
+    routes,
+    url: pathname + search,
+    notFound,
+  });
 
   return c.html(
     doc({
@@ -258,14 +268,22 @@ app.get("*", (c) => {
       head: {
         title: "SSR Routing",
         raw: `<style id="hella-css">${cssText()}</style>`,
-        scripts: [{ src: "/client.js", type: "module" }],
+        scripts: [
+          {
+            src: "/client.js",
+            type: "module",
+          },
+        ],
       },
       body: `<div id="app">${ssr(<App />)}</div>`,
     }),
   );
 });
 
-serve({ fetch: app.fetch, port: Number(process.env.PORT) || 3000 });
+serve({
+  fetch: app.fetch,
+  port: Number(process.env.PORT) || 3000,
+});
 ```
 
 **Code Explanation**
@@ -290,7 +308,10 @@ import { hydrate } from "@hellajs/dom";
 import { router } from "@hellajs/router";
 import { routes, App, notFound } from "./app";
 
-router({ routes, notFound });
+router({
+  routes,
+  notFound,
+});
 
 hydrate(<App />, "#app");
 ```
@@ -373,7 +394,10 @@ export const App = () => (
 import { css, vars } from "@hellajs/css";
 
 export const tokens = vars({
-  color: { primary: "#2563eb", text: "#333" },
+  color: {
+    primary: "#2563eb",
+    text: "#333",
+  },
   space: { nav: "1rem" },
 });
 
@@ -426,7 +450,11 @@ app.get("/client.js", (c) =>
 app.get("*", (c) => {
   const { pathname, search } = new URL(c.req.url);
 
-  router({ routes, url: pathname + search, notFound });
+  router({
+    routes,
+    url: pathname + search,
+    notFound,
+  });
 
   return c.html(
     doc({
@@ -434,14 +462,22 @@ app.get("*", (c) => {
       head: {
         title: "SSR Routing",
         raw: `<style id="hella-css">${cssText()}</style>`,
-        scripts: [{ src: "/client.js", type: "module" }],
+        scripts: [
+          {
+            src: "/client.js",
+            type: "module",
+          },
+        ],
       },
       body: `<div id="app">${ssr(<App />)}</div>`,
     }),
   );
 });
 
-serve({ fetch: app.fetch, port: Number(process.env.PORT) || 3000 });
+serve({
+  fetch: app.fetch,
+  port: Number(process.env.PORT) || 3000,
+});
 ```
 
 ### `src/client.tsx`
@@ -451,7 +487,10 @@ import { hydrate } from "@hellajs/dom";
 import { router } from "@hellajs/router";
 import { routes, App, notFound } from "./app";
 
-router({ routes, notFound });
+router({
+  routes,
+  notFound,
+});
 
 hydrate(<App />, "#app");
 ```

@@ -16,7 +16,10 @@ import { doc } from "@hellajs/ssr";
 
 // Combinators throw at the call site; and even a valid wrapper the client
 // does not repeat verbatim leaves hydrate pointing at nothing.
-const page = doc({ mount: "div > #app", body: "<h1>Hi</h1>" });
+const page = doc({
+  mount: "div > #app",
+  body: "<h1>Hi</h1>",
+});
 ```
 
 **Correct (what is right):**
@@ -26,7 +29,10 @@ import { doc } from "@hellajs/ssr";
 
 // One selector string on both ends: doc emits <div id="app">...</div> and
 // the client calls hydrate(node, "#app") against that exact wrapper.
-const page = doc({ mount: "#app", body: "<h1>Hi</h1>" });
+const page = doc({
+  mount: "#app",
+  body: "<h1>Hi</h1>",
+});
 ```
 
 Omitting `mount` emits the body unwrapped - fine for fragments, wrong when the client needs a claim target.

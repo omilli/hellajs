@@ -133,10 +133,16 @@ const routes = { "/about": () => {} };
 router({ routes });
 
 // Hash mode: example.com/#/about
-router({ mode: "hash", routes });
+router({
+  mode: "hash",
+  routes,
+});
 
 // Memory mode: no URL at all
-router({ mode: "memory", routes });
+router({
+  mode: "memory",
+  routes,
+});
 
 navigate("/about"); // route() updates; in memory mode the address bar and history stay untouched
 ```
@@ -220,7 +226,10 @@ router({
   routes: {
     "/admin": {
       meta: { section: "admin" },
-      children: { "/users": { meta: { title: "Users" }, handler: () => {} } }
+      children: { "/users": {
+        meta: { title: "Users" },
+        handler: () => {},
+      } }
     }
   },
   url: "/admin/users"
@@ -240,8 +249,14 @@ import { router, navigate } from "@hellajs/router";
 
 router({
   routes: {
-    "/feed": { scroll: "preserve", handler: () => {} },
-    "/chat": { scroll: false, handler: () => {} }
+    "/feed": {
+      scroll: "preserve",
+      handler: () => {},
+    },
+    "/chat": {
+      scroll: false,
+      handler: () => {},
+    }
   },
   scrollBehavior: "top"
 });
@@ -257,7 +272,10 @@ A custom function receives `(to, from, savedPosition)` and returns `{ top, left?
 import { router } from "@hellajs/router";
 
 router({
-  routes: { "/": () => {}, "/about": () => {} },
+  routes: {
+    "/": () => {},
+    "/about": () => {},
+  },
   scrollBehavior: (to, from, savedPosition) => savedPosition ?? { top: 0 }
 });
 // Top on a push, the saved position on Back
@@ -386,7 +404,10 @@ import { router } from "@hellajs/router";
 
 const showUser = (params: Record<string, string>) => console.log(params.id);
 
-const matched = router({ routes: { "/users/:id": showUser }, url: "/users/7" });
+const matched = router({
+  routes: { "/users/:id": showUser },
+  url: "/users/7",
+});
 console.log(matched.params.id); // "7"
 console.log(matched.handler === showUser); // true
 console.log(matched.path); // "/users/7"
@@ -399,7 +420,10 @@ import { router } from "@hellajs/router";
 
 const routes = { "/": () => {} };
 const { pathname, search } = new URL("https://example.com/users/7?q=1");
-router({ routes, url: pathname + search });
+router({
+  routes,
+  url: pathname + search,
+});
 // route() now reads "/users/7?q=1"
 ```
 
@@ -513,8 +537,14 @@ router({
     "/users/:id": () => {}
   },
   redirects: [
-    { from: ["/home", "/start", "/welcome"], to: "/dashboard" },
-    { from: ["/user/:id"], to: "/users/:id" }
+    {
+      from: ["/home", "/start", "/welcome"],
+      to: "/dashboard",
+    },
+    {
+      from: ["/user/:id"],
+      to: "/users/:id",
+    }
   ]
 });
 

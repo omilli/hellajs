@@ -19,9 +19,18 @@ import { computeAnchorPosition } from "@hellajs/headless/utils";
 const place = (anchorRect: DOMRect, dropdown: HTMLElement) =>
   computeAnchorPosition(
     anchorRect,
-    { width: dropdown.offsetWidth, height: dropdown.offsetHeight },
-    { width: window.innerWidth, height: window.innerHeight },
-    { placement: "bottom-start", offset: 4 },
+    {
+      width: dropdown.offsetWidth,
+      height: dropdown.offsetHeight,
+    },
+    {
+      width: window.innerWidth,
+      height: window.innerHeight,
+    },
+    {
+      placement: "bottom-start",
+      offset: 4,
+    },
   );
 ```
 
@@ -35,9 +44,19 @@ import { computeAnchorPosition } from "@hellajs/headless/utils";
 const place = (anchorRect: DOMRect, dropdown: HTMLElement, dir: "ltr" | "rtl") =>
   computeAnchorPosition(
     anchorRect,
-    { width: dropdown.offsetWidth, height: dropdown.offsetHeight },
-    { width: window.innerWidth, height: window.innerHeight },
-    { placement: "bottom-start", offset: 4, dir },
+    {
+      width: dropdown.offsetWidth,
+      height: dropdown.offsetHeight,
+    },
+    {
+      width: window.innerWidth,
+      height: window.innerHeight,
+    },
+    {
+      placement: "bottom-start",
+      offset: 4,
+      dir,
+    },
   );
 ```
 

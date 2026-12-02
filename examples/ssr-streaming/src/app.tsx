@@ -17,7 +17,14 @@ const Skeleton = ({ label }: { label: string }) => (
 const StatsCard = () => (
   <Suspense fallback={<Skeleton label="Stats" />}>
     {() =>
-      after({ revenue: "$48.2k", visitors: "12,904", churn: "2.1%" }, 120).then((d) => (
+      after(
+        {
+          revenue: "$48.2k",
+          visitors: "12,904",
+          churn: "2.1%",
+        },
+        120,
+      ).then((d) => (
         <section class={card}>
           <h2>Stats</h2>
           <dl>

@@ -60,7 +60,10 @@ const loadProfile = async (): Promise<ComponentFn> => {
 
 <Lazy
   loader={loadProfile}
-  props={{ userId: 123, theme: "dark" }}
+  props={{
+    userId: 123,
+    theme: "dark",
+  }}
   loading={<div>Loading profile...</div>}
 />
 // Shows "Loading profile..." until the import resolves, then <div class="profile profile-dark">Loading profile for user: 123</div>
@@ -69,7 +72,10 @@ const loadProfile = async (): Promise<ComponentFn> => {
 The loaded component receives the props:
 
 ```jsx
-type ProfileProps = { userId: number; theme: string };
+type ProfileProps = {
+  userId: number;
+  theme: string;
+};
 
 const UserProfile = ({ userId, theme }: ProfileProps) => (
   <div class={`profile profile-${theme}`}>
@@ -145,11 +151,20 @@ import { signal } from "@hellajs/core";
 import { ForEach, Lazy } from "@hellajs/dom";
 import type { ComponentFn } from "@hellajs/dom";
 
-type LazyItem = { id: number; loader: () => Promise<ComponentFn> };
+type LazyItem = {
+  id: number;
+  loader: () => Promise<ComponentFn>;
+};
 
 const lazyItems = signal<LazyItem[]>([
-  { id: 1, loader: () => import("./Component1").then((mod) => mod.default) },
-  { id: 2, loader: () => import("./Component2").then((mod) => mod.default) },
+  {
+    id: 1,
+    loader: () => import("./Component1").then((mod) => mod.default),
+  },
+  {
+    id: 2,
+    loader: () => import("./Component2").then((mod) => mod.default),
+  },
 ]);
 
 <ForEach

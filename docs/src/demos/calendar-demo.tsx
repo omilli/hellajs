@@ -2,7 +2,11 @@ import { signal } from "@hellajs/core";
 import { Calendar } from "@components/ui/calendar.js";
 
 const format = (date?: Date): string =>
-  date ? date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+  date ? date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }) : "";
 
 export function CalendarDemo() {
   const picked = signal<Date | undefined>(undefined);
@@ -16,7 +20,10 @@ export function CalendarDemo() {
 }
 
 export function CalendarRangeDemo() {
-  const stay = signal<{ from?: Date; to?: Date }>({});
+  const stay = signal<{
+    from?: Date;
+    to?: Date;
+  }>({});
   const stayLabel = (): string => {
     const { from, to } = stay();
     if (!from) return "Pick a check-in date";
@@ -25,7 +32,10 @@ export function CalendarRangeDemo() {
 
   return (
     <>
-      <Calendar mode="range" defaultMonth={new Date(2025, 2, 1)} onSelect={(range: { from?: Date; to?: Date }) => stay(range)} />
+      <Calendar mode="range" defaultMonth={new Date(2025, 2, 1)} onSelect={(range: {
+        from?: Date;
+        to?: Date;
+      }) => stay(range)} />
       <p class="demo-muted">{() => stayLabel()}</p>
     </>
   );

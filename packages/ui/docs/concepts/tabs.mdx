@@ -59,13 +59,28 @@ import { signal } from "@hellajs/core";
 import { Tabs } from "./components/tabs";
 
 const pages = signal([
-  { id: "a", label: "A", content: "A panel" },
-  { id: "b", label: "B", content: "B panel" },
+  {
+    id: "a",
+    label: "A",
+    content: "A panel",
+  },
+  {
+    id: "b",
+    label: "B",
+    content: "B panel",
+  },
 ]);
 
 <Tabs items={pages} initialId="a" />;
 
-pages([...pages(), { id: "c", label: "C", content: "C panel" }]); // A "C" tab and panel appear; the existing ones stay mounted
+pages([
+  ...pages(),
+  {
+    id: "c",
+    label: "C",
+    content: "C panel",
+  },
+]); // A "C" tab and panel appear; the existing ones stay mounted
 ```
 
 Every entry keys by its `id` automatically: a reorder moves the existing trigger and panel nodes to their new positions, and the selected tab stays selected through it. Order always follows the array.
@@ -81,8 +96,16 @@ import { signal } from "@hellajs/core";
 import { Tabs } from "./components/tabs";
 
 const settings = [
-  { id: "account", label: "Account", content: "Account panel" },
-  { id: "billing", label: "Billing", content: "Billing panel" },
+  {
+    id: "account",
+    label: "Account",
+    content: "Account panel",
+  },
+  {
+    id: "billing",
+    label: "Billing",
+    content: "Billing panel",
+  },
 ];
 
 const active = signal("account");

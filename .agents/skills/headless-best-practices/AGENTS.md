@@ -133,7 +133,10 @@ import { hoverIntent } from "@hellajs/headless/utils";
 
 // Without pointerOnly, arrow-key roving across the parent menu fires the
 // focus arm and every submenu the rove passes over opens.
-const dispose = hoverIntent(subTrigger, { onOpen: openSub, onClose: closeSub });
+const dispose = hoverIntent(subTrigger, {
+  onOpen: openSub,
+  onClose: closeSub,
+});
 ```
 
 **Correct (what is right):**
@@ -227,7 +230,10 @@ import { rovingTabIndex } from "@hellajs/headless/utils";
 const toolbar = document.createElement("div");
 toolbar.innerHTML =
   "<span data-tool tabindex='0'>Cut</span><span data-tool tabindex='0'>Copy</span>";
-const dispose = rovingTabIndex(toolbar, { selector: "[data-tool]", loop: true });
+const dispose = rovingTabIndex(toolbar, {
+  selector: "[data-tool]",
+  loop: true,
+});
 dispose(); // restores each item's original tabindex attribute
 ```
 
@@ -290,8 +296,14 @@ import { computeAnchorPosition } from "@hellajs/headless/utils";
 const place = (trigger: HTMLElement, dropdown: HTMLElement) => {
   const { x, y } = computeAnchorPosition(
     trigger.getBoundingClientRect(),
-    { width: dropdown.offsetWidth, height: dropdown.offsetHeight },
-    { width: window.innerWidth, height: window.innerHeight },
+    {
+      width: dropdown.offsetWidth,
+      height: dropdown.offsetHeight,
+    },
+    {
+      width: window.innerWidth,
+      height: window.innerHeight,
+    },
   );
   dropdown.style.position = "fixed";
   dropdown.style.left = `${x}px`;
@@ -332,9 +344,18 @@ import { computeAnchorPosition } from "@hellajs/headless/utils";
 const place = (anchorRect: DOMRect, dropdown: HTMLElement) =>
   computeAnchorPosition(
     anchorRect,
-    { width: dropdown.offsetWidth, height: dropdown.offsetHeight },
-    { width: window.innerWidth, height: window.innerHeight },
-    { placement: "bottom-start", offset: 4 },
+    {
+      width: dropdown.offsetWidth,
+      height: dropdown.offsetHeight,
+    },
+    {
+      width: window.innerWidth,
+      height: window.innerHeight,
+    },
+    {
+      placement: "bottom-start",
+      offset: 4,
+    },
   );
 ```
 
@@ -348,9 +369,19 @@ import { computeAnchorPosition } from "@hellajs/headless/utils";
 const place = (anchorRect: DOMRect, dropdown: HTMLElement, dir: "ltr" | "rtl") =>
   computeAnchorPosition(
     anchorRect,
-    { width: dropdown.offsetWidth, height: dropdown.offsetHeight },
-    { width: window.innerWidth, height: window.innerHeight },
-    { placement: "bottom-start", offset: 4, dir },
+    {
+      width: dropdown.offsetWidth,
+      height: dropdown.offsetHeight,
+    },
+    {
+      width: window.innerWidth,
+      height: window.innerHeight,
+    },
+    {
+      placement: "bottom-start",
+      offset: 4,
+      dir,
+    },
   );
 ```
 
@@ -618,7 +649,10 @@ import { signal } from "@hellajs/core";
 import { calendar } from "@hellajs/headless";
 
 const picked = signal<Date[]>([]);
-const Booker = calendar({ mode: "single", value: () => picked() }); // mode
+const Booker = calendar({
+  mode: "single",
+  value: () => picked(),
+}); // mode
 // mismatch: single reads a Date, the accessor hands it an array, and every
 // selection lands through a cast or corrupts the range math.
 ```
@@ -674,7 +708,10 @@ Disclosure bodies stay MOUNTED and animate through CSS keyed on `data-state` - `
 ```tsx
 import { accordion } from "@hellajs/headless";
 
-const Faq = accordion({ type: "single", collapsible: true });
+const Faq = accordion({
+  type: "single",
+  collapsible: true,
+});
 // Unmounting the closed body: the CSS collapse never runs and any state
 // inside the body resets on every toggle.
 const FaqHost = () => (
@@ -692,7 +729,10 @@ const FaqHost = () => (
 ```tsx
 import { accordion, collapsible, tabs } from "@hellajs/headless";
 
-const Faq = accordion({ type: "single", collapsible: true });
+const Faq = accordion({
+  type: "single",
+  collapsible: true,
+});
 const Notes = collapsible();
 const Pane = tabs();
 
@@ -961,8 +1001,14 @@ import { command, combobox, select } from "@hellajs/headless";
 
 const picked = signal("");
 const fruits = [
-  { value: "apple", label: "Apple" },
-  { value: "banana", label: "Banana" },
+  {
+    value: "apple",
+    label: "Apple",
+  },
+  {
+    value: "banana",
+    label: "Banana",
+  },
 ];
 
 const FruitCombo = combobox({
@@ -970,11 +1016,24 @@ const FruitCombo = combobox({
   value: () => picked(),
   onValueChange: (next) => picked(typeof next === "string" ? next : ""),
 });
-const FruitSelect = select({ value: () => picked(), onValueChange: (next) => picked(next) });
+const FruitSelect = select({
+  value: () => picked(),
+  onValueChange: (next) => picked(next),
+});
 const Actions = command({
   items: () => [
-    { value: "save", label: "Save", group: "File", onSelect: () => undefined },
-    { value: "close", label: "Close", group: "File", onSelect: () => undefined },
+    {
+      value: "save",
+      label: "Save",
+      group: "File",
+      onSelect: () => undefined,
+    },
+    {
+      value: "close",
+      label: "Close",
+      group: "File",
+      onSelect: () => undefined,
+    },
   ],
 });
 
@@ -1038,8 +1097,14 @@ const MenuHost = () => (
       </MenuRows.CheckboxItem>
       <MenuRows.RadioGroup
         items={[
-          { value: "light", label: "Light" },
-          { value: "dark", label: "Dark" },
+          {
+            value: "light",
+            label: "Light",
+          },
+          {
+            value: "dark",
+            label: "Dark",
+          },
         ]}
         value={() => theme()}
         onValueChange={(next) => theme(next)}
@@ -1142,7 +1207,10 @@ const bold = signal(false);
 const align = signal("left");
 const checkedCount = signal(0);
 
-const Bold = toggle({ pressed: () => bold(), onPressedChange: (next) => bold(next) });
+const Bold = toggle({
+  pressed: () => bold(),
+  onPressedChange: (next) => bold(next),
+});
 const Dark = toggleSwitch();
 const Terms = checkbox({ indeterminate: () => checkedCount() > 0 && checkedCount() < 3 });
 const Align = toggleGroup({
@@ -1151,7 +1219,10 @@ const Align = toggleGroup({
     if (typeof next === "string") align(next); // single mode reports "" on deselect
   },
 });
-const Size = radioGroup({ name: "size", orientation: "vertical" });
+const Size = radioGroup({
+  name: "size",
+  orientation: "vertical",
+});
 
 const Toolbar = () => (
   <div>
@@ -1209,7 +1280,10 @@ import { messageScroller, scrollArea, ScrollerRows } from "@hellajs/headless";
 
 const atBottom = signal(true);
 const Log = scrollArea();
-const Feed = messageScroller({ atBottom, threshold: 60 });
+const Feed = messageScroller({
+  atBottom,
+  threshold: 60,
+});
 
 const LogPanel = () => (
   <Log.Root>
@@ -1250,7 +1324,11 @@ import { slider } from "@hellajs/headless";
 
 const price = signal(0); // scalar: the value contract is number[] - one
 // thumb renders with NaN geometry and the second thumb has no value at all
-const Price = slider({ min: 0, max: 500, onValueChange: (next) => price(next[0] ?? 0) });
+const Price = slider({
+  min: 0,
+  max: 500,
+  onValueChange: (next) => price(next[0] ?? 0),
+});
 ```
 
 **Correct (what is right):**
@@ -1368,7 +1446,10 @@ const Host = () => (
 ```tsx
 import { hoverCard, tooltip } from "@hellajs/headless";
 
-const Tip = tooltip({ delay: 300, closeDelay: 0 });
+const Tip = tooltip({
+  delay: 300,
+  closeDelay: 0,
+});
 const Card = hoverCard(); // 200 open / 300 close, crossing contract included
 
 const HoverHost = () => (
@@ -1461,8 +1542,14 @@ const Profile = () => (
 import { combobox } from "@hellajs/headless";
 
 const countries = [
-  { value: "se", label: "Sweden" },
-  { value: "no", label: "Norway" },
+  {
+    value: "se",
+    label: "Sweden",
+  },
+  {
+    value: "no",
+    label: "Norway",
+  },
 ];
 const Country = combobox({ items: () => countries });
 

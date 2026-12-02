@@ -305,11 +305,17 @@ Reference: `packages/ssr/lib/internal/walk.ts renderDynamicGen` and `packages/ss
 import { signal } from "@hellajs/core";
 import { doc } from "@hellajs/ssr";
 
-const user = signal({ id: 1, name: "Ada" });
+const user = signal({
+  id: 1,
+  name: "Ada",
+});
 
 // A signal is a function: nested under data it is silently dropped, so the
 // payload ships {} and the client boots with no server data at all.
-const page = doc({ data: { user }, body: "<h1>Hi</h1>" });
+const page = doc({
+  data: { user },
+  body: "<h1>Hi</h1>",
+});
 ```
 
 **Correct (what is right):**
@@ -318,11 +324,17 @@ const page = doc({ data: { user }, body: "<h1>Hi</h1>" });
 import { signal } from "@hellajs/core";
 import { doc } from "@hellajs/ssr";
 
-const user = signal({ id: 1, name: "Ada" });
+const user = signal({
+  id: 1,
+  name: "Ada",
+});
 
 // Read the value out server-side: data carries plain JSON values only,
 // and the client seeds its state from #hella-data on boot.
-const page = doc({ data: { user: user() }, body: "<h1>Hi</h1>" });
+const page = doc({
+  data: { user: user() },
+  body: "<h1>Hi</h1>",
+});
 ```
 
 Reference: `packages/ssr/lib/doc.ts` and `packages/ssr/lib/types.d.ts DocOptions`
@@ -340,7 +352,10 @@ import { doc } from "@hellajs/ssr";
 
 // Combinators throw at the call site; and even a valid wrapper the client
 // does not repeat verbatim leaves hydrate pointing at nothing.
-const page = doc({ mount: "div > #app", body: "<h1>Hi</h1>" });
+const page = doc({
+  mount: "div > #app",
+  body: "<h1>Hi</h1>",
+});
 ```
 
 **Correct (what is right):**
@@ -350,7 +365,10 @@ import { doc } from "@hellajs/ssr";
 
 // One selector string on both ends: doc emits <div id="app">...</div> and
 // the client calls hydrate(node, "#app") against that exact wrapper.
-const page = doc({ mount: "#app", body: "<h1>Hi</h1>" });
+const page = doc({
+  mount: "#app",
+  body: "<h1>Hi</h1>",
+});
 ```
 
 Omitting `mount` emits the body unwrapped - fine for fragments, wrong when the client needs a claim target.
@@ -508,7 +526,10 @@ const Page = () => (
 // The streamed document's <head> flushes before the walk reaches the
 // <title>: the collected entry never joins it and the page ships untitled.
 const head = ssr.head();
-const page = doc({ body: ssr.stream(Page(), { head }), head });
+const page = doc({
+  body: ssr.stream(Page(), { head }),
+  head,
+});
 ```
 
 **Correct (what is right):**
@@ -528,7 +549,10 @@ const Page = () => (
 // collection so the <title> stays out of the body it would otherwise render inline.
 const head = ssr.head();
 ssr(Page(), { head });
-const page = doc({ body: ssr.stream(Page(), { head: ssr.head() }), head });
+const page = doc({
+  body: ssr.stream(Page(), { head: ssr.head() }),
+  head,
+});
 ```
 
 Reference: `packages/ssr/lib/types.d.ts StreamOptions` and `packages/ssr/docs/api/ssr.mdx`
@@ -613,7 +637,10 @@ interface User {
 // Ship the fetched value; the client seeds the resource with initialData
 // read from #hella-data and starts consistent with the server HTML.
 const user: User = await fetch("/api/users/1").then((r) => r.json());
-const page = doc({ body: ssr(<h1>Hello {user.name}</h1>), data: { user } });
+const page = doc({
+  body: ssr(<h1>Hello {user.name}</h1>),
+  data: { user },
+});
 ```
 
 Signals, functions, and class instances do not transfer - resolve them to plain values server-side first (see the data payload rule).

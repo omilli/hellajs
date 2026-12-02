@@ -82,18 +82,38 @@ Always replace the value with a new reference to trigger updates.
 import { signal } from '@hellajs/core';
 
 const todos = signal([
-  { id: 1, text: 'Learn HellaJS', done: false },
-  { id: 2, text: 'Build an app', done: false },
+  {
+    id: 1,
+    text: 'Learn HellaJS',
+    done: false,
+  },
+  {
+    id: 2,
+    text: 'Build an app',
+    done: false,
+  },
 ]);
 
 // ❌ Mutation does not trigger reactivity
-todos().push({ id: 3, text: 'New todo', done: false }); // No update
+todos().push({
+  id: 3,
+  text: 'New todo',
+  done: false,
+}); // No update
 todos()[0].done = true; // No update
 
 // ✅ Replace with a new reference to trigger updates
 todos([
-  { id: 1, text: 'Learn HellaJS', done: true }, // done flipped
-  { id: 2, text: 'Build an app', done: false },
+  {
+    id: 1,
+    text: 'Learn HellaJS',
+    done: true,
+  }, // done flipped
+  {
+    id: 2,
+    text: 'Build an app',
+    done: false,
+  },
 ]); // Updates: new array reference
 ```
 
@@ -132,7 +152,11 @@ A `computed` that reads different signals on different branches tracks only what
 ```typescript
 import { signal, computed } from '@hellajs/core';
 
-type Todo = { id: number; text: string; done: boolean };
+type Todo = {
+  id: number;
+  text: string;
+  done: boolean;
+};
 
 const view = signal('counter');
 const count = signal(0);
@@ -149,7 +173,14 @@ const currentTitle = computed(() => {
 
 console.log(currentTitle()); // "Count: 0"
 
-todos([...todos(), { id: 1, text: 'New todo', done: false }]);
+todos([
+  ...todos(),
+  {
+    id: 1,
+    text: 'New todo',
+    done: false,
+  },
+]);
 console.log(currentTitle()); // "Count: 0": todos is not tracked yet
 
 view('todos');
@@ -167,9 +198,21 @@ A change to chained computeds propagates through every level, each level computi
 import { signal, computed } from '@hellajs/core';
 
 const todos = signal([
-  { id: 1, text: 'Learn HellaJS', done: false },
-  { id: 2, text: 'Build an app', done: false },
-  { id: 3, text: 'Write docs', done: true },
+  {
+    id: 1,
+    text: 'Learn HellaJS',
+    done: false,
+  },
+  {
+    id: 2,
+    text: 'Build an app',
+    done: false,
+  },
+  {
+    id: 3,
+    text: 'Write docs',
+    done: true,
+  },
 ]);
 
 const activeTodos = computed(() => todos().filter(todo => !todo.done));
@@ -181,7 +224,14 @@ const todoTotals = computed(() => ({
 
 console.log(todoTotals()); // { total: 3, active: 2 }
 
-todos([...todos(), { id: 4, text: 'New task', done: false }]);
+todos([
+  ...todos(),
+  {
+    id: 4,
+    text: 'New task',
+    done: false,
+  },
+]);
 console.log(todoTotals()); // { total: 4, active: 3 }: the whole chain updated
 ```
 
@@ -260,9 +310,16 @@ Split independent concerns into separate signals so a change wakes only the read
 import { signal, computed } from '@hellajs/core';
 
 // ❌ One signal for the whole object: any write dirties every reader
-const counter = signal({ value: 0, max: 10, multiplier: 1 });
+const counter = signal({
+  value: 0,
+  max: 10,
+  multiplier: 1,
+});
 const displayText = computed(() => `Count: ${counter().value}`);
-counter({ ...counter(), multiplier: 2 });
+counter({
+  ...counter(),
+  multiplier: 2,
+});
 // displayText recomputes on its next read although value did not change
 
 // ✅ One signal per independent value: readers wake only for what they read

@@ -15,11 +15,21 @@ Array, `Map`, and `Set` keys install granular containers (`signalArray`/`signalM
 import { store } from "@hellajs/store";
 
 const todos = store({
-  todos: [{ id: 1, text: "write rules", completed: false }],
+  todos: [
+    {
+      id: 1,
+      text: "write rules",
+      completed: false,
+    },
+  ],
 });
 
 // Bare call returns a fresh plain array: the push lands in a throwaway copy
-todos.todos().push({ id: 2, text: "verify", completed: false });
+todos.todos().push({
+  id: 2,
+  text: "verify",
+  completed: false,
+});
 ```
 
 **Correct (what is right):**
@@ -28,10 +38,20 @@ todos.todos().push({ id: 2, text: "verify", completed: false });
 import { store } from "@hellajs/store";
 
 const todos = store({
-  todos: [{ id: 1, text: "write rules", completed: false }],
+  todos: [
+    {
+      id: 1,
+      text: "write rules",
+      completed: false,
+    },
+  ],
 });
 
-todos.todos.push({ id: 2, text: "verify", completed: false }); // structural wake
+todos.todos.push({
+  id: 2,
+  text: "verify",
+  completed: false,
+}); // structural wake
 todos.todos.get(0)!.completed(true); // field write: wakes completed readers only
 todos.todos.set(0, { text: "write rules and refs" }); // partial patch, id kept
 const plain = todos.$snapshot().todos; // deep-plain for rendering

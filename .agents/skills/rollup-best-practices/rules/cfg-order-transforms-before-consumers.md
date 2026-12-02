@@ -17,7 +17,10 @@ import terser from "@rollup/plugin-terser";
 
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   // terser parses the raw .tsx before the wrapper compiles it -
   // enforce "pre" does not reorder anything under plain Rollup
   plugins: [terser(), rollupHellaJS()],
@@ -33,7 +36,10 @@ import resolve from "@rollup/plugin-node-resolve";
 
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   plugins: [typescript(), rollupHellaJS(), resolve()],
 };
 ```

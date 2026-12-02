@@ -29,7 +29,10 @@ import type { HellaChildren } from "@hellajs/dom";
 
 const theme = signal("light");
 
-type ThemeCardProps = { label: Signal<string>; children?: HellaChildren };
+type ThemeCardProps = {
+  label: Signal<string>;
+  children?: HellaChildren;
+};
 
 const ThemeCard = ({ label }: ThemeCardProps) => (
   <section>{label}</section>

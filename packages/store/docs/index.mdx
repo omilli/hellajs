@@ -17,8 +17,14 @@ import { effect, flush } from '@hellajs/core';
 import { store } from '@hellajs/store';
 
 const userStore = store({
-  profile: { name: 'John Doe', age: 30 },
-  settings: { theme: 'dark', notifications: true }
+  profile: {
+    name: 'John Doe',
+    age: 30,
+  },
+  settings: {
+    theme: 'dark',
+    notifications: true,
+  }
 });
 
 effect(() => {

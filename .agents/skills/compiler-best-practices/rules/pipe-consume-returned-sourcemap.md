@@ -16,7 +16,11 @@ import { transform } from "hellajs-compiler";
 
 // The map is dropped: downstream tools attribute every position in the
 // emitted code to the output file instead of the authored source.
-const result = transform(code, { filename: id, lang: "tsx", target: "dom" });
+const result = transform(code, {
+  filename: id,
+  lang: "tsx",
+  target: "dom",
+});
 return result ? { code: result.code } : null;
 ```
 
@@ -26,8 +30,15 @@ return result ? { code: result.code } : null;
 import { transform } from "hellajs-compiler";
 
 // The returned map is the composed strip-then-print chain: forward it.
-const result = transform(code, { filename: id, lang: "tsx", target: "dom" });
-return result ? { code: result.code, map: result.map } : null;
+const result = transform(code, {
+  filename: id,
+  lang: "tsx",
+  target: "dom",
+});
+return result ? {
+  code: result.code,
+  map: result.map,
+} : null;
 ```
 
 Reference: `plugins/compiler/src/pipeline.mjs buildPrintMap` and `plugins/compiler/tests/sourcemap.test.ts` and `plugins/rollup/index.mjs`

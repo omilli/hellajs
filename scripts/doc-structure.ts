@@ -1,9 +1,19 @@
 import fs from "node:fs";
 import path from "node:path";
-import { logger, packagesDir, projectRoot } from "./utils/index.ts";
+import {
+  OBJECT_LITERAL_LANGS,
+  findUnbrokenLiterals,
+  findUnbrokenLiteralsInBlocks,
+  logger,
+  packagesDir,
+  pluginsDir,
+  projectRoot,
+} from "./utils/index.ts";
+import type { UnbrokenLiteral } from "./utils/index.ts";
+import { extractBlocks } from "./snippets/blocks.ts";
 
 /**
- * Guard (`vp run lint:structure`): seven structural checks over the docs surfaces.
+ * Guard (`vp run lint:structure`): eight structural checks over the docs surfaces.
  * Catches the classes of defect that shipped before it existed — an unclosed code
  * fence that mangled every block after it, Complete-Code drift between a tutorial
  * and the app it documents, broken `#`-anchors, pages unreachable from the nav,
@@ -65,6 +75,19 @@ import { logger, packagesDir, projectRoot } from "./utils/index.ts";
  *    mismatch, rendering it as prose; data-row width deviations render
  *    survivably and stay unchecked.
  *
+ * 8. Object-literal break — every object literal, type literal, and interface
+ *    body with two or more members in a ts/tsx/js/jsx fence (and an astro
+ *    fence's frontmatter) breaks across lines, one member per line.
+ *    AST-accurate (`utils/object-literals.ts`: fences are prepared first — a
+ *    jsx tag carrying TypeScript, exercise blanks, and statement-level
+ *    adjacent JSX all parse; a parse that still fails is a fragment, not a
+ *    pass), so destructuring, JSX containers, blocks, and comments never
+ *    trip it.
+ *    Corpus: the mdx corpus plus root/package/plugin READMEs, comparison
+ *    docs, `guides/*.md`, and the site demos under `docs/src/demos/` (`.ts`
+ *    and `.tsx`, rendered by the View Code card). Skill fences belong to
+ *    `vp run skills-check`.
+ *
  * No package scoping; scans every package, example, and site page.
  */
 
@@ -74,6 +97,8 @@ interface Finding {
 }
 
 const docsPagesDir = path.join(projectRoot, "docs", "src", "pages");
+const demosDir = path.join(projectRoot, "docs", "src", "demos");
+const guidesDir = path.join(projectRoot, "guides");
 const examplesDir = path.join(projectRoot, "examples");
 const navFile = path.join(projectRoot, "docs", "src", "nav.ts");
 
@@ -932,6 +957,70 @@ function checkTableParity(corpus: string[]): Finding[] {
   return findings;
 }
 
+/**
+ * Markdown files check 8 scans beyond the mdx corpus: root and site READMEs,
+ * every package's `README.md` and `{pkg}-comparison.md`, every plugin's
+ * `README.md`, and `guides/*.md` (the rule's own examples obey the rule).
+ * @returns Absolute file paths
+ */
+function collectObjectLiteralCorpus(): string[] {
+  const files: string[] = [];
+  const pushIfExists = (file: string): void => {
+    if (fs.existsSync(file)) files.push(file);
+  };
+  pushIfExists(path.join(projectRoot, "README.md"));
+  pushIfExists(path.join(projectRoot, "docs", "README.md"));
+  for (const entry of fs.readdirSync(packagesDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const pkgDir = path.join(packagesDir, entry.name);
+    pushIfExists(path.join(pkgDir, "README.md"));
+    pushIfExists(path.join(pkgDir, `${entry.name}-comparison.md`));
+  }
+  for (const entry of fs.readdirSync(pluginsDir, { withFileTypes: true })) {
+    if (entry.isDirectory()) pushIfExists(path.join(pluginsDir, entry.name, "README.md"));
+  }
+  files.push(...collectFiles(guidesDir, [".md"]));
+  return files;
+}
+
+/** Finding text for one unbroken literal. */
+function describeUnbroken(hit: UnbrokenLiteral): string {
+  return `line ${hit.line}: single-line ${hit.kind} with ${hit.members} members — break it across lines, one member per line`;
+}
+
+/**
+ * Check 8 — object-literal break: every object literal, type literal, and
+ * interface body with two or more members in a ts/tsx/js/jsx fence (or an
+ * astro fence's frontmatter) breaks across lines, one member per line
+ * (`guides/docs.md` §Example Code Style). AST-accurate via
+ * `utils/object-literals.ts` after its fence preparation; destructuring,
+ * JSX containers, blocks, and comment interiors never trip it. Corpus: the mdx corpus, the
+ * READMEs, comparison docs and guides from `collectObjectLiteralCorpus`, and
+ * the site demos under `docs/src/demos/`. Skill fences belong to
+ * `vp run skills-check`.
+ * @param corpus Every mdx file in scope
+ * @returns Findings (one per offending literal)
+ */
+function checkObjectLiterals(corpus: string[]): Finding[] {
+  const findings: Finding[] = [];
+  for (const file of [...corpus, ...collectObjectLiteralCorpus()]) {
+    if (readFileOrNull(file) === null) continue;
+    const blocks = extractBlocks(file, OBJECT_LITERAL_LANGS);
+    for (const hit of findUnbrokenLiteralsInBlocks(blocks)) {
+      findings.push({ file, message: describeUnbroken(hit) });
+    }
+  }
+  for (const demo of collectFiles(demosDir, [".ts", ".tsx"])) {
+    const content = readFileOrNull(demo);
+    if (content === null) continue;
+    const lang = demo.endsWith(".tsx") ? "tsx" : "ts";
+    for (const hit of findUnbrokenLiterals(content, lang)) {
+      findings.push({ file: demo, message: describeUnbroken(hit) });
+    }
+  }
+  return findings;
+}
+
 async function main(): Promise<void> {
   try {
     const corpus = collectMdxCorpus();
@@ -943,6 +1032,7 @@ async function main(): Promise<void> {
       ...checkRegistration(),
       ...checkExampleConventions(corpus),
       ...checkTableParity(corpus),
+      ...checkObjectLiterals(corpus),
     ];
 
     for (const f of findings) {
@@ -950,7 +1040,7 @@ async function main(): Promise<void> {
     }
 
     if (findings.length === 0) {
-      logger.success(`Docs structure clean (${corpus.length} mdx files, 7 checks)`);
+      logger.success(`Docs structure clean (${corpus.length} mdx files, 8 checks)`);
       process.exit(0);
     }
     logger.error(`${findings.length} structure finding(s)`);

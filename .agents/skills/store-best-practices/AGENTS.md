@@ -87,11 +87,21 @@ Array, `Map`, and `Set` keys install granular containers (`signalArray`/`signalM
 import { store } from "@hellajs/store";
 
 const todos = store({
-  todos: [{ id: 1, text: "write rules", completed: false }],
+  todos: [
+    {
+      id: 1,
+      text: "write rules",
+      completed: false,
+    },
+  ],
 });
 
 // Bare call returns a fresh plain array: the push lands in a throwaway copy
-todos.todos().push({ id: 2, text: "verify", completed: false });
+todos.todos().push({
+  id: 2,
+  text: "verify",
+  completed: false,
+});
 ```
 
 **Correct (what is right):**
@@ -100,10 +110,20 @@ todos.todos().push({ id: 2, text: "verify", completed: false });
 import { store } from "@hellajs/store";
 
 const todos = store({
-  todos: [{ id: 1, text: "write rules", completed: false }],
+  todos: [
+    {
+      id: 1,
+      text: "write rules",
+      completed: false,
+    },
+  ],
 });
 
-todos.todos.push({ id: 2, text: "verify", completed: false }); // structural wake
+todos.todos.push({
+  id: 2,
+  text: "verify",
+  completed: false,
+}); // structural wake
 todos.todos.get(0)!.completed(true); // field write: wakes completed readers only
 todos.todos.set(0, { text: "write rules and refs" }); // partial patch, id kept
 const plain = todos.$snapshot().todos; // deep-plain for rendering
@@ -123,7 +143,10 @@ Passing an existing store as a value inside another store's initial object compo
 import { store } from "@hellajs/store";
 
 const userStore = store({ name: "Ada" });
-const appStore = store({ user: userStore, version: 1 });
+const appStore = store({
+  user: userStore,
+  version: 1,
+});
 
 // Throws: "user" is a nested-store key, not a signal-backed one
 appStore.$subscribe("user", (next) => renderUser(next));
@@ -137,7 +160,10 @@ import { store } from "@hellajs/store";
 function renderUser(name: string) {}
 
 const userStore = store({ name: "Ada" });
-const appStore = store({ user: userStore, version: 1 });
+const appStore = store({
+  user: userStore,
+  version: 1,
+});
 
 // Subscribe through the owning store
 const stop = userStore.$subscribe("name", (next) => renderUser(next));
@@ -202,7 +228,10 @@ Reference: `packages/store/lib/internal/create.ts materializeKey` and `packages/
 ```ts
 import { store } from "@hellajs/store";
 
-const settings = store({ theme: "light", user: { name: "Ada" } });
+const settings = store({
+  theme: "light",
+  user: { name: "Ada" },
+});
 
 // Data properties are non-writable: strict-mode ESM throws a TypeError
 settings.theme = "dark";
@@ -216,7 +245,10 @@ const userName = settings.user.value.name;
 ```ts
 import { store } from "@hellajs/store";
 
-const settings = store({ theme: "light", user: { name: "Ada" } });
+const settings = store({
+  theme: "light",
+  user: { name: "Ada" },
+});
 
 const theme: string = settings.theme(); // "light"
 settings.theme("dark"); // theme is now "dark"
@@ -240,7 +272,11 @@ Reference: `packages/store/lib/internal/utils.ts defineStoreProperty` and `packa
 import { effect, flush, signal } from "@hellajs/core";
 import { store } from "@hellajs/store";
 
-const form = store({ email: "", name: "", touched: false });
+const form = store({
+  email: "",
+  name: "",
+  touched: false,
+});
 const saveCount = signal(0);
 
 effect(() => {
@@ -261,7 +297,11 @@ flush(); // Second drain is a no-op: same-tick writes already coalesced
 ```ts
 import { store } from "@hellajs/store";
 
-const form = store({ email: "", name: "", touched: false });
+const form = store({
+  email: "",
+  name: "",
+  touched: false,
+});
 
 // Both extracted writes land in one drain: effects fire once with final values
 form.$update((draft) => {
@@ -353,7 +393,10 @@ Reference: `packages/store/lib/types.d.ts $update` and `packages/store/tests/fut
 import { effect } from "@hellajs/core";
 import { store } from "@hellajs/store";
 
-const cart = store({ items: 2, total: 40 });
+const cart = store({
+  items: 2,
+  total: 40,
+});
 
 // Captured once at module scope: state freezes here forever
 const state = cart.$snapshot();
@@ -370,7 +413,10 @@ effect(() => {
 import { effect } from "@hellajs/core";
 import { store } from "@hellajs/store";
 
-const cart = store({ items: 2, total: 40 });
+const cart = store({
+  items: 2,
+  total: 40,
+});
 const badge = { textContent: "" };
 
 effect(() => {
@@ -398,11 +444,17 @@ Reference: `packages/store/lib/internal/create.ts snapshotComputed` and `package
 ```ts
 import { store } from "@hellajs/store";
 
-let settings = store({ theme: "light", fontSize: 12 });
+let settings = store({
+  theme: "light",
+  fontSize: 12,
+});
 
 // A new store: every effect, subscription, and rendered binding on the old
 // reference now reads dead state
-settings = store({ theme: "dark", fontSize: 14 });
+settings = store({
+  theme: "dark",
+  fontSize: 14,
+});
 ```
 
 **Correct (what is right):**
@@ -410,7 +462,10 @@ settings = store({ theme: "dark", fontSize: 14 });
 ```ts
 import { store } from "@hellajs/store";
 
-const settings = store({ theme: "light", fontSize: 12 });
+const settings = store({
+  theme: "light",
+  fontSize: 12,
+});
 
 // Deep merge: theme's subscribers wake, fontSize's keep sleeping
 settings.$update({ theme: "dark" });
@@ -438,7 +493,12 @@ Reference: `packages/store/lib/internal/create.ts $update` and `packages/store/t
 import { effect } from "@hellajs/core";
 import { store } from "@hellajs/store";
 
-const todos = store({ items: [{ text: "a", done: false }] });
+const todos = store({ items: [
+  {
+    text: "a",
+    done: false,
+  },
+] });
 
 effect(() => {
   void todos.$snapshot().items.length;
@@ -455,7 +515,12 @@ todos.$cleanup();
 import { effect } from "@hellajs/core";
 import { store } from "@hellajs/store";
 
-const todos = store({ items: [{ text: "a", done: false }] });
+const todos = store({ items: [
+  {
+    text: "a",
+    done: false,
+  },
+] });
 
 // Own the effect disposer for leaf-level teardown
 const dispose = effect(() => {
@@ -479,7 +544,10 @@ Reference: `packages/store/lib/internal/create.ts $cleanup` and `packages/store/
 ```ts
 import { store } from "@hellajs/store";
 
-const app = store({ user: { name: "Ada" }, version: 1 });
+const app = store({
+  user: { name: "Ada" },
+  version: 1,
+});
 
 // Throws: "user" is a nested store, not a signal-backed key
 app.$subscribe("user", (next) => renderUser(next));
@@ -492,7 +560,10 @@ import { store } from "@hellajs/store";
 
 function audit(message: string) {}
 
-const app = store({ user: { name: "Ada" }, version: 1 });
+const app = store({
+  user: { name: "Ada" },
+  version: 1,
+});
 
 // Observe a settable leaf; callback runs untracked with (next, prev)
 const stop = app.$subscribe("version", (next, prev) => {
@@ -554,7 +625,11 @@ Reference: `packages/store/lib/types.d.ts $subscribe` and `packages/store/tests/
 import { store } from "@hellajs/store";
 
 const doc = store(
-  { id: 7, title: "draft", meta: { locked: false } },
+  {
+    id: 7,
+    title: "draft",
+    meta: { locked: false },
+  },
   { readonly: ["id"] },
 );
 
@@ -568,12 +643,19 @@ doc.id(8);
 import { store } from "@hellajs/store";
 
 const doc = store(
-  { id: 7, title: "draft", meta: { locked: false } },
+  {
+    id: 7,
+    title: "draft",
+    meta: { locked: false },
+  },
   { readonly: ["id"] },
 );
 
 // Writable keys update normally; the readonly key only reads
-doc.$update({ title: "final", meta: { locked: true } });
+doc.$update({
+  title: "final",
+  meta: { locked: true },
+});
 const id: number = doc.id();
 ```
 
@@ -639,7 +721,10 @@ persistStore(settings, localStorage);
 ```ts
 import { localStorageAdaptor, persistStore, store } from "@hellajs/store";
 
-const settings = store({ theme: "light", fontSize: 12 });
+const settings = store({
+  theme: "light",
+  fontSize: 12,
+});
 
 // Factory takes the storage key; persistStore drives read/write/clear
 const persist = persistStore(settings, localStorageAdaptor("settings"));

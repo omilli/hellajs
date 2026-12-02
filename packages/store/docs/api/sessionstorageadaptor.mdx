@@ -9,7 +9,10 @@ Pass the adaptor to [`persistStore`](/reference/store/persiststore) with the key
 ```typescript
 import { persistStore, sessionStorageAdaptor, store } from '@hellajs/store';
 
-const wizard = store({ step: 1, choice: '' });
+const wizard = store({
+  step: 1,
+  choice: '',
+});
 const persist = persistStore(wizard, sessionStorageAdaptor('wizard-draft'));
 
 wizard.step(2); // sessionStorage "wizard-draft": {"step":2,"choice":""}

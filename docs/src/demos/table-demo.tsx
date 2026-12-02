@@ -4,9 +4,24 @@ import { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, Tabl
 const right = style("demo-num", { textAlign: "right" });
 
 const invoices = [
-  { invoice: "INV001", status: "Paid", method: "Credit Card", amount: "$250.00" },
-  { invoice: "INV002", status: "Pending", method: "PayPal", amount: "$125.00" },
-  { invoice: "INV003", status: "Paid", method: "Bank Transfer", amount: "$310.00" },
+  {
+    invoice: "INV001",
+    status: "Paid",
+    method: "Credit Card",
+    amount: "$250.00",
+  },
+  {
+    invoice: "INV002",
+    status: "Pending",
+    method: "PayPal",
+    amount: "$125.00",
+  },
+  {
+    invoice: "INV003",
+    status: "Paid",
+    method: "Bank Transfer",
+    amount: "$310.00",
+  },
 ];
 
 const columns = ["Invoice", "Customer", "Status", "Method", "Issued", "Due", "Terms", "Amount"];

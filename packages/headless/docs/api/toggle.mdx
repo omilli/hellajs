@@ -75,7 +75,10 @@ import { toggle } from "@hellajs/headless";
 const bold = signal(false);
 
 const Editor = () => {
-  const Bold = toggle({ pressed: () => bold(), onPressedChange: (next) => bold(next) });
+  const Bold = toggle({
+    pressed: () => bold(),
+    onPressedChange: (next) => bold(next),
+  });
 
   return <Bold.Root>Bold</Bold.Root>;
 };

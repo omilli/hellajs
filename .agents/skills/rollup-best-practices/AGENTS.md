@@ -45,7 +45,10 @@ import terser from "@rollup/plugin-terser";
 
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   // terser parses the raw .tsx before the wrapper compiles it -
   // enforce "pre" does not reorder anything under plain Rollup
   plugins: [terser(), rollupHellaJS()],
@@ -61,7 +64,10 @@ import resolve from "@rollup/plugin-node-resolve";
 
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   plugins: [typescript(), rollupHellaJS(), resolve()],
 };
 ```
@@ -81,7 +87,10 @@ import { rollupHellaJS } from "rollup-plugin-hellajs"; // no named export exists
 
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   // the factory is also never called: a function in the plugins array
   // registers no hooks, so JSX ships untransformed
   plugins: [rollupHellaJS],
@@ -95,7 +104,10 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   plugins: [rollupHellaJS()],
 };
 ```
@@ -125,7 +137,10 @@ try {
 
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   plugins,
 };
 ```
@@ -139,7 +154,10 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 // option; a valid config needs no defensive code around it
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   plugins: [rollupHellaJS()],
 };
 ```
@@ -161,8 +179,14 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 // dropped, and every js/ts/jsx/tsx module outside node_modules transforms
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
-  plugins: [rollupHellaJS({ include: ["src/**"], exclude: ["src/legacy/**"] })],
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
+  plugins: [rollupHellaJS({
+    include: ["src/**"],
+    exclude: ["src/legacy/**"],
+  })],
 };
 ```
 
@@ -174,7 +198,10 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 // no scoping options exist; the entry graph is the scope
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   plugins: [rollupHellaJS()],
 };
 ```
@@ -196,7 +223,10 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 // construction - @hellajs/ssr needs HellaNode objects and renders nothing
 export default {
   input: "src/server-entry.tsx",
-  output: { file: "dist/server.js", format: "es" },
+  output: {
+    file: "dist/server.js",
+    format: "es",
+  },
   plugins: [rollupHellaJS()],
 };
 ```
@@ -210,7 +240,10 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 // a client bundle in the same project just calls rollupHellaJS()
 export default {
   input: "src/server-entry.tsx",
-  output: { file: "dist/server.js", format: "es" },
+  output: {
+    file: "dist/server.js",
+    format: "es",
+  },
   plugins: [rollupHellaJS({ target: "ast" })],
 };
 ```
@@ -234,7 +267,10 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   // two JSX pipelines: swc lowers .tsx to createElement calls before the
   // wrapper ever sees them
   plugins: [swc({ jsc: { transform: { react: {} } } }), rollupHellaJS()],
@@ -251,7 +287,10 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 // rollupHellaJS() owns JSX lowering
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   plugins: [typescript(), rollupHellaJS()],
 };
 ```
@@ -274,7 +313,10 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 // lang derivation, and null contract are already owned by rollupHellaJS()
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   plugins: [
     rollupHellaJS(),
     {
@@ -296,7 +338,10 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 // native pass; nothing further belongs in this config
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   plugins: [rollupHellaJS()],
 };
 ```

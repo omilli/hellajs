@@ -46,13 +46,25 @@ import { signal } from "@hellajs/core";
 import { RadioGroup } from "./components/radio-group";
 
 const channels = signal([
-  { value: "email", label: "Email" },
-  { value: "sms", label: "SMS" },
+  {
+    value: "email",
+    label: "Email",
+  },
+  {
+    value: "sms",
+    label: "SMS",
+  },
 ]);
 
 <RadioGroup items={channels} keyBy="value" />;
 
-channels([...channels(), { value: "push", label: "Push" }]); // A "Push" row appears; the existing rows stay mounted
+channels([
+  ...channels(),
+  {
+    value: "push",
+    label: "Push",
+  },
+]); // A "Push" row appears; the existing rows stay mounted
 ```
 
 By default each row keys by array index, so a reorder rebuilds the rows and loses transient state such as focus. With `keyBy="value"`, each row keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. The checked state follows the group's signal either way.

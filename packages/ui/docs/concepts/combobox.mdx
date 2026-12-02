@@ -49,8 +49,14 @@ Pass `filter` to replace the default entirely; it receives the full item list an
 import { Combobox } from './components/combobox';
 
 const fruits = [
-  { value: 'apple', label: 'Apple' },
-  { value: 'banana', label: 'Banana' },
+  {
+    value: 'apple',
+    label: 'Apple',
+  },
+  {
+    value: 'banana',
+    label: 'Banana',
+  },
 ];
 
 const startsWith = (items, query) =>
@@ -82,12 +88,21 @@ import { signal } from "@hellajs/core";
 import { Combobox } from "./components/combobox";
 
 const options = signal([
-  { value: "a", label: "Alpha" },
+  {
+    value: "a",
+    label: "Alpha",
+  },
 ]);
 
 <Combobox items={options} keyBy="value" />;
 
-options([...options(), { value: "b", label: "Beta" }]); // A "Beta" option appears; the "Alpha" option stays mounted
+options([
+  ...options(),
+  {
+    value: "b",
+    label: "Beta",
+  },
+]); // A "Beta" option appears; the "Alpha" option stays mounted
 ```
 
 By default each option keys by array index, so a reorder rebuilds the options and loses transient state such as the highlight ring. With `keyBy="value"`, each option keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. Rendered state like `aria-selected` follows the selection either way.

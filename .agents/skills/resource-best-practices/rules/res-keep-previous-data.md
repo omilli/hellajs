@@ -31,7 +31,10 @@ page(2);
 import { signal } from "@hellajs/core";
 import { resource } from "@hellajs/resource";
 
-interface Row { id: number; label: string; }
+interface Row {
+  id: number;
+  label: string;
+}
 const fetchRows = async (p: number): Promise<Row[]> =>
   (await fetch(`/api/rows?page=${p}`)).json();
 const page = signal(1);

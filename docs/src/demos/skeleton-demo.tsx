@@ -15,12 +15,31 @@ const col = style("demo-col", {
   width: "100%",
 });
 
-const avatar = style("demo-sk-avatar", { borderRadius: "50%", height: "3rem", width: "3rem" });
-const line32 = style("demo-sk-32", { height: "1rem", width: "8rem" });
-const line24 = style("demo-sk-24", { height: "1rem", width: "6rem" });
-const lineFull = style("demo-sk-full", { height: "1rem", width: "100%" });
-const lineTwoThirds = style("demo-sk-2/3", { height: "1rem", width: "66.666667%" });
-const block = style("demo-sk-block", { height: "8rem", width: "100%" });
+const avatar = style("demo-sk-avatar", {
+  borderRadius: "50%",
+  height: "3rem",
+  width: "3rem",
+});
+const line32 = style("demo-sk-32", {
+  height: "1rem",
+  width: "8rem",
+});
+const line24 = style("demo-sk-24", {
+  height: "1rem",
+  width: "6rem",
+});
+const lineFull = style("demo-sk-full", {
+  height: "1rem",
+  width: "100%",
+});
+const lineTwoThirds = style("demo-sk-2/3", {
+  height: "1rem",
+  width: "66.666667%",
+});
+const block = style("demo-sk-block", {
+  height: "8rem",
+  width: "100%",
+});
 
 export function SkeletonDemo() {
   return (

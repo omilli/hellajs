@@ -15,11 +15,17 @@ tags: doc, data, json, payload, serialization
 import { signal } from "@hellajs/core";
 import { doc } from "@hellajs/ssr";
 
-const user = signal({ id: 1, name: "Ada" });
+const user = signal({
+  id: 1,
+  name: "Ada",
+});
 
 // A signal is a function: nested under data it is silently dropped, so the
 // payload ships {} and the client boots with no server data at all.
-const page = doc({ data: { user }, body: "<h1>Hi</h1>" });
+const page = doc({
+  data: { user },
+  body: "<h1>Hi</h1>",
+});
 ```
 
 **Correct (what is right):**
@@ -28,11 +34,17 @@ const page = doc({ data: { user }, body: "<h1>Hi</h1>" });
 import { signal } from "@hellajs/core";
 import { doc } from "@hellajs/ssr";
 
-const user = signal({ id: 1, name: "Ada" });
+const user = signal({
+  id: 1,
+  name: "Ada",
+});
 
 // Read the value out server-side: data carries plain JSON values only,
 // and the client seeds its state from #hella-data on boot.
-const page = doc({ data: { user: user() }, body: "<h1>Hi</h1>" });
+const page = doc({
+  data: { user: user() },
+  body: "<h1>Hi</h1>",
+});
 ```
 
 Reference: `packages/ssr/lib/doc.ts` and `packages/ssr/lib/types.d.ts DocOptions`

@@ -16,7 +16,10 @@ import { transform } from "hellajs-compiler";
 
 // "app/virtual-entry" carries TSX but resolves to js: the strip stage
 // never runs and the acorn parse throws on the first type annotation.
-const result = transform(tsxSource, { filename: "app/virtual-entry", target: "dom" });
+const result = transform(tsxSource, {
+  filename: "app/virtual-entry",
+  target: "dom",
+});
 ```
 
 **Correct (what is right):**

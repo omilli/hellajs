@@ -11,7 +11,10 @@ import { store } from '@hellajs/store';
 
 const counter = store({
   count: 0,
-  guards: { min: 0, max: 10 }
+  guards: {
+    min: 0,
+    max: 10,
+  }
 });
 
 counter.count();      // 0: each property reads like a signal
@@ -34,7 +37,10 @@ import { effect } from '@hellajs/core';
 import { store } from '@hellajs/store';
 
 const userStore = store({
-  profile: { name: 'John', age: 30 },
+  profile: {
+    name: 'John',
+    age: 30,
+  },
   settings: { theme: 'dark' }
 });
 
@@ -54,12 +60,21 @@ Pass a partial object to `$update()` to merge into nested properties. Keys left 
 import { store } from '@hellajs/store';
 
 const user = store({
-  profile: { name: 'John', email: 'john@example.com' },
-  settings: { theme: 'light', notifications: true }
+  profile: {
+    name: 'John',
+    email: 'john@example.com',
+  },
+  settings: {
+    theme: 'light',
+    notifications: true,
+  }
 });
 
 user.$update({
-  profile: { name: 'Jane', email: 'jane@example.com' }
+  profile: {
+    name: 'Jane',
+    email: 'jane@example.com',
+  }
 });
 
 user.profile.email();  // jane@example.com
@@ -77,14 +92,26 @@ import { store } from '@hellajs/store';
 
 const todos = store({
   items: [
-    { id: 1, text: 'Learn HellaJS', done: false },
-    { id: 2, text: 'Build app', done: false }
+    {
+      id: 1,
+      text: 'Learn HellaJS',
+      done: false,
+    },
+    {
+      id: 2,
+      text: 'Build app',
+      done: false,
+    }
   ],
   count: 2
 });
 
 todos.$update(draft => {
-  draft.items.push({ id: 3, text: 'Ship it', done: false });
+  draft.items.push({
+    id: 3,
+    text: 'Ship it',
+    done: false,
+  });
   draft.items[0]!.done = true;
   draft.count = draft.items.length;
 });
@@ -105,7 +132,13 @@ import { effect } from '@hellajs/core';
 import { store } from '@hellajs/store';
 
 const todos = store({
-  todos: [{ id: 1, text: 'write plans', completed: false }]
+  todos: [
+    {
+      id: 1,
+      text: 'write plans',
+      completed: false,
+    },
+  ]
 });
 
 effect(() => console.log('completed:', todos.todos.get(0)!.completed()));
@@ -171,7 +204,10 @@ try {
   user.age(-5); // Throws Error 'Age cannot be negative'; age stays 0
 } catch {}
 
-user.$update({ name: '  Jane  ', age: 30 }); // stored as name 'Jane', age 30
+user.$update({
+  name: '  Jane  ',
+  age: 30,
+}); // stored as name 'Jane', age 30
 user.$update(draft => { draft.email = 'JANE@Example.com'; });
 user.email(); // 'jane@example.com'
 ```
@@ -182,7 +218,10 @@ A nested store takes a nested middleware object, one function per property:
 import { store } from '@hellajs/store';
 
 const app = store({
-  user: { name: '', email: '' }
+  user: {
+    name: '',
+    email: '',
+  }
 }, {
   middleware: {
     user: {
@@ -207,7 +246,10 @@ A synchronous adaptor such as `localStorage` loads before `persistStore` returns
 ```typescript
 import { localStorageAdaptor, persistStore, store } from '@hellajs/store';
 
-const settings = store({ theme: 'light', fontSize: 12 });
+const settings = store({
+  theme: 'light',
+  fontSize: 12,
+});
 const persist = persistStore(settings, localStorageAdaptor('settings'));
 
 settings.theme('dark'); // localStorage "settings": {"theme":"dark","fontSize":12}
@@ -223,7 +265,10 @@ A direct write compares by reference, so a new array with the same content still
 import { effect, flush } from '@hellajs/core';
 import { store } from '@hellajs/store';
 
-const appStore = store({ items: [1, 2], user: { name: 'ada' } }, {
+const appStore = store({
+  items: [1, 2],
+  user: { name: 'ada' },
+}, {
   equals: {
     items: 'structural', // compares by content
     user: { name: (prev, next) => prev.toLowerCase() === next.toLowerCase() }, // reaches the nested store
@@ -301,7 +346,11 @@ Applied: `{ readonly: ['apiUrl'] }` resolves to `'apiUrl'`, `{ readonly: true }`
 import { store } from '@hellajs/store';
 
 const configStore = store(
-  { apiUrl: 'https://api.com', theme: 'light', debug: false },
+  {
+    apiUrl: 'https://api.com',
+    theme: 'light',
+    debug: false,
+  },
   { readonly: ['apiUrl'] as const }
 );
 
@@ -315,7 +364,13 @@ Readonly goes deep. `readonly: true` locks every nested object, and a listed obj
 import { store } from '@hellajs/store';
 
 const app = store(
-  { user: { name: 'Alice', prefs: { theme: 'dark' } }, version: 1 },
+  {
+    user: {
+      name: 'Alice',
+      prefs: { theme: 'dark' },
+    },
+    version: 1,
+  },
   { readonly: true }
 );
 
@@ -324,7 +379,10 @@ app.user.prefs.theme(); // 'dark': reading works everywhere
 // ❌ app.user.prefs.theme('light'); throws '[store] readonly key "theme"'
 
 const partial = store(
-  { user: { name: 'Alice' }, theme: 'light' },
+  {
+    user: { name: 'Alice' },
+    theme: 'light',
+  },
   { readonly: ['user'] as const }
 );
 
@@ -352,7 +410,10 @@ app.user.name(); // 'Alice'
 import { flush } from '@hellajs/core';
 import { store } from '@hellajs/store';
 
-const appStore = store({ count: 0, user: { name: 'Alice' } });
+const appStore = store({
+  count: 0,
+  user: { name: 'Alice' },
+});
 
 const unsub = appStore.$subscribe('count', (next, prev) => {
   console.log(prev, '→', next);
@@ -401,7 +462,10 @@ A readonly key throws on every write path: `$update()`, the property call, and a
 ```typescript
 import { store } from '@hellajs/store';
 
-const locked = store({ apiKey: 'a', count: 0 }, { readonly: ['apiKey'] as const });
+const locked = store({
+  apiKey: 'a',
+  count: 0,
+}, { readonly: ['apiKey'] as const });
 
 // ❌ locked.$update({ apiKey: 'b' }); throws '[store] readonly key "apiKey"'
 // ❌ locked.apiKey('b');             throws '[store] readonly key "apiKey"'
@@ -430,7 +494,10 @@ When a future key is known at creation, declare it optional in the type paramete
 ```typescript
 import { store } from '@hellajs/store';
 
-const app = store<{ count: number; tags?: string[] }>({ count: 0 });
+const app = store<{
+  count: number;
+  tags?: string[];
+}>({ count: 0 });
 
 app.tags?.(); // undefined: the property is absent until the first write
 
@@ -494,6 +561,12 @@ counter.$snapshot().logCount(); // Count is 1: the snapshot keeps the original f
 ```typescript
 import { store } from '@hellajs/store';
 
-store({ data: 123, info: 'hello' });   // Works: ordinary names are fine
-store({ $snapshot: 1, name: 'test' }); // Throws '[store] store: reserved key collision, received "$snapshot"'
+store({
+  data: 123,
+  info: 'hello',
+});   // Works: ordinary names are fine
+store({
+  $snapshot: 1,
+  name: 'test',
+}); // Throws '[store] store: reserved key collision, received "$snapshot"'
 ```

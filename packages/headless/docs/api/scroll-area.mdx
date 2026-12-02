@@ -121,7 +121,10 @@ const Article = () => {
   const Area = scrollArea({
     observe: (target, onGrow) => {
       const observer = new MutationObserver(onGrow);
-      observer.observe(target, { childList: true, subtree: true });
+      observer.observe(target, {
+        childList: true,
+        subtree: true,
+      });
       return () => observer.disconnect();
     },
   });

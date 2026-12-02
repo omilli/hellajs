@@ -20,11 +20,19 @@ app.get("*", (c) =>
       head: {
         title: "SSR Islands",
         raw: `<style id="hella-css">${cssText()}</style>`,
-        scripts: [{ src: "/client.js", type: "module" }],
+        scripts: [
+          {
+            src: "/client.js",
+            type: "module",
+          },
+        ],
       },
       body: ssr(App()),
     }),
   ),
 );
 
-serve({ fetch: app.fetch, port: Number(process.env.PORT) || 3000 });
+serve({
+  fetch: app.fetch,
+  port: Number(process.env.PORT) || 3000,
+});

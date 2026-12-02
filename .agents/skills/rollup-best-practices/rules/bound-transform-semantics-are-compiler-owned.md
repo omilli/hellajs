@@ -19,7 +19,10 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 // lang derivation, and null contract are already owned by rollupHellaJS()
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   plugins: [
     rollupHellaJS(),
     {
@@ -41,7 +44,10 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 // native pass; nothing further belongs in this config
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   plugins: [rollupHellaJS()],
 };
 ```

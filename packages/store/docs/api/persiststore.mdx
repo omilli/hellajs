@@ -9,7 +9,10 @@ Pass the store and an adaptor, and every later change writes through to storage.
 ```typescript
 import { localStorageAdaptor, persistStore, store } from '@hellajs/store';
 
-const settings = store({ theme: 'light', fontSize: 12 });
+const settings = store({
+  theme: 'light',
+  fontSize: 12,
+});
 const persist = persistStore(settings, localStorageAdaptor('settings'));
 
 settings.theme('dark'); // localStorage "settings": {"theme":"dark","fontSize":12}
@@ -93,7 +96,11 @@ A write to a key that `partialize` excludes does not count, so the stored value 
 ```typescript
 import { localStorageAdaptor, persistStore, store } from '@hellajs/store';
 
-const app = store({ theme: 'light', apiToken: '', draft: null as string | null });
+const app = store({
+  theme: 'light',
+  apiToken: '',
+  draft: null as string | null,
+});
 const persist = persistStore(app, localStorageAdaptor('app'), {
   partialize: (s) => ({ theme: s.theme })
 });

@@ -72,7 +72,10 @@ import { mount } from "@hellajs/dom";
 import { toggleGroup } from "@hellajs/headless";
 
 const Toolbar = () => {
-  const Group = toggleGroup({ multiple: true, onValueChange: (next) => console.log(next) });
+  const Group = toggleGroup({
+    multiple: true,
+    onValueChange: (next) => console.log(next),
+  });
 
   return (
     <Group.Root>
@@ -147,7 +150,10 @@ import { toggleGroup } from "@hellajs/headless";
 const align = signal("");
 
 const Align = () => {
-  const Group = toggleGroup({ value: () => align(), onValueChange: (next) => align(next as string) });
+  const Group = toggleGroup({
+    value: () => align(),
+    onValueChange: (next) => align(next as string),
+  });
 
   return (
     <Group.Root>

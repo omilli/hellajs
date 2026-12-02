@@ -70,7 +70,10 @@ Fetch again whenever an id changes. Start the request in a synchronous `effect`,
 ```typescript
 import { signal, effect, flush } from '@hellajs/core';
 
-type Profile = { id: number; name: string };
+type Profile = {
+  id: number;
+  name: string;
+};
 
 const userId = signal(1);
 const profile = signal<Profile | null>(null);
@@ -106,7 +109,10 @@ Save every change to `localStorage`, and keep tabs in sync through the browser's
 ```typescript
 import { signal, effect } from '@hellajs/core';
 
-const settings = signal({ theme: 'dark', compact: false });
+const settings = signal({
+  theme: 'dark',
+  compact: false,
+});
 
 const stopPersist = effect(() => {
   localStorage.setItem('settings', JSON.stringify(settings()));
@@ -114,13 +120,19 @@ const stopPersist = effect(() => {
 
 console.log(localStorage.getItem('settings')); // {"theme":"dark","compact":false}: saved by the initial run
 
-settings({ theme: 'light', compact: false });
+settings({
+  theme: 'light',
+  compact: false,
+});
 await new Promise(resolve => setTimeout(resolve, 0)); // Lets the effect re-run
 console.log(localStorage.getItem('settings')); // {"theme":"light","compact":false}
 
 const onStorage = (event: StorageEvent) => {
   if (event.key !== 'settings' || event.newValue === null) return;
-  settings(JSON.parse(event.newValue) as { theme: string; compact: boolean });
+  settings(JSON.parse(event.newValue) as {
+    theme: string;
+    compact: boolean;
+  });
 };
 window.addEventListener('storage', onStorage); // Another tab's change lands in settings
 // A tab never receives its own writes as events, so there is no loop
@@ -251,7 +263,10 @@ const createStopwatch = () => {
     });
     effect(() => console.log(`elapsed: ${elapsed()}`)); // Initial run: "elapsed: 0"
   });
-  return { elapsed, stop };
+  return {
+    elapsed,
+    stop,
+  };
 };
 
 const stopwatch = createStopwatch(); // "elapsed: 0"

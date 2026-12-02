@@ -47,10 +47,19 @@ import { signal, computed } from '@hellajs/core';
 
 const items = signal<number[]>([]);
 
-const total = computed<{ sum: number; count: number }>((previous = { sum: 0, count: 0 }) => {
+const total = computed<{
+  sum: number;
+  count: number;
+}>((previous = {
+  sum: 0,
+  count: 0,
+}) => {
   const added = items().slice(previous.count); // Only the items added since the last run
   const addedSum = added.reduce((sum, item) => sum + item, 0);
-  return { sum: previous.sum + addedSum, count: items().length };
+  return {
+    sum: previous.sum + addedSum,
+    count: items().length,
+  };
 });
 
 items([10, 20]);

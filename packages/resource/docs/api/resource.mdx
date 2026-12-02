@@ -200,7 +200,10 @@ True while a fetch waits because the browser is offline. It needs the `pauseWhen
 window.dispatchEvent(new Event('offline')); // The connection has dropped
 
 const feed = resource(() => fetch('/api/feed').then(r => r.json()),
-  { pauseWhenOffline: true, refetchOnKeyChange: true });
+  {
+    pauseWhenOffline: true,
+    refetchOnKeyChange: true,
+  });
 console.log(feed.isPaused()); // Logs: true; the initial fetch defers, no request attempted
 window.dispatchEvent(new Event('online')); // The connection returns
 console.log(feed.isPaused()); // Logs: false; the deferred fetch runs
@@ -266,11 +269,21 @@ console.log(userResource.data()); // null - back to initialData
 Sets the data to a new value, or to the result of an updater function that receives the current value. The value is the raw data, before any `transform`. When `cacheTime` is greater than `0`, the cache entry is written as well.
 
 ```typescript
-type User = { id: number; name: string; lastSeen?: number };
+type User = {
+  id: number;
+  name: string;
+  lastSeen?: number;
+};
 const userResource = resource<User>(() => fetch('/api/user').then(r => r.json()), { cacheTime: 300000 });
-userResource.setData({ id: 1, name: 'Updated Name' });
+userResource.setData({
+  id: 1,
+  name: 'Updated Name',
+});
 console.log(userResource.data()?.name); // 'Updated Name'
-userResource.setData(old => ({ ...old, lastSeen: Date.now() }) as User);
+userResource.setData(old => ({
+  ...old,
+  lastSeen: Date.now(),
+}) as User);
 console.log(userResource.data()?.lastSeen !== undefined); // true: the updater received the value set above
 ```
 
@@ -296,7 +309,10 @@ Runs the fetcher with the given variables, skipping the cache and request sharin
 
 ```typescript
 const saveUser = resource((data) =>
-  fetch('/api/user', { method: 'PUT', body: JSON.stringify(data) }).then(r => r.json()));
+  fetch('/api/user', {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  }).then(r => r.json()));
 
 const saved = await saveUser.mutate({ name: 'John Doe' });
 console.log(saved); // { id: 1, name: 'John Doe' }: the fetcher's result
@@ -348,7 +364,10 @@ Cache entries belong to the fetcher function that fetched them, so two resources
 `staleTime` sets how long fetched data stays fresh. A `fetch()` on stale data returns the cached data at once and refreshes it in the background.
 
 ```typescript
-const user = resource(() => fetch('/api/user').then((r) => r.json()), { staleTime: 30000, cacheTime: 300000 });
+const user = resource(() => fetch('/api/user').then((r) => r.json()), {
+  staleTime: 30000,
+  cacheTime: 300000,
+});
 
 await user.fetch(); // Network request
 // 31 seconds later
@@ -513,7 +532,10 @@ Reads do nothing on the server, so a resource in a server-rendered tree never ma
 
 ```typescript
 const saveNote = resource((data) =>
-  fetch('/api/notes', { method: 'POST', body: JSON.stringify(data) }).then(r => r.json()));
+  fetch('/api/notes', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }).then(r => r.json()));
 
 function NoteEditor() {
   saveNote.mutate({ text: 'hello' }); // ❌ Runs on the server too: a real POST per render

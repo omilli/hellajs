@@ -25,7 +25,10 @@ import { mount } from "@hellajs/dom";
 
 // src/components/button.tsx is yours after the copy - edit markup, widen
 // props, change classes. The copy imports only the peers beside it.
-function SaveButton(props: { class?: string; children?: string }): JSX.Element {
+function SaveButton(props: {
+  class?: string;
+  children?: string;
+}): JSX.Element {
   return (
     <button type="submit" class={["ui-btn", props.class]}>
       {props.children}

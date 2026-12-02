@@ -101,7 +101,10 @@ Charts, subscriptions, and observers all fit this shape: store the handle in the
 ```jsx
 <div
   hook:afterMount={(el) => {
-    const { width, height } = el?.getBoundingClientRect() ?? { width: 0, height: 0 };
+    const { width, height } = el?.getBoundingClientRect() ?? {
+      width: 0,
+      height: 0,
+    };
     console.log("Dimensions:", width, height);
   }}
 />

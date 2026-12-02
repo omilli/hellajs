@@ -457,7 +457,11 @@ Emit the tag with the `hella-css` id so the client reuses the delivered rules in
 The `class` attribute also accepts a function or an array. Both re-resolve when signals change, and falsy entries drop.
 
 ```jsx
-type Todo = { done: boolean; text: string; priority: string };
+type Todo = {
+  done: boolean;
+  text: string;
+  priority: string;
+};
 type TodoItemProps = {
   todo: () => Todo;
 };

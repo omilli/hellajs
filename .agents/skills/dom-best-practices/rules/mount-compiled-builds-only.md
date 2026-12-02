@@ -16,7 +16,11 @@ import { mount } from "@hellajs/dom";
 
 // Hand-built node object: the VDOM instinct. Throws the documented rejection -
 // HellaNode is the server stringifier's currency, not a mount input.
-const tree = { tag: "div", props: { id: "root" }, children: ["hello"] };
+const tree = {
+  tag: "div",
+  props: { id: "root" },
+  children: ["hello"],
+};
 mount(tree as never, "#app");
 ```
 

@@ -25,13 +25,22 @@ await Promise.all([a.fetch(), b.fetch()]); // fetch() runs twice
 ```ts
 import { resource } from "@hellajs/resource";
 
-interface User { id: number; name: string; }
+interface User {
+  id: number;
+  name: string;
+}
 
 // One named fetcher: one cache scope and one dedup scope
 const fetchUser = async (): Promise<User> => (await fetch("/api/user")).json();
 
-const profile = resource(fetchUser, { key: () => "user", cacheTime: 60_000 });
-const header = resource(fetchUser, { key: () => "user", cacheTime: 60_000 });
+const profile = resource(fetchUser, {
+  key: () => "user",
+  cacheTime: 60_000,
+});
+const header = resource(fetchUser, {
+  key: () => "user",
+  cacheTime: 60_000,
+});
 await Promise.all([profile.fetch(), header.fetch()]); // deduplicated into one request
 ```
 

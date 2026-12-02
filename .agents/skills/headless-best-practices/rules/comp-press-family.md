@@ -32,7 +32,10 @@ const bold = signal(false);
 const align = signal("left");
 const checkedCount = signal(0);
 
-const Bold = toggle({ pressed: () => bold(), onPressedChange: (next) => bold(next) });
+const Bold = toggle({
+  pressed: () => bold(),
+  onPressedChange: (next) => bold(next),
+});
 const Dark = toggleSwitch();
 const Terms = checkbox({ indeterminate: () => checkedCount() > 0 && checkedCount() < 3 });
 const Align = toggleGroup({
@@ -41,7 +44,10 @@ const Align = toggleGroup({
     if (typeof next === "string") align(next); // single mode reports "" on deselect
   },
 });
-const Size = radioGroup({ name: "size", orientation: "vertical" });
+const Size = radioGroup({
+  name: "size",
+  orientation: "vertical",
+});
 
 const Toolbar = () => (
   <div>

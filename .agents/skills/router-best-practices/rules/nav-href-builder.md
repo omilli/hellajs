@@ -26,7 +26,10 @@ import { href } from "@hellajs/router";
 
 const userId = "42";
 const profileUrl = href("/users/:id", { params: { id: userId } }); // "/users/42"
-const tabUrl = href("/users/:id", { params: { id: userId }, query: { tab: "posts" } });
+const tabUrl = href("/users/:id", {
+  params: { id: userId },
+  query: { tab: "posts" },
+});
 const optionalUrl = href("/users/:id?", {}); // "/users" - token and slash strip
 ```
 

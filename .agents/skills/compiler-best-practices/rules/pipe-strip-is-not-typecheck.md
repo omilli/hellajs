@@ -16,7 +16,11 @@ import { transform } from "hellajs-compiler";
 
 // The strip stage erased the annotations without checking them: this
 // "validation" green-lights type errors straight into the bundle.
-const compiled = transform(code, { filename: "app.tsx", lang: "tsx", target: "dom" });
+const compiled = transform(code, {
+  filename: "app.tsx",
+  lang: "tsx",
+  target: "dom",
+});
 if (compiled) console.log("app.tsx is valid");
 ```
 
@@ -29,7 +33,11 @@ import { transform } from "hellajs-compiler";
 // Emission and type safety are separate gates: tsc --noEmit over the
 // original sources for types, transform for output.
 execSync("tsc --noEmit", { stdio: "inherit" });
-const compiled = transform(code, { filename: "app.tsx", lang: "tsx", target: "dom" });
+const compiled = transform(code, {
+  filename: "app.tsx",
+  lang: "tsx",
+  target: "dom",
+});
 ```
 
 Reference: `plugins/compiler/src/pipeline.mjs transform` and `plugins/compiler/tests/transform.test.ts` and `plugins/compiler/AGENTS.md`

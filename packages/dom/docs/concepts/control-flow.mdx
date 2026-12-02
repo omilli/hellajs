@@ -39,12 +39,24 @@ import { mount, ForEach } from "@hellajs/dom";
 import { signal } from "@hellajs/core";
 import type { Signal } from "@hellajs/core";
 
-type Todo = { id: number; text: string; done: Signal<boolean> };
+type Todo = {
+  id: number;
+  text: string;
+  done: Signal<boolean>;
+};
 
 const TodoList = () => {
   const todos = signal<Todo[]>([
-    { id: 1, text: "Learn HellaJS", done: signal(false) },
-    { id: 2, text: "Build an app", done: signal(false) },
+    {
+      id: 1,
+      text: "Learn HellaJS",
+      done: signal(false),
+    },
+    {
+      id: 2,
+      text: "Build an app",
+      done: signal(false),
+    },
   ]);
 
   return (
@@ -167,7 +179,10 @@ A loader that ignores the options argument works unchanged. Pass props to the lo
 ```jsx
 <Lazy
   loader={() => import("./UserProfile").then((m) => m.default)}
-  props={{ userId: 123, theme: "dark" }}
+  props={{
+    userId: 123,
+    theme: "dark",
+  }}
 />
 // The loaded UserProfile receives userId 123 and theme "dark"
 ```

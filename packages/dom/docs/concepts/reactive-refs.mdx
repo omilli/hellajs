@@ -17,7 +17,10 @@ const count = signal(0);
 $ref(".counter").text(count); // The element reads "0"
 $ref(".input").attr({ disabled: () => count() > 5 }); // disabled appears once count passes 5
 $ref(".button").on("click", () => count(count() + 1)); // Clicking bumps the counter
-$ref(".button").e("focus", { handler: () => console.log("focused"), options: { once: true } });
+$ref(".button").e("focus", {
+  handler: () => console.log("focused"),
+  options: { once: true },
+});
 
 $ref(".node")
   .text(() => `Count: ${count()}`)

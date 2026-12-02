@@ -23,7 +23,10 @@ export function load(id: string) {
     filename: id,
     target: "dom",
   });
-  return { code, map };
+  return {
+    code,
+    map,
+  };
 }
 ```
 
@@ -43,7 +46,10 @@ export function load(id: string, server: boolean) {
     lang: langOf(id),
     target: server ? "ast" : "dom",
   });
-  return result ? { code: result.code, map: result.map } : null;
+  return result ? {
+    code: result.code,
+    map: result.map,
+  } : null;
 }
 ```
 

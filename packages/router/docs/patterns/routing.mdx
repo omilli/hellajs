@@ -181,7 +181,10 @@ Read the query string from the handler's second argument, and pass it with `quer
 import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
-type SearchResultsProps = { term?: string; sort?: string };
+type SearchResultsProps = {
+  term?: string;
+  sort?: string;
+};
 
 const SearchResults = ({ term, sort }: SearchResultsProps) => <div>Results for {term} (sorted by {sort})</div>;
 const currentView = signal(<div>Loading…</div>);
@@ -194,7 +197,10 @@ router({
   }
 });
 
-navigate('/search', { query: { q: 'hello', sort: 'date' } }); // /search?q=hello&sort=date
+navigate('/search', { query: {
+  q: 'hello',
+  sort: 'date',
+} }); // /search?q=hello&sort=date
 ```
 
 ### Redirect
@@ -219,7 +225,10 @@ router({
     '/todos': () => currentView(<TodoList />)
   },
   redirects: [
-    { from: ['/tasks', '/items'], to: '/todos' }
+    {
+      from: ['/tasks', '/items'],
+      to: '/todos',
+    }
   ]
 });
 ```
@@ -317,11 +326,20 @@ router({
   }
 });
 
-type NavItem = { path: string; label: string };
+type NavItem = {
+  path: string;
+  label: string;
+};
 
 const navItems: NavItem[] = [
-  { path: '/dashboard', label: 'Dashboard' },
-  { path: '/dashboard/users', label: 'Users' }
+  {
+    path: '/dashboard',
+    label: 'Dashboard',
+  },
+  {
+    path: '/dashboard/users',
+    label: 'Users',
+  }
 ];
 
 const Nav = () => (
@@ -345,7 +363,9 @@ import { signal } from '@hellajs/core';
 const Profile = ({ id }: { id?: string }) => <div>Profile {id}</div>;
 const currentView = signal(<div>Loading…</div>);
 const labels: Record<string, string> = {
-  '/admin': 'Admin', '/users': 'Users', '/:id': 'Profile'
+  '/admin': 'Admin',
+  '/users': 'Users',
+  '/:id': 'Profile',
 };
 
 router({
@@ -420,11 +440,19 @@ createServer((req, res) => {
 
   // url overrides window.location; resolution is synchronous, so currentView
   // holds the matched view before ssr walks the tree.
-  router({ routes, url: pathname + search, notFound });
+  router({
+    routes,
+    url: pathname + search,
+    notFound,
+  });
 
   const body = ssr(<App />);
   res.setHeader('content-type', 'text/html');
-  res.end(doc({ lang: 'en', head: { title: 'App' }, body }));
+  res.end(doc({
+    lang: 'en',
+    head: { title: 'App' },
+    body,
+  }));
 }).listen(3000);
 ```
 
@@ -452,11 +480,18 @@ const App = () => <main>{currentView}</main>;
 
 createServer(async (req, res) => {
   const { pathname, search } = new URL(req.url, `http://${req.headers.host}`);
-  router({ routes, url: pathname + search });
+  router({
+    routes,
+    url: pathname + search,
+  });
 
   const body = await ssr.async(<App />);
   res.setHeader('content-type', 'text/html');
-  res.end(doc({ lang: 'en', head: { title: 'App' }, body }));
+  res.end(doc({
+    lang: 'en',
+    head: { title: 'App' },
+    body,
+  }));
 }).listen(3000);
 ```
 
@@ -484,12 +519,23 @@ const App = () => <main>{currentView}</main>;
 
 createServer((req, res) => {
   const { pathname, search } = new URL(req.url, `http://${req.headers.host}`);
-  router({ routes, url: pathname + search });
+  router({
+    routes,
+    url: pathname + search,
+  });
   res.setHeader('content-type', 'text/html');
   Readable.fromWeb(
     doc({
       lang: 'en',
-      head: { title: 'App', scripts: [{ src: '/client.js', type: 'module' }] },
+      head: {
+        title: 'App',
+        scripts: [
+          {
+            src: '/client.js',
+            type: 'module',
+          },
+        ],
+      },
       body: ssr.stream(<App />),
       mount: '#app'
     }).pipeThrough(new TextEncoderStream())

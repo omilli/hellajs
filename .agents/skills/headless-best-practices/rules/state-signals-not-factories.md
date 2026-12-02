@@ -33,8 +33,14 @@ const Profile = () => (
 import { combobox } from "@hellajs/headless";
 
 const countries = [
-  { value: "se", label: "Sweden" },
-  { value: "no", label: "Norway" },
+  {
+    value: "se",
+    label: "Sweden",
+  },
+  {
+    value: "no",
+    label: "Norway",
+  },
 ];
 const Country = combobox({ items: () => countries });
 

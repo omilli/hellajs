@@ -28,16 +28,40 @@ await todos.fetch();
 ```ts
 import { resource, resourceCache } from "@hellajs/resource";
 
-interface Todo { id: number; text: string; done: boolean; }
+interface Todo {
+  id: number;
+  text: string;
+  done: boolean;
+}
 const fetchTodos = async (): Promise<Todo[]> => (await fetch("/api/todos")).json();
-const todos = resource(fetchTodos, { key: () => "todos", cacheTime: 60_000 });
+const todos = resource(fetchTodos, {
+  key: () => "todos",
+  cacheTime: 60_000,
+});
 await todos.fetch();
 
 // New array identity through setData: the signal fires, the cache entry follows
-todos.setData((old) => [...(old ?? []), { id: 4, text: "Ship it", done: false }]);
+todos.setData((old) => [
+  ...(old ?? []),
+  {
+    id: 4,
+    text: "Ship it",
+    done: false,
+  },
+]);
 // Cross-cutting write against the entry itself
 resourceCache.updateMultiple<Todo[]>([
-  { key: "todos", updater: (old) => [...(old ?? []), { id: 5, text: "Rename", done: true }] },
+  {
+    key: "todos",
+    updater: (old) => [
+      ...(old ?? []),
+      {
+        id: 5,
+        text: "Rename",
+        done: true,
+      },
+    ],
+  },
 ]);
 console.log(resourceCache.get<Todo[]>("todos")?.length); // 3: the entry changed
 console.log(todos.data()?.length); // 2: the resource's own data() did not

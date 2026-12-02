@@ -15,7 +15,10 @@ Passing an existing store as a value inside another store's initial object compo
 import { store } from "@hellajs/store";
 
 const userStore = store({ name: "Ada" });
-const appStore = store({ user: userStore, version: 1 });
+const appStore = store({
+  user: userStore,
+  version: 1,
+});
 
 // Throws: "user" is a nested-store key, not a signal-backed one
 appStore.$subscribe("user", (next) => renderUser(next));
@@ -29,7 +32,10 @@ import { store } from "@hellajs/store";
 function renderUser(name: string) {}
 
 const userStore = store({ name: "Ada" });
-const appStore = store({ user: userStore, version: 1 });
+const appStore = store({
+  user: userStore,
+  version: 1,
+});
 
 // Subscribe through the owning store
 const stop = userStore.$subscribe("name", (next) => renderUser(next));

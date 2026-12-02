@@ -18,7 +18,10 @@ import { transform } from "hellajs-compiler";
 // and the same typo resurfaces at the first JSX file instead of failing at
 // config load.
 try {
-  transform("", { filename: "probe.js", targets: target });
+  transform("", {
+    filename: "probe.js",
+    targets: target,
+  });
 } catch (error) {
   console.error("hella config rejected", error);
 }
@@ -32,7 +35,10 @@ import { transform } from "hellajs-compiler";
 
 // Probe with empty input at construction: validation throws before the
 // JSX sniff, so a bad target or unknown key fails the build eagerly.
-const options: TransformOptions = { filename: "probe.js", target };
+const options: TransformOptions = {
+  filename: "probe.js",
+  target,
+};
 transform("", options);
 ```
 

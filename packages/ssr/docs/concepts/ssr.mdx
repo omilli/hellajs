@@ -65,7 +65,10 @@ import { ssr, doc } from '@hellajs/ssr';
 export const App = () => <h1>Hello</h1>;
 
 // Server: the app renders inside the #app wrapper
-const page = doc({ mount: '#app', body: ssr(<App />) }); // "<!DOCTYPE html><html><head></head><body><div id=\"app\"><h1>Hello</h1></div></body></html>"
+const page = doc({
+  mount: '#app',
+  body: ssr(<App />),
+}); // "<!DOCTYPE html><html><head></head><body><div id=\"app\"><h1>Hello</h1></div></body></html>"
 ```
 
 ```jsx

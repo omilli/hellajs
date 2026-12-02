@@ -104,7 +104,10 @@ import { hoverIntent } from "@hellajs/headless/utils";
 
 const disposals: (() => void)[] = [];
 const wire = (label: string) => (node?: Element) => {
-  if (node) disposals.push(hoverIntent(node, { onOpen: () => console.log(label), onClose: () => {} }));
+  if (node) disposals.push(hoverIntent(node, {
+    onOpen: () => console.log(label),
+    onClose: () => {},
+  }));
 };
 
 const Tips = () => (
@@ -133,7 +136,10 @@ let dispose: (() => void) | undefined;
 const Tip = () => (
   <span
     hook:afterMount={(node) => {
-      if (node) dispose = hoverIntent(node, { onOpen: () => {}, onClose: () => {} });
+      if (node) dispose = hoverIntent(node, {
+        onOpen: () => {},
+        onClose: () => {},
+      });
     }}
     hook:beforeDestroy={() => dispose?.()}
   >
@@ -150,5 +156,8 @@ mount(<Tip />, "#app"); // Unmounting the span removes its listeners and clears 
 
 ```typescript
 // ❌ Throws
-hoverIntent(null, { onOpen: () => {}, onClose: () => {} }); // [headless] hoverIntent: target is required
+hoverIntent(null, {
+  onOpen: () => {},
+  onClose: () => {},
+}); // [headless] hoverIntent: target is required
 ```

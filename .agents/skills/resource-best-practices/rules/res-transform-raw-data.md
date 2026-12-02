@@ -17,7 +17,10 @@ import { resource } from "@hellajs/resource";
 // Mapping inside the fetcher: the cache now holds view models, and any
 // writer on this resource must speak view-model, not the server DTO
 const userLabel = resource(async () => {
-  const dto = (await (await fetch("/api/user")).json()) as { name: string; email: string };
+  const dto = (await (await fetch("/api/user")).json()) as {
+    name: string;
+    email: string;
+  };
   return dto.name.toUpperCase();
 });
 ```
@@ -27,7 +30,11 @@ const userLabel = resource(async () => {
 ```ts
 import { resource } from "@hellajs/resource";
 
-interface UserDto { id: number; name: string; email: string; }
+interface UserDto {
+  id: number;
+  name: string;
+  email: string;
+}
 const fetchUser = async (key: string): Promise<UserDto> =>
   (await fetch(`/api/users/${key}`)).json();
 

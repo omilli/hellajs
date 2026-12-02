@@ -16,7 +16,10 @@ import { hoverIntent } from "@hellajs/headless/utils";
 
 // Without pointerOnly, arrow-key roving across the parent menu fires the
 // focus arm and every submenu the rove passes over opens.
-const dispose = hoverIntent(subTrigger, { onOpen: openSub, onClose: closeSub });
+const dispose = hoverIntent(subTrigger, {
+  onOpen: openSub,
+  onClose: closeSub,
+});
 ```
 
 **Correct (what is right):**

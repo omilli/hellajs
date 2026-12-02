@@ -31,13 +31,23 @@ await posts.fetch(); // still a network call
 ```ts
 import { resource, resourceCache } from "@hellajs/resource";
 
-interface Post { id: number; title: string; }
+interface Post {
+  id: number;
+  title: string;
+}
 const fetchPosts = async (key: string): Promise<Post[]> =>
   (await fetch(`/api/posts/${key}`)).json();
 
 // Same fetcher reference: the resource joins the prefetched cache entry
-await resourceCache.prefetch({ fetcher: fetchPosts, key: "react", cacheTime: 60_000 });
-const posts = resource(fetchPosts, { key: () => "react", cacheTime: 60_000 });
+await resourceCache.prefetch({
+  fetcher: fetchPosts,
+  key: "react",
+  cacheTime: 60_000,
+});
+const posts = resource(fetchPosts, {
+  key: () => "react",
+  cacheTime: 60_000,
+});
 await posts.fetch(); // cache hit - no network
 ```
 

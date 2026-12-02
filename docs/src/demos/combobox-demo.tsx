@@ -2,10 +2,22 @@
 import { Combobox } from "@components/ui/combobox.js";
 
 const fruits = [
-  { value: "apple", label: "Apple" },
-  { value: "blueberry", label: "Blueberry" },
-  { value: "canteloupe", label: "Canteloupe" },
-  { value: "date", label: "Date" },
+  {
+    value: "apple",
+    label: "Apple",
+  },
+  {
+    value: "blueberry",
+    label: "Blueberry",
+  },
+  {
+    value: "canteloupe",
+    label: "Canteloupe",
+  },
+  {
+    value: "date",
+    label: "Date",
+  },
 ];
 
 export function ComboboxDemo() {

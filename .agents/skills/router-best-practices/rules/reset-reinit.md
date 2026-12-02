@@ -30,7 +30,10 @@ import { resetRouter, router } from "@hellajs/router";
 router({ routes: { "/": () => {} } });
 
 // swap config in one call: old listeners detach, new config takes over
-router({ routes: { "/v2": () => {} }, mode: "hash" });
+router({
+  routes: { "/v2": () => {} },
+  mode: "hash",
+});
 
 // full teardown when route state and guards must not leak:
 resetRouter();

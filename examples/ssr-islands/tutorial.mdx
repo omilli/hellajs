@@ -73,7 +73,10 @@ const hellajsJsx = (target) => ({
         target: target ?? "ast",
       });
       if (!result) return undefined;
-      return { contents: result.code, loader: "js" };
+      return {
+        contents: result.code,
+        loader: "js",
+      };
     });
   },
 });
@@ -184,14 +187,22 @@ app.get("*", (c) =>
       head: {
         title: "SSR Islands",
         raw: `<style id="hella-css">${cssText()}</style>`,
-        scripts: [{ src: "/client.js", type: "module" }],
+        scripts: [
+          {
+            src: "/client.js",
+            type: "module",
+          },
+        ],
       },
       body: ssr(App()),
     }),
   ),
 );
 
-serve({ fetch: app.fetch, port: Number(process.env.PORT) || 3000 });
+serve({
+  fetch: app.fetch,
+  port: Number(process.env.PORT) || 3000,
+});
 ```
 
 **Code Explanation**
@@ -320,14 +331,22 @@ app.get("*", (c) =>
       head: {
         title: "SSR Islands",
         raw: `<style id="hella-css">${cssText()}</style>`,
-        scripts: [{ src: "/client.js", type: "module" }],
+        scripts: [
+          {
+            src: "/client.js",
+            type: "module",
+          },
+        ],
       },
       body: ssr(App()),
     }),
   ),
 );
 
-serve({ fetch: app.fetch, port: Number(process.env.PORT) || 3000 });
+serve({
+  fetch: app.fetch,
+  port: Number(process.env.PORT) || 3000,
+});
 ```
 
 ### `src/client.tsx`

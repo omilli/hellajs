@@ -70,20 +70,38 @@ Items that [`ForEach`](/reference/dom/foreach) rendered on the server are kept a
 import { signal } from "@hellajs/core";
 import { ForEach } from "@hellajs/dom";
 
-const items = signal([{ id: 1, label: "a" }, { id: 2, label: "b" }]);
+const items = signal([
+  {
+    id: 1,
+    label: "a",
+  },
+  {
+    id: 2,
+    label: "b",
+  },
+]);
 
 // The server rendered <ul><li>a</li><li>b</li></ul> inside #app
 hydrate(
   <ul>
     <ForEach
       each={items}
-      use={(item: { id: number; label: string }) => <li key={item.id}>{item.label}</li>}
+      use={(item: {
+        id: number;
+        label: string;
+      }) => <li key={item.id}>{item.label}</li>}
     />
   </ul>,
   "#app"
 ); // The two <li>s are kept
 
-items([...items(), { id: 3, label: "c" }]); // A third <li> appears after them
+items([
+  ...items(),
+  {
+    id: 3,
+    label: "c",
+  },
+]); // A third <li> appears after them
 ```
 
 ## Important Considerations

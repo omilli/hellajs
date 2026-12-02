@@ -40,7 +40,10 @@ export function ToastDemo() {
     <div class={toastDemo}>
       <button
         on:click={() =>
-          toast("Saved", { description: "Your work is safe", type: "success" })
+          toast("Saved", {
+            description: "Your work is safe",
+            type: "success",
+          })
         }
       >
         Save

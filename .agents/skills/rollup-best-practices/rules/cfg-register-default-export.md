@@ -16,7 +16,10 @@ import { rollupHellaJS } from "rollup-plugin-hellajs"; // no named export exists
 
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   // the factory is also never called: a function in the plugins array
   // registers no hooks, so JSX ships untransformed
   plugins: [rollupHellaJS],
@@ -30,7 +33,10 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   plugins: [rollupHellaJS()],
 };
 ```

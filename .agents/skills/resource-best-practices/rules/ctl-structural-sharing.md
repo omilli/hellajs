@@ -29,8 +29,14 @@ const rows = computed(() => report.data()?.rows ?? []);
 import { computed } from "@hellajs/core";
 import { resource } from "@hellajs/resource";
 
-interface Row { id: number; total: number; }
-interface Report { rows: Row[]; generatedAt: string; }
+interface Row {
+  id: number;
+  total: number;
+}
+interface Report {
+  rows: Row[];
+  generatedAt: string;
+}
 
 const report = resource<Report>(() => fetch("/api/report").then((r) => r.json()), {
   refetchInterval: 5000,

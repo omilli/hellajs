@@ -24,7 +24,10 @@ console.log(resourceCache.config.maxSize); // still 1000
 ```ts
 import { resourceCache } from "@hellajs/resource";
 
-resourceCache.setConfig({ maxSize: 5000, enableLRU: true });
+resourceCache.setConfig({
+  maxSize: 5000,
+  enableLRU: true,
+});
 console.log(resourceCache.config.maxSize); // 5000
 ```
 

@@ -10,7 +10,10 @@ Call `href` with a route pattern and the values to fill in. Same-origin `<a>` cl
 import { href } from '@hellajs/router';
 
 const ProfileLink = ({ id }: { id: string }) => (
-  <a href={href('/users/:id', { params: { id }, query: { tab: 'overview' } })}>Profile</a>
+  <a href={href('/users/:id', {
+    params: { id },
+    query: { tab: 'overview' },
+  })}>Profile</a>
 );
 // For id "123" the href is "/users/123?tab=overview"
 ```
@@ -20,7 +23,10 @@ const ProfileLink = ({ id }: { id: string }) => (
 ```typescript
 import { href } from '@hellajs/router';
 
-href('/users/:id', { params: { id: '123' }, query: { tab: 'overview' } }); // '/users/123?tab=overview'
+href('/users/:id', {
+  params: { id: '123' },
+  query: { tab: 'overview' },
+}); // '/users/123?tab=overview'
 
 href('/search', { query: { q: 'hello world' } }); // '/search?q=hello%20world'
 ```

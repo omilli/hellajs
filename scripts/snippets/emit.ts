@@ -71,6 +71,8 @@ export function splitImports(text: string): { imports: string[]; body: string[] 
 /**
  * Whether a block holds executable statements (vs. type/interface/declare
  * declarations and bare signatures). Import lines are already stripped.
+ * Signature lines that begin with `<` (generic call signatures inside a type
+ * literal, one member per line) must not read as JSX openers.
  * @param bodyLines The block's body lines
  * @returns True if at least one line executes something
  */
@@ -83,6 +85,7 @@ export function isExecutableBlock(bodyLines: string[]): boolean {
     if (/^(export\s+)?function\b/.test(t) && !t.includes("{")) return false; // signature line (type-param defaults carry `=`)
     if (/^const\s+\w+\s*:\s*[^=]+$/.test(t)) return false; // const signature (no initializer)
     if (/^\w+\s*\(.*\)\s*:\s*[^=]*;$/.test(t)) return false; // type-literal member signature
+    if (/^<.*>\s*\([^)]*\)\s*:\s*[^=]*;$/.test(t)) return false; // generic call-signature member (ends in `;`, unlike a JSX opener)
     return EXECUTABLE_RE.test(t) || ASSIGN_RE.test(stripArrows(t));
   });
 }

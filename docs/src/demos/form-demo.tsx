@@ -33,7 +33,10 @@ const resetButton = style("demo-reset-button", {
 export function FormDemo() {
   const saved = signal("");
   const form = createForm(
-    { email: "", name: "" },
+    {
+      email: "",
+      name: "",
+    },
     {
       validators: {
         email: (v) => (v.includes("@") ? null : "Enter a valid email"),

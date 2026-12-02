@@ -43,13 +43,19 @@ export function SonnerDemo() {
     <>
       <Toaster richColors />
       <div class="demo-row">
-        <Button on:click={() => toast("Saved", { description: "Your work is safe.", type: "success" })}>Success</Button>
+        <Button on:click={() => toast("Saved", {
+          description: "Your work is safe.",
+          type: "success",
+        })}>Success</Button>
         <Button on:click={() => toast("Something broke.", { type: "error" })}>Error</Button>
         <Button on:click={() => toast("Disk almost full.", { type: "warning" })}>Warning</Button>
         <Button on:click={() => toast("New version available.", { type: "info" })}>Info</Button>
       </div>
       <div class="demo-row">
-        <Button variant="outline" on:click={() => toast("Deleted", { action: { label: "Undo", onclick: () => toast("Restored.", { type: "success" }) } })}>Action toast</Button>
+        <Button variant="outline" on:click={() => toast("Deleted", { action: {
+          label: "Undo",
+          onclick: () => toast("Restored.", { type: "success" }),
+        } })}>Action toast</Button>
         <Button variant="outline" on:click={firePromise}>{() => (pending() ? "Uploading…" : "Promise toast")}</Button>
         <Button variant="outline" on:click={() => toast.dismiss()}>Dismiss all</Button>
       </div>

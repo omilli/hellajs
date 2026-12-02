@@ -1,6 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
-import { logger, projectRoot } from "./utils/index.ts";
+import {
+  OBJECT_LITERAL_LANGS,
+  findUnbrokenLiteralsInBlocks,
+  logger,
+  projectRoot,
+} from "./utils/index.ts";
 import { extractBlocks } from "./snippets/blocks.ts";
 import type { MarkdownBlock } from "./snippets/blocks.ts";
 import { emitModules, isExecutableBlock, splitImports } from "./snippets/emit.ts";
@@ -8,15 +13,23 @@ import { EXTERNAL_IMPORT_RE, LANGS_JS, LANGS_TS } from "./snippets/emit.ts";
 import { typecheckDir } from "./snippets/tsc.ts";
 import type { TscDiagnostic } from "./snippets/tsc.ts";
 import { compileSkill, listSkills, loadSkill, validateSkill } from "./skills-build.ts";
+import type { SkillSources } from "./skills-build.ts";
 
 /**
  * Guard (`vp run skills-check`, composed into `lint:guards`): keeps the
- * `*-best-practices` skills honest two ways.
+ * `*-best-practices` skills honest three ways.
  *
  * Freshness: compiles every skill's `AGENTS.md` into the run scratch dir and
  * byte-compares against the committed artifact — a mismatch means `rules/`
  * changed without a rebuild; exit 1 tells the author to run
  * `vp run skills-build`. No git state involved.
+ *
+ * Object-literal break: every object literal, type literal, and interface body
+ * with two or more members in a ts/tsx/js/jsx fence of any skill's `SKILL.md`
+ * or rule file breaks across lines, one member per line (`guides/docs.md`
+ * §Example Code Style) — the same AST check `doc-structure.ts` runs over docs;
+ * Incorrect-labeled examples obey it too (the label marks semantic wrongness,
+ * not formatting).
  *
  * Typecheck: every rule file's fenced ts/tsx/jsx blocks are emitted (one
  * module per rule file, `// RULESRC <skill>/<rule-file>:<line>` breadcrumbs)
@@ -30,8 +43,34 @@ import { compileSkill, listSkills, loadSkill, validateSkill } from "./skills-bui
 
 const ALL_LANGS = new Set([...LANGS_TS, ...LANGS_JS]);
 const OUT_DIR = path.join(projectRoot, ".skills-snippets");
+const skillsDir = path.join(projectRoot, ".agents", "skills");
 /** Mirrors `doc-snippets.ts`'s path-mapped packages (headless/ui resolve via node_modules). */
 const PACKAGES = ["core", "dom", "css", "resource", "router", "store", "ssr"] as const;
+
+/**
+ * Object-literal break over every skill's fences: each `SKILL.md` directly
+ * under `.agents/skills/<skill>/` (first-party skills included) plus the
+ * loaded rule files.
+ * @param skills The loaded best-practices skills
+ * @returns Findings as `path:line: message` strings
+ */
+function checkObjectLiterals(skills: SkillSources[]): string[] {
+  const files = new Set<string>(
+    skills.flatMap((skill) => skill.ruleFiles.map((rule) => rule.file)),
+  );
+  for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
+    const skillMd = path.join(skillsDir, entry.name, "SKILL.md");
+    if (entry.isDirectory() && fs.existsSync(skillMd)) files.add(skillMd);
+  }
+  return [...files]
+    .sort()
+    .flatMap((file) =>
+      findUnbrokenLiteralsInBlocks(extractBlocks(file, OBJECT_LITERAL_LANGS)).map(
+        (hit) =>
+          `${path.relative(projectRoot, file)}:${hit.line}: single-line ${hit.kind} with ${hit.members} members — break it across lines, one member per line`,
+      ),
+    );
+}
 
 /**
  * Extracts a rule file's typecheckable blocks, applying the skills skip
@@ -137,6 +176,13 @@ function main(): void {
         logger.error(problem);
       }
       logger.error(`${problems.length} validation problem(s)`);
+      process.exit(1);
+    }
+
+    const literalFindings = checkObjectLiterals(skills);
+    if (literalFindings.length > 0) {
+      for (const finding of literalFindings) logger.error(finding);
+      logger.error(`${literalFindings.length} single-line literal finding(s)`);
       process.exit(1);
     }
 

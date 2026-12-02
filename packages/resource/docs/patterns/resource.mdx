@@ -71,11 +71,18 @@ import { resource, resourceCache } from '@hellajs/resource';
 const userId = signal(1);
 const fetchUser = async (id: number) => (await fetch(`/api/users/${id}`)).json();
 
-const userResource = resource(fetchUser, { key: () => userId(), cacheTime: 60000 });
+const userResource = resource(fetchUser, {
+  key: () => userId(),
+  cacheTime: 60000,
+});
 
 // Call on link hover, or ahead of navigation
 const prefetchUser = () =>
-  resourceCache.prefetch({ fetcher: fetchUser, key: userId(), cacheTime: 60000 });
+  resourceCache.prefetch({
+    fetcher: fetchUser,
+    key: userId(),
+    cacheTime: 60000,
+  });
 
 await prefetchUser(); // Fetched and cached under fetchUser
 await userResource.fetch(); // Cache hit: same fetcher, same key
@@ -104,16 +111,30 @@ Show the change at once with `onMutate`, then confirm or roll it back with `onSe
 ```typescript
 import { resource } from '@hellajs/resource';
 
-type Todo = { id: number; text: string; done: boolean };
+type Todo = {
+  id: number;
+  text: string;
+  done: boolean;
+};
 
 const todos = resource<Todo[]>(() => fetch('/api/todos').then((r) => r.json()));
 
 const addTodo = resource(
   (text) =>
-    fetch('/api/todos', { method: 'POST', body: JSON.stringify({ text, done: false }) }).then((r) => r.json()),
+    fetch('/api/todos', {
+      method: 'POST',
+      body: JSON.stringify({
+        text,
+        done: false,
+      }),
+    }).then((r) => r.json()),
   {
     onMutate: (text) => {
-      const temp: Todo = { id: Date.now(), text: String(text), done: false };
+      const temp: Todo = {
+        id: Date.now(),
+        text: String(text),
+        done: false,
+      };
       todos.setData(old => [...(old || []), temp]); // The new todo shows at once
       return { temp };
     },
@@ -142,7 +163,10 @@ resourceCache.set('user:1', { id: 1 }, 60000);
 resourceCache.set('posts:1', [{ id: 10 }], 60000);
 
 const saveUser = resource(
-  (data) => fetch('/api/user', { method: 'PUT', body: JSON.stringify(data) }).then((r) => r.json()),
+  (data) => fetch('/api/user', {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  }).then((r) => r.json()),
   { invalidates: ['user:', /^posts:\d+$/] }
 );
 
@@ -175,7 +199,10 @@ Map the response for `data()` while the cache keeps the original.
 ```typescript
 import { resource } from '@hellajs/resource';
 
-const stats = resource<{ total: number; completed: number }, undefined, number>(
+const stats = resource<{
+  total: number;
+  completed: number;
+}, undefined, number>(
   () => fetch('/api/todos').then((r) => r.json()),
   { transform: (data) => data.completed / data.total * 100 }
 );
@@ -202,7 +229,10 @@ const dormant = resource(
 const gate = signal(false);
 const conditional = resource(
   () => fetch('/api/data').then((r) => r.json()),
-  { enabled: () => gate(), refetchOnKeyChange: true }
+  {
+    enabled: () => gate(),
+    refetchOnKeyChange: true,
+  }
 );
 
 gate(true); // enabled flips to true: fetches at once
@@ -220,7 +250,10 @@ window.dispatchEvent(new Event('offline')); // The browser goes offline
 
 const feed = resource(
   () => fetch('/api/feed').then((r) => r.json()),
-  { pauseWhenOffline: true, refetchOnKeyChange: true }
+  {
+    pauseWhenOffline: true,
+    refetchOnKeyChange: true,
+  }
 );
 
 feed.fetch();

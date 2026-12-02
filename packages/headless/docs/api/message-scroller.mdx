@@ -77,7 +77,10 @@ import { messageScroller, ScrollerRows } from "@hellajs/headless";
 const atBottom = signal(true);
 
 const Chat = () => {
-  const Scroller = messageScroller({ atBottom, threshold: 40 });
+  const Scroller = messageScroller({
+    atBottom,
+    threshold: 40,
+  });
 
   return (
     <Scroller.Root>

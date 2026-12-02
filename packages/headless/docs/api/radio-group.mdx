@@ -149,7 +149,10 @@ import { radioGroup } from "@hellajs/headless";
 const plan = signal("");
 
 const Picker = () => {
-  const Radio = radioGroup({ value: () => plan(), onValueChange: (next) => plan(next) });
+  const Radio = radioGroup({
+    value: () => plan(),
+    onValueChange: (next) => plan(next),
+  });
 
   return (
     <Radio.Root>

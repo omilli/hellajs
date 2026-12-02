@@ -14,7 +14,10 @@ const page = (name: string) => <div><h1>Hello {name}</h1></div>;
 
 createServer((req, res) => {
   res.setHeader('content-type', 'text/html');
-  res.end(doc({ head: { title: 'Hello' }, body: ssr(page('World')) })); // "<!DOCTYPE html><html><head><title>Hello</title></head><body><div><h1>Hello World</h1></div></body></html>"
+  res.end(doc({
+    head: { title: 'Hello' },
+    body: ssr(page('World')),
+  })); // "<!DOCTYPE html><html><head><title>Hello</title></head><body><div><h1>Hello World</h1></div></body></html>"
 }).listen(3000);
 ```
 
@@ -63,7 +66,10 @@ import { ssr, doc } from '@hellajs/ssr';
 const app = express();
 app.get('/', (req, res) => {
   const body = ssr(<div><h1>Hello {req.query.name ?? 'World'}</h1></div>); // GET / → "<div><h1>Hello World</h1></div>"
-  res.send(doc({ head: { title: 'Hello' }, body }));
+  res.send(doc({
+    head: { title: 'Hello' },
+    body,
+  }));
 });
 app.listen(3000);
 ```
@@ -79,7 +85,10 @@ import { ssr, doc } from '@hellajs/ssr';
 const app = new Hono();
 app.get('/', (c) => {
   const body = ssr(<div><h1>Hello {c.req.query('name') ?? 'World'}</h1></div>); // GET / → "<div><h1>Hello <!--[-->World<!--]--></h1></div>"
-  return c.html(doc({ head: { title: 'Hello' }, body }));
+  return c.html(doc({
+    head: { title: 'Hello' },
+    body,
+  }));
 });
 export default app; // mount anywhere: @hono/node-server, Deno, workers
 ```
@@ -136,7 +145,10 @@ import { ssr, doc } from '@hellajs/ssr';
 const App = () => <h1>Profile</h1>;
 
 // Server: the app renders inside the #app wrapper
-const page = doc({ mount: '#app', body: ssr(<App />) }); // "<!DOCTYPE html><html><head></head><body><div id=\"app\"><h1>Profile</h1></div></body></html>"
+const page = doc({
+  mount: '#app',
+  body: ssr(<App />),
+}); // "<!DOCTYPE html><html><head></head><body><div id=\"app\"><h1>Profile</h1></div></body></html>"
 ```
 
 ```jsx
@@ -169,7 +181,11 @@ import { ssr, doc } from '@hellajs/ssr';
 // Server: one fetch feeds both the markup and the payload
 const user = await fetch('/api/users/1').then(r => r.json());
 const body = ssr(<h1>Hello {user.name}</h1>);
-const page = doc({ mount: '#app', data: { user }, body }); // <body><div id="app">…</div><script type="application/json" id="hella-data">{"user":…}</script></body>
+const page = doc({
+  mount: '#app',
+  data: { user },
+  body,
+}); // <body><div id="app">…</div><script type="application/json" id="hella-data">{"user":…}</script></body>
 ```
 
 ```js
@@ -189,7 +205,11 @@ Let each route component carry its own `<title>` and `<meta>`. [`ssr.head`](/ref
 import { createServer } from 'node:http';
 import { ssr, doc } from '@hellajs/ssr';
 
-type ProfileUser = { name: string; tagline: string; id: string };
+type ProfileUser = {
+  name: string;
+  tagline: string;
+  id: string;
+};
 
 const Profile = (user: ProfileUser) => (
   <div>
@@ -205,7 +225,11 @@ createServer(async (req, res) => {
   const head = ssr.head();
   const body = ssr(Profile(user), { head }); // "<div><h1>Ada</h1></div>": the <title>/<meta>/<link> hoisted out
   res.setHeader('content-type', 'text/html');
-  res.end(doc({ body, head, mount: '#app' })); // <head><title>Ada - Profile</title><meta name="description" content="Engineer"><link rel="canonical" href="/users/1"><style></style></head>
+  res.end(doc({
+    body,
+    head,
+    mount: '#app',
+  })); // <head><title>Ada - Profile</title><meta name="description" content="Engineer"><link rel="canonical" href="/users/1"><style></style></head>
 }).listen(3000);
 ```
 
@@ -225,7 +249,11 @@ const Page = () => (
 const head = ssr.head();
 ssr(Page(), { head });
 // The stream gets its own collection so the body stays free of the head tags
-const page = doc({ body: ssr.stream(Page(), { head: ssr.head() }), head, mount: '#app' }); // first chunk: "<!DOCTYPE html><html><head><title>Dashboard</title><style></style></head><body><div id=\"app\">"
+const page = doc({
+  body: ssr.stream(Page(), { head: ssr.head() }),
+  head,
+  mount: '#app',
+}); // first chunk: "<!DOCTYPE html><html><head><title>Dashboard</title><style></style></head><body><div id=\"app\">"
 ```
 
 ### Streaming responses
@@ -260,7 +288,12 @@ createServer((req, res) => {
     doc({
       lang: 'en',
       mount: '#app',                              // the wrapper hydrate(node, '#app') targets
-      head: { scripts: [{ type: 'module', src: '/client.js' }] },
+      head: { scripts: [
+        {
+          type: 'module',
+          src: '/client.js',
+        },
+      ] },
       body: ssr.stream(page(id)),
     }).pipeThrough(new TextEncoderStream())
   ).pipe(res); // first chunk: "<!DOCTYPE html><html lang=\"en\"><head><script type=\"module\" src=\"/client.js\"></script></head><body><div id=\"app\">"

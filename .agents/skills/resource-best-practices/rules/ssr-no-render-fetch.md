@@ -24,7 +24,10 @@ await user.fetch(); // resolves undefined server-side; data() stays undefined
 ```ts
 import { resource } from "@hellajs/resource";
 
-interface UserDto { id: number; name: string; }
+interface UserDto {
+  id: number;
+  name: string;
+}
 
 // Server code fetches directly; the resource never fetches during render
 function createUser(serverUser: UserDto | undefined) {

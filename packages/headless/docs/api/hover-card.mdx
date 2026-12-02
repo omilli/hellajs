@@ -69,7 +69,10 @@ import { mount } from "@hellajs/dom";
 import { hoverCard } from "@hellajs/headless";
 
 const Profile = () => {
-  const Card = hoverCard({ openDelay: 200, closeDelay: 300 });
+  const Card = hoverCard({
+    openDelay: 200,
+    closeDelay: 300,
+  });
 
   return (
     <div>
@@ -123,7 +126,10 @@ import { hoverCard } from "@hellajs/headless";
 const open = signal(false);
 
 const Profile = () => {
-  const Card = hoverCard({ open: () => open(), onOpenChange: (next) => open(next) });
+  const Card = hoverCard({
+    open: () => open(),
+    onOpenChange: (next) => open(next),
+  });
 
   return (
     <div>

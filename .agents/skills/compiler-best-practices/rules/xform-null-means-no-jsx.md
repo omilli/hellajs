@@ -16,8 +16,15 @@ import { transform } from "hellajs-compiler";
 
 // JSX-free files return null: this destructuring throws on the first
 // plain .ts module in the graph.
-const { code, map } = transform(source, { filename: id, lang: "tsx", target: "dom" });
-return { code, map };
+const { code, map } = transform(source, {
+  filename: id,
+  lang: "tsx",
+  target: "dom",
+});
+return {
+  code,
+  map,
+};
 ```
 
 **Correct (what is right):**
@@ -33,7 +40,10 @@ const result: TransformResult | null = transform(source, {
 });
 // Null means no JSX: let the host bundler handle the file natively.
 if (result === null) return null;
-return { code: result.code, map: result.map };
+return {
+  code: result.code,
+  map: result.map,
+};
 ```
 
 Reference: `plugins/compiler/src/pipeline.mjs transform` and `plugins/compiler/tests/transform.test.ts` and `plugins/vite/index.mjs`

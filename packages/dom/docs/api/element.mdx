@@ -148,12 +148,21 @@ import { signal } from "@hellajs/core";
 import { element, ForEach } from "@hellajs/dom";
 
 element("todo-list", () => {
-  const items = signal<{ id: number; text: string }[]>([]);
+  const items = signal<{
+    id: number;
+    text: string;
+  }[]>([]);
   const input = signal("");
 
   const addItem = () => {
     if (input()) {
-      items([...items(), { id: Date.now(), text: input() }]);
+      items([
+        ...items(),
+        {
+          id: Date.now(),
+          text: input(),
+        },
+      ]);
       input("");
     }
   };
@@ -165,7 +174,10 @@ element("todo-list", () => {
       <ul>
         <ForEach
           each={items}
-          use={(item: { id: number; text: string }) => <li key={item.id}>{item.text}</li>}
+          use={(item: {
+            id: number;
+            text: string;
+          }) => <li key={item.id}>{item.text}</li>}
         />
       </ul>
     </div>

@@ -49,13 +49,29 @@ import { mount } from "@hellajs/dom";
 import { command } from "@hellajs/headless";
 
 const commands = [
-  { value: "new", label: "New file", group: "File", keywords: ["create"] },
-  { value: "open", label: "Open file", group: "File" },
-  { value: "theme", label: "Toggle theme", group: "View" },
+  {
+    value: "new",
+    label: "New file",
+    group: "File",
+    keywords: ["create"],
+  },
+  {
+    value: "open",
+    label: "Open file",
+    group: "File",
+  },
+  {
+    value: "theme",
+    label: "Toggle theme",
+    group: "View",
+  },
 ];
 
 const Palette = () => {
-  const Command = command({ items: commands, onValueChange: (next) => console.log(next) });
+  const Command = command({
+    items: commands,
+    onValueChange: (next) => console.log(next),
+  });
 
   return (
     <div>
@@ -110,13 +126,26 @@ import { mount } from "@hellajs/dom";
 import { command } from "@hellajs/headless";
 
 const commands = [
-  { value: "new", label: "New file" },
-  { value: "open", label: "Open file", disabled: true },
-  { value: "theme", label: "Toggle theme" },
+  {
+    value: "new",
+    label: "New file",
+  },
+  {
+    value: "open",
+    label: "Open file",
+    disabled: true,
+  },
+  {
+    value: "theme",
+    label: "Toggle theme",
+  },
 ];
 
 const Palette = () => {
-  const Command = command({ items: commands, onValueChange: (next) => console.log(next) });
+  const Command = command({
+    items: commands,
+    onValueChange: (next) => console.log(next),
+  });
 
   return (
     <div>
@@ -143,7 +172,12 @@ import { mount } from "@hellajs/dom";
 import { command } from "@hellajs/headless";
 
 const open = signal(false);
-const commands = [{ value: "new", label: "New file" }];
+const commands = [
+  {
+    value: "new",
+    label: "New file",
+  },
+];
 
 const Palette = () => {
   const Command = command({ items: commands });
@@ -197,13 +231,23 @@ import { mount } from "@hellajs/dom";
 import { command } from "@hellajs/headless";
 
 const commands = [
-  { value: "new", label: "New file" },
-  { value: "open", label: "Open file" },
+  {
+    value: "new",
+    label: "New file",
+  },
+  {
+    value: "open",
+    label: "Open file",
+  },
 ];
 const active = signal("open");
 
 const Palette = () => {
-  const Command = command({ items: commands, value: () => active(), onValueChange: (next) => active(next) });
+  const Command = command({
+    items: commands,
+    value: () => active(),
+    onValueChange: (next) => active(next),
+  });
 
   return (
     <div>

@@ -34,13 +34,22 @@ function load() {
 ```ts
 import { resource } from "@hellajs/resource";
 
-interface Post { id: number; title: string; }
+interface Post {
+  id: number;
+  title: string;
+}
 const fetchPosts = async (t: string): Promise<Post[]> =>
   (await fetch(`/api/posts?topic=${t}`)).json();
 
 // Every consumer just fetches; concurrent same-key calls join one request
-const a = resource(fetchPosts, { key: () => "react", cacheTime: 60_000 });
-const b = resource(fetchPosts, { key: () => "react", cacheTime: 60_000 });
+const a = resource(fetchPosts, {
+  key: () => "react",
+  cacheTime: 60_000,
+});
+const b = resource(fetchPosts, {
+  key: () => "react",
+  cacheTime: 60_000,
+});
 await Promise.all([a.fetch(), b.fetch()]); // one network call
 ```
 

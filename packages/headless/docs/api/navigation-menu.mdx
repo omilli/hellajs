@@ -130,7 +130,10 @@ import { navigationMenu } from "@hellajs/headless";
 const open = signal("");
 
 const Docs = () => {
-  const Nav = navigationMenu({ value: () => open(), onValueChange: (next) => open(next) });
+  const Nav = navigationMenu({
+    value: () => open(),
+    onValueChange: (next) => open(next),
+  });
 
   return (
     <Nav.Root>
@@ -230,7 +233,10 @@ import { navigationMenu } from "@hellajs/headless";
 const open = signal("");
 
 const Docs = () => {
-  const Nav = navigationMenu({ value: () => open(), onValueChange: (next) => open(next) });
+  const Nav = navigationMenu({
+    value: () => open(),
+    onValueChange: (next) => open(next),
+  });
 
   return (
     <Nav.Root>

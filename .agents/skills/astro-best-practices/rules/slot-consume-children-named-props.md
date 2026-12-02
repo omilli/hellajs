@@ -27,7 +27,10 @@ const Card: ComponentFn = (props) => {
 ```tsx
 import type { HellaChildren, HellaNode } from "@hellajs/dom";
 
-type CardProps = { header?: HellaChildren; children?: HellaChildren };
+type CardProps = {
+  header?: HellaChildren;
+  children?: HellaChildren;
+};
 
 // default slot -> props.children, named slots -> props[name]:
 // render the child arrays as-is

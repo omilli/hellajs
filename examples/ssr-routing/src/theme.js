@@ -1,7 +1,10 @@
 import { css, vars } from "@hellajs/css";
 
 export const tokens = vars({
-  color: { primary: "#2563eb", text: "#333" },
+  color: {
+    primary: "#2563eb",
+    text: "#333",
+  },
   space: { nav: "1rem" },
 });
 

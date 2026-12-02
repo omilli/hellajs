@@ -115,8 +115,16 @@ resourceCache.set('user:123', { name: 'John' }, 60000);
 const user = resourceCache.get<{ name: string }>('user:123');
 if (user) console.log('Cached user:', user.name); // Logs: "Cached user: John"
 
-resourceCache.set({ team: 1 }, [{ id: 1, name: 'Ada' }], 60000);
-const roster = resourceCache.get<{ id: number; name: string }[]>({ team: 1 });
+resourceCache.set({ team: 1 }, [
+  {
+    id: 1,
+    name: 'Ada',
+  },
+], 60000);
+const roster = resourceCache.get<{
+  id: number;
+  name: string;
+}[]>({ team: 1 });
 console.log(roster?.[0]?.name); // Ada: an equal-shaped key hits
 ```
 
@@ -137,7 +145,10 @@ Updates the settings. Pass one setting or both.
 ```typescript
 import { resourceCache } from '@hellajs/resource';
 
-resourceCache.setConfig({ maxSize: 2000, enableLRU: true });
+resourceCache.setConfig({
+  maxSize: 2000,
+  enableLRU: true,
+});
 console.log(resourceCache.config.maxSize); // 2000
 
 resourceCache.setConfig({ maxSize: 5000 }); // A partial update merges with the current settings
@@ -166,8 +177,14 @@ Replaces the data under a key with a new value or with the result of an updater 
 
 ```typescript
 resourceCache.set('user:123', { name: 'John' }, 60000); // seed the entry
-const updated = resourceCache.update<{ name: string; lastSeen?: number }>('user:123',
-  old => ({ ...old, lastSeen: Date.now() }));
+const updated = resourceCache.update<{
+  name: string;
+  lastSeen?: number;
+}>('user:123',
+  old => ({
+    ...old,
+    lastSeen: Date.now(),
+  }));
 console.log(updated); // Logs: true
 resourceCache.update('user:123', { name: 'Johnny' }); // true as well
 ```
@@ -182,11 +199,26 @@ Updates several entries in one call. Each item names a key and a new value or up
 resourceCache.set('user:1', { name: 'Alice' }, 60000);
 resourceCache.set('user:2', { name: 'Bob' }, 60000);
 
-type UserRecord = { name: string; online?: boolean };
+type UserRecord = {
+  name: string;
+  online?: boolean;
+};
 
 resourceCache.updateMultiple<UserRecord>([
-  { key: 'user:1', updater: user => ({ ...user, online: true }) },
-  { key: 'user:2', updater: user => ({ ...user, online: false }) }
+  {
+    key: 'user:1',
+    updater: user => ({
+      ...user,
+      online: true,
+    }),
+  },
+  {
+    key: 'user:2',
+    updater: user => ({
+      ...user,
+      online: false,
+    }),
+  }
 ]);
 console.log(resourceCache.get<UserRecord>('user:1')?.online); // true
 console.log(resourceCache.get<UserRecord>('user:2')?.online); // false
@@ -210,7 +242,11 @@ import { resourceCache } from '@hellajs/resource';
 
 const fetchUser = async (id: number) => (await fetch(`/api/users/${id}`)).json();
 
-const user = await resourceCache.prefetch({ fetcher: fetchUser, key: 1, cacheTime: 60000 });
+const user = await resourceCache.prefetch({
+  fetcher: fetchUser,
+  key: 1,
+  cacheTime: 60000,
+});
 console.log(user); // cached under fetchUser's scope
 ```
 
@@ -344,9 +380,16 @@ import { resource, resourceCache } from '@hellajs/resource';
 
 const fetchUser = async (id: number) => (await fetch(`/api/users/${id}`)).json();
 
-await resourceCache.prefetch({ fetcher: fetchUser, key: 1, cacheTime: 60000 }); // Fetched and cached under fetchUser
+await resourceCache.prefetch({
+  fetcher: fetchUser,
+  key: 1,
+  cacheTime: 60000,
+}); // Fetched and cached under fetchUser
 
-const userResource = resource(fetchUser, { key: 1, cacheTime: 60000 });
+const userResource = resource(fetchUser, {
+  key: 1,
+  cacheTime: 60000,
+});
 await userResource.fetch(); // Cache hit: same fetcher, same key
 ```
 
@@ -365,11 +408,17 @@ const clearUserData = (userId: number) => {
   ]);
 };
 
-const updateUserStatuses = (updates: Array<{ id: number, online: boolean }>) => {
+const updateUserStatuses = (updates: Array<{
+  id: number;
+  online: boolean;
+}>) => {
   resourceCache.updateMultiple(
     updates.map(({ id, online }) => ({
       key: `user:${id}`,
-      updater: (user: { online?: boolean } | undefined) => ({ ...user, online }),
+      updater: (user: { online?: boolean } | undefined) => ({
+        ...user,
+        online,
+      }),
     }))
   );
 };
@@ -381,7 +430,12 @@ clearUserData(1);
 console.log(resourceCache.map.size); // 1: the user's entries are gone, every other entry stays
 
 resourceCache.set('user:2', { name: 'Bob' }, 60000);
-updateUserStatuses([{ id: 2, online: true }]);
+updateUserStatuses([
+  {
+    id: 2,
+    online: true,
+  },
+]);
 console.log(resourceCache.get('user:2')); // { name: 'Bob', online: true }
 ```
 

@@ -24,7 +24,10 @@ const crumbs = route().path.split("/").filter(Boolean);
 ```ts
 import { href, route } from "@hellajs/router";
 
-const labels: Record<string, string> = { "/users": "Users", "/users/:userId": "Profile" };
+const labels: Record<string, string> = {
+  "/users": "Users",
+  "/users/:userId": "Profile",
+};
 
 const trail = route().crumbs.map((crumb) => ({
   label: labels[crumb.segment] ?? crumb.segment, // map key -> label

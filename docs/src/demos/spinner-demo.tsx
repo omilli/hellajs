@@ -13,8 +13,14 @@ const sizeLabel = style("demo-size-label", {
   fontSize: "0.875rem",
 });
 
-const spinnerSm = style("demo-sp-sm", { height: "0.75rem", width: "0.75rem" });
-const spinnerLg = style("demo-sp-lg", { height: "1.5rem", width: "1.5rem" });
+const spinnerSm = style("demo-sp-sm", {
+  height: "0.75rem",
+  width: "0.75rem",
+});
+const spinnerLg = style("demo-sp-lg", {
+  height: "1.5rem",
+  width: "1.5rem",
+});
 
 const busyButton = style("demo-busy-button", {
   alignItems: "center",

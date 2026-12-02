@@ -19,7 +19,11 @@ const since = signal(new Date("2026-01-01"));
 // Date keys are reference-keyed: every rebuild of the key misses the cache
 const log = resource(
   (d: Date) => fetch(`/api/log?since=${d.toISOString()}`).then((r) => r.json()),
-  { key: () => since(), refetchOnKeyChange: true, cacheTime: 60_000 },
+  {
+    key: () => since(),
+    refetchOnKeyChange: true,
+    cacheTime: 60_000,
+  },
 );
 ```
 
@@ -33,7 +37,11 @@ const since = signal("2026-01-01");
 // Primitive keys (and plain objects of primitives) compare structurally
 const log = resource(
   (iso: string) => fetch(`/api/log?since=${iso}`).then((r) => r.json()),
-  { key: () => since(), refetchOnKeyChange: true, cacheTime: 60_000 },
+  {
+    key: () => since(),
+    refetchOnKeyChange: true,
+    cacheTime: 60_000,
+  },
 );
 ```
 

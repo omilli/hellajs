@@ -15,7 +15,12 @@ The cache is two-level: `Map<scope, Map<key, entry>>`, where a resource's scope 
 import { resource, resourceCache } from "@hellajs/resource";
 
 // Manual entry in the public scope...
-resourceCache.set("todos", [{ id: 1, text: "Seed" }], 60_000);
+resourceCache.set("todos", [
+  {
+    id: 1,
+    text: "Seed",
+  },
+], 60_000);
 
 // ...never seeds this resource's fetcher scope: fetch() still hits the network
 const todos = resource(() => fetch("/api/todos").then((r) => r.json()), {
@@ -30,12 +35,22 @@ await todos.fetch();
 ```ts
 import { resource, resourceCache } from "@hellajs/resource";
 
-interface Todo { id: number; text: string; }
+interface Todo {
+  id: number;
+  text: string;
+}
 const fetchTodos = async (): Promise<Todo[]> => (await fetch("/api/todos")).json();
 
 // Same fetcher reference: prefetch writes into the scope the resource reads
-await resourceCache.prefetch({ fetcher: fetchTodos, key: "todos", cacheTime: 60_000 });
-const todos = resource(fetchTodos, { key: () => "todos", cacheTime: 60_000 });
+await resourceCache.prefetch({
+  fetcher: fetchTodos,
+  key: "todos",
+  cacheTime: 60_000,
+});
+const todos = resource(fetchTodos, {
+  key: () => "todos",
+  cacheTime: 60_000,
+});
 await todos.fetch(); // cache hit - no network
 ```
 

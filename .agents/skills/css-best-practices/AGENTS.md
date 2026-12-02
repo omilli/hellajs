@@ -604,7 +604,13 @@ Every object literal in styling code breaks across lines, one property per line,
 import { cva, style, vars } from "@hellajs/css";
 
 // Variant selections buried in one-liners
-const button = cva({ base: { borderRadius: "0.5rem", cursor: "pointer" }, variants: {} });
+const button = cva({
+  base: {
+    borderRadius: "0.5rem",
+    cursor: "pointer",
+  },
+  variants: {},
+});
 
 // Dangling call line; the object floats on its own lines
 const card = style(

@@ -36,7 +36,10 @@ router({
     // after: route() is committed; (to, from) carry both paths, query included
     after: (to, from) => trackPageView(to, from),
   },
-  routes: { "/": () => {}, "/editor": () => {} },
+  routes: {
+    "/": () => {},
+    "/editor": () => {},
+  },
 });
 
 function trackPageView(_to: string, _from: string) {}

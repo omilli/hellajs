@@ -81,7 +81,10 @@ page(2);
 import { signal } from "@hellajs/core";
 import { resource } from "@hellajs/resource";
 
-interface Row { id: number; label: string; }
+interface Row {
+  id: number;
+  label: string;
+}
 const fetchRows = async (p: number): Promise<Row[]> =>
   (await fetch(`/api/rows?page=${p}`)).json();
 const page = signal(1);
@@ -121,7 +124,10 @@ userId(2);
 import { signal } from "@hellajs/core";
 import { resource } from "@hellajs/resource";
 
-interface Post { id: number; title: string; }
+interface Post {
+  id: number;
+  title: string;
+}
 const userId = signal<number | null>(null);
 const fetchPosts = async (id: number | null): Promise<Post[]> =>
   (await fetch(`/api/users/${id}/posts`)).json();
@@ -191,13 +197,22 @@ await Promise.all([a.fetch(), b.fetch()]); // fetch() runs twice
 ```ts
 import { resource } from "@hellajs/resource";
 
-interface User { id: number; name: string; }
+interface User {
+  id: number;
+  name: string;
+}
 
 // One named fetcher: one cache scope and one dedup scope
 const fetchUser = async (): Promise<User> => (await fetch("/api/user")).json();
 
-const profile = resource(fetchUser, { key: () => "user", cacheTime: 60_000 });
-const header = resource(fetchUser, { key: () => "user", cacheTime: 60_000 });
+const profile = resource(fetchUser, {
+  key: () => "user",
+  cacheTime: 60_000,
+});
+const header = resource(fetchUser, {
+  key: () => "user",
+  cacheTime: 60_000,
+});
 await Promise.all([profile.fetch(), header.fetch()]); // deduplicated into one request
 ```
 
@@ -219,7 +234,11 @@ const since = signal(new Date("2026-01-01"));
 // Date keys are reference-keyed: every rebuild of the key misses the cache
 const log = resource(
   (d: Date) => fetch(`/api/log?since=${d.toISOString()}`).then((r) => r.json()),
-  { key: () => since(), refetchOnKeyChange: true, cacheTime: 60_000 },
+  {
+    key: () => since(),
+    refetchOnKeyChange: true,
+    cacheTime: 60_000,
+  },
 );
 ```
 
@@ -233,7 +252,11 @@ const since = signal("2026-01-01");
 // Primitive keys (and plain objects of primitives) compare structurally
 const log = resource(
   (iso: string) => fetch(`/api/log?since=${iso}`).then((r) => r.json()),
-  { key: () => since(), refetchOnKeyChange: true, cacheTime: 60_000 },
+  {
+    key: () => since(),
+    refetchOnKeyChange: true,
+    cacheTime: 60_000,
+  },
 );
 ```
 
@@ -253,7 +276,10 @@ import { resource } from "@hellajs/resource";
 // Mapping inside the fetcher: the cache now holds view models, and any
 // writer on this resource must speak view-model, not the server DTO
 const userLabel = resource(async () => {
-  const dto = (await (await fetch("/api/user")).json()) as { name: string; email: string };
+  const dto = (await (await fetch("/api/user")).json()) as {
+    name: string;
+    email: string;
+  };
   return dto.name.toUpperCase();
 });
 ```
@@ -263,7 +289,11 @@ const userLabel = resource(async () => {
 ```ts
 import { resource } from "@hellajs/resource";
 
-interface UserDto { id: number; name: string; email: string; }
+interface UserDto {
+  id: number;
+  name: string;
+  email: string;
+}
 const fetchUser = async (key: string): Promise<UserDto> =>
   (await fetch(`/api/users/${key}`)).json();
 
@@ -313,10 +343,16 @@ resourceCache.invalidateByPrefix("topic-");
 ```ts
 import { resource, resourceCache } from "@hellajs/resource";
 
-interface Post { id: number; topic: string; }
+interface Post {
+  id: number;
+  topic: string;
+}
 const fetchPosts = async (t: string): Promise<Post[]> =>
   (await fetch(`/api/posts?topic=${t}`)).json();
-const reactPosts = resource(fetchPosts, { key: () => "topic-react", cacheTime: 60_000 });
+const reactPosts = resource(fetchPosts, {
+  key: () => "topic-react",
+  cacheTime: 60_000,
+});
 
 // Cache hygiene for every matching entry...
 resourceCache.invalidateByPrefix("topic-");
@@ -347,7 +383,10 @@ console.log(resourceCache.config.maxSize); // still 1000
 ```ts
 import { resourceCache } from "@hellajs/resource";
 
-resourceCache.setConfig({ maxSize: 5000, enableLRU: true });
+resourceCache.setConfig({
+  maxSize: 5000,
+  enableLRU: true,
+});
 console.log(resourceCache.config.maxSize); // 5000
 ```
 
@@ -446,13 +485,23 @@ await posts.fetch(); // still a network call
 ```ts
 import { resource, resourceCache } from "@hellajs/resource";
 
-interface Post { id: number; title: string; }
+interface Post {
+  id: number;
+  title: string;
+}
 const fetchPosts = async (key: string): Promise<Post[]> =>
   (await fetch(`/api/posts/${key}`)).json();
 
 // Same fetcher reference: the resource joins the prefetched cache entry
-await resourceCache.prefetch({ fetcher: fetchPosts, key: "react", cacheTime: 60_000 });
-const posts = resource(fetchPosts, { key: () => "react", cacheTime: 60_000 });
+await resourceCache.prefetch({
+  fetcher: fetchPosts,
+  key: "react",
+  cacheTime: 60_000,
+});
+const posts = resource(fetchPosts, {
+  key: () => "react",
+  cacheTime: 60_000,
+});
 await posts.fetch(); // cache hit - no network
 ```
 
@@ -470,7 +519,12 @@ The cache is two-level: `Map<scope, Map<key, entry>>`, where a resource's scope 
 import { resource, resourceCache } from "@hellajs/resource";
 
 // Manual entry in the public scope...
-resourceCache.set("todos", [{ id: 1, text: "Seed" }], 60_000);
+resourceCache.set("todos", [
+  {
+    id: 1,
+    text: "Seed",
+  },
+], 60_000);
 
 // ...never seeds this resource's fetcher scope: fetch() still hits the network
 const todos = resource(() => fetch("/api/todos").then((r) => r.json()), {
@@ -485,12 +539,22 @@ await todos.fetch();
 ```ts
 import { resource, resourceCache } from "@hellajs/resource";
 
-interface Todo { id: number; text: string; }
+interface Todo {
+  id: number;
+  text: string;
+}
 const fetchTodos = async (): Promise<Todo[]> => (await fetch("/api/todos")).json();
 
 // Same fetcher reference: prefetch writes into the scope the resource reads
-await resourceCache.prefetch({ fetcher: fetchTodos, key: "todos", cacheTime: 60_000 });
-const todos = resource(fetchTodos, { key: () => "todos", cacheTime: 60_000 });
+await resourceCache.prefetch({
+  fetcher: fetchTodos,
+  key: "todos",
+  cacheTime: 60_000,
+});
+const todos = resource(fetchTodos, {
+  key: () => "todos",
+  cacheTime: 60_000,
+});
 await todos.fetch(); // cache hit - no network
 ```
 
@@ -557,16 +621,40 @@ await todos.fetch();
 ```ts
 import { resource, resourceCache } from "@hellajs/resource";
 
-interface Todo { id: number; text: string; done: boolean; }
+interface Todo {
+  id: number;
+  text: string;
+  done: boolean;
+}
 const fetchTodos = async (): Promise<Todo[]> => (await fetch("/api/todos")).json();
-const todos = resource(fetchTodos, { key: () => "todos", cacheTime: 60_000 });
+const todos = resource(fetchTodos, {
+  key: () => "todos",
+  cacheTime: 60_000,
+});
 await todos.fetch();
 
 // New array identity through setData: the signal fires, the cache entry follows
-todos.setData((old) => [...(old ?? []), { id: 4, text: "Ship it", done: false }]);
+todos.setData((old) => [
+  ...(old ?? []),
+  {
+    id: 4,
+    text: "Ship it",
+    done: false,
+  },
+]);
 // Cross-cutting write against the entry itself
 resourceCache.updateMultiple<Todo[]>([
-  { key: "todos", updater: (old) => [...(old ?? []), { id: 5, text: "Rename", done: true }] },
+  {
+    key: "todos",
+    updater: (old) => [
+      ...(old ?? []),
+      {
+        id: 5,
+        text: "Rename",
+        done: true,
+      },
+    ],
+  },
 ]);
 console.log(resourceCache.get<Todo[]>("todos")?.length); // 3: the entry changed
 console.log(todos.data()?.length); // 2: the resource's own data() did not
@@ -589,7 +677,10 @@ The two request paths have opposite rejection contracts. `fetch(options)` never 
 import { resource } from "@hellajs/resource";
 
 const addTodo = resource(
-  async (draft: { text: string }) => (await fetch("/api/todos", { method: "POST", body: JSON.stringify(draft) })).json(),
+  async (draft: { text: string }) => (await fetch("/api/todos", {
+    method: "POST",
+    body: JSON.stringify(draft),
+  })).json(),
   {},
 );
 addTodo.mutate({ text: "Learn mutations" }); // unhandled rejection on failure
@@ -600,10 +691,16 @@ addTodo.mutate({ text: "Learn mutations" }); // unhandled rejection on failure
 ```ts
 import { resource } from "@hellajs/resource";
 
-interface Todo { id: number; text: string; }
+interface Todo {
+  id: number;
+  text: string;
+}
 const addTodo = resource(
   async (draft: Omit<Todo, "id">): Promise<Todo> =>
-    (await fetch("/api/todos", { method: "POST", body: JSON.stringify(draft) })).json() as Promise<Todo>,
+    (await fetch("/api/todos", {
+      method: "POST",
+      body: JSON.stringify(draft),
+    })).json() as Promise<Todo>,
   {},
 );
 // fetch() never rejects; mutate() does - catch every fire-and-forget call
@@ -626,7 +723,10 @@ Concurrent `mutate()` calls are independent by design: each owns its abort contr
 import { resource } from "@hellajs/resource";
 
 const checkout = resource(
-  async (cart: unknown) => (await fetch("/api/checkout", { method: "POST", body: JSON.stringify(cart) })).json(),
+  async (cart: unknown) => (await fetch("/api/checkout", {
+    method: "POST",
+    body: JSON.stringify(cart),
+  })).json(),
   {},
 );
 function onSubmit() {
@@ -641,7 +741,10 @@ function onSubmit() {
 import { resource } from "@hellajs/resource";
 
 const checkout = resource(
-  async (cart: unknown) => (await fetch("/api/checkout", { method: "POST", body: JSON.stringify(cart) })).json(),
+  async (cart: unknown) => (await fetch("/api/checkout", {
+    method: "POST",
+    body: JSON.stringify(cart),
+  })).json(),
   {},
 );
 function onSubmit() {
@@ -702,10 +805,19 @@ import { resource } from "@hellajs/resource";
 
 const todos = resource(() => fetch("/api/todos").then((r) => r.json()), {});
 const addTodo = resource(
-  async (draft: { text: string }) => (await fetch("/api/todos", { method: "POST", body: JSON.stringify(draft) })).json(),
+  async (draft: { text: string }) => (await fetch("/api/todos", {
+    method: "POST",
+    body: JSON.stringify(draft),
+  })).json(),
   {
     onMutate: async () => {
-      todos.setData((old) => [...(old ?? []), { id: -1, text: "saving..." }]);
+      todos.setData((old) => [
+        ...(old ?? []),
+        {
+          id: -1,
+          text: "saving...",
+        },
+      ]);
       // No context returned: the rollback has no snapshot to restore
     },
   },
@@ -718,16 +830,27 @@ await addTodo.mutate({ text: "Learn mutations" });
 ```ts
 import { resource } from "@hellajs/resource";
 
-interface Todo { id: number; text: string; pending?: boolean; }
+interface Todo {
+  id: number;
+  text: string;
+  pending?: boolean;
+}
 type Draft = Omit<Todo, "id">;
 
 const todos = resource<Todo[]>(() => fetch("/api/todos").then((r) => r.json()), {});
 const addTodo = resource(
   async (draft: Draft): Promise<Todo> =>
-    (await fetch("/api/todos", { method: "POST", body: JSON.stringify(draft) })).json() as Promise<Todo>,
+    (await fetch("/api/todos", {
+      method: "POST",
+      body: JSON.stringify(draft),
+    })).json() as Promise<Todo>,
   {
     onMutate: async (variables) => {
-      const temp: Todo = { id: Date.now(), ...(variables as Draft), pending: true };
+      const temp: Todo = {
+        id: Date.now(),
+        ...(variables as Draft),
+        pending: true,
+      };
       todos.setData((old) => [...(old ?? []), temp]);
       return { temp }; // context threads to this call's onSettled
     },
@@ -817,13 +940,22 @@ function load() {
 ```ts
 import { resource } from "@hellajs/resource";
 
-interface Post { id: number; title: string; }
+interface Post {
+  id: number;
+  title: string;
+}
 const fetchPosts = async (t: string): Promise<Post[]> =>
   (await fetch(`/api/posts?topic=${t}`)).json();
 
 // Every consumer just fetches; concurrent same-key calls join one request
-const a = resource(fetchPosts, { key: () => "react", cacheTime: 60_000 });
-const b = resource(fetchPosts, { key: () => "react", cacheTime: 60_000 });
+const a = resource(fetchPosts, {
+  key: () => "react",
+  cacheTime: 60_000,
+});
+const b = resource(fetchPosts, {
+  key: () => "react",
+  cacheTime: 60_000,
+});
 await Promise.all([a.fetch(), b.fetch()]); // one network call
 ```
 
@@ -987,8 +1119,14 @@ const rows = computed(() => report.data()?.rows ?? []);
 import { computed } from "@hellajs/core";
 import { resource } from "@hellajs/resource";
 
-interface Row { id: number; total: number; }
-interface Report { rows: Row[]; generatedAt: string; }
+interface Row {
+  id: number;
+  total: number;
+}
+interface Report {
+  rows: Row[];
+  generatedAt: string;
+}
 
 const report = resource<Report>(() => fetch("/api/report").then((r) => r.json()), {
   refetchInterval: 5000,
@@ -1019,7 +1157,10 @@ Reads no-op on the server, but `mutate()` is intentionally unguarded by the wind
 import { resource } from "@hellajs/resource";
 
 const save = resource(
-  async (draft: { text: string }) => (await fetch("/api/notes", { method: "POST", body: JSON.stringify(draft) })).json(),
+  async (draft: { text: string }) => (await fetch("/api/notes", {
+    method: "POST",
+    body: JSON.stringify(draft),
+  })).json(),
   {},
 );
 // Render-path call: on the server this POSTs for real, once per render
@@ -1036,7 +1177,10 @@ import { resource } from "@hellajs/resource";
 interface Draft { text: string; }
 const save = resource(
   async (draft: Draft): Promise<{ ok: boolean }> =>
-    (await fetch("/api/notes", { method: "POST", body: JSON.stringify(draft) })).json() as Promise<{ ok: boolean }>,
+    (await fetch("/api/notes", {
+      method: "POST",
+      body: JSON.stringify(draft),
+    })).json() as Promise<{ ok: boolean }>,
   {},
 );
 
@@ -1070,7 +1214,10 @@ await user.fetch(); // resolves undefined server-side; data() stays undefined
 ```ts
 import { resource } from "@hellajs/resource";
 
-interface UserDto { id: number; name: string; }
+interface UserDto {
+  id: number;
+  name: string;
+}
 
 // Server code fetches directly; the resource never fetches during render
 function createUser(serverUser: UserDto | undefined) {

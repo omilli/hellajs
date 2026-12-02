@@ -298,14 +298,20 @@ effect(() => console.log(user.isLoading(), user.isFetching(), user.data()));
 await user.fetch();               // cache-first; resolves the data (or undefined), never rejects
 user.fetch({ force: true });     // bypass cache
 user.invalidate();               // clear cache entry + refetch
-user.setData(old => ({ ...old, lastSeen: Date.now() }));
+user.setData(old => ({
+  ...old,
+  lastSeen: Date.now(),
+}));
 user.abort();                    // cancel + reset to initialData
 user.reset();                    // back to idle, reusable
 user.dispose();                  // one-way teardown
 
 // Mutation (separate writer resource, optimistic update against the reader)
 const writer = resource(
-  async (patch: Partial<User>) => fetch("/api/users/1", { method: "PATCH", body: JSON.stringify(patch) }).then(r => r.json()),
+  async (patch: Partial<User>) => fetch("/api/users/1", {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  }).then(r => r.json()),
   {
     onMutate: async patch => ({ previous: user.data() }),
     onSettled: (_data, err, _vars, ctx) => {

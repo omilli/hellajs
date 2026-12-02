@@ -29,31 +29,47 @@ A nested object becomes a store of its own, so `appStore.user.name` is a signal 
 // Specific properties readonly
 function store<T extends Record<string, unknown>, R extends readonly (keyof T)[]>(
   initial: T,
-  options: { readonly: R; equals?: StoreEquals<T> }
+  options: {
+    readonly: R;
+    equals?: StoreEquals<T>;
+  }
 ): Store<T, R[number]>
 
 // All properties readonly
 function store<T extends Record<string, unknown>>(
   initial: T,
-  options: { readonly: true; equals?: StoreEquals<T> }
+  options: {
+    readonly: true;
+    equals?: StoreEquals<T>;
+  }
 ): Store<T, keyof T>
 
 // Middleware transformations only
 function store<T extends Record<string, unknown>>(
   initial: T,
-  options: { middleware: StoreMiddleware<T>; equals?: StoreEquals<T> }
+  options: {
+    middleware: StoreMiddleware<T>;
+    equals?: StoreEquals<T>;
+  }
 ): Store<T, never>
 
 // Specific properties readonly + middleware
 function store<T extends Record<string, unknown>, R extends readonly (keyof T)[]>(
   initial: T,
-  options: { readonly: R; middleware: StoreMiddleware<T>; equals?: StoreEquals<T> }
+  options: {
+    readonly: R;
+    middleware: StoreMiddleware<T>;
+    equals?: StoreEquals<T>;
+  }
 ): Store<T, R[number]>
 
 // All properties writable (default)
 function store<T extends Record<string, unknown>>(
   initial: T,
-  options?: { readonly?: false | undefined; equals?: StoreEquals<T> }
+  options?: {
+    readonly?: false | undefined;
+    equals?: StoreEquals<T>;
+  }
 ): Store<T, never>
 
 type Store<T extends Record<string, unknown> = Record<string, never>, R extends PropertyKey = never> = {
@@ -64,7 +80,8 @@ type Store<T extends Record<string, unknown> = Record<string, never>, R extends 
     K extends R ? () => T[K] : Signal<T[K]>;
 } & {
   $snapshot: () => Snapshot<T>;
-  $update: { <P extends Record<string, unknown>>(partial: PartialDeep<T> & P): Store<Simplify<T & Omit<P, keyof T>>, R>;
+  $update: {
+    <P extends Record<string, unknown>>(partial: PartialDeep<T> & P): Store<Simplify<T & Omit<P, keyof T>>, R>;
     (mutator: (draft: Snapshot<T>) => void): Store<T, R>;
   };
   $cleanup: () => void;
@@ -150,7 +167,10 @@ Returns the whole store as one plain object. Reading it inside an [`effect`](/re
 ```typescript
 import { store } from '@hellajs/store';
 
-const appStore = store({ count: 0, user: { name: 'Alice' } });
+const appStore = store({
+  count: 0,
+  user: { name: 'Alice' },
+});
 
 const snapshot = appStore.$snapshot();
 console.log(snapshot); // { count: 0, user: { name: 'Alice' } }
@@ -181,7 +201,11 @@ Updates several properties at once. Pass a partial object to merge into the stor
 ```typescript
 import { store } from '@hellajs/store';
 
-const appStore = store({ count: 0, step: 1, user: { name: 'Alice' } });
+const appStore = store({
+  count: 0,
+  step: 1,
+  user: { name: 'Alice' },
+});
 
 appStore.count(5);
 
@@ -219,7 +243,10 @@ Runs `$cleanup()` on every nested store. The store's own signals keep working, a
 ```typescript
 import { store } from '@hellajs/store';
 
-const appStore = store({ count: 0, user: { name: 'Alice' } });
+const appStore = store({
+  count: 0,
+  user: { name: 'Alice' },
+});
 appStore.$cleanup();
 
 appStore.count(10);
@@ -340,12 +367,18 @@ When a future key is known at creation, declare it optional in the type paramete
 ```typescript
 import { store } from '@hellajs/store';
 
-const appStore = store<{ count: number; tags?: string[] }>({ count: 0 });
+const appStore = store<{
+  count: number;
+  tags?: string[];
+}>({ count: 0 });
 
 appStore.$update({ tags: ['a'] });
 appStore.tags?.(); // ['a'], typed string[] | undefined
 
-const fresh = store<{ count: number; tags?: string[] }>({ count: 0 });
+const fresh = store<{
+  count: number;
+  tags?: string[];
+}>({ count: 0 });
 fresh.tags?.(); // undefined: the property is absent until the first write
 
 appStore.$update(draft => { draft.tags = ['b']; }); // types: tags is a declared key, so the draft addition checks
@@ -396,7 +429,10 @@ class Point {
   constructor(x: number) { this.x = x; }
 }
 
-const data = store({ point: new Point(1), count: 0 });
+const data = store({
+  point: new Point(1),
+  count: 0,
+});
 
 data.$update(draft => {
   draft.count = 1; // point is untouched; no write, no subscriber wakeups

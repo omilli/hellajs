@@ -15,7 +15,10 @@ tags: snapshot, copy, staleness, reactivity
 import { effect } from "@hellajs/core";
 import { store } from "@hellajs/store";
 
-const cart = store({ items: 2, total: 40 });
+const cart = store({
+  items: 2,
+  total: 40,
+});
 
 // Captured once at module scope: state freezes here forever
 const state = cart.$snapshot();
@@ -32,7 +35,10 @@ effect(() => {
 import { effect } from "@hellajs/core";
 import { store } from "@hellajs/store";
 
-const cart = store({ items: 2, total: 40 });
+const cart = store({
+  items: 2,
+  total: 40,
+});
 const badge = { textContent: "" };
 
 effect(() => {

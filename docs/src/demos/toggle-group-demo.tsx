@@ -9,9 +9,18 @@ export function ToggleGroupDemo() {
       <ToggleGroup
         type="single"
         items={[
-          { value: "day", label: "Day" },
-          { value: "week", label: "Week" },
-          { value: "month", label: "Month" },
+          {
+            value: "day",
+            label: "Day",
+          },
+          {
+            value: "week",
+            label: "Week",
+          },
+          {
+            value: "month",
+            label: "Month",
+          },
         ]}
         value={view}
         onValueChange={(next: string) => view(next)}
@@ -30,9 +39,18 @@ export function ToggleGroupMultipleDemo() {
         type="multiple"
         variant="outline"
         items={[
-          { value: "bold", label: "B" },
-          { value: "italic", label: "I" },
-          { value: "underline", label: "U" },
+          {
+            value: "bold",
+            label: "B",
+          },
+          {
+            value: "italic",
+            label: "I",
+          },
+          {
+            value: "underline",
+            label: "U",
+          },
         ]}
         values={formats}
         onValueChange={(next: string[]) => formats(next)}

@@ -54,15 +54,24 @@ import { signal } from "@hellajs/core";
 import { ForEach, mount } from "@hellajs/dom";
 
 const rows = signal([
-  { id: 1, label: "Foo" },
-  { id: 2, label: "Bar" },
+  {
+    id: 1,
+    label: "Foo",
+  },
+  {
+    id: 2,
+    label: "Bar",
+  },
 ]);
 
 const RowList = () => (
   <ul>
     <ForEach
       each={rows}
-      use={(row: { id: number; label: string }) => <li key={row.id}>{row.label}</li>}
+      use={(row: {
+        id: number;
+        label: string;
+      }) => <li key={row.id}>{row.label}</li>}
     />
   </ul>
 );
@@ -83,14 +92,26 @@ import { signal } from "@hellajs/core";
 import { ForEach } from "@hellajs/dom";
 
 const rows = signal([
-  { id: 1, title: "Alpha", note: "first" },
-  { id: 2, title: "Beta", note: "second" },
+  {
+    id: 1,
+    title: "Alpha",
+    note: "first",
+  },
+  {
+    id: 2,
+    title: "Beta",
+    note: "second",
+  },
 ]);
 
 // ❌ Throws: two roots (dt and dd)
 <ForEach
   each={rows}
-  use={(row: { id: number; title: string; note: string }) => (
+  use={(row: {
+    id: number;
+    title: string;
+    note: string;
+  }) => (
     <>
       <dt>{row.title}</dt>
       <dd>{row.note}</dd>
@@ -101,7 +122,11 @@ const rows = signal([
 // ✅ One root: the row's markup wrapped in a single element
 <ForEach
   each={rows}
-  use={(row: { id: number; title: string; note: string }) => (
+  use={(row: {
+    id: number;
+    title: string;
+    note: string;
+  }) => (
     <div class="row">
       <dt>{row.title}</dt>
       <dd>{row.note}</dd>
@@ -120,15 +145,24 @@ import type { Signal } from "@hellajs/core";
 import { ForEach, mount } from "@hellajs/dom";
 
 const items = signal([
-  { id: 1, name: signal("Alice") },
-  { id: 2, name: signal("Bob") },
+  {
+    id: 1,
+    name: signal("Alice"),
+  },
+  {
+    id: 2,
+    name: signal("Bob"),
+  },
 ]);
 
 const Names = () => (
   <ul>
     <ForEach
       each={items}
-      use={(item: { id: number; name: Signal<string> }) => <li key={item.id}>{item.name}</li>}
+      use={(item: {
+        id: number;
+        name: Signal<string>;
+      }) => <li key={item.id}>{item.name}</li>}
     />
   </ul>
 );

@@ -71,7 +71,13 @@ const open = signal(false);
   open={open}
   onClose={() => open(false)}
   items={[
-    { value: "copy", label: "Copy", group: "Edit", shortcut: "C", onSelect: copy },
+    {
+      value: "copy",
+      label: "Copy",
+      group: "Edit",
+      shortcut: "C",
+      onSelect: copy,
+    },
   ]}
 />;
 ```
@@ -94,8 +100,14 @@ Pass `filter` to replace the default entirely; it receives the full item list an
 import { Command } from './components/command';
 
 const commands = [
-  { value: 'copy', label: 'Copy' },
-  { value: 'cut', label: 'Cut' },
+  {
+    value: 'copy',
+    label: 'Copy',
+  },
+  {
+    value: 'cut',
+    label: 'Cut',
+  },
 ];
 
 const startsWith = (items, query) =>
@@ -129,12 +141,23 @@ import { signal } from "@hellajs/core";
 import { Command } from "./components/command";
 
 const commands = signal([
-  { value: "copy", label: "Copy", group: "Edit" },
+  {
+    value: "copy",
+    label: "Copy",
+    group: "Edit",
+  },
 ]);
 
 <Command items={commands} />;
 
-commands([...commands(), { value: "paste", label: "Paste", group: "Edit" }]); // A "Paste" row appears under Edit on the next render
+commands([
+  ...commands(),
+  {
+    value: "paste",
+    label: "Paste",
+    group: "Edit",
+  },
+]); // A "Paste" row appears under Edit on the next render
 ```
 
 The list rebuilds per change: DOM order always follows the ranked array, and there is no `keyBy` option, so item rows have no cross-render identity to preserve.

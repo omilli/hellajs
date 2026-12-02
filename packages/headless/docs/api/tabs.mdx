@@ -101,7 +101,10 @@ import { tabs } from "@hellajs/headless";
 const value = signal("account");
 
 const Settings = () => {
-  const Tabs = tabs({ value: () => value(), onValueChange: (next) => value(next) });
+  const Tabs = tabs({
+    value: () => value(),
+    onValueChange: (next) => value(next),
+  });
 
   return (
     <div>

@@ -56,14 +56,20 @@ The `e:` value is the handler or a `{ handler, options }` object. `once`, `passi
 ```jsx
 const onceHandler = () => console.log("fired");
 
-<button e:click={{ handler: onceHandler, options: { once: true } }}>Fire once</button>
+<button e:click={{
+  handler: onceHandler,
+  options: { once: true },
+}}>Fire once</button>
 // Logs "fired" on the first click only
 ```
 
 ```jsx
 const trackMove = (event: MouseEvent) => console.log(event.clientX);
 
-<div e:mousemove={{ handler: trackMove, options: { passive: true } }}>
+<div e:mousemove={{
+  handler: trackMove,
+  options: { passive: true },
+}}>
   Move the pointer
 </div>
 // Moving the pointer over the div logs its x position

@@ -14,11 +14,17 @@ tags: update, recreate, orphan, deep merge
 ```ts
 import { store } from "@hellajs/store";
 
-let settings = store({ theme: "light", fontSize: 12 });
+let settings = store({
+  theme: "light",
+  fontSize: 12,
+});
 
 // A new store: every effect, subscription, and rendered binding on the old
 // reference now reads dead state
-settings = store({ theme: "dark", fontSize: 14 });
+settings = store({
+  theme: "dark",
+  fontSize: 14,
+});
 ```
 
 **Correct (what is right):**
@@ -26,7 +32,10 @@ settings = store({ theme: "dark", fontSize: 14 });
 ```ts
 import { store } from "@hellajs/store";
 
-const settings = store({ theme: "light", fontSize: 12 });
+const settings = store({
+  theme: "light",
+  fontSize: 12,
+});
 
 // Deep merge: theme's subscribers wake, fontSize's keep sleeping
 settings.$update({ theme: "dark" });

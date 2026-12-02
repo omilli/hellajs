@@ -84,8 +84,16 @@ interface Todo {
 
 const TodoApp = () => {
   const todos = signal<Todo[]>([
-    { id: 1, text: "Learn HellaJS", completed: false },
-    { id: 2, text: "Build a todo app", completed: false },
+    {
+      id: 1,
+      text: "Learn HellaJS",
+      completed: false,
+    },
+    {
+      id: 2,
+      text: "Build a todo app",
+      completed: false,
+    },
   ]);
 
   const newTodoText = signal("");
@@ -169,12 +177,22 @@ const TodoApp = () => {
     const text = newTodoText().trim();
     if (!text) return;
 
-    todos([...todos(), { id: Date.now(), text, completed: false }]); // New array: the list updates
+    todos([
+      ...todos(),
+      {
+        id: Date.now(),
+        text,
+        completed: false,
+      },
+    ]); // New array: the list updates
     newTodoText(""); // Clears the input
   };
 
   const toggleTodo = (id: number) => {
-    todos(todos().map((todo) => (todo.id === id ? { ...todo, completed: !todo.completed } : todo))); // New array with the todo toggled
+    todos(todos().map((todo) => (todo.id === id ? {
+      ...todo,
+      completed: !todo.completed,
+    } : todo))); // New array with the todo toggled
   };
 
   const removeTodo = (id: number) => {
@@ -424,8 +442,16 @@ const loadTodos = (): Todo[] => {
   try {
     const saved = localStorage.getItem("hellajs-todos");
     return saved ? JSON.parse(saved) : [
-      { id: 1, text: "Learn HellaJS", completed: false },
-      { id: 2, text: "Build a todo app", completed: false },
+      {
+        id: 1,
+        text: "Learn HellaJS",
+        completed: false,
+      },
+      {
+        id: 2,
+        text: "Build a todo app",
+        completed: false,
+      },
     ];
   } catch {
     return [];
@@ -568,8 +594,16 @@ const loadTodos = (): Todo[] => {
     return saved
       ? JSON.parse(saved)
       : [
-          { id: 1, text: "Learn HellaJS", completed: false },
-          { id: 2, text: "Build a todo app", completed: false },
+          {
+            id: 1,
+            text: "Learn HellaJS",
+            completed: false,
+          },
+          {
+            id: 2,
+            text: "Build a todo app",
+            completed: false,
+          },
         ];
   } catch {
     return [];
@@ -614,12 +648,28 @@ const TodoApp = () => {
   const addTodo = () => {
     const text = newTodoText().trim();
     if (!text) return;
-    todos([...todos(), { id: Date.now(), text, completed: false }]);
+    todos([
+      ...todos(),
+      {
+        id: Date.now(),
+        text,
+        completed: false,
+      },
+    ]);
     newTodoText("");
   };
 
   const toggleTodo = (id: number) => {
-    todos(todos().map((todo) => (todo.id === id ? { ...todo, completed: !todo.completed } : todo)));
+    todos(
+      todos().map((todo) =>
+        todo.id === id
+          ? {
+              ...todo,
+              completed: !todo.completed,
+            }
+          : todo,
+      ),
+    );
   };
 
   const removeTodo = (id: number) => {

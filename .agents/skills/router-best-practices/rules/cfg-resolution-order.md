@@ -32,7 +32,12 @@ import { router } from "@hellajs/router";
 const view = signal("home");
 
 router({
-  redirects: [{ from: ["/old", "/legacy"], to: "/" }],
+  redirects: [
+    {
+      from: ["/old", "/legacy"],
+      to: "/",
+    },
+  ],
   routes: {
     "/": () => view("home"),
     "/404": () => view("missing"),

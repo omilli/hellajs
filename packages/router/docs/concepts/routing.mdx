@@ -53,7 +53,10 @@ A pattern can capture parts of the URL and hand them to the handler as strings.
 import { router } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
-type UserTodoProps = { userId?: string; todoId?: string };
+type UserTodoProps = {
+  userId?: string;
+  todoId?: string;
+};
 
 const UserTodo = ({ userId, todoId }: UserTodoProps) => (
   <div>Todo {todoId} of user {userId}</div>
@@ -78,7 +81,10 @@ The query string is parsed into the handler's `query` argument. Declare both par
 import { router } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
-type SearchResultsProps = { term?: string; sort?: string };
+type SearchResultsProps = {
+  term?: string;
+  sort?: string;
+};
 
 const SearchResults = ({ term, sort }: SearchResultsProps) => (
   <div>Results for {term} (sorted by {sort})</div>
@@ -335,7 +341,10 @@ import { signal } from '@hellajs/core';
 const LoginPage = () => <div>Login</div>;
 const Dashboard = ({ user }: { user?: { name: string } | null }) => <div>Dashboard for {user?.name}</div>;
 
-const user = signal<{ name: string; isAdmin?: boolean } | null>(null);
+const user = signal<{
+  name: string;
+  isAdmin?: boolean;
+} | null>(null);
 const currentView = signal(<div>Loading</div>);
 
 router({
@@ -362,7 +371,10 @@ import { signal } from '@hellajs/core';
 const LoginPage = () => <div>Login</div>;
 const Dashboard = ({ user }: { user?: { name: string } | null }) => <div>Dashboard for {user?.name}</div>;
 
-const user = signal<{ name: string; isAdmin?: boolean } | null>(null);
+const user = signal<{
+  name: string;
+  isAdmin?: boolean;
+} | null>(null);
 const currentView = signal(<div>Loading…</div>);
 
 router({
@@ -416,7 +428,10 @@ Nested routes stack their hooks, and the first verdict that is not a pass stops 
 import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
-const user = signal<{ name: string; isAdmin?: boolean } | null>(null);
+const user = signal<{
+  name: string;
+  isAdmin?: boolean;
+} | null>(null);
 const currentView = signal(<div>Loading…</div>);
 
 const requireAuth = () => {
@@ -523,9 +538,18 @@ router({
     '/todos': () => currentView(<TodoList />)
   },
   redirects: [
-    { from: ['/tasks', '/items', '/list'], to: '/todos' },
-    { from: ['/user/:id'], to: '/users/:id' },   // /user/7 lands on /users/7
-    { from: ['/docs/*'], to: '/archive/*' }       // /docs/a/b lands on /archive/a/b
+    {
+      from: ['/tasks', '/items', '/list'],
+      to: '/todos',
+    },
+    {
+      from: ['/user/:id'],
+      to: '/users/:id',
+    },   // /user/7 lands on /users/7
+    {
+      from: ['/docs/*'],
+      to: '/archive/*',
+    }       // /docs/a/b lands on /archive/a/b
   ]
 });
 ```
@@ -541,7 +565,10 @@ import { navigate } from '@hellajs/router';
 
 navigate('/dashboard');
 navigate('/users/:id', { params: { id: '123' } }); // /users/123
-navigate('/search', { query: { q: 'hello', sort: 'date' } }); // /search?q=hello&sort=date
+navigate('/search', { query: {
+  q: 'hello',
+  sort: 'date',
+} }); // /search?q=hello&sort=date
 navigate('/login', { replace: true }); // Replaces the history entry, so Back skips this page
 ```
 
@@ -555,7 +582,10 @@ Call `navigate` from an event handler and pass the route's params.
 import { navigate } from '@hellajs/router';
 import { ForEach } from '@hellajs/dom';
 
-type Todo = { id: number; text: string };
+type Todo = {
+  id: number;
+  text: string;
+};
 
 const TodoList = ({ todos }: { todos: Todo[] }) => {
   const viewTodo = (id: number) => {
@@ -614,11 +644,17 @@ const currentView = signal(<div>Loading…</div>);
 router({
   routes: {
     '/about': {
-      meta: { title: 'About Us', requiresAuth: false },
+      meta: {
+        title: 'About Us',
+        requiresAuth: false,
+      },
       handler: () => currentView(<AboutPage />)
     },
     '/admin': {
-      meta: { title: 'Admin Panel', requiresAuth: true },
+      meta: {
+        title: 'Admin Panel',
+        requiresAuth: true,
+      },
       handler: () => currentView(<AdminPanel />)
     }
   }
@@ -756,8 +792,14 @@ const currentView = signal(<div>Loading…</div>);
 router({
   scrollBehavior: 'top',
   routes: {
-    '/feed': { scroll: 'preserve', handler: () => currentView(<Feed />) },
-    '/chat': { scroll: false, handler: () => currentView(<Chat />) }
+    '/feed': {
+      scroll: 'preserve',
+      handler: () => currentView(<Feed />),
+    },
+    '/chat': {
+      scroll: false,
+      handler: () => currentView(<Chat />),
+    }
   }
 });
 

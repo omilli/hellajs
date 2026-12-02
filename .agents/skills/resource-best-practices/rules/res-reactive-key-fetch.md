@@ -29,7 +29,10 @@ userId(2);
 import { signal } from "@hellajs/core";
 import { resource } from "@hellajs/resource";
 
-interface Post { id: number; title: string; }
+interface Post {
+  id: number;
+  title: string;
+}
 const userId = signal<number | null>(null);
 const fetchPosts = async (id: number | null): Promise<Post[]> =>
   (await fetch(`/api/users/${id}/posts`)).json();

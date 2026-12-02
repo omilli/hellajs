@@ -116,7 +116,10 @@ import { popover } from "@hellajs/headless";
 const open = signal(false);
 
 const Settings = () => {
-  const Popover = popover({ open: () => open(), onOpenChange: (next) => open(next) });
+  const Popover = popover({
+    open: () => open(),
+    onOpenChange: (next) => open(next),
+  });
 
   return (
     <div>
@@ -194,7 +197,10 @@ import { popover } from "@hellajs/headless";
 const open = signal(false);
 
 const Settings = () => {
-  const Popover = popover({ open: () => open(), onOpenChange: (next) => open(next) });
+  const Popover = popover({
+    open: () => open(),
+    onOpenChange: (next) => open(next),
+  });
 
   return (
     <div>

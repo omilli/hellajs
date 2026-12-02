@@ -167,7 +167,10 @@ import { signalArray, effect, flush } from '@hellajs/core';
 type Task = { title: string };
 
 const tasks = signalArray<Task>([{ title: 'Write docs' }], {
-  wrap: task => ({ ...task, title: task.title.toUpperCase() }), // Converts every value before it is stored
+  wrap: task => ({
+    ...task,
+    title: task.title.toUpperCase(),
+  }), // Converts every value before it is stored
   merge: (stored, incoming) => {
     stored.title = incoming.title.toUpperCase(); // Patches the stored element
     return true; // Handled: nothing is stored, so no reader re-runs

@@ -15,7 +15,12 @@ tags: cleanup, teardown, signals survive, element stores
 import { effect } from "@hellajs/core";
 import { store } from "@hellajs/store";
 
-const todos = store({ items: [{ text: "a", done: false }] });
+const todos = store({ items: [
+  {
+    text: "a",
+    done: false,
+  },
+] });
 
 effect(() => {
   void todos.$snapshot().items.length;
@@ -32,7 +37,12 @@ todos.$cleanup();
 import { effect } from "@hellajs/core";
 import { store } from "@hellajs/store";
 
-const todos = store({ items: [{ text: "a", done: false }] });
+const todos = store({ items: [
+  {
+    text: "a",
+    done: false,
+  },
+] });
 
 // Own the effect disposer for leaf-level teardown
 const dispose = effect(() => {

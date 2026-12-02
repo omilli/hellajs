@@ -136,7 +136,10 @@ function suppressConsole() {
   const messages: unknown[][] = [];
   const original = console.error;
   console.error = (...args: unknown[]) => messages.push(args);
-  return { messages, restore: () => { console.error = original; } };
+  return {
+    messages,
+    restore: () => { console.error = original; },
+  };
 }
 
 // Usage in a test

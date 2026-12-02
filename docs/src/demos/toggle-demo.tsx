@@ -36,7 +36,10 @@ export function ToggleNeighborDemo() {
     <>
       <div class="demo-row">
         <Toggle variant="outline" size="sm">Pin</Toggle>
-        <button type="button" class={toggleVariants({ variant: "outline", size: "sm" })}>Neighbor</button>
+        <button type="button" class={toggleVariants({
+          variant: "outline",
+          size: "sm",
+        })}>Neighbor</button>
       </div>
     </>
   );

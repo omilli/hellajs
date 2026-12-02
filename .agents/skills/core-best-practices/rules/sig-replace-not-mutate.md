@@ -14,7 +14,10 @@ Change detection compares references by default (`isEqual` in `lib/internal/util
 ```ts
 import { effect, signal } from "@hellajs/core";
 
-const user = signal({ name: "Ada", role: "admin" });
+const user = signal({
+  name: "Ada",
+  role: "admin",
+});
 effect(() => {
   console.log(user().role);
 });
@@ -27,12 +30,18 @@ user().role = "owner";
 ```ts
 import { effect, signal } from "@hellajs/core";
 
-const user = signal({ name: "Ada", role: "admin" });
+const user = signal({
+  name: "Ada",
+  role: "admin",
+});
 effect(() => {
   console.log(user().role);
 });
 // New reference: the equality gate sees the change and propagates
-user({ ...user(), role: "owner" });
+user({
+  ...user(),
+  role: "owner",
+});
 ```
 
 For element-granular lists, prefer `signalArray` (see the collection rule) over spreading whole arrays.

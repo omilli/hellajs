@@ -208,7 +208,10 @@ import { store } from '@hellajs/store';
 
 const app = store({
   count: 0,
-  user: { name: 'Alice', preferences: { theme: 'dark' } },
+  user: {
+    name: 'Alice',
+    preferences: { theme: 'dark' },
+  },
   items: [1, 2, 3],
 });
 

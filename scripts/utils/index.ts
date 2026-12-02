@@ -1,4 +1,5 @@
 export * from "./logger.ts";
+export * from "./object-literals.ts";
 export * from "./fs.ts";
 export * from "./exec.ts";
 export * from "./paths.ts";

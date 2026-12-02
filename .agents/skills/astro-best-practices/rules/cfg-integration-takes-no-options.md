@@ -15,7 +15,10 @@ tags: astro, options, api-surface
 import hellajs from "astro-plugin-hellajs";
 
 // invented options: silently ignored - no scoping, no target, no exclusions
-hellajs({ include: ["src/islands/**"], target: "dom" });
+hellajs({
+  include: ["src/islands/**"],
+  target: "dom",
+});
 ```
 
 **Correct (what is right):**

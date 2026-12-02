@@ -65,9 +65,18 @@ export function MenubarSelectionDemo() {
       <MenubarSeparator />
       <MenubarRadioGroup
         items={[
-          { value: "small", label: "Small" },
-          { value: "medium", label: "Medium" },
-          { value: "large", label: "Large" },
+          {
+            value: "small",
+            label: "Small",
+          },
+          {
+            value: "medium",
+            label: "Medium",
+          },
+          {
+            value: "large",
+            label: "Large",
+          },
         ]}
         value={size}
         onValueChange={(next: string) => size(next)}

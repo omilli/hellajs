@@ -18,7 +18,10 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 // construction - @hellajs/ssr needs HellaNode objects and renders nothing
 export default {
   input: "src/server-entry.tsx",
-  output: { file: "dist/server.js", format: "es" },
+  output: {
+    file: "dist/server.js",
+    format: "es",
+  },
   plugins: [rollupHellaJS()],
 };
 ```
@@ -32,7 +35,10 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 // a client bundle in the same project just calls rollupHellaJS()
 export default {
   input: "src/server-entry.tsx",
-  output: { file: "dist/server.js", format: "es" },
+  output: {
+    file: "dist/server.js",
+    format: "es",
+  },
   plugins: [rollupHellaJS({ target: "ast" })],
 };
 ```

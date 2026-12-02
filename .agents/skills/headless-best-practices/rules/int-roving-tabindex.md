@@ -30,7 +30,10 @@ import { rovingTabIndex } from "@hellajs/headless/utils";
 const toolbar = document.createElement("div");
 toolbar.innerHTML =
   "<span data-tool tabindex='0'>Cut</span><span data-tool tabindex='0'>Copy</span>";
-const dispose = rovingTabIndex(toolbar, { selector: "[data-tool]", loop: true });
+const dispose = rovingTabIndex(toolbar, {
+  selector: "[data-tool]",
+  loop: true,
+});
 dispose(); // restores each item's original tabindex attribute
 ```
 

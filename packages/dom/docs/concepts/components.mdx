@@ -9,7 +9,10 @@ A component is a function with an uppercase name in JSX.
 ```jsx
 import type { HellaChildren } from "@hellajs/dom";
 
-type CardProps = { title: string; children?: HellaChildren };
+type CardProps = {
+  title: string;
+  children?: HellaChildren;
+};
 
 const Card = ({ title, children }: CardProps) => (
   <div class="card">
@@ -30,7 +33,11 @@ Components nest like ordinary functions. Declare a named `type` for a component 
 import { mount } from "@hellajs/dom";
 import type { HellaChildren } from "@hellajs/dom";
 
-type ButtonProps = { variant?: string; click: () => void; children?: HellaChildren };
+type ButtonProps = {
+  variant?: string;
+  click: () => void;
+  children?: HellaChildren;
+};
 
 const Button = ({ variant = "primary", click, children }: ButtonProps) => (
   <button class={`btn btn-${variant}`} on:click={click}>
@@ -79,7 +86,11 @@ import { mount } from "@hellajs/dom";
 import { signal } from "@hellajs/core";
 import type { Signal } from "@hellajs/core";
 
-type Todo = { id: number; text: string; done: boolean };
+type Todo = {
+  id: number;
+  text: string;
+  done: boolean;
+};
 type TodoCardProps = { todo: Signal<Todo> };
 
 const TodoCard = ({ todo }: TodoCardProps) => (
@@ -92,12 +103,20 @@ const TodoCard = ({ todo }: TodoCardProps) => (
 );
 
 const TodoApp = () => {
-  const selectedTodo = signal({ id: 1, text: "Learn HellaJS", done: false });
+  const selectedTodo = signal({
+    id: 1,
+    text: "Learn HellaJS",
+    done: false,
+  });
 
   return (
     <div class="todo-app">
       <TodoCard todo={selectedTodo} />
-      <button on:click={() => selectedTodo({ id: 2, text: "Build an app", done: true })}>
+      <button on:click={() => selectedTodo({
+        id: 2,
+        text: "Build an app",
+        done: true,
+      })}>
         Switch Todo
       </button>
     </div>

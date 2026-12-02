@@ -56,7 +56,10 @@ const Tabs = () => (
     role="tablist"
     hook:afterMount={(node) => {
       if (node instanceof HTMLElement) {
-        rovingTabIndex(node, { orientation: "horizontal", loop: false });
+        rovingTabIndex(node, {
+          orientation: "horizontal",
+          loop: false,
+        });
       }
     }}
   >

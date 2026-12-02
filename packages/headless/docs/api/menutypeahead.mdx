@@ -5,8 +5,14 @@ Select menu items by typing: each keystroke joins a search and the first matchin
 ```typescript
 function menuTypeahead(
   container: ParentNode,
-  resolveItems: () => { node: HTMLElement; text: string }[],
-  onSelect: (item: { node: HTMLElement; text: string }) => void
+  resolveItems: () => {
+    node: HTMLElement;
+    text: string;
+  }[],
+  onSelect: (item: {
+    node: HTMLElement;
+    text: string;
+  }) => void
 ): () => void
 ```
 

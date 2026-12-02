@@ -14,7 +14,10 @@ tags: subscribe, settable keys, untracked, next, prev
 ```ts
 import { store } from "@hellajs/store";
 
-const app = store({ user: { name: "Ada" }, version: 1 });
+const app = store({
+  user: { name: "Ada" },
+  version: 1,
+});
 
 // Throws: "user" is a nested store, not a signal-backed key
 app.$subscribe("user", (next) => renderUser(next));
@@ -27,7 +30,10 @@ import { store } from "@hellajs/store";
 
 function audit(message: string) {}
 
-const app = store({ user: { name: "Ada" }, version: 1 });
+const app = store({
+  user: { name: "Ada" },
+  version: 1,
+});
 
 // Observe a settable leaf; callback runs untracked with (next, prev)
 const stop = app.$subscribe("version", (next, prev) => {

@@ -40,7 +40,10 @@ const hero = style("hero", {
 
 ```ts
 // src/styles/tokens.ts - imported bindings fold through their source module
-export const tokens = { foreground: "#111111", background: "#fafafa" };
+export const tokens = {
+  foreground: "#111111",
+  background: "#fafafa",
+};
 ```
 
 Reference: `plugins/astro/evaluate.mjs extractFrontmatter` and `plugins/astro/tests/frontmatter.test.ts` and `plugins/astro/README.md`

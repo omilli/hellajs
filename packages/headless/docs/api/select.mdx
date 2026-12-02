@@ -140,7 +140,10 @@ import { select } from "@hellajs/headless";
 const fruit = signal("");
 
 const Picker = () => {
-  const Select = select({ value: () => fruit(), onValueChange: (next) => fruit(next) });
+  const Select = select({
+    value: () => fruit(),
+    onValueChange: (next) => fruit(next),
+  });
   const labels: Record<string, string> = { apple: "Granny Smith" };
 
   return (
@@ -227,7 +230,10 @@ import { select } from "@hellajs/headless";
 const fruit = signal("");
 
 const Picker = () => {
-  const Select = select({ value: () => fruit(), onValueChange: (next) => fruit(next) });
+  const Select = select({
+    value: () => fruit(),
+    onValueChange: (next) => fruit(next),
+  });
 
   return (
     <div>

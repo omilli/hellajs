@@ -62,12 +62,21 @@ import { signal } from "@hellajs/core";
 import { Select } from "./components/select";
 
 const options = signal([
-  { value: "a", label: "Alpha" },
+  {
+    value: "a",
+    label: "Alpha",
+  },
 ]);
 
 <Select items={options} keyBy="value" />;
 
-options([...options(), { value: "b", label: "Beta" }]); // A "Beta" option appears; the "Alpha" option stays mounted
+options([
+  ...options(),
+  {
+    value: "b",
+    label: "Beta",
+  },
+]); // A "Beta" option appears; the "Alpha" option stays mounted
 ```
 
 By default each option keys by array index, so a reorder rebuilds the options and loses transient state such as focus or the highlight ring. With `keyBy="value"`, each option keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. Rendered state like `data-state` follows the selected value either way.

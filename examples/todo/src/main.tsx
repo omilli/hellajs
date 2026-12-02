@@ -48,8 +48,16 @@ const loadTodos = (): Todo[] => {
     return saved
       ? JSON.parse(saved)
       : [
-          { id: 1, text: "Learn HellaJS", completed: false },
-          { id: 2, text: "Build a todo app", completed: false },
+          {
+            id: 1,
+            text: "Learn HellaJS",
+            completed: false,
+          },
+          {
+            id: 2,
+            text: "Build a todo app",
+            completed: false,
+          },
         ];
   } catch {
     return [];
@@ -94,12 +102,28 @@ const TodoApp = () => {
   const addTodo = () => {
     const text = newTodoText().trim();
     if (!text) return;
-    todos([...todos(), { id: Date.now(), text, completed: false }]);
+    todos([
+      ...todos(),
+      {
+        id: Date.now(),
+        text,
+        completed: false,
+      },
+    ]);
     newTodoText("");
   };
 
   const toggleTodo = (id: number) => {
-    todos(todos().map((todo) => (todo.id === id ? { ...todo, completed: !todo.completed } : todo)));
+    todos(
+      todos().map((todo) =>
+        todo.id === id
+          ? {
+              ...todo,
+              completed: !todo.completed,
+            }
+          : todo,
+      ),
+    );
   };
 
   const removeTodo = (id: number) => {

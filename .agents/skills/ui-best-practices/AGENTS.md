@@ -65,7 +65,10 @@ import { mount } from "@hellajs/dom";
 
 // src/components/button.tsx is yours after the copy - edit markup, widen
 // props, change classes. The copy imports only the peers beside it.
-function SaveButton(props: { class?: string; children?: string }): JSX.Element {
+function SaveButton(props: {
+  class?: string;
+  children?: string;
+}): JSX.Element {
   return (
     <button type="submit" class={["ui-btn", props.class]}>
       {props.children}
@@ -386,7 +389,10 @@ import { mount } from "@hellajs/dom";
 // The copy composes the class prop LAST: css flavor as the final array
 // member (the cascade settles ties), tailwind flavor as cn's final argument
 // (tailwind-merge keeps the prop's utilities, drops same-group conflicts).
-function Button(props: { class?: string; children?: string }): JSX.Element {
+function Button(props: {
+  class?: string;
+  children?: string;
+}): JSX.Element {
   return (
     <button class={["inline-flex rounded-md", props.class]}>{props.children}</button>
   );
@@ -477,7 +483,10 @@ import { addComponent } from "@hellajs/ui";
 // Throws at add time: [ui] addComponent: themeMode "dark" supports the css
 // style only, received style "tailwind". Tailwind dark mode is the .dark
 // class contract on the default theme.css - there is no dark sheet for it.
-addComponent(["theme"], { style: "tailwind", themeMode: "dark" });
+addComponent(["theme"], {
+  style: "tailwind",
+  themeMode: "dark",
+});
 ```
 
 **Correct (what is right):**

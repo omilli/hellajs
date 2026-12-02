@@ -35,7 +35,10 @@ import { messageScroller, scrollArea, ScrollerRows } from "@hellajs/headless";
 
 const atBottom = signal(true);
 const Log = scrollArea();
-const Feed = messageScroller({ atBottom, threshold: 60 });
+const Feed = messageScroller({
+  atBottom,
+  threshold: 60,
+});
 
 const LogPanel = () => (
   <Log.Root>

@@ -33,9 +33,15 @@ import { navigate, router } from "@hellajs/router";
 
 router({
   // restore on back/forward, top otherwise - declared once
-  scrollBehavior: (to, from, savedPosition) => savedPosition ?? { top: 0, left: 0 },
+  scrollBehavior: (to, from, savedPosition) => savedPosition ?? {
+    top: 0,
+    left: 0,
+  },
   routes: {
-    "/list": { handler: () => {}, scroll: "preserve" }, // route override
+    "/list": {
+      handler: () => {},
+      scroll: "preserve",
+    }, // route override
   },
 });
 navigate("/list", { scroll: false }); // inline wins over the route's "preserve" and the global fn

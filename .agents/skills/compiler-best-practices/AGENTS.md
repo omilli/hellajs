@@ -49,7 +49,10 @@ import { transform } from "hellajs-compiler";
 // Omitted target: a server-side consumer of this helper silently gets
 // imperative dom output instead of the HellaNode currency.
 export function compile(code: string, filename: string) {
-  return transform(code, { filename, lang: "tsx" });
+  return transform(code, {
+    filename,
+    lang: "tsx",
+  });
 }
 ```
 
@@ -60,7 +63,11 @@ import { transform } from "hellajs-compiler";
 
 // The caller owns the environment decision and states it.
 export function compile(code: string, filename: string, target: "ast" | "dom") {
-  return transform(code, { filename, lang: "tsx", target });
+  return transform(code, {
+    filename,
+    lang: "tsx",
+    target,
+  });
 }
 ```
 
@@ -80,8 +87,15 @@ import { transform } from "hellajs-compiler";
 // One hard-coded target for both arms of an SSR build: the server arm
 // receives imperative runtime construction, and @hellajs/ssr has no
 // HellaNode tree to walk.
-const result = transform(code, { filename: id, lang: "tsx", target: "dom" });
-return result ? { code: result.code, map: result.map } : null;
+const result = transform(code, {
+  filename: id,
+  lang: "tsx",
+  target: "dom",
+});
+return result ? {
+  code: result.code,
+  map: result.map,
+} : null;
 ```
 
 **Correct (what is right):**
@@ -100,7 +114,10 @@ const result = transform(code, {
   lang: "tsx",
   target: server ? "ast" : "dom",
 });
-return result ? { code: result.code, map: result.map } : null;
+return result ? {
+  code: result.code,
+  map: result.map,
+} : null;
 ```
 
 A wrapper-level `target` option passed by the user wins verbatim over the per-environment resolution.
@@ -123,7 +140,10 @@ import { transform } from "hellajs-compiler";
 
 // "app/virtual-entry" carries TSX but resolves to js: the strip stage
 // never runs and the acorn parse throws on the first type annotation.
-const result = transform(tsxSource, { filename: "app/virtual-entry", target: "dom" });
+const result = transform(tsxSource, {
+  filename: "app/virtual-entry",
+  target: "dom",
+});
 ```
 
 **Correct (what is right):**
@@ -154,8 +174,15 @@ import { transform } from "hellajs-compiler";
 
 // JSX-free files return null: this destructuring throws on the first
 // plain .ts module in the graph.
-const { code, map } = transform(source, { filename: id, lang: "tsx", target: "dom" });
-return { code, map };
+const { code, map } = transform(source, {
+  filename: id,
+  lang: "tsx",
+  target: "dom",
+});
+return {
+  code,
+  map,
+};
 ```
 
 **Correct (what is right):**
@@ -171,7 +198,10 @@ const result: TransformResult | null = transform(source, {
 });
 // Null means no JSX: let the host bundler handle the file natively.
 if (result === null) return null;
-return { code: result.code, map: result.map };
+return {
+  code: result.code,
+  map: result.map,
+};
 ```
 
 Reference: `plugins/compiler/src/pipeline.mjs transform` and `plugins/compiler/tests/transform.test.ts` and `plugins/vite/index.mjs`
@@ -191,7 +221,10 @@ import { transform } from "hellajs-compiler";
 // and the same typo resurfaces at the first JSX file instead of failing at
 // config load.
 try {
-  transform("", { filename: "probe.js", targets: target });
+  transform("", {
+    filename: "probe.js",
+    targets: target,
+  });
 } catch (error) {
   console.error("hella config rejected", error);
 }
@@ -205,7 +238,10 @@ import { transform } from "hellajs-compiler";
 
 // Probe with empty input at construction: validation throws before the
 // JSX sniff, so a bad target or unknown key fails the build eagerly.
-const options: TransformOptions = { filename: "probe.js", target };
+const options: TransformOptions = {
+  filename: "probe.js",
+  target,
+};
 transform("", options);
 ```
 
@@ -227,7 +263,11 @@ import { transform } from "hellajs-compiler";
 
 // The map is dropped: downstream tools attribute every position in the
 // emitted code to the output file instead of the authored source.
-const result = transform(code, { filename: id, lang: "tsx", target: "dom" });
+const result = transform(code, {
+  filename: id,
+  lang: "tsx",
+  target: "dom",
+});
 return result ? { code: result.code } : null;
 ```
 
@@ -237,8 +277,15 @@ return result ? { code: result.code } : null;
 import { transform } from "hellajs-compiler";
 
 // The returned map is the composed strip-then-print chain: forward it.
-const result = transform(code, { filename: id, lang: "tsx", target: "dom" });
-return result ? { code: result.code, map: result.map } : null;
+const result = transform(code, {
+  filename: id,
+  lang: "tsx",
+  target: "dom",
+});
+return result ? {
+  code: result.code,
+  map: result.map,
+} : null;
 ```
 
 Reference: `plugins/compiler/src/pipeline.mjs buildPrintMap` and `plugins/compiler/tests/sourcemap.test.ts` and `plugins/rollup/index.mjs`
@@ -257,7 +304,10 @@ import { transform } from "hellajs-compiler";
 // Byte-golden: the next engine bump reformats (astring printer freedom)
 // and this fails even though behavior is unchanged.
 const golden = readFileSync("golden.txt", "utf8");
-const result = transform("<div>{count()}</div>", { filename: "a.jsx", target: "ast" })!;
+const result = transform("<div>{count()}</div>", {
+  filename: "a.jsx",
+  target: "ast",
+})!;
 if (result.code !== golden) throw new Error("output drifted");
 ```
 
@@ -268,9 +318,15 @@ import { transform } from "hellajs-compiler";
 
 // Structural assertions: the component import landed, and the emitted
 // program carries no JSX so it re-transforms to null.
-const result = transform("<Button />", { filename: "a.jsx", target: "ast" })!;
+const result = transform("<Button />", {
+  filename: "a.jsx",
+  target: "ast",
+})!;
 if (!result.code.includes("@hellajs/dom")) throw new Error("component import missing");
-if (transform(result.code, { filename: "a.jsx", target: "ast" }) !== null) {
+if (transform(result.code, {
+  filename: "a.jsx",
+  target: "ast",
+}) !== null) {
   throw new Error("emitted output still carries JSX");
 }
 ```
@@ -290,7 +346,11 @@ import { transform } from "hellajs-compiler";
 
 // The strip stage erased the annotations without checking them: this
 // "validation" green-lights type errors straight into the bundle.
-const compiled = transform(code, { filename: "app.tsx", lang: "tsx", target: "dom" });
+const compiled = transform(code, {
+  filename: "app.tsx",
+  lang: "tsx",
+  target: "dom",
+});
 if (compiled) console.log("app.tsx is valid");
 ```
 
@@ -303,7 +363,11 @@ import { transform } from "hellajs-compiler";
 // Emission and type safety are separate gates: tsc --noEmit over the
 // original sources for types, transform for output.
 execSync("tsc --noEmit", { stdio: "inherit" });
-const compiled = transform(code, { filename: "app.tsx", lang: "tsx", target: "dom" });
+const compiled = transform(code, {
+  filename: "app.tsx",
+  lang: "tsx",
+  target: "dom",
+});
 ```
 
 Reference: `plugins/compiler/src/pipeline.mjs transform` and `plugins/compiler/tests/transform.test.ts` and `plugins/compiler/AGENTS.md`
@@ -331,7 +395,10 @@ export function load(id: string) {
     filename: id,
     target: "dom",
   });
-  return { code, map };
+  return {
+    code,
+    map,
+  };
 }
 ```
 
@@ -351,7 +418,10 @@ export function load(id: string, server: boolean) {
     lang: langOf(id),
     target: server ? "ast" : "dom",
   });
-  return result ? { code: result.code, map: result.map } : null;
+  return result ? {
+    code: result.code,
+    map: result.map,
+  } : null;
 }
 ```
 
@@ -375,8 +445,14 @@ export function myHella(): Plugin {
   return {
     name: "my-hella",
     transform(code, id) {
-      const result = transform(code, { filename: id, target: "dom" });
-      return result ? { code: result.code, map: result.map } : null;
+      const result = transform(code, {
+        filename: id,
+        target: "dom",
+      });
+      return result ? {
+        code: result.code,
+        map: result.map,
+      } : null;
     },
   };
 }

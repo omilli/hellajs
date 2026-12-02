@@ -111,7 +111,13 @@ Changing an object or array in place changes no reference, so nothing updates. W
 ```typescript
 import { signal, effect } from '@hellajs/core';
 
-const todos = signal([{ id: 1, text: 'Learn HellaJS', done: false }]);
+const todos = signal([
+  {
+    id: 1,
+    text: 'Learn HellaJS',
+    done: false,
+  },
+]);
 
 effect(() => console.log('First todo done:', todos()[0].done)); // Initial run: "First todo done: false"
 
@@ -119,7 +125,10 @@ effect(() => console.log('First todo done:', todos()[0].done)); // Initial run: 
 todos()[0].done = true; // Nothing logged
 
 // ✅ New array: readers update
-todos(todos().map(todo => ({ ...todo, done: true }))); // Logs: "First todo done: true"
+todos(todos().map(todo => ({
+  ...todo,
+  done: true,
+}))); // Logs: "First todo done: true"
 ```
 
 ### Writing undefined Clears the Value

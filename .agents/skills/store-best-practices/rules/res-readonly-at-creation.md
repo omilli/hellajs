@@ -15,7 +15,11 @@ tags: readonly, creation config, deep propagation, guards
 import { store } from "@hellajs/store";
 
 const doc = store(
-  { id: 7, title: "draft", meta: { locked: false } },
+  {
+    id: 7,
+    title: "draft",
+    meta: { locked: false },
+  },
   { readonly: ["id"] },
 );
 
@@ -29,12 +33,19 @@ doc.id(8);
 import { store } from "@hellajs/store";
 
 const doc = store(
-  { id: 7, title: "draft", meta: { locked: false } },
+  {
+    id: 7,
+    title: "draft",
+    meta: { locked: false },
+  },
   { readonly: ["id"] },
 );
 
 // Writable keys update normally; the readonly key only reads
-doc.$update({ title: "final", meta: { locked: true } });
+doc.$update({
+  title: "final",
+  meta: { locked: true },
+});
 const id: number = doc.id();
 ```
 

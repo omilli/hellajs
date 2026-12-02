@@ -15,7 +15,11 @@ tags: draft, extractChanges, structural
 import { effect, flush, signal } from "@hellajs/core";
 import { store } from "@hellajs/store";
 
-const form = store({ email: "", name: "", touched: false });
+const form = store({
+  email: "",
+  name: "",
+  touched: false,
+});
 const saveCount = signal(0);
 
 effect(() => {
@@ -36,7 +40,11 @@ flush(); // Second drain is a no-op: same-tick writes already coalesced
 ```ts
 import { store } from "@hellajs/store";
 
-const form = store({ email: "", name: "", touched: false });
+const form = store({
+  email: "",
+  name: "",
+  touched: false,
+});
 
 // Both extracted writes land in one drain: effects fire once with final values
 form.$update((draft) => {

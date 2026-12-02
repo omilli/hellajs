@@ -17,7 +17,11 @@ import { slider } from "@hellajs/headless";
 
 const price = signal(0); // scalar: the value contract is number[] - one
 // thumb renders with NaN geometry and the second thumb has no value at all
-const Price = slider({ min: 0, max: 500, onValueChange: (next) => price(next[0] ?? 0) });
+const Price = slider({
+  min: 0,
+  max: 500,
+  onValueChange: (next) => price(next[0] ?? 0),
+});
 ```
 
 **Correct (what is right):**

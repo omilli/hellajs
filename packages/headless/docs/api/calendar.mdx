@@ -107,7 +107,10 @@ import { mount } from "@hellajs/dom";
 import { calendar } from "@hellajs/headless";
 
 const RangePicker = () => {
-  const Calendar = calendar({ mode: "range", onValueChange: (next) => console.log(next) });
+  const Calendar = calendar({
+    mode: "range",
+    onValueChange: (next) => console.log(next),
+  });
 
   return (
     <Calendar.Root>
@@ -176,7 +179,10 @@ import { calendar } from "@hellajs/headless";
 const chosen = signal<Date | undefined>(undefined);
 
 const DatePicker = () => {
-  const Calendar = calendar({ value: () => chosen(), onValueChange: (next) => chosen(next as Date) });
+  const Calendar = calendar({
+    value: () => chosen(),
+    onValueChange: (next) => chosen(next as Date),
+  });
 
   return (
     <Calendar.Root>

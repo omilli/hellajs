@@ -16,7 +16,10 @@ import { signal } from "@hellajs/core";
 import { calendar } from "@hellajs/headless";
 
 const picked = signal<Date[]>([]);
-const Booker = calendar({ mode: "single", value: () => picked() }); // mode
+const Booker = calendar({
+  mode: "single",
+  value: () => picked(),
+}); // mode
 // mismatch: single reads a Date, the accessor hands it an array, and every
 // selection lands through a cast or corrupts the range math.
 ```

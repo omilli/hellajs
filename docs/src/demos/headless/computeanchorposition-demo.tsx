@@ -7,9 +7,20 @@ export function ComputeAnchorPositionDemo() {
   // The doc's Basic Usage geometry: the anchor sits near the top edge and
   // the floating box is too tall to fit above, so a "top" request flips to
   // "bottom".
-  const anchor = { top: 100, left: 24, width: 96, height: 32 };
-  const floating = { width: 200, height: 120 };
-  const viewport = { width: 1024, height: 768 };
+  const anchor = {
+    top: 100,
+    left: 24,
+    width: 96,
+    height: 32,
+  };
+  const floating = {
+    width: 200,
+    height: 120,
+  };
+  const viewport = {
+    width: 1024,
+    height: 768,
+  };
 
   const side = signal<Placement>("top");
   const align = signal<"none" | "start" | "end">("none");

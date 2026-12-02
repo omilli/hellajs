@@ -9,7 +9,10 @@ Pass the adaptor to [`persistStore`](/reference/store/persiststore) with the key
 ```typescript
 import { localStorageAdaptor, persistStore, store } from '@hellajs/store';
 
-const ui = store({ theme: 'light', fontSize: 12 });
+const ui = store({
+  theme: 'light',
+  fontSize: 12,
+});
 const persist = persistStore(ui, localStorageAdaptor('ui-preferences'));
 
 ui.theme('dark'); // localStorage "ui-preferences": {"theme":"dark","fontSize":12}

@@ -8,9 +8,19 @@ export function RadioGroupDemo() {
     <>
       <RadioGroup
         items={[
-          { value: "free", label: "Free" },
-          { value: "pro", label: "Pro" },
-          { value: "team", label: "Team", disabled: true },
+          {
+            value: "free",
+            label: "Free",
+          },
+          {
+            value: "pro",
+            label: "Pro",
+          },
+          {
+            value: "team",
+            label: "Team",
+            disabled: true,
+          },
         ]}
         value={plan}
         onValueChange={(next: string) => plan(next)}
@@ -26,9 +36,18 @@ export function RadioGroupHorizontalDemo() {
       <RadioGroup
         orientation="horizontal"
         items={[
-          { value: "dark", label: "Dark" },
-          { value: "light", label: "Light" },
-          { value: "system", label: "System" },
+          {
+            value: "dark",
+            label: "Dark",
+          },
+          {
+            value: "light",
+            label: "Light",
+          },
+          {
+            value: "system",
+            label: "System",
+          },
         ]}
       />
     </>

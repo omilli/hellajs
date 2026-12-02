@@ -70,7 +70,10 @@ import { mount } from "@hellajs/dom";
 import { tooltip } from "@hellajs/headless";
 
 const Save = () => {
-  const Tip = tooltip({ delay: 200, closeDelay: 150 });
+  const Tip = tooltip({
+    delay: 200,
+    closeDelay: 150,
+  });
 
   return (
     <div>
@@ -148,7 +151,10 @@ import { tooltip } from "@hellajs/headless";
 const open = signal(false);
 
 const Save = () => {
-  const Tip = tooltip({ open: () => open(), onOpenChange: (next) => open(next) });
+  const Tip = tooltip({
+    open: () => open(),
+    onOpenChange: (next) => open(next),
+  });
 
   return (
     <div>

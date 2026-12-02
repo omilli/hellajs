@@ -24,7 +24,10 @@ const Page = () => (
 // The streamed document's <head> flushes before the walk reaches the
 // <title>: the collected entry never joins it and the page ships untitled.
 const head = ssr.head();
-const page = doc({ body: ssr.stream(Page(), { head }), head });
+const page = doc({
+  body: ssr.stream(Page(), { head }),
+  head,
+});
 ```
 
 **Correct (what is right):**
@@ -44,7 +47,10 @@ const Page = () => (
 // collection so the <title> stays out of the body it would otherwise render inline.
 const head = ssr.head();
 ssr(Page(), { head });
-const page = doc({ body: ssr.stream(Page(), { head: ssr.head() }), head });
+const page = doc({
+  body: ssr.stream(Page(), { head: ssr.head() }),
+  head,
+});
 ```
 
 Reference: `packages/ssr/lib/types.d.ts StreamOptions` and `packages/ssr/docs/api/ssr.mdx`

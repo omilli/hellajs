@@ -68,7 +68,10 @@ import { toggleSwitch } from "@hellajs/headless";
 const wifi = signal(false);
 
 const Settings = () => {
-  const Switch = toggleSwitch({ checked: () => wifi(), onCheckedChange: (next) => wifi(next) });
+  const Switch = toggleSwitch({
+    checked: () => wifi(),
+    onCheckedChange: (next) => wifi(next),
+  });
 
   return (
     <Switch.Root>

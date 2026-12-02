@@ -18,7 +18,11 @@ app.get("/client.js", (c) =>
 app.get("*", (c) => {
   const { pathname, search } = new URL(c.req.url);
 
-  router({ routes, url: pathname + search, notFound });
+  router({
+    routes,
+    url: pathname + search,
+    notFound,
+  });
 
   return c.html(
     doc({
@@ -26,11 +30,19 @@ app.get("*", (c) => {
       head: {
         title: "SSR Routing",
         raw: `<style id="hella-css">${cssText()}</style>`,
-        scripts: [{ src: "/client.js", type: "module" }],
+        scripts: [
+          {
+            src: "/client.js",
+            type: "module",
+          },
+        ],
       },
       body: `<div id="app">${ssr(<App />)}</div>`,
     }),
   );
 });
 
-serve({ fetch: app.fetch, port: Number(process.env.PORT) || 3000 });
+serve({
+  fetch: app.fetch,
+  port: Number(process.env.PORT) || 3000,
+});

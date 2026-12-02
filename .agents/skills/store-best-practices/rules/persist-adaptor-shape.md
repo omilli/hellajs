@@ -26,7 +26,10 @@ persistStore(settings, localStorage);
 ```ts
 import { localStorageAdaptor, persistStore, store } from "@hellajs/store";
 
-const settings = store({ theme: "light", fontSize: 12 });
+const settings = store({
+  theme: "light",
+  fontSize: 12,
+});
 
 // Factory takes the storage key; persistStore drives read/write/clear
 const persist = persistStore(settings, localStorageAdaptor("settings"));

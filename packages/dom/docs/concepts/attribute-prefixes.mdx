@@ -70,7 +70,10 @@ import { signal } from "@hellajs/core";
 const theme = signal("light");
 
 mount(
-  <div style={{ color: theme() === "dark" ? "#fff" : "#000", fontSize: "12px" }}>hi</div>,
+  <div style={{
+    color: theme() === "dark" ? "#fff" : "#000",
+    fontSize: "12px",
+  }}>hi</div>,
   "#app"
 ); // The div's style is "color: #000; font-size: 12px"
 ```

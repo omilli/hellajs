@@ -34,7 +34,10 @@ const Dialog = () => (
   <div
     role="dialog"
     hook:afterMount={(node) => {
-      if (node instanceof HTMLElement) modal(node, { state: () => (open() ? "open" : "closed"), onClose: () => open(false) });
+      if (node instanceof HTMLElement) modal(node, {
+        state: () => (open() ? "open" : "closed"),
+        onClose: () => open(false),
+      });
     }}
   >
     <input placeholder="Name" />
@@ -88,7 +91,10 @@ import { modal } from "@hellajs/headless/utils";
 const sheet = document.createElement("div");
 const state = () => "closed" as const;
 
-modal(sheet, { state, onExited: () => console.log("remove the sheet") });
+modal(sheet, {
+  state,
+  onExited: () => console.log("remove the sheet"),
+});
 
 sheet.dispatchEvent(new AnimationEvent("animationend")); // "remove the sheet"
 ```

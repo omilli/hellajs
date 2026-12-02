@@ -5,10 +5,23 @@ import { style } from "@hellajs/css";
 const compact = style("demo-select-compact", { width: "12rem" });
 
 const fruits = [
-  { value: "apple", label: "Apple" },
-  { value: "blueberry", label: "Blueberry" },
-  { value: "canteloupe", label: "Canteloupe" },
-  { value: "date", label: "Date", disabled: true },
+  {
+    value: "apple",
+    label: "Apple",
+  },
+  {
+    value: "blueberry",
+    label: "Blueberry",
+  },
+  {
+    value: "canteloupe",
+    label: "Canteloupe",
+  },
+  {
+    value: "date",
+    label: "Date",
+    disabled: true,
+  },
 ];
 
 export function SelectDemo() {

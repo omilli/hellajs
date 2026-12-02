@@ -23,7 +23,10 @@ try {
 
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   plugins,
 };
 ```
@@ -37,7 +40,10 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 // option; a valid config needs no defensive code around it
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   plugins: [rollupHellaJS()],
 };
 ```

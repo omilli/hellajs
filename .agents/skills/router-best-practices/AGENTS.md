@@ -158,8 +158,14 @@ router({
   // undefined: leaf-only default discards the parent's meta
   routes: {
     "/admin": {
-      meta: { layout: "admin", requiresAuth: true },
-      children: { "/users": { meta: { title: "Users" }, handler: () => {} } },
+      meta: {
+        layout: "admin",
+        requiresAuth: true,
+      },
+      children: { "/users": {
+        meta: { title: "Users" },
+        handler: () => {},
+      } },
     },
   },
 });
@@ -177,11 +183,21 @@ router({
   inheritMeta: true, // parent meta cascades, leaf wins on conflict
   routes: {
     "/admin": {
-      meta: { layout: "admin", requiresAuth: true },
+      meta: {
+        layout: "admin",
+        requiresAuth: true,
+      },
       children: {
-        "/users": { meta: { title: "Users" }, handler: () => layout("admin") },
+        "/users": {
+          meta: { title: "Users" },
+          handler: () => layout("admin"),
+        },
         // route-level boundary: opts out of the cascade for this subtree
-        "/public": { inheritMeta: false, meta: { title: "Public" }, handler: () => layout("bare") },
+        "/public": {
+          inheritMeta: false,
+          meta: { title: "Public" },
+          handler: () => layout("bare"),
+        },
       },
     },
   },
@@ -305,7 +321,12 @@ import { router } from "@hellajs/router";
 const view = signal("home");
 
 router({
-  redirects: [{ from: ["/old", "/legacy"], to: "/" }],
+  redirects: [
+    {
+      from: ["/old", "/legacy"],
+      to: "/",
+    },
+  ],
   routes: {
     "/": () => view("home"),
     "/404": () => view("missing"),
@@ -450,7 +471,10 @@ const crumbs = route().path.split("/").filter(Boolean);
 ```ts
 import { href, route } from "@hellajs/router";
 
-const labels: Record<string, string> = { "/users": "Users", "/users/:userId": "Profile" };
+const labels: Record<string, string> = {
+  "/users": "Users",
+  "/users/:userId": "Profile",
+};
 
 const trail = route().crumbs.map((crumb) => ({
   label: labels[crumb.segment] ?? crumb.segment, // map key -> label
@@ -513,7 +537,10 @@ import { href } from "@hellajs/router";
 
 const userId = "42";
 const profileUrl = href("/users/:id", { params: { id: userId } }); // "/users/42"
-const tabUrl = href("/users/:id", { params: { id: userId }, query: { tab: "posts" } });
+const tabUrl = href("/users/:id", {
+  params: { id: userId },
+  query: { tab: "posts" },
+});
 const optionalUrl = href("/users/:id?", {}); // "/users" - token and slash strip
 ```
 
@@ -543,7 +570,10 @@ import { navigate } from "@hellajs/router";
 navigate("/dashboard", {
   replace: true, // overwrites /login in history
   scroll: "top", // this navigation only
-  meta: { title: "Dashboard", section: "app" }, // merges over route meta
+  meta: {
+    title: "Dashboard",
+    section: "app",
+  }, // merges over route meta
 });
 ```
 
@@ -679,7 +709,10 @@ router({
     // after: route() is committed; (to, from) carry both paths, query included
     after: (to, from) => trackPageView(to, from),
   },
-  routes: { "/": () => {}, "/editor": () => {} },
+  routes: {
+    "/": () => {},
+    "/editor": () => {},
+  },
 });
 
 function trackPageView(_to: string, _from: string) {}
@@ -896,7 +929,10 @@ Reference: `packages/router/lib/internal/resolve.ts commitMatch` and `packages/r
 ```ts
 import { router } from "@hellajs/router";
 
-router({ mode: "memory", routes: { "/step/:n": () => renderStep() } });
+router({
+  mode: "memory",
+  routes: { "/step/:n": () => renderStep() },
+});
 
 // later: wiring a back button against history that memory mode never writes
 window.addEventListener("popstate", () => renderStep()); // never fires
@@ -1000,9 +1036,15 @@ import { navigate, router } from "@hellajs/router";
 
 router({
   // restore on back/forward, top otherwise - declared once
-  scrollBehavior: (to, from, savedPosition) => savedPosition ?? { top: 0, left: 0 },
+  scrollBehavior: (to, from, savedPosition) => savedPosition ?? {
+    top: 0,
+    left: 0,
+  },
   routes: {
-    "/list": { handler: () => {}, scroll: "preserve" }, // route override
+    "/list": {
+      handler: () => {},
+      scroll: "preserve",
+    }, // route override
   },
 });
 navigate("/list", { scroll: false }); // inline wins over the route's "preserve" and the global fn
@@ -1088,7 +1130,10 @@ import { resetRouter, router } from "@hellajs/router";
 router({ routes: { "/": () => {} } });
 
 // swap config in one call: old listeners detach, new config takes over
-router({ routes: { "/v2": () => {} }, mode: "hash" });
+router({
+  routes: { "/v2": () => {} },
+  mode: "hash",
+});
 
 // full teardown when route state and guards must not leak:
 resetRouter();

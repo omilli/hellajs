@@ -27,9 +27,18 @@ import { mount, ForEach } from '@hellajs/dom';
 function App() {
   const count = signal(0);
   const items = signal([
-    { id: 1, label: 'Item 1' },
-    { id: 2, label: 'Item 2' },
-    { id: 3, label: 'Item 3' }
+    {
+      id: 1,
+      label: 'Item 1',
+    },
+    {
+      id: 2,
+      label: 'Item 2',
+    },
+    {
+      id: 3,
+      label: 'Item 3',
+    }
   ]);
 
   return (

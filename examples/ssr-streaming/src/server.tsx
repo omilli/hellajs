@@ -11,7 +11,12 @@ export function render(): ReadableStream<string> {
       title: "Dashboard",
       meta: [{ charset: "UTF-8" }],
       raw: `<style id="hella-css">${cssText()}</style>`,
-      scripts: [{ type: "module", src: "/src/client.tsx" }],
+      scripts: [
+        {
+          type: "module",
+          src: "/src/client.tsx",
+        },
+      ],
     },
     body: ssr.stream(<Dashboard />),
   });

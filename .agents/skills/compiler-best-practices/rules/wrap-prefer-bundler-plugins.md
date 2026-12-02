@@ -21,8 +21,14 @@ export function myHella(): Plugin {
   return {
     name: "my-hella",
     transform(code, id) {
-      const result = transform(code, { filename: id, target: "dom" });
-      return result ? { code: result.code, map: result.map } : null;
+      const result = transform(code, {
+        filename: id,
+        target: "dom",
+      });
+      return result ? {
+        code: result.code,
+        map: result.map,
+      } : null;
     },
   };
 }

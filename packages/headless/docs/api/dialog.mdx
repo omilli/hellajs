@@ -105,7 +105,11 @@ import { dialog } from "@hellajs/headless";
 const open = signal(false);
 
 const App = () => {
-  const Dialog = dialog({ open: () => open(), onOpenChange: (next) => open(next), fallbackMs: 500 });
+  const Dialog = dialog({
+    open: () => open(),
+    onOpenChange: (next) => open(next),
+    fallbackMs: 500,
+  });
 
   return (
     <div>
@@ -136,7 +140,10 @@ import { dialog } from "@hellajs/headless";
 const open = signal(false);
 
 const App = () => {
-  const Dialog = dialog({ open: () => open(), onOpenChange: (next) => open(next) });
+  const Dialog = dialog({
+    open: () => open(),
+    onOpenChange: (next) => open(next),
+  });
 
   return (
     <div>
@@ -159,7 +166,10 @@ import { mount } from "@hellajs/dom";
 import { dialog } from "@hellajs/headless";
 
 const App = () => {
-  const Dialog = dialog({ open: () => true, onOpenChange: () => {} });
+  const Dialog = dialog({
+    open: () => true,
+    onOpenChange: () => {},
+  });
 
   return (
     <div>
@@ -211,7 +221,10 @@ import { dialog } from "@hellajs/headless";
 const open = signal(false);
 
 const App = () => {
-  const Dialog = dialog({ open: () => open(), onOpenChange: (next) => open(next) });
+  const Dialog = dialog({
+    open: () => open(),
+    onOpenChange: (next) => open(next),
+  });
 
   return (
     <div>

@@ -19,8 +19,14 @@ router({
   // undefined: leaf-only default discards the parent's meta
   routes: {
     "/admin": {
-      meta: { layout: "admin", requiresAuth: true },
-      children: { "/users": { meta: { title: "Users" }, handler: () => {} } },
+      meta: {
+        layout: "admin",
+        requiresAuth: true,
+      },
+      children: { "/users": {
+        meta: { title: "Users" },
+        handler: () => {},
+      } },
     },
   },
 });
@@ -38,11 +44,21 @@ router({
   inheritMeta: true, // parent meta cascades, leaf wins on conflict
   routes: {
     "/admin": {
-      meta: { layout: "admin", requiresAuth: true },
+      meta: {
+        layout: "admin",
+        requiresAuth: true,
+      },
       children: {
-        "/users": { meta: { title: "Users" }, handler: () => layout("admin") },
+        "/users": {
+          meta: { title: "Users" },
+          handler: () => layout("admin"),
+        },
         // route-level boundary: opts out of the cascade for this subtree
-        "/public": { inheritMeta: false, meta: { title: "Public" }, handler: () => layout("bare") },
+        "/public": {
+          inheritMeta: false,
+          meta: { title: "Public" },
+          handler: () => layout("bare"),
+        },
       },
     },
   },

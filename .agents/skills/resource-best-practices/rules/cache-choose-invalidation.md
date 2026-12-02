@@ -30,10 +30,16 @@ resourceCache.invalidateByPrefix("topic-");
 ```ts
 import { resource, resourceCache } from "@hellajs/resource";
 
-interface Post { id: number; topic: string; }
+interface Post {
+  id: number;
+  topic: string;
+}
 const fetchPosts = async (t: string): Promise<Post[]> =>
   (await fetch(`/api/posts?topic=${t}`)).json();
-const reactPosts = resource(fetchPosts, { key: () => "topic-react", cacheTime: 60_000 });
+const reactPosts = resource(fetchPosts, {
+  key: () => "topic-react",
+  cacheTime: 60_000,
+});
 
 // Cache hygiene for every matching entry...
 resourceCache.invalidateByPrefix("topic-");

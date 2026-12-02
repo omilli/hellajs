@@ -15,7 +15,10 @@ Concurrent `mutate()` calls are independent by design: each owns its abort contr
 import { resource } from "@hellajs/resource";
 
 const checkout = resource(
-  async (cart: unknown) => (await fetch("/api/checkout", { method: "POST", body: JSON.stringify(cart) })).json(),
+  async (cart: unknown) => (await fetch("/api/checkout", {
+    method: "POST",
+    body: JSON.stringify(cart),
+  })).json(),
   {},
 );
 function onSubmit() {
@@ -30,7 +33,10 @@ function onSubmit() {
 import { resource } from "@hellajs/resource";
 
 const checkout = resource(
-  async (cart: unknown) => (await fetch("/api/checkout", { method: "POST", body: JSON.stringify(cart) })).json(),
+  async (cart: unknown) => (await fetch("/api/checkout", {
+    method: "POST",
+    body: JSON.stringify(cart),
+  })).json(),
   {},
 );
 function onSubmit() {

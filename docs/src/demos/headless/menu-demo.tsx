@@ -69,8 +69,14 @@ export function MenuDemo() {
         <MenuRows.Separator />
         <MenuRows.RadioGroup
           items={[
-            { value: "light", label: "Light" },
-            { value: "dark", label: "Dark" },
+            {
+              value: "light",
+              label: "Light",
+            },
+            {
+              value: "dark",
+              label: "Dark",
+            },
           ]}
           value={() => theme()}
           onValueChange={(next) => {

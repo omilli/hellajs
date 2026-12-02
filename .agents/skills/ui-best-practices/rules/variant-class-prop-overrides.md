@@ -30,7 +30,10 @@ import { mount } from "@hellajs/dom";
 // The copy composes the class prop LAST: css flavor as the final array
 // member (the cascade settles ties), tailwind flavor as cn's final argument
 // (tailwind-merge keeps the prop's utilities, drops same-group conflicts).
-function Button(props: { class?: string; children?: string }): JSX.Element {
+function Button(props: {
+  class?: string;
+  children?: string;
+}): JSX.Element {
   return (
     <button class={["inline-flex rounded-md", props.class]}>{props.children}</button>
   );

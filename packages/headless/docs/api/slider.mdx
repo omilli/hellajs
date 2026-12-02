@@ -70,7 +70,10 @@ import { mount } from "@hellajs/dom";
 import { slider } from "@hellajs/headless";
 
 const Price = () => {
-  const Slider = slider({ value: [20, 80], minStepsBetweenThumbs: 1 });
+  const Slider = slider({
+    value: [20, 80],
+    minStepsBetweenThumbs: 1,
+  });
 
   return (
     <Slider.Root>
@@ -159,7 +162,10 @@ import { slider } from "@hellajs/headless";
 const volume = signal([50]);
 
 const Volume = () => {
-  const Slider = slider({ value: () => volume(), onValueChange: (next) => volume(next) });
+  const Slider = slider({
+    value: () => volume(),
+    onValueChange: (next) => volume(next),
+  });
 
   return (
     <Slider.Root>

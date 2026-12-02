@@ -153,4 +153,5 @@ Run this when holding a scripts file (`scripts/**/*.ts`, `utils/**/*.ts`). Each 
 
 **Toolchain**
 - [ ] Relative script imports carry `.ts` specifiers (never `.js`)
+- [ ] No `*/` sequence inside a block comment — globs such as `**/*.ts` or `skills/*/` close the comment early; strip-types then parses the tail as code and the script fails at import (`ERR_INVALID_TYPESCRIPT_SYNTAX`, pointing at a later line). Write `docs/src/demos/` (`.ts`, `.tsx`) or `.agents/skills/<skill>/` instead
 - [ ] `vp run lint` exits 0 (scripts are in the lint tsconfig)

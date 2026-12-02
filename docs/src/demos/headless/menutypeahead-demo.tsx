@@ -42,7 +42,10 @@ export function MenuTypeaheadDemo() {
             node,
             () =>
               Array.from(node.querySelectorAll<HTMLElement>("[data-menu-item]")).map(
-                (item) => ({ node: item, text: item.textContent ?? "" }),
+                (item) => ({
+                  node: item,
+                  text: item.textContent ?? "",
+                }),
               ),
             (item) => {
               item.node.focus();

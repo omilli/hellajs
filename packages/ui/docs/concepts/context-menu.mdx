@@ -169,12 +169,21 @@ import { signal } from "@hellajs/core";
 import { ContextMenuRadioGroup } from "./components/context-menu";
 
 const themes = signal([
-  { value: "light", label: "Light" },
+  {
+    value: "light",
+    label: "Light",
+  },
 ]);
 
 <ContextMenuRadioGroup items={themes} keyBy="value" />;
 
-themes([...themes(), { value: "dark", label: "Dark" }]); // A "Dark" item appears; the "Light" item stays mounted
+themes([
+  ...themes(),
+  {
+    value: "dark",
+    label: "Dark",
+  },
+]); // A "Dark" item appears; the "Light" item stays mounted
 ```
 
 By default each item keys by array index, so a reorder rebuilds the items and loses transient state such as focus. With `keyBy="value"`, each item keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. The checked state follows the group's value either way.

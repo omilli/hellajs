@@ -17,8 +17,15 @@ import { transform } from "hellajs-compiler";
 // One hard-coded target for both arms of an SSR build: the server arm
 // receives imperative runtime construction, and @hellajs/ssr has no
 // HellaNode tree to walk.
-const result = transform(code, { filename: id, lang: "tsx", target: "dom" });
-return result ? { code: result.code, map: result.map } : null;
+const result = transform(code, {
+  filename: id,
+  lang: "tsx",
+  target: "dom",
+});
+return result ? {
+  code: result.code,
+  map: result.map,
+} : null;
 ```
 
 **Correct (what is right):**
@@ -37,7 +44,10 @@ const result = transform(code, {
   lang: "tsx",
   target: server ? "ast" : "dom",
 });
-return result ? { code: result.code, map: result.map } : null;
+return result ? {
+  code: result.code,
+  map: result.map,
+} : null;
 ```
 
 A wrapper-level `target` option passed by the user wins verbatim over the per-environment resolution.

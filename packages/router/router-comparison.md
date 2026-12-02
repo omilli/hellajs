@@ -243,8 +243,16 @@ router({
     },
     "/old": "/new"                                  // string redirect
   },
-  redirects: [{ from: ["/tasks", "/items"], to: "/todos" }],
-  hooks: { before: () => loading(true), after: () => loading(false) },
+  redirects: [
+    {
+      from: ["/tasks", "/items"],
+      to: "/todos",
+    },
+  ],
+  hooks: {
+    before: () => loading(true),
+    after: () => loading(false),
+  },
   notFound: () => currentView(NotFound())
 });
 

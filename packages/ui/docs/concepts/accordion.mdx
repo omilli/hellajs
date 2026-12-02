@@ -57,12 +57,23 @@ import { signal } from "@hellajs/core";
 import { Accordion } from "./components/accordion";
 
 const sections = signal([
-  { value: "a", trigger: "A", content: "A body" },
+  {
+    value: "a",
+    trigger: "A",
+    content: "A body",
+  },
 ]);
 
 <Accordion items={sections} keyBy="value" type="multiple" defaultValue={["a"]} />;
 
-sections([...sections(), { value: "b", trigger: "B", content: "B body" }]); // A "B" row appears; the "A" row stays mounted and open
+sections([
+  ...sections(),
+  {
+    value: "b",
+    trigger: "B",
+    content: "B body",
+  },
+]); // A "B" row appears; the "A" row stays mounted and open
 ```
 
 By default each row keys by array index, so a reorder rebuilds the rows and loses transient state such as focus or an in-flight collapse animation. With `keyBy="value"`, each row keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. Rendered state like `data-state` follows the root's signal either way.
@@ -78,8 +89,16 @@ import { signal } from "@hellajs/core";
 import { Accordion } from "./components/accordion";
 
 const faq = [
-  { value: "shipping", trigger: "Shipping", content: "2-4 business days" },
-  { value: "billing", trigger: "Billing", content: "Card, PayPal, invoice" },
+  {
+    value: "shipping",
+    trigger: "Shipping",
+    content: "2-4 business days",
+  },
+  {
+    value: "billing",
+    trigger: "Billing",
+    content: "Card, PayPal, invoice",
+  },
 ];
 
 const open = signal<string>("shipping");

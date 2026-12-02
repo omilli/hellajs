@@ -17,7 +17,10 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   // two JSX pipelines: swc lowers .tsx to createElement calls before the
   // wrapper ever sees them
   plugins: [swc({ jsc: { transform: { react: {} } } }), rollupHellaJS()],
@@ -34,7 +37,10 @@ import rollupHellaJS from "rollup-plugin-hellajs";
 // rollupHellaJS() owns JSX lowering
 export default {
   input: "src/main.tsx",
-  output: { file: "dist/main.js", format: "iife" },
+  output: {
+    file: "dist/main.js",
+    format: "iife",
+  },
   plugins: [typescript(), rollupHellaJS()],
 };
 ```

@@ -71,10 +71,16 @@ By default the previous key's data stays visible while the next key loads: `data
 Object and array keys compare by contents, not by reference. Property order does not matter, array order does, and nested `Date` values compare by their ISO strings.
 
 ```typescript
-const filters = { page: 1, sort: 'asc' };
+const filters = {
+  page: 1,
+  sort: 'asc',
+};
 const rows = resource(
   (query) => fetch(`/api/rows?page=${query.page}&sort=${query.sort}`).then((r) => r.json()),
-  { key: () => ({ ...filters }), cacheTime: 60_000 },
+  {
+    key: () => ({ ...filters }),
+    cacheTime: 60_000,
+  },
 );
 
 await rows.fetch(); // Network request; cached under the key { page: 1, sort: 'asc' }
@@ -92,7 +98,11 @@ A mutation sends data through a resource with `mutate()`. Two hooks wrap the cal
 ```typescript
 import { resource } from '@hellajs/resource';
 
-type Todo = { id: number; text: string; completed: boolean };
+type Todo = {
+  id: number;
+  text: string;
+  completed: boolean;
+};
 
 const todosResource = resource<Todo[]>(() => fetch('/api/todos').then((r) => r.json()));
 
@@ -104,7 +114,11 @@ const addTodo = resource(
   }).then((r) => r.json() as Promise<Todo>),
   {
     onMutate: (variables) => {
-      const tempTodo: Todo = { id: Date.now(), ...(variables as Omit<Todo, 'id'>), completed: false };
+      const tempTodo: Todo = {
+        id: Date.now(),
+        ...(variables as Omit<Todo, 'id'>),
+        completed: false,
+      };
       todosResource.setData((todos) => [...(todos || []), tempTodo]); // The new todo shows at once
       return { tempTodo };
     },
@@ -118,7 +132,10 @@ const addTodo = resource(
   },
 );
 
-addTodo.mutate({ text: 'Learn mutations', completed: false }).catch(() => { /* handled in onSettled */ });
+addTodo.mutate({
+  text: 'Learn mutations',
+  completed: false,
+}).catch(() => { /* handled in onSettled */ });
 ```
 
 The call needs a `catch`, because `mutate()` rejects on failure. The `resource` reference lists `retry` and `timeout`, which apply to mutations too, and `invalidates`, which clears cache entries after a mutation succeeds.
@@ -131,7 +148,10 @@ Double-clicks fire two mutations. Guard a trigger that must not overlap, such as
 
 ```typescript
 const addTodo = resource((draft: { text: string }) =>
-  fetch('/api/todos', { method: 'POST', body: JSON.stringify(draft) }).then((r) => r.json()));
+  fetch('/api/todos', {
+    method: 'POST',
+    body: JSON.stringify(draft),
+  }).then((r) => r.json()));
 
 const submitTodo = () => {
   if (addTodo.isFetching()) return; // A second click while the first request runs does nothing
@@ -151,7 +171,10 @@ Several options make a resource fetch again on its own.
 `staleTime` sets how long fetched data stays fresh. A `fetch()` on stale data returns the cached data at once and refreshes it in the background.
 
 ```typescript
-const user = resource(() => fetch('/api/user').then((r) => r.json()), { staleTime: 30000, cacheTime: 300000 });
+const user = resource(() => fetch('/api/user').then((r) => r.json()), {
+  staleTime: 30000,
+  cacheTime: 300000,
+});
 
 await user.fetch(); // Network request
 // 31 seconds later
@@ -172,7 +195,10 @@ During the background request `isLoading()` stays `false`, `isFetching()` is `tr
 
 ```typescript
 // Three retries, one second apart
-const user = resource(() => fetch('/api/user').then((r) => r.json()), { retry: 3, retryDelay: 1000 });
+const user = resource(() => fetch('/api/user').then((r) => r.json()), {
+  retry: 3,
+  retryDelay: 1000,
+});
 
 // A function decides per failure: no retry for a missing resource, and a growing delay
 const resilient = resource(() => fetch('/api/data').then((r) => r.json()), {
@@ -186,7 +212,10 @@ console.log(await resilient.fetch()); // undefined: three attempts in all, 1s an
 A function receives the failure count, starting at `1`, and the error. Calling `abort()` also cancels a request that waits between attempts.
 
 ```typescript
-const slow = resource(() => fetch('/api/slow').then((r) => r.json()), { retry: 10, retryDelay: 5000 });
+const slow = resource(() => fetch('/api/slow').then((r) => r.json()), {
+  retry: 10,
+  retryDelay: 5000,
+});
 
 slow.fetch();
 setTimeout(() => {
@@ -232,7 +261,10 @@ By default an offline browser makes every request fail into `error()`. With `pau
 
 ```typescript
 window.dispatchEvent(new Event('offline')); // The connection drops
-const feed = resource(() => fetch('/api/feed').then((r) => r.json()), { pauseWhenOffline: true, refetchOnKeyChange: true });
+const feed = resource(() => fetch('/api/feed').then((r) => r.json()), {
+  pauseWhenOffline: true,
+  refetchOnKeyChange: true,
+});
 console.log(feed.isPaused()); // true: the fetch waits and no request is sent
 window.dispatchEvent(new Event('online')); // The connection returns
 console.log(feed.isPaused()); // false: the waiting fetch runs
@@ -268,8 +300,16 @@ Aborting one of them cancels the shared request for all. A `fetch({ force: true 
 ```typescript
 const fetchUser = () => fetch('/api/user').then((r) => r.json());
 
-const userName = resource(fetchUser, { key: 'user-1', cacheTime: 60000, transform: (user) => user.name });
-const userEmail = resource(fetchUser, { key: 'user-1', cacheTime: 60000, transform: (user) => user.email });
+const userName = resource(fetchUser, {
+  key: 'user-1',
+  cacheTime: 60000,
+  transform: (user) => user.name,
+});
+const userEmail = resource(fetchUser, {
+  key: 'user-1',
+  cacheTime: 60000,
+  transform: (user) => user.email,
+});
 
 await Promise.all([userName.fetch(), userEmail.fetch()]); // One request for both
 console.log(userName.data(), userEmail.data()); // John john@example.com: each data() returns its own field

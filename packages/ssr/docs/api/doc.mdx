@@ -36,7 +36,13 @@ const page = doc({
   mount: '#app',
   head: {
     title: 'Home',
-    meta: [{ charset: 'utf-8' }, { name: 'viewport', content: 'width=device-width' }],
+    meta: [
+      { charset: 'utf-8' },
+      {
+        name: 'viewport',
+        content: 'width=device-width',
+      },
+    ],
     raw: `<style id="hella-css">${cssText()}</style>`,
   },
   body,
@@ -59,7 +65,12 @@ createServer((req, res) => {
     mount: '#app',
     head: {
       title: 'Dashboard',
-      scripts: [{ type: 'module', src: '/client.js' }],
+      scripts: [
+        {
+          type: 'module',
+          src: '/client.js',
+        },
+      ],
     },
     body: ssr.stream(App()),
   });
@@ -102,7 +113,10 @@ function doc(options: DocOptions & { body: ReadableStream<string> }): ReadableSt
 ```jsx
 import { ssr, doc } from '@hellajs/ssr';
 
-const page = doc({ mount: 'main#app', body: ssr(<p>Hi</p>) });
+const page = doc({
+  mount: 'main#app',
+  body: ssr(<p>Hi</p>),
+});
 // "<!DOCTYPE html><html><head></head><body><main id=\"app\"><p>Hi</p></main></body></html>"
 ```
 
@@ -117,7 +131,11 @@ import { ssr, doc } from '@hellajs/ssr';
 
 // Server: the fetched user ships with the markup
 const user = await fetch('/api/users/1').then(r => r.json());
-const page = doc({ mount: '#app', data: { user }, body: ssr(<h1>Hello {user.name}</h1>) }); // "…<body><div id=\"app\"><h1>Hello Ada</h1></div><script type=\"application/json\" id=\"hella-data\">{\"user\":{\"name\":\"Ada\"}}</script></body></html>"
+const page = doc({
+  mount: '#app',
+  data: { user },
+  body: ssr(<h1>Hello {user.name}</h1>),
+}); // "…<body><div id=\"app\"><h1>Hello Ada</h1></div><script type=\"application/json\" id=\"hella-data\">{\"user\":{\"name\":\"Ada\"}}</script></body></html>"
 ```
 
 ```js
@@ -134,7 +152,11 @@ With a stream body, the shell (`<!DOCTYPE html>`, `<head>`, and the `mount` wrap
 ```jsx
 import { ssr, doc } from '@hellajs/ssr';
 
-const page = doc({ mount: '#app', head: { title: 'Hi' }, body: ssr.stream(<p>Hello</p>) });
+const page = doc({
+  mount: '#app',
+  head: { title: 'Hi' },
+  body: ssr.stream(<p>Hello</p>),
+});
 const reader = page.getReader();
 await reader.read(); // "<!DOCTYPE html><html><head><title>Hi</title></head><body><div id=\"app\">"
 await reader.read(); // "<p>"
@@ -152,7 +174,18 @@ For an `ssr.stream` body with [`<Suspense>`](/reference/dom/suspense) boundaries
 ```jsx
 import { ssr, doc } from '@hellajs/ssr';
 
-const page = doc({ body: ssr(<p>Hi</p>), head: { title: 'a <b> "c"', scripts: [{ src: '/a.js', async: true }] } });
+const page = doc({
+  body: ssr(<p>Hi</p>),
+  head: {
+    title: 'a <b> "c"',
+    scripts: [
+      {
+        src: '/a.js',
+        async: true,
+      },
+    ],
+  },
+});
 // head: "<title>a &lt;b&gt; &quot;c&quot;</title><script src=\"/a.js\" async></script>"
 ```
 
@@ -171,7 +204,11 @@ import { ssr, doc } from '@hellajs/ssr';
 
 const head = ssr.head();
 const body = ssr(<div><title>Collected</title><meta name="description" content="Ada's profile" /><p>Ada</p></div>, { head });
-const page = doc({ body, head, mount: '#app' });
+const page = doc({
+  body,
+  head,
+  mount: '#app',
+});
 // "<!DOCTYPE html><html><head><title>Collected</title><meta name=\"description\" content=\"Ada's profile\"><style></style></head><body><div id=\"app\"><div><p>Ada</p></div></div></body></html>"
 ```
 
@@ -184,7 +221,10 @@ A mount point is one wrapping element. Combinators, attribute selectors, pseudo-
 ```jsx
 import { ssr, doc } from '@hellajs/ssr';
 
-doc({ mount: 'a > b', body: ssr(<p>Hi</p>) }); // Throws: "[ssr] doc: mount supports tag/#id/.class only, received \"a > b\""
+doc({
+  mount: 'a > b',
+  body: ssr(<p>Hi</p>),
+}); // Throws: "[ssr] doc: mount supports tag/#id/.class only, received \"a > b\""
 ```
 
 ### Errors
@@ -216,6 +256,12 @@ import { ssr, doc } from '@hellajs/ssr';
 
 const user = signal({ name: 'Ada' });
 
-const dropped = doc({ data: { user }, body: ssr(<h1>Hello</h1>) }); // The payload is {}: the signal function is dropped, no error
-const kept = doc({ data: { user: user() }, body: ssr(<h1>Hello</h1>) }); // The payload is {"user":{"name":"Ada"}}
+const dropped = doc({
+  data: { user },
+  body: ssr(<h1>Hello</h1>),
+}); // The payload is {}: the signal function is dropped, no error
+const kept = doc({
+  data: { user: user() },
+  body: ssr(<h1>Hello</h1>),
+}); // The payload is {"user":{"name":"Ada"}}
 ```

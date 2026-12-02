@@ -14,7 +14,10 @@ tags: mode, history, hash, memory
 ```ts
 import { router } from "@hellajs/router";
 
-router({ mode: "memory", routes: { "/step/:n": () => renderStep() } });
+router({
+  mode: "memory",
+  routes: { "/step/:n": () => renderStep() },
+});
 
 // later: wiring a back button against history that memory mode never writes
 window.addEventListener("popstate", () => renderStep()); // never fires

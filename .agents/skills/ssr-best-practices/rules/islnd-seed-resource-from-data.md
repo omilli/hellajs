@@ -38,7 +38,10 @@ interface User {
 // Ship the fetched value; the client seeds the resource with initialData
 // read from #hella-data and starts consistent with the server HTML.
 const user: User = await fetch("/api/users/1").then((r) => r.json());
-const page = doc({ body: ssr(<h1>Hello {user.name}</h1>), data: { user } });
+const page = doc({
+  body: ssr(<h1>Hello {user.name}</h1>),
+  data: { user },
+});
 ```
 
 Signals, functions, and class instances do not transfer - resolve them to plain values server-side first (see the data payload rule).

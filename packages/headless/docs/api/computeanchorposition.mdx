@@ -4,11 +4,27 @@ Compute where a floating element sits against an anchor from plain rectangles, w
 
 ```typescript
 function computeAnchorPosition(
-  anchor: { top: number; left: number; width: number; height: number },
-  floating: { width: number; height: number },
-  viewport: { width: number; height: number },
+  anchor: {
+    top: number;
+    left: number;
+    width: number;
+    height: number;
+  },
+  floating: {
+    width: number;
+    height: number;
+  },
+  viewport: {
+    width: number;
+    height: number;
+  },
   options?: AnchorPositionOptions
-): { x: number; y: number; placement: Placement; width: number }
+): {
+  x: number;
+  y: number;
+  placement: Placement;
+  width: number;
+}
 ```
 
 - `anchor`: Anchor rect in `getBoundingClientRect()` shape.
@@ -44,12 +60,23 @@ When the floating element does not fit on the requested side, the side flips to 
 ```typescript
 import { computeAnchorPosition } from "@hellajs/headless/utils";
 
-const anchor = { top: 560, left: 300, width: 120, height: 32 };
+const anchor = {
+  top: 560,
+  left: 300,
+  width: 120,
+  height: 32,
+};
 
 const nearBottom = computeAnchorPosition(
   anchor,
-  { width: 200, height: 120 },
-  { width: 800, height: 600 },
+  {
+    width: 200,
+    height: 120,
+  },
+  {
+    width: 800,
+    height: 600,
+  },
   { placement: "bottom" },
 );
 
@@ -65,12 +92,29 @@ The returned `placement` names the side after the flip. A vertical side flips to
 ```typescript
 import { computeAnchorPosition } from "@hellajs/headless/utils";
 
-const anchor = { top: 100, left: 300, width: 120, height: 32 };
-const size = { width: 200, height: 80 };
-const viewport = { width: 800, height: 600 };
+const anchor = {
+  top: 100,
+  left: 300,
+  width: 120,
+  height: 32,
+};
+const size = {
+  width: 200,
+  height: 80,
+};
+const viewport = {
+  width: 800,
+  height: 600,
+};
 
-const ltr = computeAnchorPosition(anchor, size, viewport, { placement: "bottom-start", dir: "ltr" });
-const rtl = computeAnchorPosition(anchor, size, viewport, { placement: "bottom-start", dir: "rtl" });
+const ltr = computeAnchorPosition(anchor, size, viewport, {
+  placement: "bottom-start",
+  dir: "ltr",
+});
+const rtl = computeAnchorPosition(anchor, size, viewport, {
+  placement: "bottom-start",
+  dir: "rtl",
+});
 
 console.log(ltr.x, rtl.x); // 300 220
 ```
@@ -86,13 +130,27 @@ Tests and server code can call the function with plain rectangles. [`anchorPosit
 ```typescript
 import { computeAnchorPosition } from "@hellajs/headless/utils";
 
-const anchor = { top: 100, left: 300, width: 120, height: 32 };
+const anchor = {
+  top: 100,
+  left: 300,
+  width: 120,
+  height: 32,
+};
 
 const result = computeAnchorPosition(
   anchor,
-  { width: 200, height: 80 },
-  { width: 800, height: 600 },
-  { placement: "top-end", offset: 4 },
+  {
+    width: 200,
+    height: 80,
+  },
+  {
+    width: 800,
+    height: 600,
+  },
+  {
+    placement: "top-end",
+    offset: 4,
+  },
 );
 
 console.log(result.x, result.y); // 220 16
@@ -104,5 +162,11 @@ console.log(result.x, result.y); // 220 16
 
 ```typescript
 // ❌ Throws
-computeAnchorPosition(null, { width: 10, height: 10 }, { width: 100, height: 100 }); // [headless] computeAnchorPosition: anchor is required
+computeAnchorPosition(null, {
+  width: 10,
+  height: 10,
+}, {
+  width: 100,
+  height: 100,
+}); // [headless] computeAnchorPosition: anchor is required
 ```

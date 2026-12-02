@@ -16,10 +16,19 @@ import { resource } from "@hellajs/resource";
 
 const todos = resource(() => fetch("/api/todos").then((r) => r.json()), {});
 const addTodo = resource(
-  async (draft: { text: string }) => (await fetch("/api/todos", { method: "POST", body: JSON.stringify(draft) })).json(),
+  async (draft: { text: string }) => (await fetch("/api/todos", {
+    method: "POST",
+    body: JSON.stringify(draft),
+  })).json(),
   {
     onMutate: async () => {
-      todos.setData((old) => [...(old ?? []), { id: -1, text: "saving..." }]);
+      todos.setData((old) => [
+        ...(old ?? []),
+        {
+          id: -1,
+          text: "saving...",
+        },
+      ]);
       // No context returned: the rollback has no snapshot to restore
     },
   },
@@ -32,16 +41,27 @@ await addTodo.mutate({ text: "Learn mutations" });
 ```ts
 import { resource } from "@hellajs/resource";
 
-interface Todo { id: number; text: string; pending?: boolean; }
+interface Todo {
+  id: number;
+  text: string;
+  pending?: boolean;
+}
 type Draft = Omit<Todo, "id">;
 
 const todos = resource<Todo[]>(() => fetch("/api/todos").then((r) => r.json()), {});
 const addTodo = resource(
   async (draft: Draft): Promise<Todo> =>
-    (await fetch("/api/todos", { method: "POST", body: JSON.stringify(draft) })).json() as Promise<Todo>,
+    (await fetch("/api/todos", {
+      method: "POST",
+      body: JSON.stringify(draft),
+    })).json() as Promise<Todo>,
   {
     onMutate: async (variables) => {
-      const temp: Todo = { id: Date.now(), ...(variables as Draft), pending: true };
+      const temp: Todo = {
+        id: Date.now(),
+        ...(variables as Draft),
+        pending: true,
+      };
       todos.setData((old) => [...(old ?? []), temp]);
       return { temp }; // context threads to this call's onSettled
     },

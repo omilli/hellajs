@@ -18,6 +18,10 @@ Authoring contract (`vp run skills-build` validates, `vp run skills-check` typec
 - `Reference:` line: at least one backticked in-repo path (file or dir,
   resolved from the repo root), optionally followed by a symbol name inside
   the same backticks.
+- Code fences: object literals and type literals with two or more members
+  break across lines, one member per line (trailing comma on object lines,
+  semicolon on type lines) — `guides/docs.md` §Example Code Style;
+  `vp run skills-check` enforces it on every fence, Incorrect examples too.
 
 Impact calibration (correctness down):
   CRITICAL - breaks correctness: lost reactivity, leaks, glitching,

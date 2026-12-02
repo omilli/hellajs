@@ -19,8 +19,14 @@ import { computeAnchorPosition } from "@hellajs/headless/utils";
 const place = (trigger: HTMLElement, dropdown: HTMLElement) => {
   const { x, y } = computeAnchorPosition(
     trigger.getBoundingClientRect(),
-    { width: dropdown.offsetWidth, height: dropdown.offsetHeight },
-    { width: window.innerWidth, height: window.innerHeight },
+    {
+      width: dropdown.offsetWidth,
+      height: dropdown.offsetHeight,
+    },
+    {
+      width: window.innerWidth,
+      height: window.innerHeight,
+    },
   );
   dropdown.style.position = "fixed";
   dropdown.style.left = `${x}px`;

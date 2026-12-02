@@ -59,7 +59,10 @@ const trigger = document.querySelector<HTMLElement>(".trigger");
 const listbox = document.querySelector<HTMLElement>(".listbox");
 
 if (trigger && listbox) {
-  anchorPosition(trigger, listbox, { placement: "bottom", matchAnchorWidth: true });
+  anchorPosition(trigger, listbox, {
+    placement: "bottom",
+    matchAnchorWidth: true,
+  });
 }
 // listbox.style.width is the trigger's width, re-applied on every scroll and resize
 ```
@@ -75,7 +78,10 @@ const trigger = document.querySelector<HTMLElement>(".trigger");
 const panel = document.querySelector<HTMLElement>(".panel");
 
 if (trigger && panel) {
-  anchorPosition(trigger, panel, { placement: "bottom-start", dir: "rtl" });
+  anchorPosition(trigger, panel, {
+    placement: "bottom-start",
+    dir: "rtl",
+  });
 }
 // The panel's right edge aligns with the trigger's right edge
 ```
@@ -115,12 +121,23 @@ The placement math is [`computeAnchorPosition`](/headless/computeanchorposition)
 ```typescript
 import { computeAnchorPosition } from "@hellajs/headless/utils";
 
-const anchor = { top: 100, left: 10, width: 120, height: 32 };
+const anchor = {
+  top: 100,
+  left: 10,
+  width: 120,
+  height: 32,
+};
 
 const { x, y, placement } = computeAnchorPosition(
   anchor,
-  { width: 120, height: 80 },
-  { width: 800, height: 600 },
+  {
+    width: 120,
+    height: 80,
+  },
+  {
+    width: 800,
+    height: 600,
+  },
   { placement: "bottom-start" },
 );
 

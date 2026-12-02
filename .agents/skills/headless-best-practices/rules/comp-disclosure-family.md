@@ -14,7 +14,10 @@ Disclosure bodies stay MOUNTED and animate through CSS keyed on `data-state` - `
 ```tsx
 import { accordion } from "@hellajs/headless";
 
-const Faq = accordion({ type: "single", collapsible: true });
+const Faq = accordion({
+  type: "single",
+  collapsible: true,
+});
 // Unmounting the closed body: the CSS collapse never runs and any state
 // inside the body resets on every toggle.
 const FaqHost = () => (
@@ -32,7 +35,10 @@ const FaqHost = () => (
 ```tsx
 import { accordion, collapsible, tabs } from "@hellajs/headless";
 
-const Faq = accordion({ type: "single", collapsible: true });
+const Faq = accordion({
+  type: "single",
+  collapsible: true,
+});
 const Notes = collapsible();
 const Pane = tabs();
 

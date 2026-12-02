@@ -106,7 +106,10 @@ import { menubar } from "@hellajs/headless";
 const openMenu = signal("");
 
 const Editor = () => {
-  const Bar = menubar({ value: () => openMenu(), onValueChange: (next) => openMenu(next) });
+  const Bar = menubar({
+    value: () => openMenu(),
+    onValueChange: (next) => openMenu(next),
+  });
   const File = Bar.menu({ value: "file" });
 
   return (

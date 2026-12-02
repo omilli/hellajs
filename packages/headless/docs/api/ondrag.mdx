@@ -12,7 +12,11 @@ function onDrag(
 ```typescript
 interface DragHandlers {
   onStart?: (event: PointerEvent) => void;
-  onMove: (delta: { dx: number; dy: number; event: PointerEvent }) => void;
+  onMove: (delta: {
+    dx: number;
+    dy: number;
+    event: PointerEvent;
+  }) => void;
   onEnd?: () => void;
 }
 ```

@@ -4,9 +4,18 @@ import { combobox } from "@hellajs/headless";
 
 export function ComboboxDemo() {
   const items = [
-    { value: "apple", label: "Apple" },
-    { value: "blueberry", label: "Blueberry" },
-    { value: "canteloupe", label: "Canteloupe" },
+    {
+      value: "apple",
+      label: "Apple",
+    },
+    {
+      value: "blueberry",
+      label: "Blueberry",
+    },
+    {
+      value: "canteloupe",
+      label: "Canteloupe",
+    },
   ];
 
   const picked = signal<string | undefined>(undefined);

@@ -31,10 +31,19 @@ const List = () => (
 import { ForEach } from "@hellajs/dom";
 import { signal } from "@hellajs/core";
 
-type Todo = { id: number; text: string };
+type Todo = {
+  id: number;
+  text: string;
+};
 const todos = signal<Todo[]>([
-  { id: 1, text: "a" },
-  { id: 2, text: "b" },
+  {
+    id: 1,
+    text: "a",
+  },
+  {
+    id: 2,
+    text: "b",
+  },
 ]);
 // Stable unique ids: a prepend moves zero nodes' worth of state - each row
 // keeps its DOM node (and its inline edit) across any reorder.

@@ -93,7 +93,11 @@ import { mount } from "@hellajs/dom";
 import { inputOtp, OtpRows } from "@hellajs/headless";
 
 const Code = () => {
-  const Otp = inputOtp({ maxLength: 2, pattern: "[0-9]*", onValueChange: (next) => console.log(next) });
+  const Otp = inputOtp({
+    maxLength: 2,
+    pattern: "[0-9]*",
+    onValueChange: (next) => console.log(next),
+  });
 
   return (
     <Otp.Root>

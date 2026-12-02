@@ -51,13 +51,25 @@ import { signal } from "@hellajs/core";
 import { ToggleGroup } from "./components/toggle-group";
 
 const styles = signal([
-  { value: "bold", label: "Bold" },
-  { value: "italic", label: "Italic" },
+  {
+    value: "bold",
+    label: "Bold",
+  },
+  {
+    value: "italic",
+    label: "Italic",
+  },
 ]);
 
 <ToggleGroup items={styles} keyBy="value" type="multiple" />;
 
-styles([...styles(), { value: "underline", label: "Underline" }]); // An "Underline" item appears; the existing items stay mounted
+styles([
+  ...styles(),
+  {
+    value: "underline",
+    label: "Underline",
+  },
+]); // An "Underline" item appears; the existing items stay mounted
 ```
 
 By default each item keys by array index, so a reorder rebuilds the items and loses transient state such as focus. With `keyBy="value"`, each item keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. The pressed state follows the group's signal either way.

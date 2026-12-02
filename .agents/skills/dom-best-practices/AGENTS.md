@@ -108,7 +108,11 @@ import { mount } from "@hellajs/dom";
 
 // Hand-built node object: the VDOM instinct. Throws the documented rejection -
 // HellaNode is the server stringifier's currency, not a mount input.
-const tree = { tag: "div", props: { id: "root" }, children: ["hello"] };
+const tree = {
+  tag: "div",
+  props: { id: "root" },
+  children: ["hello"],
+};
 mount(tree as never, "#app");
 ```
 
@@ -325,7 +329,10 @@ import type { HellaChildren } from "@hellajs/dom";
 
 const theme = signal("light");
 
-type ThemeCardProps = { label: Signal<string>; children?: HellaChildren };
+type ThemeCardProps = {
+  label: Signal<string>;
+  children?: HellaChildren;
+};
 
 const ThemeCard = ({ label }: ThemeCardProps) => (
   <section>{label}</section>
@@ -489,10 +496,19 @@ const List = () => (
 import { ForEach } from "@hellajs/dom";
 import { signal } from "@hellajs/core";
 
-type Todo = { id: number; text: string };
+type Todo = {
+  id: number;
+  text: string;
+};
 const todos = signal<Todo[]>([
-  { id: 1, text: "a" },
-  { id: 2, text: "b" },
+  {
+    id: 1,
+    text: "a",
+  },
+  {
+    id: 2,
+    text: "b",
+  },
 ]);
 // Stable unique ids: a prepend moves zero nodes' worth of state - each row
 // keeps its DOM node (and its inline edit) across any reorder.

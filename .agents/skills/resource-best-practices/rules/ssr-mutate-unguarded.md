@@ -15,7 +15,10 @@ Reads no-op on the server, but `mutate()` is intentionally unguarded by the wind
 import { resource } from "@hellajs/resource";
 
 const save = resource(
-  async (draft: { text: string }) => (await fetch("/api/notes", { method: "POST", body: JSON.stringify(draft) })).json(),
+  async (draft: { text: string }) => (await fetch("/api/notes", {
+    method: "POST",
+    body: JSON.stringify(draft),
+  })).json(),
   {},
 );
 // Render-path call: on the server this POSTs for real, once per render
@@ -32,7 +35,10 @@ import { resource } from "@hellajs/resource";
 interface Draft { text: string; }
 const save = resource(
   async (draft: Draft): Promise<{ ok: boolean }> =>
-    (await fetch("/api/notes", { method: "POST", body: JSON.stringify(draft) })).json() as Promise<{ ok: boolean }>,
+    (await fetch("/api/notes", {
+      method: "POST",
+      body: JSON.stringify(draft),
+    })).json() as Promise<{ ok: boolean }>,
   {},
 );
 

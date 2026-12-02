@@ -110,7 +110,10 @@ export function AccordionReactiveDemo() {
 
   return <>
     <Accordion type="single" items={items} />
-    <div style={{display: "flex", gap: "0.5rem"}}>
+    <div style={{
+      display: "flex",
+      gap: "0.5rem",
+    }}>
       <Button on:click={add}>Add</Button>
       <Button on:click={remove}>Remove</Button>
     </div>

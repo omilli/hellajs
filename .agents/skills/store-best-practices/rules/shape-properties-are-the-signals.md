@@ -14,7 +14,10 @@ tags: property access, signals, non-writable, TypeError
 ```ts
 import { store } from "@hellajs/store";
 
-const settings = store({ theme: "light", user: { name: "Ada" } });
+const settings = store({
+  theme: "light",
+  user: { name: "Ada" },
+});
 
 // Data properties are non-writable: strict-mode ESM throws a TypeError
 settings.theme = "dark";
@@ -28,7 +31,10 @@ const userName = settings.user.value.name;
 ```ts
 import { store } from "@hellajs/store";
 
-const settings = store({ theme: "light", user: { name: "Ada" } });
+const settings = store({
+  theme: "light",
+  user: { name: "Ada" },
+});
 
 const theme: string = settings.theme(); // "light"
 settings.theme("dark"); // theme is now "dark"

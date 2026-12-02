@@ -317,7 +317,10 @@ const pageErrors: string[] = [];
 
 test.beforeEach(async ({ page }) => {
   pageErrors.length = 0;
-  await page.route("**/favicon.ico", (route) => route.fulfill({ status: 200, body: "" }));
+  await page.route("**/favicon.ico", (route) => route.fulfill({
+    status: 200,
+    body: "",
+  }));
   page.on("pageerror", (error) => pageErrors.push(`pageerror: ${error}`));
   page.on("console", (message) => {
     if (message.type() === "error") pageErrors.push(`console.error: ${message.text()}`);

@@ -50,13 +50,25 @@ import { mount } from "@hellajs/dom";
 import { combobox } from "@hellajs/headless";
 
 const fruits = [
-  { value: "apple", label: "Apple" },
-  { value: "banana", label: "Banana" },
-  { value: "cherry", label: "Cherry" },
+  {
+    value: "apple",
+    label: "Apple",
+  },
+  {
+    value: "banana",
+    label: "Banana",
+  },
+  {
+    value: "cherry",
+    label: "Cherry",
+  },
 ];
 
 const Pick = () => {
-  const Combobox = combobox({ items: fruits, onValueChange: (next) => console.log(next) });
+  const Combobox = combobox({
+    items: fruits,
+    onValueChange: (next) => console.log(next),
+  });
 
   return (
     <div>
@@ -84,8 +96,14 @@ import { ForEach, mount } from "@hellajs/dom";
 import { combobox } from "@hellajs/headless";
 
 const fruits = [
-  { value: "apple", label: "Apple" },
-  { value: "banana", label: "Banana" },
+  {
+    value: "apple",
+    label: "Apple",
+  },
+  {
+    value: "banana",
+    label: "Banana",
+  },
 ];
 
 const Pick = () => {
@@ -113,8 +131,14 @@ import { mount } from "@hellajs/dom";
 import { combobox } from "@hellajs/headless";
 
 const fruits = [
-  { value: "apple", label: "Apple" },
-  { value: "banana", label: "Banana" },
+  {
+    value: "apple",
+    label: "Apple",
+  },
+  {
+    value: "banana",
+    label: "Banana",
+  },
 ];
 
 const Pick = () => {
@@ -146,12 +170,22 @@ import { mount } from "@hellajs/dom";
 import { combobox } from "@hellajs/headless";
 
 const fruits = [
-  { value: "apple", label: "Apple" },
-  { value: "banana", label: "Banana" },
+  {
+    value: "apple",
+    label: "Apple",
+  },
+  {
+    value: "banana",
+    label: "Banana",
+  },
 ];
 
 const Pick = () => {
-  const Combobox = combobox({ items: fruits, multiple: true, onValueChange: (next) => console.log(next) });
+  const Combobox = combobox({
+    items: fruits,
+    multiple: true,
+    onValueChange: (next) => console.log(next),
+  });
 
   return (
     <div>
@@ -177,11 +211,20 @@ import { signal } from "@hellajs/core";
 import { mount } from "@hellajs/dom";
 import { combobox } from "@hellajs/headless";
 
-const fruits = [{ value: "apple", label: "Apple" }];
+const fruits = [
+  {
+    value: "apple",
+    label: "Apple",
+  },
+];
 const fruit = signal("");
 
 const Pick = () => {
-  const Combobox = combobox({ items: fruits, value: () => fruit(), onValueChange: (next) => fruit(next as string) });
+  const Combobox = combobox({
+    items: fruits,
+    value: () => fruit(),
+    onValueChange: (next) => fruit(next as string),
+  });
 
   return (
     <div>
@@ -205,7 +248,12 @@ While open, the panel is positioned against the input wrapper through [`anchorPo
 import { mount } from "@hellajs/dom";
 import { combobox } from "@hellajs/headless";
 
-const fruits = [{ value: "apple", label: "Apple" }];
+const fruits = [
+  {
+    value: "apple",
+    label: "Apple",
+  },
+];
 
 const Pick = () => {
   const Combobox = combobox({ items: fruits });
