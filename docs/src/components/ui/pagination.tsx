@@ -236,6 +236,11 @@ const ellipsis = style("pagination-ellipsis", {
   },
 });
 
+const ellipsisIcon = style("pagination-ellipsis-icon", {
+  height: "1rem",
+  width: "1rem",
+});
+
 export function Pagination({ children, class: cls, ...attrs }: PaginationProps): JSX.Element {
   return (
     <nav
@@ -347,6 +352,7 @@ export function PaginationPrevious({
         stroke-width="2"
         stroke-linecap="round"
         stroke-linejoin="round"
+        aria-hidden="true"
       >
         <path d="m15 18-6-6 6-6" />
       </svg>
@@ -388,6 +394,7 @@ export function PaginationNext({
         stroke-width="2"
         stroke-linecap="round"
         stroke-linejoin="round"
+        aria-hidden="true"
       >
         <path d="m9 18 6-6-6-6" />
       </svg>
@@ -415,7 +422,8 @@ export function PaginationEllipsis({ class: cls, ...attrs }: PaginationEllipsisP
         stroke-width="2"
         stroke-linecap="round"
         stroke-linejoin="round"
-        class="size-4"
+        aria-hidden="true"
+        class={ellipsisIcon}
       >
         <circle cx="12" cy="12" r="1" />
         <circle cx="19" cy="12" r="1" />

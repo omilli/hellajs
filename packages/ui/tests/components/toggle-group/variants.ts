@@ -14,7 +14,6 @@ export interface ToggleGroupEntryVariant {
 export interface ToggleGroupVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   items: ToggleGroupEntryVariant[] | (() => ToggleGroupEntryVariant[]);
-  keyBy?: "value";
   type: "single" | "multiple";
   value?: () => string;
   values?: () => string[];

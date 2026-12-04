@@ -1,0 +1,18 @@
+---
+title: "Assert window-listener parity before unmount in leak regression scenarios: beforeDestroy drains the leak"
+description: "A per-open listener leak (e.g. `anchorPosition`'s window `scroll` + `resize` registered on each mount and never disposed until the component's own `hook:beforeDestroy`) is masked once the test unmounts the component, so a leak scenario spies on `window.addEventListener` / `removeEventListener` BEFORE mounting, runs the open/close cycles, and asserts add count == remove count BEFORE `handle.unmount()` (unmount in `finally`). Pre-fix it reads 4 adds / 0 removes (red); asserting after unmount reads 4 / 4 (vacuously green)."
+tags: [ui, tests, headless, listeners, leak, anchorPosition, beforeDestroy, spy, exit-machine, hoverIntent]
+confirmed: 2026-12-04
+---
+
+# Why
+
+Two disposal layers exist in a hand-rolled overlay seam: the per-node disposer (pushed on mount) and the component's lifetime drain (`hook:beforeDestroy` on the wrapper, `while (disposals.length) disposals.pop()!()`). A leak exists when the per-node disposer is pushed onto the wrapper's array but the node unmounts on the close flip without popping - the listener stays live against a detached node until the wrapper itself is destroyed. A regression test that unmounts the wrapper BEFORE comparing window add/remove counts lets the wrapper's `beforeDestroy` run that drain, so the counts balance and the leak passes. The discriminating assertion point is after the open/close cycles and before `handle.unmount()`; `vp run coverage` alone will not reveal the mistake because the scenario is green either way post-fix - only the pre-fix run (the Discrimination rule in `guides/tests.md`) exposes a vacuous parity.
+
+Timing the cycles: `hoverIntent` closes through a `setTimeout(close, closeDelay)` with a 300ms default (a call that passes only `openDelay` keeps it), and the headless exit machine holds the subtree under `data-state="closed"` for a 250ms fallback before `finishExit` unmounts (no `animationend` fires under happy-dom). A detach wait therefore needs real-time hops (`for (...) { if (document.getElementById(id) === null) return; await delay(10); }`, ~60 iterations per cycle); microtask hops (`awaitDetached`-style) exhaust in zero real time and never see the unmount. The open side stays on `delay(0)` hops inside the poll (the open is a `setTimeout(0)` macrotask).
+
+Spy shape: `vi.spyOn(window, "addEventListener")` / `vi.spyOn(window, "removeEventListener")` installed before `mount(...)`, both `mockRestore()`d in `finally` alongside the unmount (`guides/tests.md` patched-globals rule); filter `mock.calls` by `type === "scroll" || type === "resize"` and pin both counts with `toHaveLength` so a never-opened tooltip cannot pass as `0 === 0`.
+
+# Evidence
+
+Pre-fix `packages/ui/registry/sidebar/sidebar.tsx` `SidebarMenuButton`: the tooltip div's `hook:afterMount` pushed `anchorPosition(anchor, node, { placement: "right" })` into the wrapper span's `disposals`, the only drain the span's `hook:beforeDestroy`; `packages/headless/lib/utils/anchorPosition.ts` registers `window.addEventListener("scroll", reposition, true)` + `("resize", reposition)` and removes them only in its returned disposer. Running the scenario against the pre-fix bundle: `AssertionError: expected [] to have a length of 4 but got +0` on the remove count (4 adds recorded); post-fix (the headless `tooltip()` factory, whose `anchoredLayer` effect drains its armed `anchorPosition` on every `state()` re-run, `packages/headless/lib/internal/anchoredLayer.ts`): 4 / 4 under both style variants, `vp run coverage ui` exit 0 (2026-12-04).

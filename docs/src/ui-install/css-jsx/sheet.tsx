@@ -165,17 +165,6 @@ const close = style("sheet-close", {
     height: "1rem",
     width: "1rem",
   },
-  "& span": {
-    clip: "rect(0, 0, 0, 0)",
-    borderWidth: "0",
-    height: "1px",
-    margin: "-1px",
-    overflow: "hidden",
-    padding: "0",
-    position: "absolute",
-    whiteSpace: "nowrap",
-    width: "1px",
-  },
 });
 
 const header = style("sheet-header", {
@@ -202,6 +191,18 @@ const description = style("sheet-description", {
   lineHeight: "1.25rem",
 });
 
+const srOnly = style("sheet-sr-only", {
+  border: "0",
+  clip: "rect(0, 0, 0, 0)",
+  height: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: "0",
+  position: "absolute",
+  whiteSpace: "nowrap",
+  width: "1px",
+});
+
 /** Side the panel slides in from. */
 
 /** Fallback budget for the exit slide (the panel stays mounted until its animationend or this budget). */
@@ -218,6 +219,7 @@ const CloseIcon = (): JSX.Element => (
     stroke-width="2"
     stroke-linecap="round"
     stroke-linejoin="round"
+    aria-hidden="true"
   >
     <path d="M18 6 6 18" />
     <path d="m6 6 12 12" />
@@ -349,7 +351,7 @@ export function Sheet({
                   }
                 >
                   <CloseIcon />
-                  <span class="sr-only">Close</span>
+                  <span class={srOnly}>Close</span>
                 </Close>,
               ]
             : []),

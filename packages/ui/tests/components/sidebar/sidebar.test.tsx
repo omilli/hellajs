@@ -21,7 +21,7 @@ import type {
   SidebarVariantProps,
 } from "./variants";
 import type { HellaChild, HellaChildren } from "@hellajs/dom";
-import { pointerEnter } from "../../helpers/anchored";
+import { pointerEnter, pointerLeave } from "../../helpers/anchored";
 
 beforeEach(() => {
   resetTestState();
@@ -118,6 +118,65 @@ async function awaitMobilePanel(): Promise<HTMLElement> {
     await delay();
   }
   throw new Error("mobile sidebar panel never mounted");
+}
+
+/** Mounts one flavor's tooltip-bearing menu button; resolves its trigger span and content id. */
+function mountTooltipButton(
+  variant: SidebarModuleVariant,
+  props: { open: () => boolean; mobile?: () => boolean },
+): { trigger: HTMLElement; contentId: string; unmount: () => void } {
+  const button = sidebarModulePart<SidebarPartVariantProps>(
+    variant,
+    "SidebarMenuButton",
+  )({
+    tooltip: "Home",
+    ...props,
+  });
+  const container = setupContainer();
+  const handle = mount(
+    typeof button === "function" ? <div>{button as never}</div> : (button as never),
+    container,
+  );
+  const trigger = container.querySelector('[data-slot="sidebar-menu-tooltip"]') as HTMLElement;
+  return {
+    trigger,
+    contentId: trigger.getAttribute("aria-describedby")!,
+    unmount: () => handle.unmount(),
+  };
+}
+
+/**
+ * Polls macrotask hops until the tooltip content finishes its mount walk -
+ * hoverIntent schedules its open through a setTimeout(0) macrotask, so
+ * microtask hops never drain the timer queue.
+ */
+async function awaitTooltipMounted(contentId: string): Promise<HTMLElement> {
+  for (let i = 0; i < 50; i++) {
+    const found = document.getElementById(contentId);
+    if (found !== null && peekState(found)?.isMounted) return found as HTMLElement;
+    await delay(0);
+  }
+  throw new Error("sidebar tooltip never mounted");
+}
+
+/** Polls macrotask hops asserting the tooltip content never reaches the document. */
+async function expectTooltipNeverMounts(contentId: string): Promise<void> {
+  for (let i = 0; i < 50; i++) {
+    expect(document.getElementById(contentId)).toBeNull();
+    await delay(0);
+  }
+}
+
+/**
+ * Polls 10ms hops until the tooltip content leaves the document - hoverIntent's
+ * close delay and the exit machine's fallback are real-time timers.
+ */
+async function awaitTooltipDetached(contentId: string): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    if (document.getElementById(contentId) === null) return;
+    await delay(10);
+  }
+  throw new Error("sidebar tooltip never detached");
 }
 
 describe("sidebar", () => {
@@ -492,55 +551,60 @@ describe("sidebar", () => {
   test.each(sidebarModuleVariants)(
     "$style tooltip renders on hover while collapsed and hides expanded or mobile",
     async (variant) => {
-      const part = <P extends object>(name: string): ((props: P) => JSX.Element) =>
-        sidebarModulePart<P>(variant, name);
       const unmounts: (() => void)[] = [];
-      const hoverButton = (open: () => boolean, mobile?: () => boolean): Promise<Element> => {
-        const button = part<SidebarPartVariantProps>("SidebarMenuButton")({
-          tooltip: "Home",
-          open,
-          mobile,
-        });
-        const container = setupContainer();
-        const handle = mount(
-          typeof button === "function" ? <div>{button as never}</div> : (button as never),
-          container,
-        );
-        unmounts.push(() => handle.unmount());
-        const trigger = container.querySelector(
-          '[data-slot="sidebar-menu-tooltip"]',
-        ) as HTMLElement;
-        const contentId = trigger.getAttribute("aria-describedby")!;
-        pointerEnter(trigger);
-        return (async () => {
-          for (let i = 0; i < 50; i++) {
-            const found = document.getElementById(contentId);
-            if (found !== null && peekState(found)?.isMounted) return found;
-            // hoverIntent schedules its open through a setTimeout(0) macrotask -
-            // microtask hops never drain the timer queue.
-            await delay(0);
-          }
-          throw new Error("sidebar tooltip never mounted");
-        })();
+      const hoverButton = (open: () => boolean, mobile?: () => boolean) => {
+        const hovered = mountTooltipButton(variant, { open, mobile });
+        pointerEnter(hovered.trigger);
+        unmounts.push(hovered.unmount);
+        return hovered;
       };
 
-      const collapsed = await hoverButton(() => false);
+      const collapsed = await awaitTooltipMounted(hoverButton(() => false).contentId);
       expect(collapsed.getAttribute("data-slot")).toBe("sidebar-tooltip-content");
       expect(collapsed.getAttribute("data-state")).toBe("open");
       expect(collapsed.hasAttribute("hidden")).toBe(false);
       expect(collapsed.textContent).toBe("Home");
 
-      const expanded = await hoverButton(() => true);
-      expect(expanded.hasAttribute("hidden")).toBe(true);
-
-      const mobileView = await hoverButton(
-        () => false,
-        () => true,
+      // The controlled open getter reads closed, so the surface never mounts.
+      await expectTooltipNeverMounts(hoverButton(() => true).contentId);
+      await expectTooltipNeverMounts(
+        hoverButton(
+          () => false,
+          () => true,
+        ).contentId,
       );
-      expect(mobileView.hasAttribute("hidden")).toBe(true);
 
       // Unmounting drains each trigger's hoverIntent disposal.
       for (const unmount of unmounts) unmount();
+      await delay();
+    },
+  );
+
+  test.each(sidebarModuleVariants)(
+    "$style tooltip open/close cycles leave no window listeners behind",
+    async (variant) => {
+      const addSpy = vi.spyOn(window, "addEventListener");
+      const removeSpy = vi.spyOn(window, "removeEventListener");
+      const hovered = mountTooltipButton(variant, { open: () => false });
+      try {
+        for (let cycle = 0; cycle < 2; cycle++) {
+          pointerEnter(hovered.trigger);
+          await awaitTooltipMounted(hovered.contentId);
+          pointerLeave(hovered.trigger);
+          await awaitTooltipDetached(hovered.contentId);
+        }
+        // anchorPosition registers one window scroll and one resize listener per open.
+        const added = addSpy.mock.calls.filter(([type]) => type === "scroll" || type === "resize");
+        const removed = removeSpy.mock.calls.filter(
+          ([type]) => type === "scroll" || type === "resize",
+        );
+        expect(added).toHaveLength(4);
+        expect(removed).toHaveLength(4);
+      } finally {
+        hovered.unmount();
+        addSpy.mockRestore();
+        removeSpy.mockRestore();
+      }
       await delay();
     },
   );

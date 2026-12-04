@@ -96,13 +96,12 @@ describe("select", () => {
   );
 
   test.each(selectVariants)(
-    "$style reuses the selected item's node through a reorder when keyBy is value",
+    "$style reuses the selected item's node through a reorder",
     async (variant) => {
       const liveItems = signal<SelectEntryVariant[]>([...FRUITS]);
       const { content } = await openSelect(variant, {
         items: liveItems,
         value: () => "blueberry",
-        keyBy: "value",
       });
       const itemEls = () => [...content.querySelectorAll("[role='option']")] as HTMLElement[];
       const blueberryBefore = itemEls().find(
@@ -123,9 +122,9 @@ describe("select", () => {
   );
 
   test.each(selectVariants)(
-    "$style keeps the reconciliation key out of the markup when keyBy is value",
+    "$style keeps the reconciliation key out of the markup",
     async (variant) => {
-      const { content } = await openSelect(variant, { items: FRUITS, keyBy: "value" });
+      const { content } = await openSelect(variant, { items: FRUITS });
       expect(content.outerHTML).not.toContain("key=");
     },
   );

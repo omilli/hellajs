@@ -121,17 +121,6 @@ export const mobile = style("sidebar-mobile", {
   "& > button": {
     display: "none",
   },
-  "& h2, & p": {
-    clip: "rect(0, 0, 0, 0)",
-    borderWidth: "0",
-    height: "1px",
-    margin: "-1px",
-    overflow: "hidden",
-    padding: "0",
-    position: "absolute",
-    whiteSpace: "nowrap",
-    width: "1px",
-  },
 });
 
 export const mobileSides = {
@@ -219,17 +208,6 @@ export const trigger = style("sidebar-trigger", {
   },
   "&:is(.dark *):hover": {
     backgroundColor: `color-mix(in oklab, ${tokens.accent} 50%, transparent)`,
-  },
-  "& span": {
-    clip: "rect(0, 0, 0, 0)",
-    borderWidth: "0",
-    height: "1px",
-    margin: "-1px",
-    overflow: "hidden",
-    padding: "0",
-    position: "absolute",
-    whiteSpace: "nowrap",
-    width: "1px",
   },
 });
 
@@ -721,6 +699,21 @@ export const tooltipContent = style("sidebar-tooltip-content", {
   "&[data-state='open'][data-side='right']": {
     animation: `${tooltipInRight} 150ms ease-out both`,
   },
+  "&[data-state='closed']": {
+    animation: `${fadeOut} 150ms ease-in both`,
+  },
+});
+
+export const srOnly = style("sidebar-sr-only", {
+  border: "0",
+  clip: "rect(0, 0, 0, 0)",
+  height: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: "0",
+  position: "absolute",
+  whiteSpace: "nowrap",
+  width: "1px",
 });
 
 css({

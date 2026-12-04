@@ -256,13 +256,12 @@ describe("accordion", () => {
   );
 
   test.each(accordionVariants)(
-    "$style reuses the open item's node through a reorder when keyBy is value",
+    "$style reuses the open item's node through a reorder",
     (variant) => {
       const liveItems = signal<AccordionEntryVariant[]>([...items]);
       const { root } = mountAccordion(variant, {
         items: liveItems,
         defaultValue: "beta",
-        keyBy: "value",
       });
       const itemEls = () =>
         Array.from(root.querySelectorAll('[data-slot="accordion-item"]')) as HTMLElement[];
@@ -282,9 +281,9 @@ describe("accordion", () => {
   );
 
   test.each(accordionVariants)(
-    "$style keeps the reconciliation key out of the markup when keyBy is value",
+    "$style keeps the reconciliation key out of the markup",
     (variant) => {
-      const { root } = mountAccordion(variant, { items, keyBy: "value" });
+      const { root } = mountAccordion(variant, { items });
       expect(root.outerHTML).not.toContain("key=");
     },
   );

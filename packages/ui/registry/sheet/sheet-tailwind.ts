@@ -23,3 +23,5 @@ export const footer = "mt-auto flex flex-col gap-2";
 export const title = "font-semibold text-foreground";
 
 export const description = "text-sm text-muted-foreground";
+
+export const srOnly = "sr-only";

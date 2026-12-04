@@ -16,6 +16,7 @@ export const handle = style("resizable-handle", {
   display: "flex",
   justifyContent: "center",
   position: "relative",
+  touchAction: "none",
   width: "1px",
   outlineStyle: "none",
   "&::after": {

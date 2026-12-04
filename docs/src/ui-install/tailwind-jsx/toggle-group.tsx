@@ -14,8 +14,6 @@ interface ToggleGroupProps extends HTMLAttributes<"div"> {
   class?: string;
   /** The rendered items. An array reads statically at mount; an accessor keeps the list reactive across appends, removes, and reorders. */
   items: ToggleGroupEntry[] | (() => ToggleGroupEntry[]);
-  /** Reuses item DOM through reorders by `value` identity (pressed state survives); order always follows the array. */
-  keyBy?: "value";
   type: "single" | "multiple";
   /** Controlled single selection. */
   value?: () => string;
@@ -51,7 +49,6 @@ const toggleVariants = (options?: {
 
 export function ToggleGroup({
   items,
-  keyBy,
   type,
   value,
   values,
@@ -89,7 +86,7 @@ export function ToggleGroup({
         each={items}
         use={(entry) => (
           <Item
-            key={keyBy ? entry.value : undefined}
+            key={entry.value}
             value={entry.value}
             disabled={entry.disabled}
             data-variant={variant}

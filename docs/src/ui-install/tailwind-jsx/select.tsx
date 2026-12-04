@@ -13,8 +13,6 @@ interface SelectProps extends HTMLAttributes<"button"> {
   id?: string;
   disabled?: boolean;
   items?: SelectEntry[] | (() => SelectEntry[]);
-  /** Reuses option DOM through reorders by `value` identity (selection state survives); order always follows the array. */
-  keyBy?: "value";
   /** Controlled selected value. When given, the root never writes its internal signal and `onValueChange` reports the requested selection. */
   value?: () => string;
   onValueChange?: (value: string) => void;
@@ -28,7 +26,6 @@ import { cn } from "./cn.js";
 
 export function Select({
   items,
-  keyBy,
   value,
   onValueChange,
   placeholder,
@@ -69,7 +66,7 @@ export function Select({
           each={resolveItems}
           use={(entry) => (
             <S.Item
-              key={keyBy ? entry.value : undefined}
+              key={entry.value}
               value={entry.value}
               label={entry.label}
               disabled={entry.disabled}

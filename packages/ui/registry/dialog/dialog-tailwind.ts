@@ -14,3 +14,5 @@ export const footer = "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end";
 export const title = "text-lg leading-none font-semibold";
 
 export const description = "text-sm text-muted-foreground";
+
+export const srOnly = "sr-only";

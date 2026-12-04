@@ -12,7 +12,6 @@ declare const item: string;
 
 export function Select({
   items,
-  keyBy,
   value,
   onValueChange,
   placeholder,
@@ -57,7 +56,7 @@ export function Select({
           each={resolveItems}
           use={(entry) => (
             <S.Item
-              key={keyBy ? entry.value : undefined}
+              key={entry.value}
               value={entry.value}
               label={entry.label}
               disabled={entry.disabled}

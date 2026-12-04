@@ -12,8 +12,6 @@ interface RadioGroupProps extends HTMLAttributes<"div"> {
   class?: string;
   /** The rendered options. An array reads statically at mount; an accessor keeps the list reactive across appends, removes, and reorders. */
   items: RadioGroupEntry[] | (() => RadioGroupEntry[]);
-  /** Reuses item DOM through reorders by `value` identity (selection state survives); order always follows the array. */
-  keyBy?: "value";
   /** Controlled selected value. When given, the root never writes its internal signal and `onValueChange` reports the requested selection. */
   value?: () => string;
   onValueChange?: (value: string) => void;
@@ -44,7 +42,6 @@ const circleIcon = (): JSX.Element => (
 
 export function RadioGroup({
   items,
-  keyBy,
   value,
   onValueChange,
   orientation,
@@ -70,7 +67,7 @@ export function RadioGroup({
         each={items}
         use={(entry) => (
           <label
-            key={keyBy ? entry.value : undefined}
+            key={entry.value}
             data-slot="radio-group-row"
             class={
               cn("flex items-center gap-2")

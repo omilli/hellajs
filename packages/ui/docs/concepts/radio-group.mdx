@@ -11,7 +11,6 @@ The composed group: one `label` row per item, each wrapping a `role="radio"` but
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `items` | `{ value, label, disabled? }[] \| (() => { value, label, disabled? }[])` | `-` |
-| `keyBy` | `"value"` | `-` |
 | `value` | `() => string` | `-` |
 | `onValueChange` | `(value: string) => void` | `-` |
 | `orientation` | `"horizontal" \| "vertical"` | `-` |
@@ -56,7 +55,7 @@ const channels = signal([
   },
 ]);
 
-<RadioGroup items={channels} keyBy="value" />;
+<RadioGroup items={channels} />;
 
 channels([
   ...channels(),
@@ -67,6 +66,6 @@ channels([
 ]); // A "Push" row appears; the existing rows stay mounted
 ```
 
-By default each row keys by array index, so a reorder rebuilds the rows and loses transient state such as focus. With `keyBy="value"`, each row keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. The checked state follows the group's signal either way.
+Each row keeps its DOM by its entry `value`, so a reorder moves nodes intact with their transient state (focus). The checked state follows the group's signal.
 
 Order always follows the array, never the key history. A row reused under the same `value` keeps its rendered children, so a changed `label` under a repeated `value` needs a getter to reach the DOM.

@@ -11,7 +11,6 @@ The composed root: one trigger button and one content region per entry.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `items` | `AccordionEntry[] \| (() => AccordionEntry[])` | `-` |
-| `keyBy` | `"value"` | `-` |
 | `type` | `"single" \| "multiple"` | `"single"` |
 | `collapsible` | `boolean` | `-` |
 | `defaultValue` | `string \| string[]` | `-` |
@@ -64,7 +63,7 @@ const sections = signal([
   },
 ]);
 
-<Accordion items={sections} keyBy="value" type="multiple" defaultValue={["a"]} />;
+<Accordion items={sections} type="multiple" defaultValue={["a"]} />;
 
 sections([
   ...sections(),
@@ -76,7 +75,7 @@ sections([
 ]); // A "B" row appears; the "A" row stays mounted and open
 ```
 
-By default each row keys by array index, so a reorder rebuilds the rows and loses transient state such as focus or an in-flight collapse animation. With `keyBy="value"`, each row keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. Rendered state like `data-state` follows the root's signal either way.
+Each row keeps its DOM by its entry `value`, so a reorder moves nodes intact with their transient state (focus, an in-flight collapse animation). Rendered state like `data-state` follows the root's signal.
 
 Order always follows the array, never the key history. A row reused under the same `value` keeps its rendered children, so a changed `trigger` or `content` under a repeated `value` needs a getter to reach the DOM.
 

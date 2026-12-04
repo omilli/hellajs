@@ -31,3 +31,5 @@ export const hiddenUntilSm = "hidden sm:block";
 export const srOnly = "sr-only";
 
 export const ellipsis = "flex size-9 items-center justify-center";
+
+export const ellipsisIcon = "size-4";

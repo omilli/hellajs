@@ -77,17 +77,6 @@ export const close = style("dialog-close", {
     height: "1rem",
     width: "1rem",
   },
-  "& span": {
-    clip: "rect(0, 0, 0, 0)",
-    borderWidth: "0",
-    height: "1px",
-    margin: "-1px",
-    overflow: "hidden",
-    padding: "0",
-    position: "absolute",
-    whiteSpace: "nowrap",
-    width: "1px",
-  },
 });
 
 export const header = style("dialog-header", {
@@ -124,4 +113,16 @@ export const description = style("dialog-description", {
   color: tokens.mutedForeground,
   fontSize: "0.875rem",
   lineHeight: "1.25rem",
+});
+
+export const srOnly = style("dialog-sr-only", {
+  border: "0",
+  clip: "rect(0, 0, 0, 0)",
+  height: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: "0",
+  position: "absolute",
+  whiteSpace: "nowrap",
+  width: "1px",
 });

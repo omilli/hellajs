@@ -60,6 +60,7 @@ const content = style("drawer-content", {
   height: "auto",
   padding: "1rem",
   position: "fixed",
+  touchAction: "none",
   transition: "opacity 150ms ease-in-out, transform 150ms ease-in-out",
   zIndex: "50",
   "&[data-dragging='true']": {
@@ -112,10 +113,11 @@ const contentDirections = {
   }),
 };
 
+const handle = style("drawer-handle", {
+  display: "none",
+});
+
 css({
-  "[data-slot='drawer-content'] [data-slot='drawer-handle']": {
-    display: "none",
-  },
   "[data-slot='drawer-content'][data-vaul-drawer-direction='bottom'] [data-slot='drawer-handle']": {
     backgroundColor: tokens.muted,
     borderRadius: "calc(infinity * 1px)",
@@ -165,8 +167,6 @@ const description = style("drawer-description", {
   lineHeight: "1.25rem",
 });
 
-/** Edge the drawer mounts on; drag dismissal runs along this axis. */
-
 /** Release fraction of the panel's dismissal-axis size beyond which a release dismisses. */
 const DISMISS_DISTANCE = 0.25;
 
@@ -199,6 +199,9 @@ function followTransform(direction: DrawerDirection, d: number): string {
  * its release dismissal. Local single-behavior wiring - the one raw-util
  * seam this paste keeps. Node-scoped effects, so everything disposes with
  * the panel.
+ * @returns The drag wiring's disposer - registry effect bodies return void, so
+ *   the handle cannot ride a cleanup return; `Drawer` drains it from the
+ *   panel's `hook:beforeDestroy`.
  */
 function wireDrawerSeam(
   node: HTMLElement,
@@ -208,7 +211,7 @@ function wireDrawerSeam(
     fraction?: Signal<number>;
     onClose?: () => void;
   },
-): void {
+): () => void {
   const { direction, fraction, onClose } = opts;
 
   // Enter: start fully off-edge, force the commit, then release - the
@@ -238,8 +241,9 @@ function wireDrawerSeam(
   };
 
   // Interactive elements opt out so buttons inside the panel stay clickable.
-  registry.addEffect(node, () =>
-    onDrag(node, {
+  let disposeDrag: (() => void) | undefined;
+  registry.addEffect(node, () => {
+    disposeDrag = onDrag(node, {
       onStart: (event) => {
         if (opts.state() !== "open") return;
         const hit = event.target as HTMLElement | null;
@@ -277,8 +281,9 @@ function wireDrawerSeam(
           node.style.transform = "";
         }
       },
-    }),
-  );
+    });
+  });
+  return () => disposeDrag?.();
 }
 
 export function DrawerHeader({ children, class: cls, ...attrs }: DrawerPartProps): JSX.Element {
@@ -374,6 +379,7 @@ export function Drawer({
     const f = dragFraction();
     return f > 0 ? { opacity: String(Math.max(0, 1 - f)) } : undefined;
   };
+  const wirings: (() => void)[] = [];
 
   return (
     <Content
@@ -397,20 +403,22 @@ export function Drawer({
       )}
       hook:afterMount={(node) => {
         if (!(node instanceof HTMLElement)) return;
-        wireDrawerSeam(node, {
-          state: () => (open() ? "open" : "closed"),
-          direction: resolvedDirection,
-          fraction: dragFraction,
-          onClose,
-        });
+        wirings.push(
+          wireDrawerSeam(node, {
+            state: () => (open() ? "open" : "closed"),
+            direction: resolvedDirection,
+            fraction: dragFraction,
+            onClose,
+          }),
+        );
+      }}
+      hook:beforeDestroy={() => {
+        while (wirings.length) wirings.pop()!();
       }}
       {...attrs}
       children={
         [
-          <div
-            data-slot="drawer-handle"
-            class="mx-auto mt-4 hidden h-2 w-[100px] shrink-0 rounded-full bg-muted group-data-[vaul-drawer-direction=bottom]/drawer-content:block"
-          />,
+          <div data-slot="drawer-handle" class={handle} />,
           ...(titleText !== undefined ? [<DrawerTitle id={titleId}>{titleText}</DrawerTitle>] : []),
           ...(descriptionText !== undefined
             ? [<DrawerDescription id={descriptionId}>{descriptionText}</DrawerDescription>]

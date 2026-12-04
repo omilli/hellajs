@@ -14,6 +14,7 @@ declare const content: string;
 declare const description: string;
 declare const footer: string;
 declare const header: string;
+declare const srOnly: string;
 declare const title: string;
 // @hella:end
 
@@ -28,6 +29,7 @@ const CloseIcon = (): JSX.Element => (
     stroke-width="2"
     stroke-linecap="round"
     stroke-linejoin="round"
+    aria-hidden="true"
   >
     <path d="M18 6 6 18" />
     <path d="m6 6 12 12" />
@@ -166,7 +168,7 @@ export function Dialog({
                   }
                 >
                   <CloseIcon />
-                  <span class="sr-only">Close</span>
+                  <span class={srOnly}>Close</span>
                 </Close>,
               ]
             : []),

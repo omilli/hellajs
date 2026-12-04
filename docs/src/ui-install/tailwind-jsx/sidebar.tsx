@@ -1,8 +1,7 @@
 import { signal } from "@hellajs/core";
-import { Portal } from "@hellajs/dom";
 import type { HellaChild, HellaChildren, HTMLAttributes } from "@hellajs/dom";
-import { dialog } from "@hellajs/headless";
-import { anchorPosition, hoverIntent } from "@hellajs/headless/utils";
+import { dialog, tooltip } from "@hellajs/headless";
+import { hoverIntent } from "@hellajs/headless/utils";
 
 /**
  * The state SidebarProvider threads to its children function - hella has no
@@ -211,8 +210,6 @@ export function SidebarProvider({
     </div>
   );
 }
-
-/** Side the desktop panel hugs. */
 
 let sidebarCount = 0;
 
@@ -666,12 +663,15 @@ export function SidebarMenuButton({
   if (tooltipProp === undefined) return button;
 
   // The ref composes its tooltip entry around the button in icon mode; this
-  // entry is self-contained, so the hover wiring (delay 0) is duplicated inline.
+  // entry wraps a user-facing `<button>`, so the factory's `Trigger` cannot
+  // wrap it (nested interactive elements) - the hover wiring (delay 0) stays
+  // inline and drives the factory's controlled `open`.
   const tooltipId = `hella-sidebar-tooltip-${++sidebarCount}`;
   const tooltipOpen = signal(false);
   const hidden = (): boolean => open === undefined || open() || (mobileProp?.() ?? false);
   const disposals: (() => void)[] = [];
   let triggerNode: Element | undefined;
+  const { Content: TooltipContent } = tooltip({ open: () => tooltipOpen() && !hidden(), delay: 0 });
 
   return (
     <span
@@ -695,31 +695,18 @@ export function SidebarMenuButton({
       }}
     >
       {button}
-      {() =>
-        tooltipOpen() && (
-          <Portal to="body">
-            <div
-              role="tooltip"
-              id={tooltipId}
-              data-slot="sidebar-tooltip-content"
-              data-state={tooltipOpen() ? "open" : "closed"}
-              data-side="right"
-              data-align="center"
-              hidden={hidden() ? "" : undefined}
-              class={
-                cn("z-50 w-fit origin-(--radix-tooltip-content-transform-origin) animate-in rounded-md bg-foreground px-3 py-1.5 text-xs text-balance text-background fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95")
-              }
-              hook:afterMount={(node) => {
-                if (!(node instanceof HTMLElement) || triggerNode === undefined) return;
-                const anchor = triggerNode;
-                disposals.push(anchorPosition(anchor, node, { placement: "right" }));
-              }}
-            >
-              {tooltipProp}
-            </div>
-          </Portal>
-        )
-      }
+      <TooltipContent
+        id={tooltipId}
+        data-slot="sidebar-tooltip-content"
+        anchor={() => triggerNode}
+        side="right"
+        align="center"
+        class={
+          cn("z-50 w-fit origin-(--radix-tooltip-content-transform-origin) animate-in rounded-md bg-foreground px-3 py-1.5 text-xs text-balance text-background fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95")
+        }
+      >
+        {tooltipProp}
+      </TooltipContent>
     </span>
   );
 }

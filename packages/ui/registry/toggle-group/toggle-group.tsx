@@ -20,7 +20,6 @@ const toggleVariants = (options?: {
 
 export function ToggleGroup({
   items,
-  keyBy,
   type,
   value,
   values,
@@ -60,7 +59,7 @@ export function ToggleGroup({
         each={items}
         use={(entry) => (
           <Item
-            key={keyBy ? entry.value : undefined}
+            key={entry.value}
             value={entry.value}
             disabled={entry.disabled}
             data-variant={variant}

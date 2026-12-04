@@ -237,22 +237,23 @@ export const close = style("sonner-close", {
     height: "1rem",
     width: "1rem",
   },
-  "& span": {
-    clip: "rect(0, 0, 0, 0)",
-    borderWidth: "0",
-    height: "1px",
-    margin: "-1px",
-    overflow: "hidden",
-    padding: "0",
-    position: "absolute",
-    whiteSpace: "nowrap",
-    width: "1px",
-  },
   "&:focus-visible": {
     boxShadow: `0 0 0 2px ${tokens.background}, 0 0 0 4px ${tokens.ring}`,
     opacity: "1",
     outlineStyle: "none",
   },
+});
+
+export const srOnly = style("sonner-sr-only", {
+  border: "0",
+  clip: "rect(0, 0, 0, 0)",
+  height: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: "0",
+  position: "absolute",
+  whiteSpace: "nowrap",
+  width: "1px",
 });
 
 css({

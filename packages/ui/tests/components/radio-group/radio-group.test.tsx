@@ -279,10 +279,10 @@ describe("radio-group", () => {
   );
 
   test.each(radioGroupVariants)(
-    "$style reuses the checked item's row through a reorder when keyBy is value",
+    "$style reuses the checked item's row through a reorder",
     async (variant) => {
       const liveItems = signal<RadioGroupEntryVariant[]>([...items]);
-      const { root } = mountRadioGroup(variant, { items: liveItems, keyBy: "value" });
+      const { root } = mountRadioGroup(variant, { items: liveItems });
       await awaitWiring(root);
       const rows = () =>
         Array.from(root.querySelectorAll("[data-slot='radio-group-row']")) as HTMLElement[];
@@ -302,9 +302,9 @@ describe("radio-group", () => {
   );
 
   test.each(radioGroupVariants)(
-    "$style keeps the reconciliation key out of the markup when keyBy is value",
+    "$style keeps the reconciliation key out of the markup",
     (variant) => {
-      const { root } = mountRadioGroup(variant, { items, keyBy: "value" });
+      const { root } = mountRadioGroup(variant, { items });
       expect(root.outerHTML).not.toContain("key=");
     },
   );

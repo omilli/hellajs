@@ -38,7 +38,6 @@ const ChevronIcon = (): JSX.Element => (
 
 export function Accordion({
   items,
-  keyBy,
   type,
   collapsible,
   defaultValue,
@@ -69,7 +68,7 @@ export function Accordion({
         use={(entry) => (
           <Item
             value={entry.value}
-            key={keyBy ? entry.value : undefined}
+            key={entry.value}
             class={
               // @hella:compose
               [item]

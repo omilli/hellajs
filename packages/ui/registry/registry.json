@@ -811,15 +811,7 @@
       "styles": {
         "css": {
           "deps": ["@hellajs/css", "@hellajs/headless"],
-          "registryDependencies": [
-            "theme",
-            "button",
-            "input",
-            "separator",
-            "skeleton",
-            "sheet",
-            "tooltip"
-          ]
+          "registryDependencies": ["theme", "button", "input", "separator", "skeleton", "sheet"]
         },
         "tailwind": {
           "deps": ["@hellajs/headless"],
@@ -830,8 +822,7 @@
             "input",
             "separator",
             "skeleton",
-            "sheet",
-            "tooltip"
+            "sheet"
           ]
         }
       }

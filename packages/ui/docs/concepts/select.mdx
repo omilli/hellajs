@@ -13,7 +13,6 @@ The composed root: a trigger button plus a portaled listbox.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `items` | `SelectEntry[] \| (() => SelectEntry[])` | `-` |
-| `keyBy` | `"value"` | `-` |
 | `value` | `() => string` | `-` |
 | `onValueChange` | `(value: string) => void` | `-` |
 | `placeholder` | `string` | `-` |
@@ -68,7 +67,7 @@ const options = signal([
   },
 ]);
 
-<Select items={options} keyBy="value" />;
+<Select items={options} />;
 
 options([
   ...options(),
@@ -79,6 +78,6 @@ options([
 ]); // A "Beta" option appears; the "Alpha" option stays mounted
 ```
 
-By default each option keys by array index, so a reorder rebuilds the options and loses transient state such as focus or the highlight ring. With `keyBy="value"`, each option keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. Rendered state like `data-state` follows the selected value either way.
+Each option keeps its DOM by its entry `value`, so a reorder moves nodes intact with their transient state (focus, the highlight ring). Rendered state like `data-state` follows the selected value.
 
 Order always follows the array, never the key history. An option reused under the same `value` keeps its rendered children, so a changed `label` under a repeated `value` needs a getter to reach the DOM.

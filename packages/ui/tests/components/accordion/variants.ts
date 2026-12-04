@@ -14,7 +14,6 @@ export interface AccordionEntryVariant {
 export interface AccordionVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   items: AccordionEntryVariant[] | (() => AccordionEntryVariant[]);
-  keyBy?: "value";
   type?: "single" | "multiple";
   collapsible?: boolean;
   defaultValue?: string | string[];

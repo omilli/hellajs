@@ -35,7 +35,6 @@ const circleIcon = (): JSX.Element => (
 
 export function RadioGroup({
   items,
-  keyBy,
   value,
   onValueChange,
   orientation,
@@ -63,7 +62,7 @@ export function RadioGroup({
         each={items}
         use={(entry) => (
           <label
-            key={keyBy ? entry.value : undefined}
+            key={entry.value}
             data-slot="radio-group-row"
             class={
               // @hella:compose

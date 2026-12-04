@@ -33,3 +33,5 @@ export const actionButton =
 
 export const close =
   "absolute top-2 right-2 inline-flex shrink-0 cursor-pointer items-center rounded-[calc(var(--radius)*0.5)] border-none bg-transparent p-1 opacity-0 text-inherit transition-opacity focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&>svg]:size-4";
+
+export const srOnly = "sr-only";

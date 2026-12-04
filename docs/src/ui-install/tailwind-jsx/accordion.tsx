@@ -13,8 +13,6 @@ interface AccordionProps extends HTMLAttributes<"div"> {
   class?: string;
   /** The rendered sections. An array reads statically at mount; an accessor keeps the list reactive across appends, removes, and reorders. */
   items: AccordionEntry[] | (() => AccordionEntry[]);
-  /** Reuses item DOM through reorders by `value` identity (open state survives); order always follows the array. */
-  keyBy?: "value";
   /** `single` keeps at most one item open (`collapsible` gates the last close); `multiple` toggles freely. */
   type?: "single" | "multiple";
   collapsible?: boolean;
@@ -52,7 +50,6 @@ const ChevronIcon = (): JSX.Element => (
 
 export function Accordion({
   items,
-  keyBy,
   type,
   collapsible,
   defaultValue,
@@ -81,7 +78,7 @@ export function Accordion({
         use={(entry) => (
           <Item
             value={entry.value}
-            key={keyBy ? entry.value : undefined}
+            key={entry.value}
             class={
               cn("border-b last:border-b-0")
             }

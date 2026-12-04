@@ -13,6 +13,7 @@ declare const content: string;
 declare const description: string;
 declare const icon: string;
 declare const item: string;
+declare const srOnly: string;
 declare const title: string;
 declare const toasterPositions: Record<string, string>;
 // @hella:end
@@ -82,7 +83,7 @@ function ToastCard({
               stroke-width="2"
               stroke-linecap="round"
               stroke-linejoin="round"
-              class="size-4"
+              aria-hidden="true"
             >
               {paths}
             </svg>
@@ -165,12 +166,12 @@ function ToastCard({
           stroke-width="2"
           stroke-linecap="round"
           stroke-linejoin="round"
-          class="size-4"
+          aria-hidden="true"
         >
           <path d="M18 6 6 18" />
           <path d="m6 6 12 12" />
         </svg>
-        <span class="sr-only">Close</span>
+        <span class={srOnly}>Close</span>
       </button>
     </ToastItem>
   );

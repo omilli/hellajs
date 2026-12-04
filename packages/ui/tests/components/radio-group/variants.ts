@@ -13,7 +13,6 @@ export interface RadioGroupEntryVariant {
 export interface RadioGroupVariantProps extends HTMLAttributes<"div"> {
   class?: string;
   items: RadioGroupEntryVariant[] | (() => RadioGroupEntryVariant[]);
-  keyBy?: "value";
   value?: () => string;
   onValueChange?: (value: string) => void;
   orientation?: "horizontal" | "vertical";

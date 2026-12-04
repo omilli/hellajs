@@ -250,22 +250,23 @@ const close = style("sonner-close", {
     height: "1rem",
     width: "1rem",
   },
-  "& span": {
-    clip: "rect(0, 0, 0, 0)",
-    borderWidth: "0",
-    height: "1px",
-    margin: "-1px",
-    overflow: "hidden",
-    padding: "0",
-    position: "absolute",
-    whiteSpace: "nowrap",
-    width: "1px",
-  },
   "&:focus-visible": {
     boxShadow: `0 0 0 2px ${tokens.background}, 0 0 0 4px ${tokens.ring}`,
     opacity: "1",
     outlineStyle: "none",
   },
+});
+
+const srOnly = style("sonner-sr-only", {
+  border: "0",
+  clip: "rect(0, 0, 0, 0)",
+  height: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: "0",
+  position: "absolute",
+  whiteSpace: "nowrap",
+  width: "1px",
 });
 
 css({
@@ -335,7 +336,7 @@ function ToastCard({
               stroke-width="2"
               stroke-linecap="round"
               stroke-linejoin="round"
-              class="size-4"
+              aria-hidden="true"
             >
               {paths}
             </svg>
@@ -408,12 +409,12 @@ function ToastCard({
           stroke-width="2"
           stroke-linecap="round"
           stroke-linejoin="round"
-          class="size-4"
+          aria-hidden="true"
         >
           <path d="M18 6 6 18" />
           <path d="m6 6 12 12" />
         </svg>
-        <span class="sr-only">Close</span>
+        <span class={srOnly}>Close</span>
       </button>
     </ToastItem>
   );

@@ -162,6 +162,7 @@ export function PaginationPrevious({
         stroke-width="2"
         stroke-linecap="round"
         stroke-linejoin="round"
+        aria-hidden="true"
       >
         <path d="m15 18-6-6 6-6" />
       </svg>
@@ -203,6 +204,7 @@ export function PaginationNext({
         stroke-width="2"
         stroke-linecap="round"
         stroke-linejoin="round"
+        aria-hidden="true"
       >
         <path d="m9 18 6-6-6-6" />
       </svg>
@@ -230,6 +232,7 @@ export function PaginationEllipsis({ class: cls, ...attrs }: PaginationEllipsisP
         stroke-width="2"
         stroke-linecap="round"
         stroke-linejoin="round"
+        aria-hidden="true"
         class="size-4"
       >
         <circle cx="12" cy="12" r="1" />

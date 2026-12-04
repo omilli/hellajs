@@ -11,7 +11,6 @@ The composed group: one toggle button per item, joined into one strip.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `items` | `{ value, label?, pressed?, disabled? }[] \| (() => { value, label?, pressed?, disabled? }[])` | `-` |
-| `keyBy` | `"value"` | `-` |
 | `type` | `"single" \| "multiple"` | `"single"` |
 | `value` | `() => string` | `-` |
 | `values` | `() => string[]` | `-` |
@@ -61,7 +60,7 @@ const styles = signal([
   },
 ]);
 
-<ToggleGroup items={styles} keyBy="value" type="multiple" />;
+<ToggleGroup items={styles} type="multiple" />;
 
 styles([
   ...styles(),
@@ -72,6 +71,6 @@ styles([
 ]); // An "Underline" item appears; the existing items stay mounted
 ```
 
-By default each item keys by array index, so a reorder rebuilds the items and loses transient state such as focus. With `keyBy="value"`, each item keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. The pressed state follows the group's signal either way.
+Each item keeps its DOM by its entry `value`, so a reorder moves nodes intact with their transient state (focus). The pressed state follows the group's signal.
 
 Order always follows the array, never the key history. An item reused under the same `value` keeps its rendered children, so a changed `label` under a repeated `value` needs a getter to reach the DOM.

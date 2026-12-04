@@ -24,10 +24,10 @@ function newestPanel(): HTMLElement | undefined {
 }
 
 /**
- * Mounts a drawer variant onto document.body and returns its open switch plus a
- * panel resolver. The resolver polls for a panel newer than the mount-time count
- * (earlier tests can leave stale panels attached) that has finished the
- * observer-driven mount walk.
+ * Mounts a drawer variant onto document.body and returns its open switch, a panel
+ * resolver, and the mount handle's unmount. The resolver polls for a panel newer
+ * than the mount-time count (earlier tests can leave stale panels attached) that
+ * has finished the observer-driven mount walk.
  */
 function mountDrawer(
   variant: DrawerVariant,
@@ -35,7 +35,7 @@ function mountDrawer(
 ) {
   const open = signal(false);
   const container = setupContainer();
-  mount(
+  const handle = mount(
     <div>{variant.render({ ...props, open: () => open(), children: props.children ?? [] })}</div>,
     container,
   );
@@ -52,7 +52,7 @@ function mountDrawer(
     }
     throw new Error("drawer panel never mounted");
   };
-  return { open: (value: boolean) => open(value), panel };
+  return { open: (value: boolean) => open(value), panel, unmount: () => handle.unmount() };
 }
 
 /** Overrides the panel's rect measurement — HappyDOM zeroes client rects, so the drag math needs this seam. */
@@ -322,6 +322,25 @@ describe("drawer", () => {
       expect(panel.style.transform).toBe("");
       expect(panel.getAttribute("data-dragging")).toBeNull();
       button.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    },
+  );
+
+  test.each(drawerVariants)(
+    "$style disposes the panel's drag wiring on destroy",
+    async (variant) => {
+      const drawer = mountDrawer(variant, { onClose: () => {}, title: "Filters" });
+      drawer.open(true);
+      const panel = await drawer.panel();
+      const removeSpy = vi.spyOn(panel, "removeEventListener");
+      try {
+        drawer.unmount();
+        // The portaled panel's cleanup is removal-driven: hop until its element state drains.
+        for (let i = 0; i < 50 && peekState(panel) !== undefined; i++) await delay();
+        expect(peekState(panel)).toBeUndefined();
+        expect(removeSpy).toHaveBeenCalledWith("pointerdown", expect.any(Function));
+      } finally {
+        removeSpy.mockRestore();
+      }
     },
   );
 

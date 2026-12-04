@@ -49,7 +49,7 @@ The panel, desktop or mobile.
 
 Native `div` attributes pass through to the desktop panel element.
 
-A `SidebarMenuButton` `tooltip` composes an inline hover label (delay 0) anchored to the button. It renders only while the sidebar is collapsed to icon mode and never on mobile (the `hidden` attribute masks it otherwise); the `open` and `mobile` getters thread that decision down.
+A `SidebarMenuButton` `tooltip` is the headless `tooltip` surface (delay 0) anchored to the button. It opens only while the sidebar is collapsed to icon mode and never on mobile; the `open` and `mobile` getters decide. It closes with a short fade-out.
 
 `SidebarRail` is the clickable edge handle (`aria-label` and `title` "Toggle Sidebar") wired to `onToggle`; width dragging is out of scope, so the rail toggles on click only.
 

@@ -12,7 +12,6 @@ export interface SelectEntryVariant {
 /** Prop object shared by every compiled Select variant (mirrors the emitted SelectProps). */
 export interface SelectVariantProps extends HTMLAttributes<"button"> {
   items?: SelectEntryVariant[] | (() => SelectEntryVariant[]);
-  keyBy?: "value";
   value?: () => string;
   onValueChange?: (value: string) => void;
   placeholder?: string;

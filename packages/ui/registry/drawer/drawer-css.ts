@@ -24,6 +24,7 @@ export const content = style("drawer-content", {
   height: "auto",
   padding: "1rem",
   position: "fixed",
+  touchAction: "none",
   transition: "opacity 150ms ease-in-out, transform 150ms ease-in-out",
   zIndex: "50",
   "&[data-dragging='true']": {
@@ -76,10 +77,11 @@ export const contentDirections = {
   }),
 };
 
+export const handle = style("drawer-handle", {
+  display: "none",
+});
+
 css({
-  "[data-slot='drawer-content'] [data-slot='drawer-handle']": {
-    display: "none",
-  },
   "[data-slot='drawer-content'][data-vaul-drawer-direction='bottom'] [data-slot='drawer-handle']": {
     backgroundColor: tokens.muted,
     borderRadius: "calc(infinity * 1px)",

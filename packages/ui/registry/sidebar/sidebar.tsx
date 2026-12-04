@@ -1,8 +1,7 @@
 import { signal } from "@hellajs/core";
-import { Portal } from "@hellajs/dom";
 import type { HellaChild, HellaChildren } from "@hellajs/dom";
-import { dialog } from "@hellajs/headless";
-import { anchorPosition, hoverIntent } from "@hellajs/headless/utils";
+import { dialog, tooltip } from "@hellajs/headless";
+import { hoverIntent } from "@hellajs/headless/utils";
 import type {
   SidebarProviderProps,
   SidebarProps,
@@ -65,6 +64,7 @@ declare const sidebar: string;
 declare const skeletonBase: string;
 declare const skeletonIcon: string;
 declare const skeletonText: string;
+declare const srOnly: string;
 declare const tooltipContent: string;
 declare const trigger: string;
 // @hella:end
@@ -134,8 +134,6 @@ export function SidebarProvider({
     </div>
   );
 }
-
-/** Side the desktop panel hugs. */
 
 let sidebarCount = 0;
 
@@ -284,10 +282,10 @@ function SidebarMobileSheet(props: SidebarMobileSheetProps): JSX.Element {
         />
       )}
     >
-      <h2 id={titleId} class="sr-only">
+      <h2 id={titleId} class={srOnly}>
         Sidebar
       </h2>
-      <p id={descriptionId} class="sr-only">
+      <p id={descriptionId} class={srOnly}>
         Displays the mobile sidebar.
       </p>
       <div
@@ -340,7 +338,7 @@ export function SidebarTrigger({
         <rect width="18" height="18" x="3" y="3" rx="2" />
         <path d="M9 3v18" />
       </svg>
-      <span class="sr-only">Toggle Sidebar</span>
+      <span class={srOnly}>Toggle Sidebar</span>
     </button>
   );
 }
@@ -635,12 +633,15 @@ export function SidebarMenuButton({
   if (tooltipProp === undefined) return button;
 
   // The ref composes its tooltip entry around the button in icon mode; this
-  // entry is self-contained, so the hover wiring (delay 0) is duplicated inline.
+  // entry wraps a user-facing `<button>`, so the factory's `Trigger` cannot
+  // wrap it (nested interactive elements) - the hover wiring (delay 0) stays
+  // inline and drives the factory's controlled `open`.
   const tooltipId = `hella-sidebar-tooltip-${++sidebarCount}`;
   const tooltipOpen = signal(false);
   const hidden = (): boolean => open === undefined || open() || (mobileProp?.() ?? false);
   const disposals: (() => void)[] = [];
   let triggerNode: Element | undefined;
+  const { Content: TooltipContent } = tooltip({ open: () => tooltipOpen() && !hidden(), delay: 0 });
 
   return (
     <span
@@ -664,33 +665,20 @@ export function SidebarMenuButton({
       }}
     >
       {button}
-      {() =>
-        tooltipOpen() && (
-          <Portal to="body">
-            <div
-              role="tooltip"
-              id={tooltipId}
-              data-slot="sidebar-tooltip-content"
-              data-state={tooltipOpen() ? "open" : "closed"}
-              data-side="right"
-              data-align="center"
-              hidden={hidden() ? "" : undefined}
-              class={
-                // @hella:compose
-                [tooltipContent]
-                // @hella:end
-              }
-              hook:afterMount={(node) => {
-                if (!(node instanceof HTMLElement) || triggerNode === undefined) return;
-                const anchor = triggerNode;
-                disposals.push(anchorPosition(anchor, node, { placement: "right" }));
-              }}
-            >
-              {tooltipProp}
-            </div>
-          </Portal>
-        )
-      }
+      <TooltipContent
+        id={tooltipId}
+        data-slot="sidebar-tooltip-content"
+        anchor={() => triggerNode}
+        side="right"
+        align="center"
+        class={
+          // @hella:compose
+          [tooltipContent]
+          // @hella:end
+        }
+      >
+        {tooltipProp}
+      </TooltipContent>
     </span>
   );
 }

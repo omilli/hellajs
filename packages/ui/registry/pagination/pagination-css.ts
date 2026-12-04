@@ -200,3 +200,8 @@ export const ellipsis = style("pagination-ellipsis", {
     width: "1rem",
   },
 });
+
+export const ellipsisIcon = style("pagination-ellipsis-icon", {
+  height: "1rem",
+  width: "1rem",
+});

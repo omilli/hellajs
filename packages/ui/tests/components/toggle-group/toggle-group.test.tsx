@@ -358,13 +358,12 @@ describe("toggle-group", () => {
   );
 
   test.each(toggleGroupVariants)(
-    "$style reuses the pressed item's node through a reorder when keyBy is value",
+    "$style reuses the pressed item's node through a reorder",
     async (variant) => {
       const liveItems = signal<ToggleGroupEntryVariant[]>([...items]);
       const { root } = mountToggleGroup(variant, {
         items: liveItems,
         type: "multiple",
-        keyBy: "value",
       });
       await awaitWiring(root);
       const itemEls = () =>
@@ -387,9 +386,9 @@ describe("toggle-group", () => {
   );
 
   test.each(toggleGroupVariants)(
-    "$style keeps the reconciliation key out of the markup when keyBy is value",
+    "$style keeps the reconciliation key out of the markup",
     (variant) => {
-      const { root } = mountToggleGroup(variant, { items, type: "single", keyBy: "value" });
+      const { root } = mountToggleGroup(variant, { items, type: "single" });
       expect(root.outerHTML).not.toContain("key=");
     },
   );
