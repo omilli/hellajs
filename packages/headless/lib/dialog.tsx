@@ -1,6 +1,5 @@
-import { signal } from "@hellajs/core";
 import { Portal } from "@hellajs/dom";
-import { createExitMachine } from "./internal/exitMachine";
+import { createOpenState } from "./internal/openState";
 import { modal } from "./utils/modal";
 import type {
   DialogCloseProps,
@@ -35,24 +34,9 @@ let dialogCount = 0;
  * @returns The four part components, composed as `Dialog.Trigger`-style members.
  */
 export function dialog(options: DialogOptions = {}): DialogComponents {
-  const open = options.open;
-  const onOpenChange = options.onOpenChange;
-  const fallbackMs = options.fallbackMs;
-  const internal = signal(false);
-  const isOpen = (): boolean => (open !== undefined ? open() : internal());
-  const setOpen = (next: boolean): void => {
-    if (open === undefined) internal(next);
-    onOpenChange?.(next);
-  };
-  const toggle = (): void => setOpen(!isOpen());
+  const { isOpen, setOpen, toggle, visible, state, finishExit } = createOpenState(options);
 
   const contentId = `hella-dialog-content-${++dialogCount}`;
-
-  // The shared visible/exit machine: `visible` alone gates the render so an
-  // open→closed flip never unmounts before the exit starts; the content stays
-  // mounted under data-state="closed" until its animationend (or the
-  // fallbackMs budget) unmounts it.
-  const { visible, state, finishExit } = createExitMachine(isOpen, fallbackMs);
 
   const Trigger = (props: DialogTriggerProps): JSX.Element => {
     const { children, class: cls, "on:click": userClick, ...attrs } = props;
@@ -60,7 +44,7 @@ export function dialog(options: DialogOptions = {}): DialogComponents {
       <button
         type="button"
         data-slot="dialog-trigger"
-        data-state={state()}
+        data-state={state}
         aria-expanded={isOpen() ? "true" : "false"}
         aria-haspopup="dialog"
         aria-controls={contentId}
@@ -78,7 +62,7 @@ export function dialog(options: DialogOptions = {}): DialogComponents {
 
   const Overlay = (props: DialogOverlayProps): JSX.Element => {
     const { class: cls, ...attrs } = props;
-    return <div data-slot="dialog-overlay" data-state={state()} class={cls} {...attrs} />;
+    return <div data-slot="dialog-overlay" data-state={state} class={cls} {...attrs} />;
   };
 
   const Content = (props: DialogContentProps): JSX.Element => {
@@ -100,7 +84,7 @@ export function dialog(options: DialogOptions = {}): DialogComponents {
         aria-modal="true"
         id={id ?? contentId}
         data-slot="dialog-content"
-        data-state={state()}
+        data-state={state}
         class={cls}
         {...attrs}
         hook:afterMount={(node) => {
@@ -151,7 +135,7 @@ export function dialog(options: DialogOptions = {}): DialogComponents {
       <button
         type="button"
         data-slot="dialog-close"
-        data-state={state()}
+        data-state={state}
         class={cls}
         on:click={function (e) {
           userClick?.call(this, e);

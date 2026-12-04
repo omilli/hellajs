@@ -421,12 +421,11 @@ describe("combobox", () => {
   );
 
   test.each(comboboxVariants)(
-    "$style reuses the selected item's node through a reorder when keyBy is value",
+    "$style reuses the selected item's node through a reorder",
     async (variant) => {
       const liveItems = signal<ComboboxEntryVariant[]>([...FRUITS]);
       const { content } = await openCombobox(variant, {
         items: liveItems,
-        keyBy: "value",
         value: () => "blueberry",
       });
       const itemEls = () => [...content.querySelectorAll("[role='option']")] as HTMLElement[];
@@ -448,10 +447,10 @@ describe("combobox", () => {
   );
 
   test.each(comboboxVariants)(
-    "$style derives option ids from values and keeps keyboard navigation on the moved node after a reorder with keyBy",
+    "$style derives option ids from values and keeps keyboard navigation on the moved node after a reorder",
     async (variant) => {
       const liveItems = signal<ComboboxEntryVariant[]>([...FRUITS]);
-      const { input, content } = await openCombobox(variant, { items: liveItems, keyBy: "value" });
+      const { input, content } = await openCombobox(variant, { items: liveItems });
       const listId = content.querySelector("[role='listbox']")!.id;
       const itemEls = () => [...content.querySelectorAll("[role='option']")] as HTMLElement[];
       expect(itemEls().map((el) => el.id)).toEqual([
@@ -480,9 +479,9 @@ describe("combobox", () => {
   );
 
   test.each(comboboxVariants)(
-    "$style keeps the reconciliation key out of the markup when keyBy is value",
+    "$style keeps the reconciliation key out of the markup",
     async (variant) => {
-      const { content } = await openCombobox(variant, { items: FRUITS, keyBy: "value" });
+      const { content } = await openCombobox(variant, { items: FRUITS });
       expect(content.outerHTML).not.toContain("key=");
     },
   );

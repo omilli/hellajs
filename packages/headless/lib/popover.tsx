@@ -1,7 +1,6 @@
-import { signal } from "@hellajs/core";
 import { Portal } from "@hellajs/dom";
 import { anchoredLayer } from "./internal/anchoredLayer";
-import { createExitMachine } from "./internal/exitMachine";
+import { createOpenState } from "./internal/openState";
 import type {
   PopoverAnchorProps,
   PopoverContentProps,
@@ -70,28 +69,13 @@ export const PopoverRows = {
  * @returns The stateful part components, composed as `Popover.Trigger`-style members.
  */
 export function popover(options: PopoverOptions = {}): PopoverComponents {
-  const open = options.open;
-  const onOpenChange = options.onOpenChange;
+  const { isOpen, setOpen, toggle, visible, state, finishExit } = createOpenState(options);
   const anchorOverride = options.anchor;
-  const internal = signal(false);
-  const isOpen = (): boolean => (open !== undefined ? open() : internal());
-  const setOpen = (next: boolean): void => {
-    if (open === undefined) internal(next);
-    onOpenChange?.(next);
-  };
-  const toggle = (): void => setOpen(!isOpen());
 
   const contentId = `hella-popover-content-${++popoverCount}`;
   let triggerNode: Element | undefined;
   let anchorNode: Element | undefined;
   const anchorOf = (): Element | undefined => anchorOverride?.() ?? anchorNode ?? triggerNode;
-
-  // The shared visible/exit machine: `visible` alone gates the render so an
-  // open→closed flip never unmounts before the exit starts (reading isOpen()
-  // in the template would flash the subtree away one evaluation early); the
-  // content stays mounted under data-state="closed" until its animationend
-  // (or the fallback budget) unmounts it.
-  const { visible, state, finishExit } = createExitMachine(isOpen);
 
   const Trigger = (props: PopoverTriggerProps): JSX.Element => {
     const { children, class: cls, "on:click": userClick, ...attrs } = props;
@@ -99,7 +83,7 @@ export function popover(options: PopoverOptions = {}): PopoverComponents {
       <button
         type="button"
         data-slot="popover-trigger"
-        data-state={state()}
+        data-state={state}
         aria-expanded={isOpen() ? "true" : "false"}
         aria-haspopup="dialog"
         aria-controls={contentId}
@@ -164,7 +148,7 @@ export function popover(options: PopoverOptions = {}): PopoverComponents {
                 tabindex="-1"
                 id={id ?? contentId}
                 data-slot="popover-content"
-                data-state={state()}
+                data-state={state}
                 data-side={side}
                 data-align={align}
                 class={cls}

@@ -120,7 +120,7 @@ describe("dropdown-menu", () => {
   );
 
   test.each(dropdownMenuVariants)(
-    "$style reuses the checked radio item's node through a reorder when keyBy is value",
+    "$style reuses the checked radio item's node through a reorder",
     async (variant) => {
       const RadioGroup = menuModulePart<RadioGroupProps>(
         dropdownMenuModules,
@@ -133,7 +133,7 @@ describe("dropdown-menu", () => {
       ]);
       const { content } = await openMenu(
         variant,
-        RadioGroup({ items: liveItems, keyBy: "value", value: () => "light" }),
+        RadioGroup({ items: liveItems, value: () => "light" }),
       );
       const radios = () => [...content.querySelectorAll("[role='menuitemradio']")] as HTMLElement[];
       const lightBefore = radios()[0]!;
@@ -149,7 +149,7 @@ describe("dropdown-menu", () => {
   );
 
   test.each(dropdownMenuVariants)(
-    "$style keeps the reconciliation key out of the markup when keyBy is value",
+    "$style keeps the reconciliation key out of the markup",
     async (variant) => {
       const RadioGroup = menuModulePart<RadioGroupProps>(
         dropdownMenuModules,
@@ -163,7 +163,6 @@ describe("dropdown-menu", () => {
             { value: "light", label: "Light" },
             { value: "dark", label: "Dark" },
           ],
-          keyBy: "value",
         }),
       );
       flush();

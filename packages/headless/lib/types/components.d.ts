@@ -335,10 +335,8 @@ export interface MenuCheckboxItemProps extends HTMLAttributes<"div"> {
 
 export interface MenuRadioGroupProps extends HTMLAttributes<"div"> {
   children?: HellaChildren | HellaChildren[];
-  /** The rendered radio entries. An array reads statically at mount; an accessor keeps the list reactive across appends, removes, and reorders. */
+  /** The rendered radio entries. An array reads statically at mount; an accessor keeps the list reactive across appends, removes, and reorders. Rows key by `value` identity (selection state survives reorders); order always follows the array. */
   items?: MenuEntry[] | (() => MenuEntry[]);
-  /** Reuses item DOM through reorders by `value` identity (selection state survives); order always follows the array. */
-  keyBy?: "value";
   /** Controlled selected value. When given, the group never writes its internal signal and `onValueChange` reports the requested selection. */
   value?: () => string;
   onValueChange?: (value: string) => void;
@@ -724,10 +722,8 @@ export interface ComboboxContentProps extends HTMLAttributes<"div"> {
 export interface ComboboxListProps extends HTMLAttributes<"div"> {
   /** The listbox id; option ids derive as `<id>-opt-<value>`. Defaults to the factory's generated list id. */
   id?: string;
-  /** Data-driven option rendering: every entry stays mounted while the query hides non-matches. An array reads statically; an accessor keeps the list reactive. */
+  /** Data-driven option rendering: every entry stays mounted while the query hides non-matches. An array reads statically; an accessor keeps the list reactive. Rows key by `value` identity (selection and highlight state survive reorders); order always follows the array. */
   items?: ComboboxEntry[] | (() => ComboboxEntry[]);
-  /** Reuses item DOM through reorders by `value` identity (selection and highlight state survive); order always follows the array. */
-  keyBy?: "value";
   /** Resolves the live query driving the rendered entries' `hidden` state; defaults to the factory's query when `items` is the factory's own list. */
   query?: () => string;
   /** Replaces the default case-insensitive substring filter for the `hidden` resolution. */

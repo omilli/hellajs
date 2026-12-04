@@ -9,8 +9,6 @@ interface ComboboxEntry {
 
 interface ComboboxProps extends HTMLAttributes<"div"> {
   items?: ComboboxEntry[] | (() => ComboboxEntry[]);
-  /** Reuses option DOM through reorders by `value` identity (selection state survives); order always follows the array. */
-  keyBy?: "value";
   /** Controlled selection. Single mode holds one value; multiple mode holds an array. When given, the root never writes its internal signal and `onValueChange` reports the requested selection. */
   value?: () => string | string[];
   onValueChange?: (value: string | string[]) => void;
@@ -25,7 +23,6 @@ import { cn } from "./cn.js";
 
 export function Combobox({
   items,
-  keyBy,
   value,
   onValueChange,
   multiple,
@@ -44,7 +41,6 @@ export function Combobox({
       >
         <C.List
           items={items}
-          keyBy={keyBy}
           class={
             cn("max-h-[min(calc(--spacing(96)---spacing(9)),calc(var(--available-height)---spacing(9)))] scroll-py-1 overflow-y-auto p-1 data-empty:p-0 [&_[data-slot=combobox-item]]:relative [&_[data-slot=combobox-item]]:flex [&_[data-slot=combobox-item]]:w-full [&_[data-slot=combobox-item]]:cursor-default [&_[data-slot=combobox-item]]:items-center [&_[data-slot=combobox-item]]:gap-2 [&_[data-slot=combobox-item]]:rounded-sm [&_[data-slot=combobox-item]]:py-1.5 [&_[data-slot=combobox-item]]:pr-8 [&_[data-slot=combobox-item]]:pl-2 [&_[data-slot=combobox-item]]:text-sm [&_[data-slot=combobox-item]]:outline-hidden [&_[data-slot=combobox-item]]:select-none [&_[data-slot=combobox-item]]:data-highlighted:bg-accent [&_[data-slot=combobox-item]]:data-highlighted:text-accent-foreground [&_[data-slot=combobox-item]]:data-[disabled]:pointer-events-none [&_[data-slot=combobox-item]]:data-[disabled]:opacity-50 [&_[data-slot=combobox-item]_svg]:pointer-events-none [&_[data-slot=combobox-item]_svg]:shrink-0 [&_[data-slot=combobox-item]_svg:not([class*='size-'])]:size-4 [&_[data-slot=combobox-item]_[data-slot=combobox-item-indicator]]:pointer-events-none [&_[data-slot=combobox-item]_[data-slot=combobox-item-indicator]]:absolute [&_[data-slot=combobox-item]_[data-slot=combobox-item-indicator]]:right-2 [&_[data-slot=combobox-item]_[data-slot=combobox-item-indicator]]:flex [&_[data-slot=combobox-item]_[data-slot=combobox-item-indicator]]:size-4 [&_[data-slot=combobox-item]_[data-slot=combobox-item-indicator]]:items-center [&_[data-slot=combobox-item]_[data-slot=combobox-item-indicator]]:justify-center [&_[data-slot=combobox-item]_[data-slot=combobox-check-icon]]:pointer-events-none [&_[data-slot=combobox-item]_[data-slot=combobox-check-icon]]:size-4")
           }

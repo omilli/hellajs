@@ -96,7 +96,6 @@ export function MenubarCheckboxItem({
 
 export function MenubarRadioGroup({
   items,
-  keyBy,
   value: valueProp,
   onValueChange,
   children,
@@ -106,7 +105,6 @@ export function MenubarRadioGroup({
   return (
     <MenuRows.RadioGroup
       items={items}
-      keyBy={keyBy}
       value={valueProp}
       onValueChange={onValueChange}
       data-slot="menubar-radio-group"

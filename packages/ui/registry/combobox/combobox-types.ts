@@ -8,8 +8,6 @@ export interface ComboboxEntry {
 
 export interface ComboboxProps extends HTMLAttributes<"div"> {
   items?: ComboboxEntry[] | (() => ComboboxEntry[]);
-  /** Reuses option DOM through reorders by `value` identity (selection state survives); order always follows the array. */
-  keyBy?: "value";
   /** Controlled selection. Single mode holds one value; multiple mode holds an array. When given, the root never writes its internal signal and `onValueChange` reports the requested selection. */
   value?: () => string | string[];
   onValueChange?: (value: string | string[]) => void;

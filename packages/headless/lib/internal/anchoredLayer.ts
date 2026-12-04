@@ -1,6 +1,7 @@
 import { registry } from "@hellajs/dom";
 import { anchorPosition } from "../utils/anchorPosition";
 import { layerDismissal } from "../utils/layerDismissal";
+import { armExitNotify } from "./exitNotify";
 import type { AnchorAlign, AnchorSide } from "../types/components";
 
 /**
@@ -42,8 +43,9 @@ export interface AnchoredLayerOptions {
  * dismissal rides the shared layer stack. Wiring is owned by the node — the
  * arms re-arm with the `state` getter (armed while `"open"`, disarmed while
  * `"closed"`, so the exit runs unwired), and everything disposes automatically
- * when the node leaves the DOM. Not part of the public surface: internal until
- * a second consumer generalizes it.
+ * when the node leaves the DOM. Not part of the public surface (`@internal`);
+ * consumers: popover, tooltip, hoverCard, select, combobox, menu, menuSub,
+ * menubar menus.
  *
  * ```ts
  * // inside hook:afterMount, where node is the layer element
@@ -106,30 +108,7 @@ export function anchoredLayer(node: HTMLElement, options: AnchoredLayerOptions):
     (focusTarget?.() ?? node).focus();
   });
 
-  // The exit-notify listener ties to the node, NOT to state: installed once,
-  // never removed on the close-flip disarm (that would kill onExited before
-  // the exit animation ends) — removed only at node disposal. animationend
-  // is unfiltered (bubbled child animations count); transitionend is filtered
-  // to the node's own transform (a transition-based exit channel — child
-  // property transitions must stay inert).
-  if (onExited) {
-    const onExitEnd = (event: Event): void => {
-      if (state() !== "closed") return;
-      if (event.type === "transitionend") {
-        if (event.target === node && (event as TransitionEvent).propertyName === "transform") {
-          onExited();
-        }
-      } else {
-        onExited();
-      }
-    };
-    node.addEventListener("animationend", onExitEnd);
-    node.addEventListener("transitionend", onExitEnd);
-    registry.addHook(node, "beforeDestroy", () => {
-      node.removeEventListener("animationend", onExitEnd);
-      node.removeEventListener("transitionend", onExitEnd);
-    });
-  }
+  if (onExited) armExitNotify(node, state, onExited);
 
   // Node removal disposes whatever is armed — the document-level dismissal
   // listeners must not outlive the layer.

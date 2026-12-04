@@ -33,8 +33,6 @@ interface ContextMenuRadioGroupProps extends HTMLAttributes<"div"> {
   children?: HellaChildren;
   /** The rendered radio entries. An array reads statically at mount; an accessor keeps the list reactive across appends, removes, and reorders. */
   items?: MenuEntry[] | (() => MenuEntry[]);
-  /** Reuses item DOM through reorders by `value` identity (selection state survives); order always follows the array. */
-  keyBy?: "value";
   /** Controlled selected value. When given, the group never writes its internal signal and `onValueChange` reports the requested selection. */
   value?: () => string;
   onValueChange?: (value: string) => void;
@@ -144,7 +142,6 @@ export function ContextMenuCheckboxItem({
 
 export function ContextMenuRadioGroup({
   items,
-  keyBy,
   value: valueProp,
   onValueChange,
   children,
@@ -154,7 +151,6 @@ export function ContextMenuRadioGroup({
   return (
     <MenuRows.RadioGroup
       items={items}
-      keyBy={keyBy}
       value={valueProp}
       onValueChange={onValueChange}
       data-slot="context-menu-radio-group"

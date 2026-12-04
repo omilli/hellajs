@@ -3,6 +3,7 @@ import { Portal } from "@hellajs/dom";
 import type { HellaChild } from "@hellajs/dom";
 import { modal } from "./utils/modal";
 import { createExitMachine } from "./internal/exitMachine";
+import { resolveFlag } from "./internal/flags";
 import { domOptions, optionIdOf } from "./internal/listbox";
 import type {
   CommandDialogProps,
@@ -97,6 +98,7 @@ const closeIcon = (): JSX.Element => (
     stroke-width="2"
     stroke-linecap="round"
     stroke-linejoin="round"
+    aria-hidden="true"
   >
     <path d="M18 6 6 18" />
     <path d="m6 6 12 12" />
@@ -440,7 +442,7 @@ export function command(options: CommandOptions = {}): CommandComponents {
 
   const Group = (props: CommandGroupProps = {}): JSX.Element => {
     const { heading, hidden, children, class: cls, ...attrs } = props;
-    const isHidden = (): boolean => (isFunction(hidden) ? hidden() : (hidden ?? false));
+    const isHidden = (): boolean => resolveFlag(hidden);
     return (
       <div data-slot="command-group" hidden={isHidden} class={cls} {...attrs}>
         {heading !== undefined && <div data-slot="command-group-heading">{heading}</div>}
@@ -545,14 +547,14 @@ export function command(options: CommandOptions = {}): CommandComponents {
           visible() && (
             <Portal to="body">
               <div class={cls} data-slot="command-dialog-root">
-                <div data-slot="dialog-overlay" data-state={state()} />
+                <div data-slot="dialog-overlay" data-state={state} />
                 <div
                   data-slot="dialog-content"
                   role="dialog"
                   aria-modal="true"
                   aria-labelledby={titleId}
                   aria-describedby={descriptionText === undefined ? undefined : descriptionId}
-                  data-state={state()}
+                  data-state={state}
                   hook:afterMount={(node) => {
                     if (!(node instanceof HTMLElement)) return;
                     modal(node, { state, onClose, onExited: finishExit });
@@ -574,7 +576,7 @@ export function command(options: CommandOptions = {}): CommandComponents {
                   <button
                     type="button"
                     data-slot="dialog-close"
-                    data-state={state()}
+                    data-state={state}
                     on:click={() => onClose()}
                   >
                     {closeIcon()}

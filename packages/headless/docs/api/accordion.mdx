@@ -99,7 +99,7 @@ mount(<Faq />, "#app");
 // ArrowDown again wraps to Shipping; End jumps to the last trigger
 ```
 
-Moving focus never toggles an item; a click does. A disabled trigger leaves the walk and blocks clicks.
+Moving focus never toggles an item; a click does. A disabled trigger leaves the walk and blocks clicks. A plain boolean reads statically, and a getter (`disabled={() => locked()}`) resolves live.
 
 ### Content Stays Mounted
 

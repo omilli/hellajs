@@ -1,4 +1,5 @@
-import { isFunction, signal } from "@hellajs/core";
+import { signal } from "@hellajs/core";
+import { resolveOverride } from "./internal/flags";
 import type {
   CollapsibleComponents,
   CollapsibleContentProps,
@@ -51,8 +52,7 @@ export function collapsible(options: CollapsibleOptions = {}): CollapsibleCompon
 
   const Trigger = (props: CollapsibleTriggerProps): JSX.Element => {
     const { active, onToggle, "on:click": userClick, children, class: cls, ...attrs } = props;
-    const isActive = (): boolean =>
-      active !== undefined ? (isFunction(active) ? active() : active) : current();
+    const isActive = (): boolean => resolveOverride(active, current);
 
     return (
       <button
@@ -80,8 +80,7 @@ export function collapsible(options: CollapsibleOptions = {}): CollapsibleCompon
 
   const Content = (props: CollapsibleContentProps): JSX.Element => {
     const { active, children, class: cls, ...attrs } = props;
-    const isActive = (): boolean =>
-      active !== undefined ? (isFunction(active) ? active() : active) : current();
+    const isActive = (): boolean => resolveOverride(active, current);
 
     return (
       <div

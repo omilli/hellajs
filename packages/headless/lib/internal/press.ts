@@ -1,10 +1,11 @@
 import { isBoolean, isFunction, signal } from "@hellajs/core";
 
 /**
- * One controlled-or-internal boolean channel — the press family's state
- * seam: an accessor prop reads through (controlled), anything else seeds the
- * internal signal (uncontrolled). `write` lands only when uncontrolled;
- * controlled channels report through the factory's `on*Change` instead.
+ * One controlled-or-internal boolean channel — the channel shared by the
+ * press family and `internal/openState.ts`: an accessor prop reads through
+ * (controlled), anything else seeds the internal signal (uncontrolled).
+ * `write` lands only when uncontrolled; controlled channels report through
+ * the factory's `on*Change` instead.
  * @internal
  */
 export interface PressChannel {

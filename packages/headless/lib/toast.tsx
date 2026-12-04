@@ -289,7 +289,10 @@ export function ToastItem({
       data-slot="toast"
       data-type={data().type}
       data-toast-id={String(record.id)}
-      data-depth={depth() >= 0 ? String(depth()) : undefined}
+      data-depth={(): string | undefined => {
+        const at = depth();
+        return at >= 0 ? String(at) : undefined;
+      }}
       data-removed={data().removed ? "true" : undefined}
       data-rich-colors={richColors === true ? "true" : undefined}
       class={cls}

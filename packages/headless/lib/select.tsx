@@ -1,8 +1,11 @@
-import { effect, isFunction, signal } from "@hellajs/core";
+import { isFunction, signal } from "@hellajs/core";
 import { Portal } from "@hellajs/dom";
 import { menuTypeahead } from "./utils/menuTypeahead";
 import { anchoredLayer } from "./internal/anchoredLayer";
-import { createExitMachine } from "./internal/exitMachine";
+import { resolveOverride } from "./internal/flags";
+import { checkIcon, chevronDownIcon, chevronUpIcon, clearIcon } from "./internal/icons";
+import { createOpenState } from "./internal/openState";
+import { refocusOnClose } from "./internal/refocus";
 import { domOptions, listboxKeydown, selectionActive, typeaheadEntries } from "./internal/listbox";
 import type { ListboxModel } from "./internal/listbox";
 import type {
@@ -16,109 +19,6 @@ import type {
   SelectTriggerProps,
   SelectValueProps,
 } from "./types/components";
-
-/** The check icon (refs/icons/check.svg), created per call so reactive swaps never share nodes between clones. */
-const checkIcon = (): JSX.Element => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-    data-slot="select-check-icon"
-  >
-    <path d="M20 6 9 17l-5-5" />
-  </svg>
-);
-
-/** The chevron-down icon (refs/icons/chevron-down.svg), created per call so reactive swaps never share nodes between clones. */
-const chevronDownIcon = (): JSX.Element => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-    data-slot="select-chevron"
-  >
-    <path d="m6 9 6 6 6-6" />
-  </svg>
-);
-
-/** The chevron-up icon (refs/icons/chevron-up.svg), created per call so reactive swaps never share nodes between clones. */
-const chevronUpIcon = (): JSX.Element => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-    data-slot="select-chevron-up"
-  >
-    <path d="m18 15-6-6-6 6" />
-  </svg>
-);
-
-/** The clear icon (refs/icons/x.svg), created per call so reactive swaps never share nodes between clones. */
-const clearIcon = (): JSX.Element => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-    data-slot="select-clear-icon"
-  >
-    <path d="M18 6 6 18" />
-    <path d="m6 6 12 12" />
-  </svg>
-);
-
-/** Open/close state: controlled override, exit-holding `visible` gate so an open→closed flip never unmounts before the exit starts. */
-function selectOpenState(options: {
-  open?: () => boolean;
-  onOpenChange?: (open: boolean) => void;
-}) {
-  const internal = signal(false);
-  const isOpen = (): boolean => (options.open !== undefined ? options.open() : internal());
-  const setOpen = (next: boolean): void => {
-    if (options.open === undefined) internal(next);
-    options.onOpenChange?.(next);
-  };
-  // The shared visible/exit machine: `visible` alone gates the render so an
-  // open→closed flip never unmounts before the exit starts (reading isOpen()
-  // in the template would flash the subtree away one evaluation early); the
-  // content stays mounted under data-state="closed" until its animationend
-  // (or the fallback budget) unmounts it.
-  const { visible, state, finishExit } = createExitMachine(isOpen);
-  return {
-    isOpen,
-    setOpen,
-    state,
-    visible,
-    finishExit,
-  };
-}
 
 let selectCount = 0;
 
@@ -149,7 +49,7 @@ let selectCount = 0;
  * @returns The part set, composed as `Select.Trigger`-style members.
  */
 export function select(options: SelectOptions = {}): SelectComponents {
-  const s = selectOpenState(options);
+  const openState = createOpenState(options);
   const contentId = `hella-select-content-${++selectCount}`;
   const value = options.value;
   const internal = signal("");
@@ -192,21 +92,13 @@ export function select(options: SelectOptions = {}): SelectComponents {
     highlight,
     commit: (optionValue) => {
       selectValue(optionValue);
-      s.setOpen(false);
+      openState.setOpen(false);
     },
-    close: () => s.setOpen(false),
+    close: () => openState.setOpen(false),
   };
 
-  // Focus returns to the trigger when the listbox closes (one open→closed
-  // flip only, so the initial closed state never steals focus at mount).
-  let wasOpenForFocus = false;
-  effect(() => {
-    if (s.isOpen()) wasOpenForFocus = true;
-    else if (wasOpenForFocus) {
-      wasOpenForFocus = false;
-      if (triggerNode?.isConnected) triggerNode.focus();
-    }
-  });
+  // Focus returns to the trigger when the listbox closes.
+  refocusOnClose(openState.isOpen, () => triggerNode);
 
   /** Wires the scroll buttons' hover-repeat stepping and the edge-visibility sync against the listbox's scroll position. */
   const wireScroll = (node: HTMLElement, push: (dispose: () => void) => void): void => {
@@ -264,12 +156,12 @@ export function select(options: SelectOptions = {}): SelectComponents {
       "on:click": userClick,
       ...attrs
     } = props;
-    const state = stateProp ?? s.state;
+    const state = stateProp ?? openState.state;
     const selected = (): boolean => (hasValue ? hasValue() : current() !== "");
     const open = (): void => {
       if (disabled) return;
       if (onOpen) onOpen();
-      else s.setOpen(!s.isOpen());
+      else openState.setOpen(!openState.isOpen());
     };
     return (
       <button
@@ -277,7 +169,7 @@ export function select(options: SelectOptions = {}): SelectComponents {
         data-slot="select-trigger"
         id={id}
         data-size={size ?? "default"}
-        data-state={state()}
+        data-state={state}
         aria-haspopup="listbox"
         aria-expanded={() => (state() === "open" ? "true" : "false")}
         aria-controls={contentId}
@@ -311,11 +203,11 @@ export function select(options: SelectOptions = {}): SelectComponents {
                 else selectValue("");
               }}
             >
-              {clearIcon()}
+              {clearIcon("select-clear-icon")}
             </span>
           ) : null
         }
-        {chevronDownIcon()}
+        {chevronDownIcon("select-chevron")}
       </button>
     );
   };
@@ -367,14 +259,14 @@ export function select(options: SelectOptions = {}): SelectComponents {
     return (
       <>
         {() =>
-          s.visible() && (
+          openState.visible() && (
             <Portal to="body">
               <div
                 role="listbox"
                 tabindex="-1"
                 id={id ?? contentId}
                 data-slot="select-content"
-                data-state={s.state()}
+                data-state={openState.state}
                 data-side={side}
                 data-align={align}
                 class={cls}
@@ -383,7 +275,7 @@ export function select(options: SelectOptions = {}): SelectComponents {
                   if (!(node instanceof HTMLElement)) return;
                   contentNode = node;
                   anchoredLayer(node, {
-                    state: s.state,
+                    state: openState.state,
                     anchor: () => anchorProp?.() ?? triggerNode,
                     side,
                     align,
@@ -405,9 +297,9 @@ export function select(options: SelectOptions = {}): SelectComponents {
                       target?.scrollIntoView?.({ block: "nearest" });
                       return target ?? node;
                     },
-                    onDismiss: () => s.setOpen(false),
+                    onDismiss: () => openState.setOpen(false),
                     onExited: () => {
-                      s.finishExit();
+                      openState.finishExit();
                       onExited?.();
                     },
                     arm: (push) => {
@@ -432,9 +324,9 @@ export function select(options: SelectOptions = {}): SelectComponents {
                   contentNode = undefined;
                 }}
               >
-                <div data-slot="select-scroll-up-button">{chevronUpIcon()}</div>
+                <div data-slot="select-scroll-up-button">{chevronUpIcon("select-chevron-up")}</div>
                 <div data-slot="select-viewport">{children}</div>
-                <div data-slot="select-scroll-down-button">{chevronDownIcon()}</div>
+                <div data-slot="select-scroll-down-button">{chevronDownIcon("select-chevron")}</div>
               </div>
             </Portal>
           )
@@ -464,9 +356,7 @@ export function select(options: SelectOptions = {}): SelectComponents {
       ...attrs
     } = props;
     const selected = (): boolean =>
-      isFunction(selectedProp)
-        ? selectedProp()
-        : (selectedProp ?? (value !== undefined && current() === value));
+      resolveOverride(selectedProp, () => value !== undefined && current() === value);
     return (
       <div
         role="option"
@@ -485,7 +375,9 @@ export function select(options: SelectOptions = {}): SelectComponents {
         }}
         {...attrs}
       >
-        <span data-slot="select-item-indicator">{() => (selected() ? checkIcon() : null)}</span>
+        <span data-slot="select-item-indicator">
+          {() => (selected() ? checkIcon("select-check-icon") : null)}
+        </span>
         {() => children ?? labelSlot}
       </div>
     );
@@ -509,7 +401,7 @@ export function select(options: SelectOptions = {}): SelectComponents {
     const { children, class: cls, ...attrs } = props;
     return (
       <div data-slot="select-scroll-up-button" class={cls} {...attrs}>
-        {() => children ?? chevronUpIcon()}
+        {() => children ?? chevronUpIcon("select-chevron-up")}
       </div>
     );
   };
@@ -518,7 +410,7 @@ export function select(options: SelectOptions = {}): SelectComponents {
     const { children, class: cls, ...attrs } = props;
     return (
       <div data-slot="select-scroll-down-button" class={cls} {...attrs}>
-        {() => children ?? chevronDownIcon()}
+        {() => children ?? chevronDownIcon("select-chevron")}
       </div>
     );
   };

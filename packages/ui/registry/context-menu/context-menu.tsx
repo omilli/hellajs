@@ -97,7 +97,6 @@ export function ContextMenuCheckboxItem({
 
 export function ContextMenuRadioGroup({
   items,
-  keyBy,
   value: valueProp,
   onValueChange,
   children,
@@ -107,7 +106,6 @@ export function ContextMenuRadioGroup({
   return (
     <MenuRows.RadioGroup
       items={items}
-      keyBy={keyBy}
       value={valueProp}
       onValueChange={onValueChange}
       data-slot="context-menu-radio-group"

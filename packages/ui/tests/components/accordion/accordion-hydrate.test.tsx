@@ -75,6 +75,7 @@ const twoTargetAccordion = async (): Promise<{
     {
       "@hellajs/core": coreNs,
       "@hellajs/dom": domNs,
+      "@hellajs/dom/runtime": domRuntimeNs,
       "@hellajs/css": cssNs,
       "@hellajs/headless": headlessNs,
       "./tokens.js": { tokens },
@@ -83,7 +84,12 @@ const twoTargetAccordion = async (): Promise<{
   ) as Record<string, unknown>;
   const server = runCompiledModule(
     await compileJsx(APP_SOURCE),
-    { "./accordion.js": serverAccordion, "@hellajs/core": coreNs, "@hellajs/dom": domNs },
+    {
+      "./accordion.js": serverAccordion,
+      "@hellajs/core": coreNs,
+      "@hellajs/dom": domNs,
+      "@hellajs/dom/runtime": domRuntimeNs,
+    },
     "__out",
   ) as Record<string, unknown>;
   const container = setupContainer();

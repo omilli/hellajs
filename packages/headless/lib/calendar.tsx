@@ -1,5 +1,6 @@
 import { effect, isFunction, signal, untracked } from "@hellajs/core";
 import { ForEach } from "@hellajs/dom";
+import { resolveFlag } from "./internal/flags";
 import type {
   CalendarCell,
   CalendarClass,
@@ -201,10 +202,6 @@ function defaultFocusKey(rows: CalendarCell[][]): string | undefined {
   }
   return fallback;
 }
-
-/** Resolves a reactive-capable state flag: an accessor reads live, a boolean reads statically. */
-const resolveFlag = (value: boolean | (() => boolean) | undefined): boolean =>
-  isFunction(value) ? value() : value === true;
 
 /** One grid cell's render props: the per-cell state accessors over the factory's selection/focus model. */
 interface DayCellProps {

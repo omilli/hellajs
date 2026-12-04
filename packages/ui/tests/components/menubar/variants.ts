@@ -30,7 +30,6 @@ export interface MenubarPartVariantProps extends GlobalHTMLAttributes {
   onCheckedChange?: (checked: boolean) => void;
   onSelect?: () => void;
   items?: MenuRadioEntryVariant[] | (() => MenuRadioEntryVariant[]);
-  keyBy?: "value";
   onValueChange?: (value: string) => void;
   children?: HellaChildren;
   content?: HellaChildren;

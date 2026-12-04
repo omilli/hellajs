@@ -1,4 +1,5 @@
 import { onDrag } from "./utils/onDrag";
+import { observeResize } from "./internal/observe";
 import type {
   ScrollAreaOptions,
   ScrollAreaComponents,
@@ -28,7 +29,7 @@ import type {
  *   </Area.Scrollbar>
  * </Area.Root>
  * ```
- * @param options `observe` replaces the default `ResizeObserver` content watcher the `Scrollbar` arms.
+ * @param options `observe` replaces the default content-growth watcher the `Scrollbar` arms.
  * @returns The part set, composed as `Area.Root`-style members.
  */
 export function scrollArea(options: ScrollAreaOptions = {}): ScrollAreaComponents {
@@ -69,15 +70,6 @@ export function scrollArea(options: ScrollAreaOptions = {}): ScrollAreaComponent
     let thumbLength = 0;
     const teardown: (() => void)[] = [];
 
-    const defaultObserve = (target: Element, onGrow: () => void): (() => void) => {
-      const observerCtor = (globalThis as { ResizeObserver?: typeof ResizeObserver })
-        .ResizeObserver;
-      if (!observerCtor) return () => undefined;
-      const observer = new observerCtor(onGrow);
-      observer.observe(target);
-      return () => observer.disconnect();
-    };
-
     const measure = (): void => {
       const trackEl = bar;
       const view = viewportEl;
@@ -104,7 +96,7 @@ export function scrollArea(options: ScrollAreaOptions = {}): ScrollAreaComponent
     return (
       <div
         data-slot="scroll-area-scrollbar"
-        data-orientation={orientation()}
+        data-orientation={orientation}
         class={cls}
         hook:afterMount={(node) => {
           if (!(node instanceof HTMLElement)) return;
@@ -116,7 +108,7 @@ export function scrollArea(options: ScrollAreaOptions = {}): ScrollAreaComponent
           view.addEventListener("scroll", measure, { passive: true });
           teardown.push(() => view.removeEventListener("scroll", measure));
           const content = view.firstElementChild;
-          if (content) teardown.push((watchContent ?? defaultObserve)(content, measure));
+          if (content) teardown.push((watchContent ?? observeResize)(content, measure));
           const thumb = node.querySelector<HTMLElement>("[data-slot='scroll-area-thumb']");
           if (thumb) {
             thumbEl = thumb;

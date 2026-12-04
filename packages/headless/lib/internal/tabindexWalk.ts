@@ -18,3 +18,33 @@ export function landTabindex(items: HTMLElement[], matched: number): void {
     w++;
   }
 }
+
+/**
+ * Lands the selection's tabindex across the roving items by a caller-read
+ * key: walks `items` for the one whose `keyOf` equals `selected` (a cached
+ * `while` over the keys, `-1` when none matches) and hands the index to
+ * `landTabindex`, whose `-1` lands the first item (both wirings' no-match
+ * fallback). The selection-landing step the tabs (`id`-keyed) and radioGroup
+ * (`value`-keyed) engines share.
+ * @internal
+ * @param items The roving items in DOM order.
+ * @param keyOf Reads the landing key off one item.
+ * @param selected The selected key.
+ */
+export function landOnKey(
+  items: HTMLElement[],
+  keyOf: (item: HTMLElement) => string | undefined,
+  selected: string,
+): void {
+  let matched = -1;
+  let i = 0;
+  const len = items.length;
+  while (i < len) {
+    if (keyOf(items[i]!) === selected) {
+      matched = i;
+      break;
+    }
+    i++;
+  }
+  landTabindex(items, matched);
+}

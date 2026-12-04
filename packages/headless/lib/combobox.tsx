@@ -2,7 +2,9 @@ import { isFunction, signal } from "@hellajs/core";
 import { ForEach, Portal } from "@hellajs/dom";
 import { menuTypeahead } from "./utils/menuTypeahead";
 import { anchoredLayer } from "./internal/anchoredLayer";
-import { createExitMachine } from "./internal/exitMachine";
+import { resolveOverride } from "./internal/flags";
+import { checkIcon, chevronDownIcon, clearIcon } from "./internal/icons";
+import { createOpenState } from "./internal/openState";
 import { moveActive, optionIdOf, selectionActive, typeaheadEntries } from "./internal/listbox";
 import type { ListboxModel } from "./internal/listbox";
 import type {
@@ -36,90 +38,6 @@ const matchEntries = (
   return items.filter((entry) => (entry.label ?? entry.value).toLowerCase().includes(q));
 };
 
-/** The check icon (refs/icons/check.svg), created per call so reactive swaps never share nodes between clones. */
-const checkIcon = (): JSX.Element => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-    data-slot="combobox-check-icon"
-  >
-    <path d="M20 6 9 17l-5-5" />
-  </svg>
-);
-
-/** The chevron-down icon (refs/icons/chevron-down.svg), created per call so reactive swaps never share nodes between clones. */
-const chevronDownIcon = (): JSX.Element => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-    data-slot="combobox-trigger-icon"
-  >
-    <path d="m6 9 6 6 6-6" />
-  </svg>
-);
-
-/** The clear icon (refs/icons/x.svg), created per call so reactive swaps never share nodes between clones. */
-const clearIcon = (): JSX.Element => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-    data-slot="combobox-clear-icon"
-  >
-    <path d="M18 6 6 18" />
-    <path d="m6 6 12 12" />
-  </svg>
-);
-
-/** Open/close state: controlled override, exit-holding `visible` gate so an open→closed flip never unmounts before the exit starts. */
-function comboboxOpenState(options: {
-  open?: () => boolean;
-  onOpenChange?: (open: boolean) => void;
-}) {
-  const internal = signal(false);
-  const isOpen = (): boolean => (options.open !== undefined ? options.open() : internal());
-  const setOpen = (next: boolean): void => {
-    if (options.open === undefined) internal(next);
-    options.onOpenChange?.(next);
-  };
-  // The shared visible/exit machine: `visible` alone gates the render so an
-  // open→closed flip never unmounts before the exit starts (reading isOpen()
-  // in the template would flash the subtree away one evaluation early); the
-  // content stays mounted under data-state="closed" until its animationend
-  // (or the fallback budget) unmounts it.
-  const { visible, state, finishExit } = createExitMachine(isOpen);
-  return {
-    isOpen,
-    setOpen,
-    state,
-    visible,
-    finishExit,
-  };
-}
-
 let comboboxCount = 0;
 
 /**
@@ -136,23 +54,22 @@ let comboboxCount = 0;
  * with the component.
  *
  * ```tsx
- * const Combobox = combobox({ items, value, onValueChange, multiple, filter });
+ * const Combobox = combobox({ items: countries, value, onValueChange, multiple, filter });
  *
  * <Combobox.Input placeholder="Search…" />
  * <Combobox.Content side="bottom">
- *   <Combobox.List>
- *     <ForEach each={Combobox.matches} keyBy="value">
- *       {(entry) => <Combobox.Item value={entry.value}>{entry.label ?? entry.value}</Combobox.Item>}
- *     </ForEach>
- *   </Combobox.List>
+ *   <Combobox.List items={countries} />
  *   <Combobox.Empty>No items found.</Combobox.Empty>
  * </Combobox.Content>
  * ```
+ *
+ * `List` renders one `Item` per `items` entry, keyed by `value`; omit `items`
+ * to render `Combobox.Item` children inside it instead.
  * @param options `items` (array or getter), controlled-or-internal `value` + `onValueChange`, `multiple`, and an optional `filter` replacing the default substring match.
  * @returns The part set plus the composition getters, composed as `Combobox.Input`-style members.
  */
 export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
-  const s = comboboxOpenState(options);
+  const openState = createOpenState(options);
   const multiple = options.multiple ?? false;
   const listId = `hella-combobox-list-${++comboboxCount}`;
   const query = signal("");
@@ -209,8 +126,8 @@ export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
     }
   };
   const setOpen = (next: boolean): void => {
-    if (next && !s.isOpen()) activeValue(selectionActive(model));
-    s.setOpen(next);
+    if (next && !openState.isOpen()) activeValue(selectionActive(model));
+    openState.setOpen(next);
   };
   const clear = (): void => {
     select("");
@@ -219,7 +136,7 @@ export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
   const inputKeydown = (e: KeyboardEvent): void => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      if (!s.isOpen()) {
+      if (!openState.isOpen()) {
         setOpen(true);
         return;
       }
@@ -266,12 +183,12 @@ export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
       "on:focus": userFocus,
       ...attrs
     } = props;
-    const state = stateProp ?? s.state;
+    const state = stateProp ?? openState.state;
     const shown = (): string => (isFunction(valueProp) ? valueProp() : (valueProp ?? query()));
     const activeId = (): string | undefined =>
       activeDescendant
         ? activeDescendant()
-        : s.isOpen() && activeValue() !== undefined
+        : openState.isOpen() && activeValue() !== undefined
           ? optionId(activeValue()!)
           : undefined;
     const handlers = {
@@ -370,10 +287,10 @@ export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
                 disabled={disabled}
                 on:click={() => {
                   if (onToggle) onToggle();
-                  else setOpen(!s.isOpen());
+                  else setOpen(!openState.isOpen());
                 }}
               >
-                {chevronDownIcon()}
+                {chevronDownIcon("combobox-trigger-icon")}
               </button>
             ) : null
           }
@@ -389,7 +306,7 @@ export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
                   else clear();
                 }}
               >
-                {clearIcon()}
+                {clearIcon("combobox-clear-icon")}
               </button>
             ) : null
           }
@@ -424,12 +341,12 @@ export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
     return (
       <>
         {() =>
-          s.visible() && (
+          openState.visible() && (
             <Portal to="body">
               <div
                 id={id}
                 data-slot="combobox-content"
-                data-state={s.state()}
+                data-state={openState.state}
                 data-side={side}
                 data-align={align}
                 data-chips={(chipsProp ?? multiple) ? "true" : undefined}
@@ -439,7 +356,7 @@ export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
                 hook:afterMount={(node) => {
                   if (!(node instanceof HTMLElement)) return;
                   anchoredLayer(node, {
-                    state: s.state,
+                    state: openState.state,
                     anchor: () => anchorProp?.() ?? wrapperNode,
                     side,
                     align,
@@ -451,7 +368,7 @@ export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
                     focusTarget: (): HTMLElement => document.activeElement as HTMLElement,
                     onDismiss: () => setOpen(false),
                     onExited: () => {
-                      s.finishExit();
+                      openState.finishExit();
                       onExited?.();
                     },
                   });
@@ -472,7 +389,6 @@ export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
       class: cls,
       id: idProp,
       items: itemsProp,
-      keyBy,
       query: queryProp,
       filter: filterProp,
       selected,
@@ -514,7 +430,7 @@ export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
               each={branchItems}
               use={(entry) => (
                 <Item
-                  key={keyBy ? entry.value : undefined}
+                  key={entry.value}
                   id={idOf(entry.value)}
                   value={entry.value}
                   label={entry.label}
@@ -549,13 +465,9 @@ export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
       ...attrs
     } = props;
     const selected = (): boolean =>
-      isFunction(selectedProp)
-        ? selectedProp()
-        : (selectedProp ?? (value !== undefined && selectedList().includes(value)));
+      resolveOverride(selectedProp, () => value !== undefined && selectedList().includes(value));
     const highlighted = (): boolean =>
-      isFunction(highlightedProp)
-        ? highlightedProp()
-        : (highlightedProp ?? (value !== undefined && activeValue() === value));
+      resolveOverride(highlightedProp, () => value !== undefined && activeValue() === value);
     // Precomputed so the style prop stays a bare reactive accessor (a compound
     // attribute expression would stringify through the transform).
     const hiddenStyle = hidden ? (): string => (hidden() ? "display: none" : "") : undefined;
@@ -581,7 +493,9 @@ export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
         {...attrs}
       >
         {() => children ?? labelProp}
-        <span data-slot="combobox-item-indicator">{() => (selected() ? checkIcon() : null)}</span>
+        <span data-slot="combobox-item-indicator">
+          {() => (selected() ? checkIcon("combobox-check-icon") : null)}
+        </span>
       </div>
     );
   };
@@ -656,7 +570,7 @@ export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
         }}
         {...attrs}
       >
-        {clearIcon()}
+        {clearIcon("combobox-clear-icon")}
         {children}
       </button>
     );
@@ -700,7 +614,7 @@ export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
                 else if (value !== undefined) select(value);
               }}
             >
-              {clearIcon()}
+              {clearIcon("combobox-clear-icon")}
             </button>
           ) : null
         }
@@ -717,12 +631,12 @@ export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
       activeDescendant,
       ...attrs
     } = props;
-    const state = stateProp ?? s.state;
+    const state = stateProp ?? openState.state;
     const shown = (): string => (isFunction(valueProp) ? valueProp() : (valueProp ?? query()));
     const activeId = (): string | undefined =>
       activeDescendant
         ? activeDescendant()
-        : s.isOpen() && activeValue() !== undefined
+        : openState.isOpen() && activeValue() !== undefined
           ? optionId(activeValue()!)
           : undefined;
     return (
@@ -758,7 +672,7 @@ export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
     Chip,
     ChipsInput,
     matches,
-    open: s.isOpen,
+    open: openState.isOpen,
     setOpen,
   };
 }

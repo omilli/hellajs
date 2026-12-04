@@ -1,6 +1,7 @@
 import { effect, isBoolean, isString, signal } from "@hellajs/core";
 import { Portal } from "@hellajs/dom";
 import { createExitMachine } from "./internal/exitMachine";
+import { chevronDownIcon } from "./internal/icons";
 import type {
   NavigationMenuContentProps,
   NavigationMenuIndicatorProps,
@@ -22,25 +23,6 @@ const HOVER_CLOSE_GRACE = 100;
 
 /** The default portal target every Content renders into: the first viewport slot in the document. */
 const VIEWPORT_SELECTOR = "[data-slot='navigation-menu-viewport']";
-
-/** The chevron-down icon (refs/icons/chevron-down.svg), created per call so reactive swaps never share nodes between clones. */
-const chevronDownIcon = (): JSX.Element => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-    data-slot="navigation-menu-chevron"
-  >
-    <path d="m6 9 6 6 6-6" />
-  </svg>
-);
 
 /**
  * The static navigation-menu structural rows: `List`, `Item`, `Link`, and
@@ -338,7 +320,7 @@ export function navigationMenu(options: NavigationMenuOptions = {}): NavigationM
         {...attrs}
       >
         {children}
-        {chevronDownIcon()}
+        {chevronDownIcon("navigation-menu-chevron")}
       </button>
     );
   };
@@ -369,7 +351,7 @@ export function navigationMenu(options: NavigationMenuOptions = {}): NavigationM
             <Portal to={portalTarget}>
               <div
                 data-slot="navigation-menu-content"
-                data-state={state()}
+                data-state={state}
                 class={cls}
                 hook:afterMount={(node) => {
                   // The exit's animationend (state already "closed") unmounts the

@@ -63,7 +63,7 @@ export function ComboboxDemo() {
     <div class={comboboxDemo}>
       <Combobox.Input placeholder="Search..." />
       <Combobox.Content side="bottom" align="start" class={panel}>
-        <Combobox.List items={items} keyBy="value" />
+        <Combobox.List items={items} />
         <Combobox.Empty>No items found.</Combobox.Empty>
       </Combobox.Content>
       <p class="note">

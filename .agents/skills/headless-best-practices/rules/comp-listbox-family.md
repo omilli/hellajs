@@ -7,7 +7,7 @@ tags: combobox, select, command, listbox
 
 ## Key listbox options by value through the factory members
 
-`combobox`, `select`, and `command` share one listbox model whose option identity is the VALUE: stable ids derive as `<listId>-opt-<value>`, so `aria-activedescendant`, typeahead, and `keyBy="value"` DOM reuse survive key-ordered list changes. Two registration shapes: data-driven (pass `items` to `combobox`/`command` - the entries array or a reactive accessor; `List` renders the body, non-matches stay mounted hidden) and DOM-order (omit `items`, render `Item` children inside the list - options register from the rendered children, so rows rendered outside the factory's parts or keyed by anything but `value` never join roving, selection, or Enter commits). `select` is DOM-order only; its options scan live from the DOM so dynamic children join per keypress, focus lands on the selected option at open, and focus returns to the trigger on close. `command`'s cursor lands on the first ranked entry and re-lands on list mount and query input.
+`combobox`, `select`, and `command` share one listbox model whose option identity is the VALUE: stable ids derive as `<listId>-opt-<value>`, so `aria-activedescendant`, typeahead, and value-keyed DOM reuse survive key-ordered list changes. Two registration shapes: data-driven (pass `items` to `combobox`/`command` - the entries array or a reactive accessor; `List` renders the body, non-matches stay mounted hidden) and DOM-order (omit `items`, render `Item` children inside the list - options register from the rendered children, so rows rendered outside the factory's parts or keyed by anything but `value` never join roving, selection, or Enter commits). `select` is DOM-order only; its options scan live from the DOM so dynamic children join per keypress, focus lands on the selected option at open, and focus returns to the trigger on close. `command`'s cursor lands on the first ranked entry and re-lands on list mount and query input.
 
 **Incorrect (what is wrong):**
 
@@ -81,7 +81,7 @@ const PickerHost = () => (
   <div>
     <FruitCombo.Input />
     <FruitCombo.Content>
-      <FruitCombo.List items={() => fruits} keyBy="value" />
+      <FruitCombo.List items={() => fruits} />
     </FruitCombo.Content>
     <FruitSelect.Trigger>
       <FruitSelect.Value placeholder="Pick a fruit" />

@@ -98,7 +98,6 @@ export function DropdownMenuCheckboxItem({
 
 export function DropdownMenuRadioGroup({
   items,
-  keyBy,
   value: valueProp,
   onValueChange,
   children,
@@ -108,7 +107,6 @@ export function DropdownMenuRadioGroup({
   return (
     <MenuRows.RadioGroup
       items={items}
-      keyBy={keyBy}
       value={valueProp}
       onValueChange={onValueChange}
       data-slot="dropdown-menu-radio-group"

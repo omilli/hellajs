@@ -1,4 +1,4 @@
-import { isFunction, signal } from "@hellajs/core";
+import { signal, signalSet } from "@hellajs/core";
 import {
   checkAriaOf,
   checkStateOf,
@@ -6,7 +6,9 @@ import {
   flipMulti,
   pressChannel,
 } from "./internal/press";
-import { landTabindex } from "./internal/tabindexWalk";
+import { readFlag, resolveOverride } from "./internal/flags";
+import { checkIcon, circleIcon } from "./internal/icons";
+import { landOnKey } from "./internal/tabindexWalk";
 import { rovingTabIndex } from "./utils/rovingTabIndex";
 import type {
   CheckboxIndicatorProps,
@@ -30,44 +32,6 @@ import type {
   ToggleComponents,
   ToggleRootProps,
 } from "./types/components";
-
-/** The check icon (refs/icons/check.svg), created per call so reactive swaps never share nodes between clones. */
-const checkIcon = (): JSX.Element => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-    data-slot="checkbox-check-icon"
-  >
-    <path d="M20 6 9 17l-5-5" />
-  </svg>
-);
-
-/** The circle icon (refs/icons/circle.svg), created per call so reactive swaps never share nodes between clones. */
-const circleIcon = (): JSX.Element => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-    data-slot="radio-group-icon"
-  >
-    <circle cx="12" cy="12" r="10" />
-  </svg>
-);
 
 /**
  * Creates the toggle part set: `Root`. The closure owns the pressed state —
@@ -102,11 +66,11 @@ export function toggle(options: ToggleOptions = {}): ToggleComponents {
         data-slot="toggle"
         aria-pressed={pressed.read() ? "true" : "false"}
         data-state={pressed.read() ? "on" : "off"}
-        disabled={disabled ? true : undefined}
+        disabled={disabled}
         class={cls}
         on:click={function (e) {
           userClick?.call(this, e);
-          if (!disabled) press();
+          if (!readFlag(disabled)) press();
         }}
         {...attrs}
       >
@@ -160,13 +124,13 @@ export function checkbox(options: CheckboxOptions = {}): CheckboxComponents {
         type="button"
         role="checkbox"
         data-slot="checkbox"
-        aria-checked={ariaChecked()}
-        data-state={state()}
-        disabled={disabled ? true : undefined}
+        aria-checked={ariaChecked}
+        data-state={state}
+        disabled={disabled}
         class={cls}
         on:click={function (e) {
           userClick?.call(this, e);
-          if (!disabled) toggle();
+          if (!readFlag(disabled)) toggle();
         }}
         {...attrs}
       >
@@ -179,7 +143,7 @@ export function checkbox(options: CheckboxOptions = {}): CheckboxComponents {
     const { children, class: cls, ...attrs } = props;
     return (
       <span data-slot="checkbox-indicator" class={cls} {...attrs}>
-        {() => (state() === "unchecked" ? null : (children ?? checkIcon()))}
+        {() => (state() === "unchecked" ? null : (children ?? checkIcon("checkbox-check-icon")))}
       </span>
     );
   };
@@ -222,11 +186,11 @@ export function toggleSwitch(options: SwitchOptions = {}): SwitchComponents {
         data-slot="switch"
         aria-checked={checked.read() ? "true" : "false"}
         data-state={checked.read() ? "checked" : "unchecked"}
-        disabled={disabled ? true : undefined}
+        disabled={disabled}
         class={cls}
         on:click={function (e) {
           userClick?.call(this, e);
-          if (!disabled) toggle();
+          if (!readFlag(disabled)) toggle();
         }}
         {...attrs}
       >
@@ -273,19 +237,27 @@ export function toggleGroup(options: ToggleGroupOptions = {}): ToggleGroupCompon
   const multiple = options.multiple === true;
   const onValueChange = options.onValueChange;
   const internalSingle = signal(options.defaultValue ?? "");
-  const internalMulti = signal<Set<string>>(new Set(options.defaultValues));
+  const internalMulti = signalSet(options.defaultValues);
   const wirings: (() => void)[] = [];
 
-  const pressedOf = (itemValue: string): boolean =>
-    multiple
-      ? (options.values !== undefined ? options.values() : [...internalMulti()]).includes(itemValue)
-      : (options.value !== undefined ? options.value() : internalSingle()) === itemValue;
+  const pressedOf = (itemValue: string): boolean => {
+    if (!multiple)
+      return (options.value !== undefined ? options.value() : internalSingle()) === itemValue;
+    return options.values !== undefined
+      ? options.values().includes(itemValue)
+      : internalMulti.has(itemValue);
+  };
 
   const selectValue = (itemValue: string): void => {
     if (multiple) {
-      const current = options.values !== undefined ? options.values() : [...internalMulti()];
-      const next = flipMulti(current, itemValue);
-      if (options.values === undefined) internalMulti(new Set(next));
+      const next = flipMulti(
+        options.values !== undefined ? options.values() : [...internalMulti()],
+        itemValue,
+      );
+      if (options.values === undefined) {
+        if (internalMulti.has(itemValue)) internalMulti.delete(itemValue);
+        else internalMulti.add(itemValue);
+      }
       onValueChange?.(next);
       return;
     }
@@ -332,8 +304,7 @@ export function toggleGroup(options: ToggleGroupOptions = {}): ToggleGroupCompon
       ...attrs
     } = props;
     const keyed = itemValue ?? "";
-    const isPressed = (): boolean =>
-      pressed !== undefined ? (isFunction(pressed) ? pressed() : pressed) : pressedOf(keyed);
+    const isPressed = (): boolean => resolveOverride(pressed, () => pressedOf(keyed));
 
     return (
       <button
@@ -342,7 +313,7 @@ export function toggleGroup(options: ToggleGroupOptions = {}): ToggleGroupCompon
         value={itemValue}
         aria-pressed={isPressed() ? "true" : "false"}
         data-state={isPressed() ? "on" : "off"}
-        disabled={disabled ? true : undefined}
+        disabled={disabled}
         class={cls}
         on:click={function (e) {
           userClick?.call(this, e);
@@ -350,7 +321,7 @@ export function toggleGroup(options: ToggleGroupOptions = {}): ToggleGroupCompon
             onSelect();
             return;
           }
-          if (!disabled) selectValue(keyed);
+          if (!readFlag(disabled)) selectValue(keyed);
         }}
         {...attrs}
       >
@@ -398,17 +369,7 @@ export function radioGroup(options: RadioGroupOptions = {}): RadioGroupComponent
   const roveToSelection = (): void => {
     if (!group) return;
     const items = group.querySelectorAll<HTMLElement>("[role='radio']");
-    let matched = -1;
-    let i = 0;
-    const len = items.length;
-    while (i < len) {
-      if (items[i]!.getAttribute("value") === current()) {
-        matched = i;
-        break;
-      }
-      i++;
-    }
-    landTabindex(Array.from(items), matched);
+    landOnKey(Array.from(items), (el) => el.getAttribute("value") ?? undefined, current());
   };
 
   const selectValue = (selected: string): void => {
@@ -470,8 +431,7 @@ export function radioGroup(options: RadioGroupOptions = {}): RadioGroupComponent
       ...attrs
     } = props;
     const keyed = itemValue ?? "";
-    const isChecked = (): boolean =>
-      checked !== undefined ? (isFunction(checked) ? checked() : checked) : checkedOf(keyed);
+    const isChecked = (): boolean => resolveOverride(checked, () => checkedOf(keyed));
 
     return (
       <button
@@ -482,7 +442,7 @@ export function radioGroup(options: RadioGroupOptions = {}): RadioGroupComponent
         name={name}
         aria-checked={isChecked() ? "true" : "false"}
         data-state={isChecked() ? "checked" : "unchecked"}
-        disabled={disabled ? true : undefined}
+        disabled={disabled}
         class={cls}
         on:click={function (e) {
           userClick?.call(this, e);
@@ -490,7 +450,7 @@ export function radioGroup(options: RadioGroupOptions = {}): RadioGroupComponent
             onSelect();
             return;
           }
-          if (!disabled) selectValue(keyed);
+          if (!readFlag(disabled)) selectValue(keyed);
         }}
         {...attrs}
       >
@@ -502,11 +462,10 @@ export function radioGroup(options: RadioGroupOptions = {}): RadioGroupComponent
   const Indicator = (props: RadioGroupIndicatorProps): JSX.Element => {
     const { value: itemValue, checked, children, class: cls, ...attrs } = props;
     const keyed = itemValue ?? "";
-    const isChecked = (): boolean =>
-      checked !== undefined ? (isFunction(checked) ? checked() : checked) : checkedOf(keyed);
+    const isChecked = (): boolean => resolveOverride(checked, () => checkedOf(keyed));
     return (
       <span data-slot="radio-group-indicator" class={cls} {...attrs}>
-        {() => (isChecked() ? (children ?? circleIcon()) : null)}
+        {() => (isChecked() ? (children ?? circleIcon("radio-group-icon")) : null)}
       </span>
     );
   };

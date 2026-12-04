@@ -2,6 +2,7 @@ import { registry } from "@hellajs/dom";
 import { onEscape } from "./onEscape";
 import { onOutside } from "./onOutside";
 import { trapFocus } from "./trapFocus";
+import { armExitNotify } from "../internal/exitNotify";
 import type { ModalOptions } from "../types/utils";
 
 /**
@@ -51,30 +52,7 @@ export function modal(node: HTMLElement, options: ModalOptions): void {
     armed.push(trapFocus(node));
   });
 
-  // The exit-notify listener ties to the node, NOT to state: installed once,
-  // never removed on the close-flip disarm (that would kill onExited before
-  // the exit animation ends) — removed only at node disposal. animationend
-  // is unfiltered (bubbled child animations count, matching the dialog
-  // templates); transitionend is filtered to the node's own transform (the
-  // drawer's exit channel — child property transitions must stay inert).
-  if (onExited) {
-    const onExitEnd = (event: Event): void => {
-      if (state() !== "closed") return;
-      if (event.type === "transitionend") {
-        if (event.target === node && (event as TransitionEvent).propertyName === "transform") {
-          onExited();
-        }
-      } else {
-        onExited();
-      }
-    };
-    node.addEventListener("animationend", onExitEnd);
-    node.addEventListener("transitionend", onExitEnd);
-    registry.addHook(node, "beforeDestroy", () => {
-      node.removeEventListener("animationend", onExitEnd);
-      node.removeEventListener("transitionend", onExitEnd);
-    });
-  }
+  if (onExited) armExitNotify(node, state, onExited);
 
   // Node removal disposes whatever is armed — the document-level listeners
   // must not outlive the panel.

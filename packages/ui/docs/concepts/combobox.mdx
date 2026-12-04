@@ -13,7 +13,6 @@ The composed root: a text input plus a portaled panel of options.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `items` | `ComboboxEntry[] \| (() => ComboboxEntry[])` | `-` |
-| `keyBy` | `"value"` | `-` |
 | `value` | `() => string \| string[]` | `-` |
 | `onValueChange` | `(value: string \| string[]) => void` | `-` |
 | `multiple` | `boolean` | `-` |
@@ -94,7 +93,7 @@ const options = signal([
   },
 ]);
 
-<Combobox items={options} keyBy="value" />;
+<Combobox items={options} />;
 
 options([
   ...options(),
@@ -105,7 +104,7 @@ options([
 ]); // A "Beta" option appears; the "Alpha" option stays mounted
 ```
 
-By default each option keys by array index, so a reorder rebuilds the options and loses transient state such as the highlight ring. With `keyBy="value"`, each option keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. Rendered state like `aria-selected` follows the selection either way.
+Each option keys by its entry `value`, so nodes move to their new positions intact through reorders and removals. Rendered state like `aria-selected` follows the selection.
 
 Order always follows the array, never the key history. An option reused under the same `value` keeps its rendered children, so a changed `label` under a repeated `value` needs a getter to reach the DOM.
 

@@ -11,7 +11,6 @@ declare const list: string;
 
 export function Combobox({
   items,
-  keyBy,
   value,
   onValueChange,
   multiple,
@@ -32,7 +31,6 @@ export function Combobox({
       >
         <C.List
           items={items}
-          keyBy={keyBy}
           class={
             // @hella:compose
             [list]

@@ -29,7 +29,6 @@ export interface ContextMenuPartVariantProps extends GlobalHTMLAttributes {
   value?: string;
   onSelect?: () => void;
   items?: MenuRadioEntryVariant[] | (() => MenuRadioEntryVariant[]);
-  keyBy?: "value";
   onValueChange?: (value: string) => void;
   children?: HellaChildren;
   class?: string;

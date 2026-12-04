@@ -1,4 +1,5 @@
 import { signal } from "@hellajs/core";
+import { observeResize } from "./internal/observe";
 import type {
   MessageScrollerButtonProps,
   MessageScrollerContentProps,
@@ -63,14 +64,6 @@ export function messageScroller(options: MessageScrollerOptions = {}): MessageSc
 
   let viewportEl: HTMLElement | undefined;
 
-  const defaultObserve = (target: Element, onGrow: () => void): (() => void) => {
-    const observerCtor = (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
-    if (!observerCtor) return () => undefined;
-    const observer = new observerCtor(onGrow);
-    observer.observe(target);
-    return () => observer.disconnect();
-  };
-
   const Provider = (props: MessageScrollerProviderProps): JSX.Element => {
     return <>{props.children}</>;
   };
@@ -110,7 +103,7 @@ export function messageScroller(options: MessageScrollerOptions = {}): MessageSc
           node.addEventListener("scroll", sync, { passive: true });
           teardown.push(() => node.removeEventListener("scroll", sync));
           const inner = node.firstElementChild;
-          if (inner) teardown.push((observe ?? defaultObserve)(inner, onGrow));
+          if (inner) teardown.push((observe ?? observeResize)(inner, onGrow));
           if (bottom()) node.scrollTop = node.scrollHeight;
         }}
         hook:beforeDestroy={() => {
@@ -177,7 +170,7 @@ export function messageScroller(options: MessageScrollerOptions = {}): MessageSc
       <button
         type="button"
         data-slot="message-scroller-button"
-        data-direction={direction()}
+        data-direction={direction}
         data-variant={variant ?? "secondary"}
         data-size={size ?? "icon-sm"}
         data-active={active}

@@ -1,5 +1,6 @@
-import { isFunction, signal } from "@hellajs/core";
-import { landTabindex } from "./internal/tabindexWalk";
+import { signal } from "@hellajs/core";
+import { readFlag, resolveOverride } from "./internal/flags";
+import { landOnKey } from "./internal/tabindexWalk";
 import { rovingTabIndex } from "./utils/rovingTabIndex";
 import type {
   TabsContentProps,
@@ -48,18 +49,8 @@ export function tabs(options: TabsOptions = {}): TabsComponents {
 
   const roveToSelection = (): void => {
     if (!list) return;
-    const tabs = list.querySelectorAll<HTMLElement>("[role='tab']");
-    let matched = -1;
-    let i = 0;
-    const len = tabs.length;
-    while (i < len) {
-      if (tabs[i]!.id === `${TAB_ID}${current()}`) {
-        matched = i;
-        break;
-      }
-      i++;
-    }
-    landTabindex(Array.from(tabs), matched);
+    const tabEls = Array.from(list.querySelectorAll<HTMLElement>("[role='tab']"));
+    landOnKey(tabEls, (el) => el.id, `${TAB_ID}${current()}`);
   };
 
   const select = (next: string): void => {
@@ -114,8 +105,7 @@ export function tabs(options: TabsOptions = {}): TabsComponents {
       ...attrs
     } = props;
     const keyed = tabValue ?? "";
-    const isActive = (): boolean =>
-      active !== undefined ? (isFunction(active) ? active() : active) : current() === keyed;
+    const isActive = (): boolean => resolveOverride(active, () => current() === keyed);
 
     return (
       <button
@@ -127,7 +117,7 @@ export function tabs(options: TabsOptions = {}): TabsComponents {
         aria-controls={tabValue === undefined ? undefined : `${PANEL_ID}${keyed}`}
         data-state={isActive() ? "active" : "inactive"}
         data-orientation={orientation}
-        disabled={disabled ? true : undefined}
+        disabled={disabled}
         class={cls}
         on:click={function (e) {
           userClick?.call(this, e);
@@ -135,7 +125,7 @@ export function tabs(options: TabsOptions = {}): TabsComponents {
             onActivate();
             return;
           }
-          if (!disabled) select(keyed);
+          if (!readFlag(disabled)) select(keyed);
         }}
         {...attrs}
       >
@@ -147,8 +137,7 @@ export function tabs(options: TabsOptions = {}): TabsComponents {
   const Content = (props: TabsContentProps): JSX.Element => {
     const { value: tabValue, active, children, class: cls, ...attrs } = props;
     const keyed = tabValue ?? "";
-    const isActive = (): boolean =>
-      active !== undefined ? (isFunction(active) ? active() : active) : current() === keyed;
+    const isActive = (): boolean => resolveOverride(active, () => current() === keyed);
 
     return (
       <div

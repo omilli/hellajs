@@ -89,7 +89,6 @@ A group rendering one radio item per entry.
 | Prop | Type | Default |
 | ---- | ---- | ------- |
 | `items` | `{ value, label?, disabled? }[] \| (() => { value, label?, disabled? }[])` | `-` |
-| `keyBy` | `"value"` | `-` |
 | `value` | `() => string` | `-` |
 | `onValueChange` | `(value: string) => void` | `-` |
 | `children` | `HellaChildren` | `-` |
@@ -183,7 +182,7 @@ const themes = signal([
   },
 ]);
 
-<MenubarRadioGroup items={themes} keyBy="value" />;
+<MenubarRadioGroup items={themes} />;
 
 themes([
   ...themes(),
@@ -194,6 +193,6 @@ themes([
 ]); // A "Dark" item appears; the "Light" item stays mounted
 ```
 
-By default each item keys by array index, so a reorder rebuilds the items and loses transient state such as focus. With `keyBy="value"`, each item keeps its DOM by its entry `value` instead, so nodes move to their new positions intact through reorders and removals. The checked state follows the group's value either way.
+Each item keys by its entry `value`, so nodes move to their new positions intact through reorders and removals. Rendered state like `aria-checked` follows the group's value.
 
 Order always follows the array, never the key history. An item reused under the same `value` keeps its rendered children, so a changed `label` under a repeated `value` needs a getter to reach the DOM.

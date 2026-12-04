@@ -3,7 +3,11 @@ import { ForEach, Portal } from "@hellajs/dom";
 import { menuTypeahead } from "./utils/menuTypeahead";
 import { hoverIntent } from "./utils/hoverIntent";
 import { anchoredLayer } from "./internal/anchoredLayer";
-import { createExitMachine } from "./internal/exitMachine";
+import { resolveFlag } from "./internal/flags";
+import { createOpenState } from "./internal/openState";
+import { refocusOnClose } from "./internal/refocus";
+import { checkIcon, circleIcon, chevronRightIcon } from "./internal/icons";
+import type { OpenState } from "./internal/openState";
 import type {
   MenuCheckboxItemProps,
   MenuContentProps,
@@ -33,6 +37,9 @@ const SELECT_EVENT = "hella:menu-select";
 /** Document-level coordination events: opening a bar menu closes its siblings, and the bar mirrors which menu is open. */
 const OPEN_EVENT = "hella:menubar-open";
 const CLOSE_EVENT = "hella:menubar-close";
+
+/** The items-less radio group's empty list: one shared getter, never a fresh closure per render. */
+const noItems = (): MenuEntry[] => [];
 
 const closeAllMenus = (): void => {
   document.dispatchEvent(new CustomEvent(SELECT_EVENT));
@@ -113,84 +120,36 @@ const menuKeyDown =
     items[target]!.focus();
   };
 
-/** The check icon (refs/icons/check.svg), created per call so reactive swaps never share nodes between clones. */
-const checkIcon = (): JSX.Element => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-    data-slot="menu-check-icon"
-  >
-    <path d="M20 6 9 17l-5-5" />
-  </svg>
-);
-
-/** The circle icon (refs/icons/circle.svg), created per call so reactive swaps never share nodes between clones. */
-const circleIcon = (): JSX.Element => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-    data-slot="menu-radio-icon"
-  >
-    <circle cx="12" cy="12" r="10" />
-  </svg>
-);
-
-/** The chevron-right icon (refs/icons/chevron-right.svg), created per call so reactive swaps never share nodes between clones. */
-const chevronIcon = (): JSX.Element => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-    data-slot="menu-chevron"
-  >
-    <path d="m9 18 6-6-6-6" />
-  </svg>
-);
-
-/** Open/close state shared by every menu layer: controlled override, exit-holding `visible` gate. */
-function menuOpenState(options: { open?: () => boolean; onOpenChange?: (open: boolean) => void }) {
-  const internal = signal(false);
-  const isOpen = (): boolean => (options.open !== undefined ? options.open() : internal());
-  const setOpen = (next: boolean): void => {
-    if (options.open === undefined) internal(next);
-    options.onOpenChange?.(next);
-  };
-  // The shared visible/exit machine: `visible` alone gates the render so an
-  // open→closed flip never unmounts before the exit starts (reading isOpen()
-  // in the template would flash the subtree away one evaluation early); the
-  // content stays mounted under data-state="closed" until its animationend
-  // (or the fallback budget) unmounts it.
-  const { visible, state, finishExit } = createExitMachine(isOpen);
-  return {
-    isOpen,
-    setOpen,
-    state,
-    visible,
-    finishExit,
-  };
+/**
+ * Arms a menu content layer's open-state wiring: the typeahead, the
+ * content-owned keydown model over `handlers`, and the document activation
+ * listener that closes the layer when any item is selected. The menu, bar
+ * menu, and submenu content layers share it; every pushed disposer drains
+ * with the anchored layer's armed lifecycle.
+ * @param node The content element the wiring arms against.
+ * @param push The anchored layer's `arm` sink for open-scoped disposers.
+ * @param openState The layer's open state, closed by the activation event.
+ * @param handlers The optional horizontal-arrow handoffs `menuKeyDown` takes.
+ */
+function armMenuLayer(
+  node: HTMLElement,
+  push: (dispose: () => void) => void,
+  openState: OpenState,
+  handlers: Parameters<typeof menuKeyDown>[0],
+): void {
+  push(
+    menuTypeahead(
+      node,
+      () => menuEntries(node),
+      (entry) => entry.node.focus(),
+    ),
+  );
+  const onKey = menuKeyDown(handlers)(node);
+  node.addEventListener("keydown", onKey);
+  push(() => node.removeEventListener("keydown", onKey));
+  const onSelect = (): void => openState.setOpen(false);
+  document.addEventListener(SELECT_EVENT, onSelect);
+  push(() => document.removeEventListener(SELECT_EVENT, onSelect));
 }
 
 /** The presentational and selectable rows, shared verbatim by menus, bar menus, and submenus. Item selection closes every open layer unless the item opts out. */
@@ -273,14 +232,16 @@ function makeItemComponents() {
         on:click={toggle}
         {...attrs}
       >
-        <span data-slot="menu-indicator">{() => (checked() ? checkIcon() : null)}</span>
+        <span data-slot="menu-indicator">
+          {() => (checked() ? checkIcon("menu-check-icon") : null)}
+        </span>
         {children}
       </div>
     );
   };
 
   const RadioGroup = (props: MenuRadioGroupProps): JSX.Element => {
-    const { children, class: cls, items, keyBy, value: valueProp, onValueChange, ...attrs } = props;
+    const { children, class: cls, items, value: valueProp, onValueChange, ...attrs } = props;
     const internal = signal("");
     const current = (): string => (valueProp !== undefined ? valueProp() : internal());
     const select = (value: string): void => {
@@ -291,10 +252,10 @@ function makeItemComponents() {
       <div data-slot="menu-radio-group" class={cls} {...attrs}>
         {children}
         <ForEach
-          each={items ?? (() => [])}
+          each={items ?? noItems}
           use={(entry: MenuEntry) => (
             <RadioItem
-              key={keyBy ? entry.value : undefined}
+              key={entry.value}
               value={entry.value}
               checked={() => current() === entry.value}
               disabled={entry.disabled}
@@ -318,8 +279,7 @@ function makeItemComponents() {
       disabled,
       ...attrs
     } = props;
-    const checked = (): boolean =>
-      isFunction(checkedProp) ? checkedProp() : (checkedProp ?? false);
+    const checked = (): boolean => resolveFlag(checkedProp);
     return (
       <div
         role="menuitemradio"
@@ -338,7 +298,9 @@ function makeItemComponents() {
         }}
         {...attrs}
       >
-        <span data-slot="menu-indicator">{() => (checked() ? circleIcon() : null)}</span>
+        <span data-slot="menu-indicator">
+          {() => (checked() ? circleIcon("menu-radio-icon") : null)}
+        </span>
         {children}
       </div>
     );
@@ -389,7 +351,7 @@ function makeSubComponents(
   items: typeof MenuRows,
   options: MenuSubOptions = {},
 ): MenuSubComponents {
-  const s = menuOpenState(options);
+  const openState = createOpenState(options);
   let triggerNode: HTMLElement | undefined;
   // Hovering the portaled content cancels the trigger's scheduled close (the
   // pointer is in transit). hoverIntent owns the timer, so the cancel rides
@@ -398,14 +360,7 @@ function makeSubComponents(
 
   // Closing the submenu returns focus to its trigger; the parent's own restore
   // owns the top-level handoff, so a detached trigger is left alone.
-  let subWasOpen = false;
-  effect(() => {
-    if (s.isOpen()) subWasOpen = true;
-    else if (subWasOpen) {
-      subWasOpen = false;
-      if (triggerNode?.isConnected) triggerNode.focus();
-    }
-  });
+  refocusOnClose(openState.isOpen, () => triggerNode);
 
   const Trigger = (props: MenuSubTriggerProps): JSX.Element => {
     const { children, class: cls, ...attrs } = props;
@@ -421,11 +376,11 @@ function makeSubComponents(
         role="menuitem"
         tabindex="-1"
         data-slot="menu-sub-trigger"
-        data-state={s.state()}
+        data-state={openState.state}
         aria-haspopup="menu"
-        aria-expanded={s.isOpen() ? "true" : "false"}
+        aria-expanded={openState.isOpen() ? "true" : "false"}
         class={cls}
-        on:click={() => s.setOpen(true)}
+        on:click={() => openState.setOpen(true)}
         hook:afterMount={(node) => {
           if (!(node instanceof HTMLElement)) return;
           triggerNode = node;
@@ -435,16 +390,16 @@ function makeSubComponents(
           // focus leg off — roving focus onto the sub-trigger must not
           // auto-open (keyboard enters via ArrowRight in menuKeyDown).
           disposeIntent = hoverIntent(node, {
-            onOpen: () => s.setOpen(true),
+            onOpen: () => openState.setOpen(true),
             onClose: () => {
-              if (!overContent) s.setOpen(false);
+              if (!overContent) openState.setOpen(false);
             },
             openDelay: 100,
             closeDelay: 300,
             pointerOnly: true,
             // A click can open the submenu without hover; leave and
             // outside-dismiss must still arm the close against real state.
-            isOpen: () => s.isOpen(),
+            isOpen: () => openState.isOpen(),
           });
         }}
         hook:beforeDestroy={() => {
@@ -454,7 +409,7 @@ function makeSubComponents(
         {...attrs}
       >
         {children}
-        {chevronIcon()}
+        {chevronRightIcon("menu-chevron")}
       </div>
     );
   };
@@ -478,45 +433,35 @@ function makeSubComponents(
     return (
       <>
         {() =>
-          s.visible() && (
+          openState.visible() && (
             <Portal to="body">
               <div
                 role="menu"
                 tabindex="-1"
                 data-slot="menu-sub-content"
-                data-state={s.state()}
+                data-state={openState.state}
                 data-side={side}
                 data-align={align}
                 class={cls}
                 hook:afterMount={(node) => {
                   if (!(node instanceof HTMLElement)) return;
                   anchoredLayer(node, {
-                    state: s.state,
+                    state: openState.state,
                     anchor: () => anchorProp?.() ?? triggerNode,
                     side,
                     align,
                     sideOffset,
                     alignOffset,
                     focusTarget: () => menuItems(node)[0] ?? node,
-                    onDismiss: () => s.setOpen(false),
+                    onDismiss: () => openState.setOpen(false),
                     onExited: () => {
-                      s.finishExit();
+                      openState.finishExit();
                       onExited?.();
                     },
                     arm: (push) => {
-                      push(
-                        menuTypeahead(
-                          node,
-                          () => menuEntries(node),
-                          (entry) => entry.node.focus(),
-                        ),
-                      );
-                      const onKey = menuKeyDown({ onArrowLeft: () => s.setOpen(false) })(node);
-                      node.addEventListener("keydown", onKey);
-                      push(() => node.removeEventListener("keydown", onKey));
-                      const onSelect = (): void => s.setOpen(false);
-                      document.addEventListener(SELECT_EVENT, onSelect);
-                      push(() => document.removeEventListener(SELECT_EVENT, onSelect));
+                      armMenuLayer(node, push, openState, {
+                        onArrowLeft: () => openState.setOpen(false),
+                      });
                       // Pointer entering/leaving the content maintains the
                       // keep-open flag the trigger's onClose guard reads
                       // (the pointer is in transit).
@@ -594,7 +539,7 @@ let menuCount = 0;
  */
 export function menu(options: MenuOptions = {}): MenuComponents {
   const mode = options.trigger ?? "click";
-  const s = menuOpenState(options);
+  const openState = createOpenState(options);
   const contentId = `hella-menu-content-${++menuCount}`;
   let triggerNode: HTMLElement | undefined;
   let anchorNode: HTMLElement | undefined;
@@ -619,25 +564,16 @@ export function menu(options: MenuOptions = {}): MenuComponents {
     anchor.style.height = "0px";
     document.body.appendChild(anchor);
     anchorNode = anchor;
-    s.setOpen(true);
+    openState.setOpen(true);
   };
 
-  // Focus returns to the trigger when the menu closes (one open→closed flip
-  // only, so the initial closed state never steals focus at mount). The
-  // contextmenu mode also drops its virtual anchor.
-  let wasOpenForFocus = false;
-  effect(() => {
-    if (s.isOpen()) wasOpenForFocus = true;
-    else if (wasOpenForFocus) {
-      wasOpenForFocus = false;
-      if (mode === "contextmenu") {
-        removeAnchor();
-        if (triggerNode?.isConnected) triggerNode.focus();
-      } else {
-        triggerNode?.focus();
-      }
-    }
-  });
+  // Focus returns to the trigger when the menu closes; the contextmenu mode
+  // also drops its virtual anchor first.
+  refocusOnClose(
+    openState.isOpen,
+    () => triggerNode,
+    mode === "contextmenu" ? removeAnchor : undefined,
+  );
 
   const Trigger = (props: MenuTriggerProps): JSX.Element => {
     const { children, class: cls, "on:click": userClick, ...attrs } = props;
@@ -645,19 +581,19 @@ export function menu(options: MenuOptions = {}): MenuComponents {
       <button
         type="button"
         data-slot="menu-trigger"
-        data-state={s.state()}
+        data-state={openState.state}
         aria-haspopup="menu"
-        aria-expanded={s.isOpen() ? "true" : "false"}
+        aria-expanded={openState.isOpen() ? "true" : "false"}
         aria-controls={contentId}
         class={cls}
         on:click={function (e) {
           userClick?.call(this, e);
-          s.setOpen(!s.isOpen());
+          openState.setOpen(!openState.isOpen());
         }}
         on:keydown={(e) => {
-          if ((e as KeyboardEvent).key === "ArrowDown" && !s.isOpen()) {
+          if ((e as KeyboardEvent).key === "ArrowDown" && !openState.isOpen()) {
             e.preventDefault();
-            s.setOpen(true);
+            openState.setOpen(true);
           }
         }}
         hook:afterMount={(node) => {
@@ -675,7 +611,7 @@ export function menu(options: MenuOptions = {}): MenuComponents {
     return (
       <span
         data-slot="menu-trigger"
-        data-state={s.state()}
+        data-state={openState.state}
         aria-haspopup="menu"
         tabindex="-1"
         class={cls}
@@ -721,21 +657,21 @@ export function menu(options: MenuOptions = {}): MenuComponents {
     return (
       <>
         {() =>
-          s.visible() && (
+          openState.visible() && (
             <Portal to="body">
               <div
                 role="menu"
                 tabindex="-1"
                 id={id ?? contentId}
                 data-slot="menu-content"
-                data-state={s.state()}
+                data-state={openState.state}
                 data-side={side}
                 data-align={align}
                 class={cls}
                 hook:afterMount={(node) => {
                   if (!(node instanceof HTMLElement)) return;
                   anchoredLayer(node, {
-                    state: s.state,
+                    state: openState.state,
                     anchor: () =>
                       anchorProp?.() ?? (mode === "contextmenu" ? anchorNode : triggerNode),
                     side,
@@ -743,25 +679,13 @@ export function menu(options: MenuOptions = {}): MenuComponents {
                     sideOffset,
                     alignOffset,
                     focusTarget: () => menuItems(node)[0] ?? node,
-                    onDismiss: () => s.setOpen(false),
+                    onDismiss: () => openState.setOpen(false),
                     onExited: () => {
-                      s.finishExit();
+                      openState.finishExit();
                       onExited?.();
                     },
                     arm: (push) => {
-                      push(
-                        menuTypeahead(
-                          node,
-                          () => menuEntries(node),
-                          (entry) => entry.node.focus(),
-                        ),
-                      );
-                      const onKey = menuKeyDown(onArrowLeft ? { onArrowLeft } : {})(node);
-                      node.addEventListener("keydown", onKey);
-                      push(() => node.removeEventListener("keydown", onKey));
-                      const onSelect = (): void => s.setOpen(false);
-                      document.addEventListener(SELECT_EVENT, onSelect);
-                      push(() => document.removeEventListener(SELECT_EVENT, onSelect));
+                      armMenuLayer(node, push, openState, onArrowLeft ? { onArrowLeft } : {});
                     },
                   });
                 }}
@@ -880,7 +804,7 @@ export function menubar(options: MenubarOptions = {}): MenubarComponents {
   };
 
   const menu = (menuOptions: MenubarMenuOptions = {}): MenuComponents => {
-    const s = menuOpenState(menuOptions);
+    const openState = createOpenState(menuOptions);
     const menuId = menuOptions.value ?? `hella-menubar-menu-${++menubarMenuCount}`;
     const contentId = `${menuId}-content`;
     let triggerNode: HTMLElement | undefined;
@@ -890,7 +814,7 @@ export function menubar(options: MenubarOptions = {}): MenubarComponents {
     // closeAllMenus, so the item-model activation event also lands here.
     let announced = false;
     effect(() => {
-      if (s.isOpen()) {
+      if (openState.isOpen()) {
         announced = true;
         document.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: { id: menuId } }));
       } else if (announced) {
@@ -902,19 +826,11 @@ export function menubar(options: MenubarOptions = {}): MenubarComponents {
     // Bar coordination: a sibling opening closes this menu without re-announcing.
     const onSiblingOpen = (event: Event): void => {
       const id = (event as CustomEvent).detail?.id;
-      if (id !== menuId) s.setOpen(false);
+      if (id !== menuId) openState.setOpen(false);
     };
 
-    // Focus returns to the trigger when the menu closes (one open→closed flip
-    // only, so the initial closed state never steals focus at mount).
-    let wasOpenForFocus = false;
-    effect(() => {
-      if (s.isOpen()) wasOpenForFocus = true;
-      else if (wasOpenForFocus) {
-        wasOpenForFocus = false;
-        if (triggerNode?.isConnected) triggerNode.focus();
-      }
-    });
+    // Focus returns to the trigger when the menu closes.
+    refocusOnClose(openState.isOpen, () => triggerNode);
 
     // Open-then-move: both horizontal arrows hand off to the adjacent trigger
     // in the same bar; its click opens that menu and the announcement closes
@@ -938,19 +854,19 @@ export function menubar(options: MenubarOptions = {}): MenubarComponents {
         <button
           type="button"
           data-slot="menu-trigger"
-          data-state={s.state()}
+          data-state={openState.state}
           aria-haspopup="menu"
-          aria-expanded={s.isOpen() ? "true" : "false"}
+          aria-expanded={openState.isOpen() ? "true" : "false"}
           aria-controls={contentId}
           class={cls}
           on:click={function (e) {
             userClick?.call(this, e);
-            s.setOpen(!s.isOpen());
+            openState.setOpen(!openState.isOpen());
           }}
           on:keydown={(e) => {
-            if ((e as KeyboardEvent).key === "ArrowDown" && !s.isOpen()) {
+            if ((e as KeyboardEvent).key === "ArrowDown" && !openState.isOpen()) {
               e.preventDefault();
-              s.setOpen(true);
+              openState.setOpen(true);
             }
           }}
           hook:afterMount={(node) => {
@@ -988,52 +904,40 @@ export function menubar(options: MenubarOptions = {}): MenubarComponents {
       return (
         <>
           {() =>
-            s.visible() && (
+            openState.visible() && (
               <Portal to="body">
                 <div
                   role="menu"
                   tabindex="-1"
                   id={id ?? contentId}
                   data-slot="menu-content"
-                  data-state={s.state()}
+                  data-state={openState.state}
                   data-side={side}
                   data-align={align}
                   class={cls}
                   hook:afterMount={(node) => {
                     if (!(node instanceof HTMLElement)) return;
                     anchoredLayer(node, {
-                      state: s.state,
+                      state: openState.state,
                       anchor: () => anchorProp?.() ?? triggerNode,
                       side,
                       align,
                       sideOffset,
                       alignOffset,
                       focusTarget: () => menuItems(node)[0] ?? node,
-                      onDismiss: () => s.setOpen(false),
+                      onDismiss: () => openState.setOpen(false),
                       onExited: () => {
-                        s.finishExit();
+                        openState.finishExit();
                         onExited?.();
                       },
                       arm: (push) => {
-                        push(
-                          menuTypeahead(
-                            node,
-                            () => menuEntries(node),
-                            (entry) => entry.node.focus(),
-                          ),
-                        );
                         // Open-then-move: the horizontal arrows hand off in
                         // both directions; a submenu's ArrowLeft exit is the
                         // sub content's own wiring, not the bar menu's.
-                        const onKey = menuKeyDown({
+                        armMenuLayer(node, push, openState, {
                           onArrowLeft: () => onArrow("left"),
                           onArrowRight: () => onArrow("right"),
-                        })(node);
-                        node.addEventListener("keydown", onKey);
-                        push(() => node.removeEventListener("keydown", onKey));
-                        const onSelect = (): void => s.setOpen(false);
-                        document.addEventListener(SELECT_EVENT, onSelect);
-                        push(() => document.removeEventListener(SELECT_EVENT, onSelect));
+                        });
                       },
                     });
                   }}

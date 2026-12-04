@@ -110,7 +110,7 @@ A call at module scope keeps that signal alive for the whole page, and every ren
 
 ### Space and Enter Are Native
 
-The root is a `button`, so Space and Enter activate it with no extra key handling, and it sits in the tab order. `disabled` blocks pointer and keyboard activation alike.
+The root is a `button`, so Space and Enter activate it with no extra key handling, and it sits in the tab order. `disabled` blocks pointer and keyboard activation alike. A plain boolean reads statically, and a getter (`disabled={() => locked()}`) resolves live.
 
 ```tsx
 import { mount } from "@hellajs/dom";

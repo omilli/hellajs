@@ -61,7 +61,7 @@ mount(<Settings />, "#app");
 // ArrowRight moves focus to Password and selects it; the password panel replaces the first
 ```
 
-The arrow keys and Home and End move focus among the enabled triggers with wrap-around. Disabled triggers leave the walk and block clicks.
+The arrow keys and Home and End move focus among the enabled triggers with wrap-around. Disabled triggers leave the walk and block clicks. A plain boolean reads statically, and a getter (`disabled={() => locked()}`) resolves live.
 
 ### Panels Stay Mounted
 

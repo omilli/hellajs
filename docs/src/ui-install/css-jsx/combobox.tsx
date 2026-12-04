@@ -9,8 +9,6 @@ interface ComboboxEntry {
 
 interface ComboboxProps extends HTMLAttributes<"div"> {
   items?: ComboboxEntry[] | (() => ComboboxEntry[]);
-  /** Reuses option DOM through reorders by `value` identity (selection state survives); order always follows the array. */
-  keyBy?: "value";
   /** Controlled selection. Single mode holds one value; multiple mode holds an array. When given, the root never writes its internal signal and `onValueChange` reports the requested selection. */
   value?: () => string | string[];
   onValueChange?: (value: string | string[]) => void;
@@ -612,7 +610,6 @@ css({
 
 export function Combobox({
   items,
-  keyBy,
   value,
   onValueChange,
   multiple,
@@ -631,7 +628,6 @@ export function Combobox({
       >
         <C.List
           items={items}
-          keyBy={keyBy}
           class={
             [list]
           }

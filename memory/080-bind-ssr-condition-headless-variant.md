@@ -2,7 +2,7 @@
 title: Bind the ssr-condition headless variant in ui hydrate tests whose server arm compiles a factory-backed paste
 description: "A registry paste that renders through @hellajs/headless factory members must bind `../../headless/dist/ssr/index.js` (not the bare specifier's dom build) as `@hellajs/headless` in the hydrate harness's server-arm module map, or `ssr()` rejects the members' TemplateBuildFn returns."
 tags: [ui, headless, hydrate, ssr-condition, runCompiledModule, registry, factories, ast-target, tests]
-confirmed: 2026-01-27
+confirmed: 2026-12-03
 ---
 # Why
 
@@ -11,3 +11,9 @@ The ui hydrate harness compiles the docs live-set source at the `ast` target and
 # Evidence
 
 2026-01-27 accordion rebuild: adding `import { accordion } from "@hellajs/headless"` to `packages/ui/registry/accordion/accordion.tsx` and regenerating `docs/src/components/ui/accordion.tsx` (`vp run docs-ui`) made all three `packages/ui/tests/accordion-hydrate.test.tsx` cases fail with the `received function` error at the `container.innerHTML = ssr(...)` line. Binding `import * as headlessNs from "../../headless/dist/ssr/index.js"` into the server arm's module map took the suite green (3 passed) with `vp run coverage ui` exit 0 (69 files, 1886 tests).
+
+# Amendment (2026-12-03): the server arm also needs `@hellajs/dom/runtime` once the paste's ast output emits `component()`
+
+The ast target emits `import {component as _hellaComponent} from "@hellajs/dom/runtime"` for nested component children (and a side-effect `@hellajs/dom/features/namespaces` import, which `runCompiledModule` strips without binding) - the compiler moved `component` onto the runtime subpath in commit 569b34dc (2026-11-12). A hydrate harness whose server-arm module map predates that fails every scenario with `runCompiledModule: no module bound for "@hellajs/dom/runtime"` before `ssr()` runs. Probe the shape with `transform(source, { filename, lang: "tsx", target: "ast" })` and list the `^import` lines; bind `import * as domRuntimeNs from "@hellajs/dom/runtime"` under the `"@hellajs/dom/runtime"` key of the server arm exactly as the client arm already does. `packages/ui/tests/components/accordion/accordion-hydrate.test.tsx` carried that gap at the time of writing (3 failed / 1810 passed under `vp run coverage ui`), unrelated to any component delta.
+
+Both server-arm maps need the key, not only the one binding the paste: an ast-compiled app fixture that renders a component element (`const App = () => (<Accordion items={items} />)`) emits the same `component` import, so a harness with two server-arm `runCompiledModule` maps binds both or the second call throws identically. Verified 2026-12-03: after `node ./scripts/bundle.ts ui --quiet` (exit 0), a scratch copy of the accordion harness differing only by the two bindings ran beside the untouched file under `vp test` - untouched 3 failed (`no module bound for "@hellajs/dom/runtime"`, thrown from the first `runCompiledModule` call of `twoTargetAccordion`), copy 3 passed.

@@ -1,8 +1,7 @@
-import { signal } from "@hellajs/core";
 import { Portal } from "@hellajs/dom";
 import { hoverIntent } from "./utils/hoverIntent";
 import { anchoredLayer } from "./internal/anchoredLayer";
-import { createExitMachine } from "./internal/exitMachine";
+import { createOpenState } from "./internal/openState";
 import type {
   HoverCardContentProps,
   HoverCardOptions,
@@ -14,29 +13,6 @@ import type {
   TooltipProviderProps,
   TooltipTriggerProps,
 } from "./types/components";
-
-/** Open/close state shared by the hover pair: controlled override, exit-holding `visible` gate. */
-function hoverOpenState(options: { open?: () => boolean; onOpenChange?: (open: boolean) => void }) {
-  const internal = signal(false);
-  const isOpen = (): boolean => (options.open !== undefined ? options.open() : internal());
-  const setOpen = (next: boolean): void => {
-    if (options.open === undefined) internal(next);
-    options.onOpenChange?.(next);
-  };
-  // The shared visible/exit machine: `visible` alone gates the render so an
-  // open→closed flip never unmounts before the exit starts (reading isOpen()
-  // in the template would flash the subtree away one evaluation early); the
-  // content stays mounted under data-state="closed" until its animationend
-  // (or the fallback budget) unmounts it.
-  const { visible, state, finishExit } = createExitMachine(isOpen);
-  return {
-    isOpen,
-    setOpen,
-    state,
-    visible,
-    finishExit,
-  };
-}
 
 /**
  * Focus resolution for hover layers: refocusing whatever already holds focus
@@ -70,7 +46,7 @@ let tooltipCount = 0;
  * @returns The three part components, composed as `Tip.Trigger`-style members.
  */
 export function tooltip(options: TooltipOptions = {}): TooltipComponents {
-  const s = hoverOpenState(options);
+  const openState = createOpenState(options);
   const delay = options.delay ?? 700;
   // Radix parity: the tooltip hides the moment the pointer leaves; `closeDelay`
   // restores a grace window for hover-intent style crossings.
@@ -103,8 +79,8 @@ export function tooltip(options: TooltipOptions = {}): TooltipComponents {
           // without a remount (the skip-delay window is the primitive's global).
           disposals.push(
             hoverIntent(node, {
-              onOpen: () => s.setOpen(true),
-              onClose: () => s.setOpen(false),
+              onOpen: () => openState.setOpen(true),
+              onClose: () => openState.setOpen(false),
               openDelay: delay,
               closeDelay,
             }),
@@ -142,13 +118,13 @@ export function tooltip(options: TooltipOptions = {}): TooltipComponents {
     return (
       <>
         {() =>
-          s.visible() && (
+          openState.visible() && (
             <Portal to="body">
               <div
                 role="tooltip"
                 id={id ?? contentId}
                 data-slot="tooltip-content"
-                data-state={s.state()}
+                data-state={openState.state}
                 data-side={side}
                 data-align={align}
                 class={cls}
@@ -156,16 +132,16 @@ export function tooltip(options: TooltipOptions = {}): TooltipComponents {
                 hook:afterMount={(node) => {
                   if (!(node instanceof HTMLElement)) return;
                   anchoredLayer(node, {
-                    state: s.state,
+                    state: openState.state,
                     anchor: () => anchorProp?.() ?? triggerNode,
                     side,
                     align,
                     sideOffset,
                     alignOffset,
                     focusTarget: heldFocus,
-                    onDismiss: () => s.setOpen(false),
+                    onDismiss: () => openState.setOpen(false),
                     onExited: () => {
-                      s.finishExit();
+                      openState.finishExit();
                       onExited?.();
                     },
                   });
@@ -200,7 +176,7 @@ export function tooltip(options: TooltipOptions = {}): TooltipComponents {
  * @returns The two part components, composed as `Card.Trigger`-style members.
  */
 export function hoverCard(options: HoverCardOptions = {}): HoverCardComponents {
-  const s = hoverOpenState(options);
+  const openState = createOpenState(options);
   const openDelay = options.openDelay ?? 200;
   const closeDelay = options.closeDelay ?? 300;
   let triggerNode: Element | undefined;
@@ -214,22 +190,22 @@ export function hoverCard(options: HoverCardOptions = {}): HoverCardComponents {
   const openFromTrigger = (): void => {
     overTrigger = true;
     overContent = false;
-    s.setOpen(true);
+    openState.setOpen(true);
   };
   const closeFromTrigger = (): void => {
     if (overContent) return;
     overTrigger = false;
-    s.setOpen(false);
+    openState.setOpen(false);
   };
   const openFromContent = (): void => {
     overContent = true;
     overTrigger = false;
-    s.setOpen(true);
+    openState.setOpen(true);
   };
   const closeFromContent = (): void => {
     if (overTrigger) return;
     overContent = false;
-    s.setOpen(false);
+    openState.setOpen(false);
   };
 
   const Trigger = (props: HoverCardTriggerProps): JSX.Element => {
@@ -298,11 +274,11 @@ export function hoverCard(options: HoverCardOptions = {}): HoverCardComponents {
     return (
       <>
         {() =>
-          s.visible() && (
+          openState.visible() && (
             <Portal to="body">
               <div
                 data-slot="hover-card-content"
-                data-state={s.state()}
+                data-state={openState.state}
                 data-side={side}
                 data-align={align}
                 class={cls}
@@ -310,16 +286,16 @@ export function hoverCard(options: HoverCardOptions = {}): HoverCardComponents {
                 hook:afterMount={(node) => {
                   if (!(node instanceof HTMLElement)) return;
                   anchoredLayer(node, {
-                    state: s.state,
+                    state: openState.state,
                     anchor: () => anchorProp?.() ?? triggerNode,
                     side,
                     align,
                     sideOffset,
                     alignOffset,
                     focusTarget: heldFocus,
-                    onDismiss: () => s.setOpen(false),
+                    onDismiss: () => openState.setOpen(false),
                     onExited: () => {
-                      s.finishExit();
+                      openState.finishExit();
                       onExited?.();
                     },
                     // Keep-open wiring shares the armed lifecycle: hovering the

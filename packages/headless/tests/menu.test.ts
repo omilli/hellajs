@@ -3,6 +3,7 @@ import { flush, signal } from "@hellajs/core";
 import { delay, resetTestState } from "@utils/test-helpers.js";
 import { mount, peekState } from "@hellajs/dom";
 import { menu, menuSub, MenuRows } from "@hellajs/headless";
+import type { MenuEntry } from "@hellajs/headless";
 import { pointerDown, pointerEnter, pointerLeave, pressKey } from "./helpers";
 
 beforeEach(() => {
@@ -185,7 +186,6 @@ describe("menu", () => {
           value: () => theme(),
           onValueChange,
           items: [{ value: "dark", label: "Dark" }],
-          keyBy: "value",
         }),
       ],
     });
@@ -199,6 +199,34 @@ describe("menu", () => {
     flush();
     expect(onValueChange).toHaveBeenCalledWith("dark");
     expect(trigger.getAttribute("data-state")).toBe("closed");
+  });
+
+  test("RadioGroup items keep their DOM nodes through an items reorder", async () => {
+    const liveItems = signal<MenuEntry[]>([
+      { value: "light", label: "Light" },
+      { value: "dark", label: "Dark" },
+      { value: "system", label: "System" },
+    ]);
+    const parts = menu();
+    const content = parts.Content({
+      children: [MenuRows.RadioGroup({ items: liveItems, value: () => "dark" })],
+    });
+    const trigger = mountMenu(parts, content);
+    trigger.dispatchEvent(new Event("click"));
+    const layer = await openContent();
+    const radios = () => [...layer.querySelectorAll("[role='menuitemradio']")] as HTMLElement[];
+    const darkBefore = radios().find((el) => el.getAttribute("data-value") === "dark")!;
+    expect(darkBefore.getAttribute("aria-checked")).toBe("true");
+    liveItems([liveItems()[2]!, liveItems()[0]!, liveItems()[1]!]);
+    flush();
+    expect(radios().map((el) => el.getAttribute("data-value"))).toEqual([
+      "system",
+      "light",
+      "dark",
+    ]);
+    const darkAfter = radios().find((el) => el.getAttribute("data-value") === "dark")!;
+    expect(darkAfter).toBe(darkBefore);
+    expect(darkAfter.getAttribute("aria-checked")).toBe("true");
   });
 
   test("the contextmenu trigger opens at the pointer coordinates and anchors the content there", async () => {

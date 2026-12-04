@@ -214,6 +214,38 @@ describe("tabs", () => {
     expect(document.activeElement).toBe(items[1]!);
   });
 
+  test("a getter disabled tab blocks activation while the getter reads true", () => {
+    const locked = signal(true);
+    const onValueChange = vi.fn((value: string) => value);
+    const parts = tabs({ onValueChange });
+    const root = mountPart(
+      parts.List({
+        children: parts.Trigger({ value: "a", disabled: () => locked(), children: "A" }),
+      }),
+    );
+    const trigger = root.querySelector("[role='tab']") as HTMLElement;
+    trigger.dispatchEvent(new Event("click"));
+    flush();
+    expect(trigger.getAttribute("aria-selected")).toBe("false");
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  test("a getter disabled tab activates once the getter reads false", () => {
+    const locked = signal(true);
+    const parts = tabs();
+    const root = mountPart(
+      parts.List({
+        children: parts.Trigger({ value: "a", disabled: () => locked(), children: "A" }),
+      }),
+    );
+    const trigger = root.querySelector("[role='tab']") as HTMLElement;
+    locked(false);
+    flush();
+    trigger.dispatchEvent(new Event("click"));
+    flush();
+    expect(trigger.getAttribute("aria-selected")).toBe("true");
+  });
+
   test("a trigger's active and onActivate overrides apply for manual composition", () => {
     const onActivate = vi.fn(() => {});
     const parts = tabs();

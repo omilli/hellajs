@@ -521,6 +521,8 @@ const List = () => (
 
 Index keys are acceptable only for append-only lists whose items never reorder or get removed from the middle.
 
+Keys act only when `each` changes. A nested list whose `each` is a plain array handed down by an outer `use` callback renders once, so its key is inert while the outer list is index-keyed (fresh outer arrays rebuild every row, inner list included); and a retained node keeps the closures it was built with, so an item whose rendered flags derive from the outer scope (a month grid's `outside` beside a date-only key) shows the previous scope's flags once retained. Key a nested list only when its own `each` changes and every rendered prop reads reactively or is invariant under the outer rebuilds.
+
 Reference: `packages/dom/lib/ForEach.ts ForEach` and `packages/dom/docs/api/foreach.mdx`
 
 

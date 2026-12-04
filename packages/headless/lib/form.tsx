@@ -1,4 +1,5 @@
 import { isFunction, signal } from "@hellajs/core";
+import { resolveFlag } from "./internal/flags";
 import type { Signal } from "@hellajs/core";
 import type {
   FormControlProps,
@@ -19,7 +20,7 @@ import type {
  * ```tsx
  * const form = createForm({ email: "" }, { validators: { email: (v) => (v.includes("@") ? null : "Invalid email") } });
  *
- * <form onSubmit={form.handleSubmit((values) => save(values))}>
+ * <form on:submit={form.handleSubmit((values) => save(values))}>
  *   <FormItem error={() => form.errors().email != null}>
  *     <FormLabel for="email" error={() => form.errors().email != null}>Email</FormLabel>
  *     <FormControl invalid={() => form.errors().email != null}>
@@ -147,7 +148,7 @@ export function createForm<T extends object>(
  * ```
  */
 export function FormItem({ error, children, class: cls, ...attrs }: FormItemProps): JSX.Element {
-  const hasError = (): boolean => (isFunction(error) ? error() : error) === true;
+  const hasError = (): boolean => resolveFlag(error);
   return (
     <div data-slot="form-item" data-error={hasError() ? "true" : "false"} class={cls} {...attrs}>
       {children}
@@ -172,7 +173,7 @@ export function FormLabel({
   class: cls,
   ...attrs
 }: FormLabelProps): JSX.Element {
-  const hasError = (): boolean => (isFunction(error) ? error() : error) === true;
+  const hasError = (): boolean => resolveFlag(error);
   const invalid = (): "true" | undefined => (hasError() ? "true" : undefined);
   return (
     <label
@@ -207,7 +208,7 @@ export function FormControl({
   class: cls,
   ...attrs
 }: FormControlProps): JSX.Element {
-  const isInvalid = (): boolean => (isFunction(invalid) ? invalid() : invalid) === true;
+  const isInvalid = (): boolean => resolveFlag(invalid);
   return (
     <div
       data-slot="form-control"

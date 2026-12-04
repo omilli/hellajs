@@ -29,7 +29,6 @@ interface SubProps {
 /** Local prop object for the RadioGroup under test (mirrors the emitted RadioGroupProps). */
 export interface RadioGroupProps {
   items?: MenuRadioEntryVariant[] | (() => MenuRadioEntryVariant[]);
-  keyBy?: "value";
   value?: () => string;
   onValueChange?: (value: string) => void;
 }

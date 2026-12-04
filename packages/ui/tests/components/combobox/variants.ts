@@ -12,7 +12,6 @@ export interface ComboboxEntryVariant {
 /** Prop object shared by every compiled Combobox variant (mirrors the emitted ComboboxProps). */
 export interface ComboboxVariantProps extends HTMLAttributes<"div"> {
   items?: ComboboxEntryVariant[] | (() => ComboboxEntryVariant[]);
-  keyBy?: "value";
   value?: () => string | string[];
   onValueChange?: (value: string | string[]) => void;
   multiple?: boolean;

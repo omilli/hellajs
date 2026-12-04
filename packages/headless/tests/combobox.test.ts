@@ -3,6 +3,7 @@ import { flush, signal } from "@hellajs/core";
 import { delay, resetTestState } from "@utils/test-helpers.js";
 import { mount, peekState } from "@hellajs/dom";
 import { combobox } from "@hellajs/headless";
+import type { ComboboxEntry } from "@hellajs/headless";
 import { pointerDown, pressKey } from "./helpers";
 
 beforeEach(() => {
@@ -324,6 +325,26 @@ describe("combobox", () => {
     expect(onValueChange).toHaveBeenCalledWith("apple");
     expect(content.getAttribute("data-state")).toBe("closed");
     handle.unmount();
+  });
+
+  test("List rows keep their DOM nodes through an items reorder", async () => {
+    const liveItems = signal<ComboboxEntry[]>([...FRUITS]);
+    const parts = combobox({ items: liveItems });
+    const { wrapper } = mountCombobox(parts, [parts.List({ items: liveItems })]);
+    const input = wrapper.querySelector("input") as HTMLInputElement;
+    input.dispatchEvent(new Event("focus"));
+    const content = await openContent();
+    const rows = () => [...content.querySelectorAll("[role='option']")] as HTMLElement[];
+    const blueberryBefore = rows().find((el) => el.getAttribute("data-value") === "blueberry")!;
+    liveItems([liveItems()[2]!, liveItems()[0]!, liveItems()[1]!]);
+    flush();
+    expect(rows().map((el) => el.getAttribute("data-value"))).toEqual([
+      "canteloupe",
+      "apple",
+      "blueberry",
+    ]);
+    const blueberryAfter = rows().find((el) => el.getAttribute("data-value") === "blueberry")!;
+    expect(blueberryAfter).toBe(blueberryBefore);
   });
 
   test("a custom filter replaces the default substring match", async () => {

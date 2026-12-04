@@ -1,5 +1,6 @@
-import { isFunction, isString, signalSet } from "@hellajs/core";
+import { isString, signalSet } from "@hellajs/core";
 import { rovingTabIndex } from "./utils/rovingTabIndex";
+import { readFlag, resolveOverride } from "./internal/flags";
 import type {
   AccordionComponents,
   AccordionContentProps,
@@ -109,8 +110,7 @@ export function accordion(options: AccordionOptions = {}): AccordionComponents {
   const Item = (props: AccordionItemProps): JSX.Element => {
     const { value: itemValue, active, children, class: cls, ...attrs } = props;
     const keyed = itemValue ?? "";
-    const isActive = (): boolean =>
-      active !== undefined ? (isFunction(active) ? active() : active) : isOpen(keyed);
+    const isActive = (): boolean => resolveOverride(active, () => isOpen(keyed));
 
     return (
       <div
@@ -137,8 +137,7 @@ export function accordion(options: AccordionOptions = {}): AccordionComponents {
       ...attrs
     } = props;
     const keyed = itemValue ?? "";
-    const isActive = (): boolean =>
-      active !== undefined ? (isFunction(active) ? active() : active) : isOpen(keyed);
+    const isActive = (): boolean => resolveOverride(active, () => isOpen(keyed));
 
     return (
       <button
@@ -147,8 +146,8 @@ export function accordion(options: AccordionOptions = {}): AccordionComponents {
         id={itemValue === undefined ? undefined : `${TRIGGER_ID}${keyed}`}
         aria-expanded={isActive() ? "true" : "false"}
         aria-controls={itemValue === undefined ? undefined : `${CONTENT_ID}${keyed}`}
-        aria-disabled={disabled ? "true" : undefined}
-        disabled={disabled ? true : undefined}
+        aria-disabled={readFlag(disabled) ? "true" : undefined}
+        disabled={disabled}
         data-state={isActive() ? "open" : "closed"}
         class={cls}
         on:click={function (e) {
@@ -157,7 +156,7 @@ export function accordion(options: AccordionOptions = {}): AccordionComponents {
             onToggle();
             return;
           }
-          toggle(keyed, disabled ? true : undefined);
+          toggle(keyed, readFlag(disabled));
         }}
         {...attrs}
       >
@@ -169,8 +168,7 @@ export function accordion(options: AccordionOptions = {}): AccordionComponents {
   const Content = (props: AccordionContentProps): JSX.Element => {
     const { value: itemValue, active, children, class: cls, ...attrs } = props;
     const keyed = itemValue ?? "";
-    const isActive = (): boolean =>
-      active !== undefined ? (isFunction(active) ? active() : active) : isOpen(keyed);
+    const isActive = (): boolean => resolveOverride(active, () => isOpen(keyed));
 
     return (
       <div

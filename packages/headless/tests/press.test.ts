@@ -76,6 +76,31 @@ describe("press family", () => {
     expect(onPressedChange).not.toHaveBeenCalled();
   });
 
+  test("a getter disabled toggle renders no disabled attribute until the getter flips", () => {
+    const locked = signal(false);
+    const root = mountPart(toggle().Root({ disabled: () => locked(), children: "Bold" }));
+    expect(root.hasAttribute("disabled")).toBe(false);
+    locked(true);
+    flush();
+    expect(root.hasAttribute("disabled")).toBe(true);
+    locked(false);
+    flush();
+    expect(root.hasAttribute("disabled")).toBe(false);
+  });
+
+  test("a getter disabled toggle blocks clicks while the getter reads true and presses once it reads false", () => {
+    const locked = signal(true);
+    const root = mountPart(toggle().Root({ disabled: () => locked(), children: "Bold" }));
+    root.dispatchEvent(new Event("click"));
+    flush();
+    expect(root.getAttribute("aria-pressed")).toBe("false");
+    locked(false);
+    flush();
+    root.dispatchEvent(new Event("click"));
+    flush();
+    expect(root.getAttribute("aria-pressed")).toBe("true");
+  });
+
   test("a toggle chains a user on:click before the owned press", () => {
     const userClick = vi.fn(function (this: HTMLElement, e: Event) {
       void e;
@@ -356,6 +381,26 @@ describe("press family", () => {
     items[1]!.dispatchEvent(new Event("click"));
     flush();
     expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  test("a toggleGroup item gates its click through a getter disabled", () => {
+    const locked = signal(true);
+    const onValueChange = vi.fn((value: string | string[]) => value);
+    const parts = toggleGroup({ onValueChange });
+    const root = mountPart(
+      parts.Root({ children: parts.Item({ value: "b", disabled: () => locked(), children: "B" }) }),
+    );
+    const item = root.querySelector("[data-slot='toggle-group-item']") as HTMLElement;
+    item.dispatchEvent(new Event("click"));
+    flush();
+    expect(item.getAttribute("aria-pressed")).toBe("false");
+    expect(onValueChange).not.toHaveBeenCalled();
+    locked(false);
+    flush();
+    item.dispatchEvent(new Event("click"));
+    flush();
+    expect(item.getAttribute("aria-pressed")).toBe("true");
+    expect(onValueChange.mock.calls[0]).toEqual(["b"]);
   });
 
   test("an item's pressed and onSelect overrides apply for manual composition", () => {

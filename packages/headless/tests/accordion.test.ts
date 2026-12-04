@@ -189,6 +189,36 @@ describe("accordion", () => {
     expect(document.activeElement).toBe(triggers[2]!);
   });
 
+  test("a getter disabled trigger mirrors the resolved flag onto aria-disabled and disabled", () => {
+    const locked = signal(false);
+    const parts = accordion();
+    const trigger = mountPart(
+      parts.Trigger({ value: "a", disabled: () => locked(), children: "A" }),
+    );
+    expect(trigger.hasAttribute("aria-disabled")).toBe(false);
+    expect(trigger.hasAttribute("disabled")).toBe(false);
+    locked(true);
+    flush();
+    expect(trigger.getAttribute("aria-disabled")).toBe("true");
+    expect(trigger.hasAttribute("disabled")).toBe(true);
+  });
+
+  test("a getter disabled trigger toggles once the getter reads false", () => {
+    const locked = signal(true);
+    const parts = accordion();
+    const trigger = mountPart(
+      parts.Trigger({ value: "a", disabled: () => locked(), children: "A" }),
+    );
+    trigger.dispatchEvent(new Event("click"));
+    flush();
+    expect(trigger.getAttribute("data-state")).toBe("closed");
+    locked(false);
+    flush();
+    trigger.dispatchEvent(new Event("click"));
+    flush();
+    expect(trigger.getAttribute("data-state")).toBe("open");
+  });
+
   test("the aria id cycle pairs each trigger with its value-keyed region", () => {
     const parts = accordion({ defaultValue: "alpha" });
     const { triggers, contents } = mountItems(parts);
