@@ -83,9 +83,9 @@ Canonical split case: `bundle.mjs` (875 lines) — caching, esbuild bundling, te
 | `logger` (`utils/logger.ts`) | `info` / `success` / `warn` / `error` with consistent prefixes | bare `console.log` / `console.error` |
 | `execCommand` (`utils/exec.ts`) | spawn + timeout + captured stdout/stderr | raw `child_process.spawn` |
 | `execCommandInherited` | spawn with inherited stdio (terminal passthrough) | raw `child_process.spawn` |
-| `ensureDir` / `readJson` / `writeJson` / `scanDirRecursive` / `fileExists` (`utils/fs.ts`) | fs helpers | raw `node:fs` ceremony |
+| `fileExists` / `ensureDir` / `readJson` / `writeJson` / `scanDirRecursive` (`utils/fs.ts`) and their `*Sync` twins `fileExistsSync` / `ensureDirSync` / `readJsonSync` / `writeJsonSync` / `walkFiles(dir, exts, { exclude })` | fs helpers — the async form in async code, the `*Sync` twin in synchronous guards; `walkFiles` is `scanDirRecursive`'s sync form with directory exclusion (`node_modules`, `dist` by default) | raw `node:fs` ceremony: `existsSync`, `mkdirSync`, `JSON.parse(readFileSync(…))`, a hand-rolled recursive walker |
 | `projectRoot` / `packagesDir` / `pluginsDir` / `getPackagePath` (`utils/paths.ts`) | resolved paths | `path.resolve(process.cwd())` per file |
-| `getPackageInfo` / `isValidPackage` (`utils/packages.ts`) | package enumeration + metadata | ad-hoc `fs.readdir` + filter |
+| `getPackageInfo` / `isValidPackage` (`utils/package-info.ts`) | package enumeration + metadata | ad-hoc `fs.readdir` + filter |
 
 A script that re-implements what a util already does is a DRY violation and a drift source.
 
@@ -134,6 +134,7 @@ Run this when holding a scripts file (`scripts/**/*.ts`, `utils/**/*.ts`). Each 
   - Exception: raw `spawn` is allowed when a script must capture output from a process that intentionally exits non-zero (e.g., test coverage output from failing tests). The function must include a JSDoc comment explaining why the non-rejecting contract is necessary.
 - [ ] Uses `projectRoot` / `packagesDir` not per-file `path.resolve(process.cwd())`
 - [ ] Uses `getPackageInfo` / `isValidPackage` not ad-hoc `fs.readdir` + filter
+- [ ] Uses the fs helpers, not raw `node:fs` ceremony — `fileExists`/`fileExistsSync`, `ensureDir`/`ensureDirSync`, `readJson`/`readJsonSync`, `writeJson`/`writeJsonSync`, `scanDirRecursive`/`walkFiles` for recursive collection (sole exception: shipped sourcemaps in `bundle/optimize.ts` stay unindented — `writeJson`'s 2-space indent bloats `.map` bytes)
 - [ ] No re-implementation of an existing util
 
 **Types & style**
