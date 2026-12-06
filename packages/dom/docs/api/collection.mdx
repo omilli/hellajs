@@ -82,7 +82,7 @@ $collection(".counter")
 const status = signal("idle");
 
 $collection(".label").text("Hello"); // Static text on every match
-$collection(".status").text(() => status()); // Updates on every match when status changes
+$collection(".status").text(status); // Updates on every match when status changes
 ```
 
 `.attr()` takes an object of attributes. A function value updates the attribute when its signals change.
@@ -91,9 +91,9 @@ $collection(".status").text(() => status()); // Updates on every match when stat
 const isLoading = signal(false);
 
 $collection(".btn").attr({
-  disabled: () => isLoading(), // Removed when false, set when true
+  disabled: isLoading, // Removed when false, set when true
   class: ["btn", "primary"], // Joined with spaces
-  "data-count": () => count(),
+  "data-count": count,
 });
 ```
 

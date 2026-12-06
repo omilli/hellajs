@@ -187,7 +187,7 @@ describe("hoverCard", () => {
   test("a controlled open getter drives the parts and keeps internal state out", async () => {
     const open = signal(false);
     const onOpenChange = vi.fn<(open: boolean) => void>(() => {});
-    const parts = hoverCard({ open: () => open(), onOpenChange, openDelay: 5 });
+    const parts = hoverCard({ open, onOpenChange, openDelay: 5 });
     const trigger = await mountHoverCard(parts);
 
     pointerEnter(trigger);

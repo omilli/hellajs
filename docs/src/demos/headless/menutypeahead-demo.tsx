@@ -65,7 +65,7 @@ export function MenuTypeaheadDemo() {
           Delete
         </button>
       </div>
-      <p class="note">{() => report()}</p>
+      <p class="note">{report}</p>
     </div>
   );
 }

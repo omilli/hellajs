@@ -90,7 +90,7 @@ const agreed = signal(false);
 
 const Consent = () => {
   const Check = checkbox({
-    checked: () => agreed(),
+    checked: agreed,
     onCheckedChange: (next) => agreed(next),
   });
 

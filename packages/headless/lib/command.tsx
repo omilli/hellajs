@@ -577,7 +577,7 @@ export function command(options: CommandOptions = {}): CommandComponents {
                     type="button"
                     data-slot="dialog-close"
                     data-state={state}
-                    on:click={() => onClose()}
+                    on:click={onClose}
                   >
                     {closeIcon()}
                     <span>Close</span>

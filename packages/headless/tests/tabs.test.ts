@@ -108,7 +108,7 @@ describe("tabs", () => {
   test("a controlled value accessor reports without writing; the controller's write reflects", async () => {
     const value = signal("alpha");
     const onValueChange = vi.fn((next: string) => value(next));
-    const parts = tabs({ value: () => value(), onValueChange });
+    const parts = tabs({ value, onValueChange });
     const { root, items } = mountList(parts);
     await awaitWiring(root);
     const gammaPanel = mountPart(parts.Content({ value: "gamma", children: "Gamma body" }));
@@ -220,7 +220,7 @@ describe("tabs", () => {
     const parts = tabs({ onValueChange });
     const root = mountPart(
       parts.List({
-        children: parts.Trigger({ value: "a", disabled: () => locked(), children: "A" }),
+        children: parts.Trigger({ value: "a", disabled: locked, children: "A" }),
       }),
     );
     const trigger = root.querySelector("[role='tab']") as HTMLElement;
@@ -235,7 +235,7 @@ describe("tabs", () => {
     const parts = tabs();
     const root = mountPart(
       parts.List({
-        children: parts.Trigger({ value: "a", disabled: () => locked(), children: "A" }),
+        children: parts.Trigger({ value: "a", disabled: locked, children: "A" }),
       }),
     );
     const trigger = root.querySelector("[role='tab']") as HTMLElement;

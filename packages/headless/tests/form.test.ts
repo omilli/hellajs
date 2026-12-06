@@ -177,7 +177,7 @@ describe("form", () => {
 
   test("the item reads its error accessor reactively", async () => {
     const invalid = signal(false);
-    const root = mountPart(FormItem({ error: () => invalid(), children: "x" }));
+    const root = mountPart(FormItem({ error: invalid, children: "x" }));
     await delay();
     expect(root.getAttribute("data-error")).toBe("false");
     invalid(true);
@@ -200,8 +200,8 @@ describe("form", () => {
 
   test("the label and control error flags accept accessors", async () => {
     const invalid = signal(false);
-    const label = mountPart(FormLabel({ error: () => invalid(), children: "Email" }));
-    const control = mountPart(FormControl({ invalid: () => invalid(), children: "x" }));
+    const label = mountPart(FormLabel({ error: invalid, children: "Email" }));
+    const control = mountPart(FormControl({ invalid, children: "x" }));
     await delay();
     expect(label.getAttribute("data-error")).toBe("false");
     expect(label.hasAttribute("aria-invalid")).toBe(false);

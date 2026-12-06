@@ -52,7 +52,7 @@ const value = signal("account");
 
 const Settings = () => {
   const Tabs = tabs({
-    value: () => value(),
+    value,
     onValueChange: (next) => value(next),
   });
 

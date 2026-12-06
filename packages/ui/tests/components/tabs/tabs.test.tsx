@@ -340,7 +340,7 @@ describe("tabs", () => {
       const active = signal("beta");
       const { root, tabs, panels } = mountTabs(variant, {
         items,
-        value: () => active(),
+        value: active,
         onValueChange: (v) => active(v),
       });
       await awaitWiring(root);

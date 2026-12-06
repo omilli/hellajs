@@ -348,10 +348,7 @@ export function resource<T, K = undefined, TTransformed = T>(
       });
 
       const shared = structuralSharing
-        ? structuralShare<T>(
-            untracked(() => rawData()),
-            result,
-          )
+        ? structuralShare<T>(untracked<T | undefined>(rawData), result)
         : result;
       setCacheData(fetcherFn, cacheKey, shared, cacheTime, staleTime ?? Infinity);
       !currentSignal.aborted && handleSuccess(shared);
@@ -607,11 +604,11 @@ export function resource<T, K = undefined, TTransformed = T>(
 
   return {
     data,
-    error: () => error(),
-    isLoading: () => isLoading(),
-    isFetching: () => isFetching(),
+    error,
+    isLoading,
+    isFetching,
     isIdle,
-    isPaused: () => paused(),
+    isPaused: paused,
     status,
     fetch: (options?: FetchOptions) => run(options?.force ?? false, true),
     abort,

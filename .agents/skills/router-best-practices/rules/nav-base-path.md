@@ -16,7 +16,7 @@ import { navigate, router } from "@hellajs/router";
 
 router({
   base: "/app",
-  routes: { "/app/dashboard": () => renderDash() }, // pattern carries the base:
+  routes: { "/app/dashboard": renderDash }, // pattern carries the base:
 });
 // the URL /app/app/dashboard is what matches; real /app/dashboard never does
 navigate("/app/settings"); // commits /app/app/settings

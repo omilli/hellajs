@@ -40,7 +40,7 @@ export function RovingTabIndexDemo() {
         <button role="tab" type="button">Two</button>
         <button role="tab" type="button">Three</button>
       </div>
-      <p class="note">{() => report()}</p>
+      <p class="note">{report}</p>
     </div>
   );
 }

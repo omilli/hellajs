@@ -33,13 +33,13 @@ const align = signal("left");
 const checkedCount = signal(0);
 
 const Bold = toggle({
-  pressed: () => bold(),
+  pressed: bold,
   onPressedChange: (next) => bold(next),
 });
 const Dark = toggleSwitch();
 const Terms = checkbox({ indeterminate: () => checkedCount() > 0 && checkedCount() < 3 });
 const Align = toggleGroup({
-  value: () => align(),
+  value: align,
   onValueChange: (next) => {
     if (typeof next === "string") align(next); // single mode reports "" on deselect
   },

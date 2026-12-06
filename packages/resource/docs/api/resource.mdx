@@ -297,7 +297,7 @@ Returns the current `key` value as written, not the form the cache compares it b
 import { signal } from '@hellajs/core';
 
 const userId = signal(1);
-const keyed = resource((key) => fetch(`/api/users/${key}`).then(r => r.json()), { key: () => userId() });
+const keyed = resource((key) => fetch(`/api/users/${key}`).then(r => r.json()), { key: userId });
 console.log(keyed.cacheKey()); // 1
 userId(2);
 console.log(keyed.cacheKey()); // 2
@@ -385,7 +385,7 @@ import { flush, signal } from '@hellajs/core';
 
 const userId = signal(1);
 const user = resource((id) => fetch(`/api/users/${id}`).then((r) => r.json()), {
-  key: () => userId(),
+  key: userId,
   refetchOnKeyChange: true,
   keepPreviousData: false,
 });
@@ -515,7 +515,7 @@ import { signal } from '@hellajs/core';
 
 const userId = signal<string | null>(null);
 const conditional = resource((id) => fetch(`/api/users/${id}`).then((r) => r.json()), {
-  key: () => userId(),
+  key: userId,
   enabled: () => userId() !== null,
   refetchOnKeyChange: true,
 });

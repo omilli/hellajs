@@ -191,7 +191,7 @@ describe("combobox", () => {
     const parts = combobox({
       items: FRUITS,
       multiple: true,
-      value: () => current(),
+      value: current,
       onValueChange,
     });
     const { wrapper } = mountCombobox(parts, [
@@ -210,7 +210,7 @@ describe("combobox", () => {
     const onValueChange = vi.fn<(value: string | string[]) => void>(() => {});
     const parts = combobox({
       items: FRUITS,
-      value: () => current(),
+      value: current,
       onValueChange: (next) => {
         current(next as string);
         onValueChange(next);
@@ -365,7 +365,7 @@ describe("combobox", () => {
   test("a controlled open getter drives the parts and keeps internal state out", async () => {
     const open = signal(false);
     const onOpenChange = vi.fn<(open: boolean) => void>(() => {});
-    const parts = combobox({ items: FRUITS, open: () => open(), onOpenChange });
+    const parts = combobox({ items: FRUITS, open, onOpenChange });
     const { handle, wrapper } = mountCombobox(parts, [
       parts.List({ items: FRUITS, children: [parts.Empty({ children: "No items found." })] }),
     ]);

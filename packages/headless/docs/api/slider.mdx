@@ -163,7 +163,7 @@ const volume = signal([50]);
 
 const Volume = () => {
   const Slider = slider({
-    value: () => volume(),
+    value: volume,
     onValueChange: (next) => volume(next),
   });
 

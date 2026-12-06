@@ -6,7 +6,7 @@ export function DialogDemo() {
   const open = signal(false);
 
   const Dialog = dialog({
-    open: () => open(),
+    open,
     onOpenChange: (next) => open(next),
   });
 

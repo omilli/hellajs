@@ -7,7 +7,7 @@ export function MenubarDemo() {
   const note = signal("Click a title to open its menu.");
 
   const Menubar = menubar({
-    value: () => openMenu(),
+    value: openMenu,
     onValueChange: (next) => {
       openMenu(next);
       note(next ? `Menu open: ${next}` : "Menu closed.");
@@ -75,7 +75,7 @@ export function MenubarDemo() {
           <MenuRows.Item onSelect={() => note("Pasted")}>Paste</MenuRows.Item>
         </Edit.Content>
       </Menubar.Bar>
-      <p class="note">{() => note()}</p>
+      <p class="note">{note}</p>
     </div>
   );
 }

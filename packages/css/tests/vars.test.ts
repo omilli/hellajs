@@ -276,7 +276,7 @@ describe("vars", () => {
 
   test("varsEffect cleanup removes individual effect", () => {
     const color = signal("red");
-    const tracker = vi.fn(() => color());
+    const tracker = vi.fn<() => string>(color);
 
     vars({
       theme: {

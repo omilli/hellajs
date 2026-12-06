@@ -57,9 +57,7 @@ describe("dom", () => {
       const items = signal(["x", "y"]);
 
       mount(
-        <Box>
-          {() => ForEach({ each: () => items(), use: (item: string) => <span>{item}</span> })}
-        </Box>,
+        <Box>{() => ForEach({ each: items, use: (item: string) => <span>{item}</span> })}</Box>,
       );
       const box = document.getElementById("box")!;
       expect(box.textContent).toBe("xy");
@@ -72,7 +70,7 @@ describe("dom", () => {
     test("keeps reactive text children inside children arrays as text, in place", () => {
       const count = signal(7);
 
-      mount(component(Box as ComponentFn, { children: [() => count()] }) as TemplateBuildFn);
+      mount(component(Box as ComponentFn, { children: [count] }) as TemplateBuildFn);
       const box = document.getElementById("box")!;
       expect(box.textContent).toBe("7");
       const textNode = box.firstChild!;

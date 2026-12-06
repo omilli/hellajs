@@ -29,13 +29,13 @@ import { popover, toggleGroup } from "@hellajs/headless";
 
 const open = signal(false);
 const Popover = popover({
-  open: () => open(),
+  open,
   onOpenChange: (next) => open(next), // the controller writes its signal
 });
 
 const size = signal("m");
 const Size = toggleGroup({
-  value: () => size(),
+  value: size,
   onValueChange: (next) => {
     if (typeof next === "string") size(next); // "" reports a single-mode deselect
   },

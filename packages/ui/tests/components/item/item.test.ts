@@ -60,7 +60,7 @@ describe("item", () => {
 
   test.each(itemVariants)("$part $style tracks a reactive selected() signal", (variant) => {
     const selected = signal(true);
-    const root = renderVariant(variant, { selected: () => selected(), children: ["x"] });
+    const root = renderVariant(variant, { selected, children: ["x"] });
     expect(root.getAttribute("data-selected")).toBe("true");
     expect(root.getAttribute("aria-selected")).toBe("true");
     selected(false);

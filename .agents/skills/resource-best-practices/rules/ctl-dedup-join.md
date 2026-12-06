@@ -18,7 +18,7 @@ import { resource } from "@hellajs/resource";
 const topic = signal("react");
 let inFlight = false; // hand-rolled guard duplicating deduplicate
 const posts = resource((t: string) => fetch(`/api/posts?topic=${t}`).then((r) => r.json()), {
-  key: () => topic(),
+  key: topic,
 });
 function load() {
   if (inFlight) return;

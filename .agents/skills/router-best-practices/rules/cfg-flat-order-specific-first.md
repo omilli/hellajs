@@ -16,7 +16,7 @@ import { router } from "@hellajs/router";
 
 router({
   routes: {
-    "/users/:id": () => renderUser(), // matches "/users/new" first - the generic
+    "/users/:id": renderUser, // matches "/users/new" first - the generic
     "/users/new": () => renderCreate(), // pattern shadows it: never reached
   },
 });

@@ -54,7 +54,7 @@ const total = count();
 // Stays at the value count had at that moment
 
 // untracked: read once inside the template
-<h1>{untracked(() => count())}</h1>
+<h1>{untracked(count)}</h1>
 // No update on later writes
 ```
 

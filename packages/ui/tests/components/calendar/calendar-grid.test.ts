@@ -108,7 +108,7 @@ describe("calendar", () => {
       expect(caption(rollover)).toBe("January 2026");
 
       const month = signal(new Date(2025, 0, 1));
-      const controlled = calendarRoot(variant, { month: () => month() });
+      const controlled = calendarRoot(variant, { month });
       controlled
         .querySelector("[data-slot='calendar-next']")!
         .dispatchEvent(new Event("click", { bubbles: true }));

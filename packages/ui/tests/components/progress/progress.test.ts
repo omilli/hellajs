@@ -68,7 +68,7 @@ describe("progress", () => {
     "$style updates the width when a reactive value changes",
     (variant) => {
       const value = signal(20);
-      const root = renderVariant(variant, { value: () => value() });
+      const root = renderVariant(variant, { value });
       const indicator = root.querySelector("[data-slot='progress-indicator']")!;
       expect(root.getAttribute("aria-valuenow")).toBe("20");
       expect(indicator.getAttribute("style")).toContain("translateX(-80%)");

@@ -65,7 +65,7 @@ import { router } from "@hellajs/router";
 
 router({
   routes: {
-    "/users/:id": () => renderUser(), // matches "/users/new" first - the generic
+    "/users/:id": renderUser, // matches "/users/new" first - the generic
     "/users/new": () => renderCreate(), // pattern shadows it: never reached
   },
 });
@@ -109,12 +109,12 @@ Route maps are cached by object identity: `router()` builds each map's sorted en
 import { router } from "@hellajs/router";
 
 const appRoutes = {
-  "/": () => renderHome(),
+  "/": renderHome,
 };
 
 router({ routes: appRoutes });
 
-appRoutes["/about"] = () => renderAbout(); // invisible: the entry cache still
+appRoutes["/about"] = renderAbout; // invisible: the entry cache still
 // holds the registration-time snapshot; "/about" resolves to notFound
 ```
 
@@ -427,7 +427,7 @@ import { navigate, router } from "@hellajs/router";
 
 router({
   base: "/app",
-  routes: { "/app/dashboard": () => renderDash() }, // pattern carries the base:
+  routes: { "/app/dashboard": renderDash }, // pattern carries the base:
 });
 // the URL /app/app/dashboard is what matches; real /app/dashboard never does
 navigate("/app/settings"); // commits /app/app/settings
@@ -641,7 +641,7 @@ router({
           if (!ok) navigateToLogin();
         });
       },
-      handler: () => renderAdmin(),
+      handler: renderAdmin,
     },
   },
 });
@@ -695,7 +695,7 @@ router({
       trackPageView(route().path);
     },
   },
-  routes: { "/": () => renderHome() },
+  routes: { "/": renderHome },
 });
 ```
 
@@ -734,11 +734,11 @@ import { router } from "@hellajs/router";
 router({
   routes: {
     "/panel": {
-      after: () => initPanelState(), // runs AFTER the child handler - too late
+      after: initPanelState, // runs AFTER the child handler - too late
       children: {
         "/stats": {
-          before: () => readPanelState(), // undefined: panel not initialized yet
-          handler: () => renderStats(),
+          before: readPanelState, // undefined: panel not initialized yet
+          handler: renderStats,
         },
       },
     },
@@ -798,7 +798,7 @@ router({
       before: () => {
         if (!isAuthed()) navigate("/login");
       },
-      handler: () => renderAdmin(),
+      handler: renderAdmin,
     },
   },
 });
@@ -840,7 +840,7 @@ import { router } from "@hellajs/router";
 router({
   routes: {
     "/editor": {
-      handler: () => renderEditor(),
+      handler: renderEditor,
       leave: () => "/save", // every departure redirects - including the one
       // away from /save; the loop caps at 20 hops and cancels
     },
@@ -931,7 +931,7 @@ import { router } from "@hellajs/router";
 
 router({
   mode: "memory",
-  routes: { "/step/:n": () => renderStep() },
+  routes: { "/step/:n": renderStep },
 });
 
 // later: wiring a back button against history that memory mode never writes
@@ -970,7 +970,7 @@ Reference: `packages/router/lib/router.ts attachListeners` and `packages/router/
 ```ts
 import { navigate, router } from "@hellajs/router";
 
-router({ routes: { "/about": () => renderAbout() } });
+router({ routes: { "/about": renderAbout } });
 
 // duplicate interceptor: both this and the built-in handler fire,
 // and none of the built-in skip rules are respected
@@ -1069,7 +1069,7 @@ router({
   routes: {
     "/admin": {
       before: async () => (await loadSession()).valid,
-      handler: () => renderAdmin(),
+      handler: renderAdmin,
     },
   },
   url: "/admin",
@@ -1114,12 +1114,12 @@ Reference: `packages/router/lib/router.ts` and `packages/router/lib/internal/mat
 ```ts
 import { router } from "@hellajs/router";
 
-router({ routes: { "/": () => renderHome() } });
+router({ routes: { "/": renderHome } });
 
 // manual listener surgery: the old popstate handler is still attached,
 // and the new one now double-fires resolutions
 window.addEventListener("popstate", () => window.dispatchEvent(new PopStateEvent("popstate")));
-router({ routes: { "/v2": () => renderV2() } });
+router({ routes: { "/v2": renderV2 } });
 ```
 
 **Correct (what is right):**
@@ -1155,7 +1155,7 @@ import { router } from "@hellajs/router";
 // between tests: config is replaced, but the previous test's leave-guard
 // chain is still armed - its leave hooks fire on this test's first navigation
 router({
-  routes: { "/next": () => renderNext() },
+  routes: { "/next": renderNext },
 });
 ```
 

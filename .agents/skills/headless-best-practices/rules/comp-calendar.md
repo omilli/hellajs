@@ -33,7 +33,7 @@ import { calendar, CalendarRows } from "@hellajs/headless";
 const picked = signal(new Date());
 const Booker = calendar({
   mode: "single",
-  value: () => picked(),
+  value: picked,
   onValueChange: (value) => {
     if (value instanceof Date) picked(value); // the mode's shape
   },

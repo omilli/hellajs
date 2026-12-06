@@ -6,7 +6,7 @@ export function TabsDemo() {
   const value = signal("account");
 
   const Tabs = tabs({
-    value: () => value(),
+    value,
     onValueChange: (next) => value(next),
   });
 

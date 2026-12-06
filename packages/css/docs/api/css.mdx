@@ -273,14 +273,12 @@ const spacing = signal('1rem');
 try {
   css({
     '.card': {
-      padding: () => spacing(),
+      padding: spacing,
     },
   });
 } catch {}
 
 // ✅ Reactive values are vars leaves
-const theme = vars({
-  spacing: () => spacing(),
-});
+const theme = vars({ spacing });
 console.log(theme.spacing); // 'var(--spacing)'
 ```

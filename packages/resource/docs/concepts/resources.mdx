@@ -55,7 +55,7 @@ import { resource } from '@hellajs/resource';
 const userId = signal(1);
 const posts = resource(
   (id) => fetch(`/api/users/${id}/posts`).then((r) => r.json()),
-  { key: () => userId() },
+  { key: userId },
 );
 
 userId(2);

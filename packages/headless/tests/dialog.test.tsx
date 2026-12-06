@@ -135,7 +135,7 @@ describe("dialog", () => {
     const open = signal(true);
     const onOpenChange = vi.fn<(open: boolean) => void>(() => {});
     const parts = dialog({
-      open: () => open(),
+      open,
       onOpenChange: (next) => {
         onOpenChange(next);
         open(next);
@@ -185,7 +185,7 @@ describe("dialog", () => {
   test("a controlled open getter drives the parts, reports factory flips, and keeps internal state out", async () => {
     const open = signal(false);
     const onOpenChange = vi.fn<(open: boolean) => void>(() => {});
-    const parts = dialog({ open: () => open(), onOpenChange });
+    const parts = dialog({ open, onOpenChange });
     const trigger = mountDialog(parts);
 
     trigger.dispatchEvent(new Event("click"));
@@ -283,7 +283,7 @@ describe("dialog", () => {
   test("fallbackMs overrides the exit budget", async () => {
     const open = signal(true);
     const parts = dialog({
-      open: () => open(),
+      open,
       onOpenChange: (next) => open(next),
       fallbackMs: 400,
     });

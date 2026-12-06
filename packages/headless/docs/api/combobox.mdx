@@ -222,7 +222,7 @@ const fruit = signal("");
 const Pick = () => {
   const Combobox = combobox({
     items: fruits,
-    value: () => fruit(),
+    value: fruit,
     onValueChange: (next) => fruit(next as string),
   });
 

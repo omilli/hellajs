@@ -14,12 +14,12 @@ tags: reconfiguration, listeners, re-init
 ```ts
 import { router } from "@hellajs/router";
 
-router({ routes: { "/": () => renderHome() } });
+router({ routes: { "/": renderHome } });
 
 // manual listener surgery: the old popstate handler is still attached,
 // and the new one now double-fires resolutions
 window.addEventListener("popstate", () => window.dispatchEvent(new PopStateEvent("popstate")));
-router({ routes: { "/v2": () => renderV2() } });
+router({ routes: { "/v2": renderV2 } });
 ```
 
 **Correct (what is right):**

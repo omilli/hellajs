@@ -234,7 +234,7 @@ describe("tooltip", () => {
   test("a controlled open getter drives the parts and keeps internal state out", async () => {
     const open = signal(false);
     const onOpenChange = vi.fn<(open: boolean) => void>(() => {});
-    const parts = tooltip({ open: () => open(), onOpenChange, delay: 5 });
+    const parts = tooltip({ open, onOpenChange, delay: 5 });
     const trigger = await mountTooltip(parts);
 
     pointerEnter(trigger);

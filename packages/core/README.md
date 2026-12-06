@@ -46,7 +46,7 @@ effectCleanup();
 
 // Read signal inside effect without creating dependency
 effect(() => {
-  const current = untracked(() => multiplier());
+  const current = untracked<number>(multiplier);
   console.log(`Count: ${count()}, Multiplier: ${current}`);
   // Only re-runs when count changes, not multiplier
 });

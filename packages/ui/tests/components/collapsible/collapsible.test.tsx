@@ -96,7 +96,7 @@ describe("collapsible", () => {
       const { trigger, content } = mountCollapsible(variant, {
         trigger: "More",
         content: "Details",
-        open: () => open(),
+        open,
         onOpenChange,
       });
       expect(content.getAttribute("data-state")).toBe("closed");

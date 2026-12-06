@@ -838,9 +838,7 @@ import { signal } from "@hellajs/core";
 import { vars } from "@hellajs/css";
 
 const scale = signal(1);
-const tokens = vars({
-  scale: () => scale(),
-});
+const tokens = vars({ scale });
 
 scale(1.5);
 
@@ -857,9 +855,7 @@ import { signal } from "@hellajs/core";
 import { style, vars } from "@hellajs/css";
 
 const scale = signal(1);
-const tokens = vars({
-  scale: () => scale(),
-});
+const tokens = vars({ scale });
 
 const box = style("box", {
   transform: `scale(${tokens.scale})`,

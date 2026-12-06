@@ -17,7 +17,7 @@ import { router } from "@hellajs/router";
 // between tests: config is replaced, but the previous test's leave-guard
 // chain is still armed - its leave hooks fire on this test's first navigation
 router({
-  routes: { "/next": () => renderNext() },
+  routes: { "/next": renderNext },
 });
 ```
 

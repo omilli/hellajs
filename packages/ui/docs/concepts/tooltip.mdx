@@ -36,7 +36,7 @@ import { Tooltip } from "./components/tooltip";
 
 const shown = signal(false);
 
-<Tooltip content="Save" open={() => shown()} onOpenChange={(next) => shown(next)}>
+<Tooltip content="Save" open={shown} onOpenChange={(next) => shown(next)}>
   <Button>Save</Button>
 </Tooltip>;
 // Hovering "Save" calls onOpenChange(true); the write opens the label

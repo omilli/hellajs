@@ -9,7 +9,7 @@ describe("core", () => {
 
       const runs = vi.fn(() => {
         a();
-        untracked(() => untrackedSig());
+        untracked<number>(untrackedSig);
       });
       effect(runs);
 
@@ -29,7 +29,7 @@ describe("core", () => {
       const runs = vi.fn(() => {
         t();
         untracked(() => {
-          untracked(() => s());
+          untracked<number>(s);
         });
       });
       effect(runs);

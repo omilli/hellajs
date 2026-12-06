@@ -127,7 +127,7 @@ describe("menubar", () => {
   test("a controlled bar value getter keeps the write out and reports every flip", async () => {
     const value = signal("");
     const onValueChange = vi.fn<(value: string) => void>(() => {});
-    const instance = menubar({ value: () => value(), onValueChange });
+    const instance = menubar({ value, onValueChange });
     const only = instance.menu({ value: "only" });
     const container = document.createElement("div");
     document.body.append(container);

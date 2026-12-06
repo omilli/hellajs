@@ -127,7 +127,7 @@ const code = signal("");
 
 const Verify = () => {
   const Otp = inputOtp({
-    value: () => code(),
+    value: code,
     onValueChange: (next) => code(next),
     onComplete: (value) => console.log("complete", value),
   });

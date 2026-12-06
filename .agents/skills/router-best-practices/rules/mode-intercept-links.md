@@ -14,7 +14,7 @@ tags: intercept, links, clicks, anchors
 ```ts
 import { navigate, router } from "@hellajs/router";
 
-router({ routes: { "/about": () => renderAbout() } });
+router({ routes: { "/about": renderAbout } });
 
 // duplicate interceptor: both this and the built-in handler fire,
 // and none of the built-in skip rules are respected

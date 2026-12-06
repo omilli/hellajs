@@ -183,7 +183,7 @@ const Palette = () => {
   const Command = command({ items: commands });
 
   return (
-    <Command.Dialog open={() => open()} onClose={() => open(false)} title="Commands">
+    <Command.Dialog open={open} onClose={() => open(false)} title="Commands">
       <Command.Input placeholder="Type a command" />
       <Command.List />
     </Command.Dialog>
@@ -245,7 +245,7 @@ const active = signal("open");
 const Palette = () => {
   const Command = command({
     items: commands,
-    value: () => active(),
+    value: active,
     onValueChange: (next) => active(next),
   });
 

@@ -197,23 +197,19 @@ describe("store", () => {
 
     test("leaves identical-content Set swap unwritten", () => {
       const data = store({ tags: new Set([{ x: 1 }, { x: 1 }]) });
-      expectUnwritten(
-        () => data.tags(),
-        () =>
-          data.$update((draft) => {
-            draft.tags = new Set([{ x: 1 }, { x: 1 }]);
-          }),
+      expectUnwritten(data.tags, () =>
+        data.$update((draft) => {
+          draft.tags = new Set([{ x: 1 }, { x: 1 }]);
+        }),
       );
     });
 
     test("compares NaN Set members by SameValueZero", () => {
       const data = store({ tags: new Set([Number.NaN, { x: 1 }]) });
-      expectUnwritten(
-        () => data.tags(),
-        () =>
-          data.$update((draft) => {
-            draft.tags = new Set([Number.NaN, { x: 1 }]);
-          }),
+      expectUnwritten(data.tags, () =>
+        data.$update((draft) => {
+          draft.tags = new Set([Number.NaN, { x: 1 }]);
+        }),
       );
     });
 
@@ -236,12 +232,10 @@ describe("store", () => {
 
     test("does not re-fire effects subscribed to untouched properties", () => {
       const data = store({ timestamp: new Date(1000), count: 0 });
-      expectUnwritten(
-        () => data.timestamp(),
-        () =>
-          data.$update((draft) => {
-            draft.count = 1;
-          }),
+      expectUnwritten(data.timestamp, () =>
+        data.$update((draft) => {
+          draft.count = 1;
+        }),
       );
       expect(data.count()).toBe(1);
     });

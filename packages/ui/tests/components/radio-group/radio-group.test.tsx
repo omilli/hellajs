@@ -124,7 +124,7 @@ describe("radio-group", () => {
       const onValueChange = vi.fn((next: string) => next);
       const { items: rendered } = mountRadioGroup(variant, {
         items,
-        value: () => value(),
+        value,
         onValueChange,
       });
       await awaitWiring(rendered[0]!.closest("[role='radiogroup']") as HTMLElement);

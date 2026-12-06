@@ -666,7 +666,7 @@ import { calendar, CalendarRows } from "@hellajs/headless";
 const picked = signal(new Date());
 const Booker = calendar({
   mode: "single",
-  value: () => picked(),
+  value: picked,
   onValueChange: (value) => {
     if (value instanceof Date) picked(value); // the mode's shape
   },
@@ -837,7 +837,7 @@ import { popover, PopoverRows } from "@hellajs/headless";
 
 const open = signal(false);
 const Settings = popover({
-  open: () => open(),
+  open,
   onOpenChange: (next) => open(next),
 });
 
@@ -899,7 +899,7 @@ const EmailField = () => (
       Email
     </FormLabel>
     <FormControl invalid={() => form.errors().email != null} describedBy="email-hint">
-      <input id="email" value={() => form.values.email()} />
+      <input id="email" value={form.values.email} />
       <FormDescription id="email-hint">We only use this to reply</FormDescription>
     </FormControl>
     <FormMessage errors={() => (form.errors().email ? [form.errors().email!] : [])} />
@@ -1013,11 +1013,11 @@ const fruits = [
 
 const FruitCombo = combobox({
   items: () => fruits, // data-driven: value-keyed ids, hidden non-matches
-  value: () => picked(),
+  value: picked,
   onValueChange: (next) => picked(typeof next === "string" ? next : ""),
 });
 const FruitSelect = select({
-  value: () => picked(),
+  value: picked,
   onValueChange: (next) => picked(next),
 });
 const Actions = command({
@@ -1092,7 +1092,7 @@ const MenuHost = () => (
     <File.Trigger>File</File.Trigger>
     <File.Content side="bottom" align="start">
       <MenuRows.Item shortcut="Ctrl+S">Save</MenuRows.Item>
-      <MenuRows.CheckboxItem checked={() => autoSave()} onCheckedChange={(next) => autoSave(next)}>
+      <MenuRows.CheckboxItem checked={autoSave} onCheckedChange={(next) => autoSave(next)}>
         Autosave
       </MenuRows.CheckboxItem>
       <MenuRows.RadioGroup
@@ -1106,7 +1106,7 @@ const MenuHost = () => (
             label: "Dark",
           },
         ]}
-        value={() => theme()}
+        value={theme}
         onValueChange={(next) => theme(next)}
       />
       <MenuRows.Separator />
@@ -1208,13 +1208,13 @@ const align = signal("left");
 const checkedCount = signal(0);
 
 const Bold = toggle({
-  pressed: () => bold(),
+  pressed: bold,
   onPressedChange: (next) => bold(next),
 });
 const Dark = toggleSwitch();
 const Terms = checkbox({ indeterminate: () => checkedCount() > 0 && checkedCount() < 3 });
 const Align = toggleGroup({
-  value: () => align(),
+  value: align,
   onValueChange: (next) => {
     if (typeof next === "string") align(next); // single mode reports "" on deselect
   },
@@ -1344,7 +1344,7 @@ const Price = slider({
   max: 500,
   step: 10,
   minStepsBetweenThumbs: 2,
-  value: () => price(), // accessor: controlled - reports only
+  value: price, // accessor: controlled - reports only
   onValueChange: (next) => price(next), // live drag mirror
   onValueCommit: (next) => savePrice(next), // release and key steps
 });
@@ -1497,13 +1497,13 @@ import { popover, toggleGroup } from "@hellajs/headless";
 
 const open = signal(false);
 const Popover = popover({
-  open: () => open(),
+  open,
   onOpenChange: (next) => open(next), // the controller writes its signal
 });
 
 const size = signal("m");
 const Size = toggleGroup({
-  value: () => size(),
+  value: size,
   onValueChange: (next) => {
     if (typeof next === "string") size(next); // "" reports a single-mode deselect
   },

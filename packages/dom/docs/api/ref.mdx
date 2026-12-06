@@ -70,7 +70,7 @@ $ref(".counter")
 const status = signal("idle");
 
 $ref(".label").text("Hello"); // Static text
-$ref(".status").text(() => status()); // Updates when status changes
+$ref(".status").text(status); // Updates when status changes
 $ref("#username").text("default value"); // Sets input.value
 ```
 
@@ -80,9 +80,9 @@ $ref("#username").text("default value"); // Sets input.value
 const isLoading = signal(false);
 
 $ref(".btn").attr({
-  disabled: () => isLoading(), // Removed when false, set when true
+  disabled: isLoading, // Removed when false, set when true
   class: ["btn", "primary"], // Joined with spaces
-  "data-count": () => count(),
+  "data-count": count,
 });
 ```
 

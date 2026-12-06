@@ -105,7 +105,7 @@ const open = signal<string>("shipping");
 <Accordion
   type="single"
   items={faq}
-  value={() => open()}
+  value={open}
   onValueChange={(next) => open(typeof next === "string" ? next : "")}
 />;
 // Clicking "Billing" writes "billing" into open; "shipping" closes

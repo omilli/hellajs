@@ -6,7 +6,7 @@ export function ToggleSwitchDemo() {
   const checked = signal(false);
 
   const ToggleSwitch = toggleSwitch({
-    checked: () => checked(),
+    checked,
     onCheckedChange: (next) => checked(next),
   });
 

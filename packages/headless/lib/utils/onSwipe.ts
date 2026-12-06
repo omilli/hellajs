@@ -18,7 +18,7 @@ const VELOCITY_WINDOW = 100;
  * const dispose = onSwipe(drawer, {
  *   onMove: ({ dx }) => setTranslate(dx),
  *   onCommit: ({ direction }) => { if (direction === "left") close(); },
- *   onCancel: () => snapBack(),
+ *   onCancel: snapBack,
  * });
  * ```
  * @param el Element receiving the pointer events.

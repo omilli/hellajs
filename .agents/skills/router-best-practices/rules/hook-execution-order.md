@@ -17,11 +17,11 @@ import { router } from "@hellajs/router";
 router({
   routes: {
     "/panel": {
-      after: () => initPanelState(), // runs AFTER the child handler - too late
+      after: initPanelState, // runs AFTER the child handler - too late
       children: {
         "/stats": {
-          before: () => readPanelState(), // undefined: panel not initialized yet
-          handler: () => renderStats(),
+          before: readPanelState, // undefined: panel not initialized yet
+          handler: renderStats,
         },
       },
     },

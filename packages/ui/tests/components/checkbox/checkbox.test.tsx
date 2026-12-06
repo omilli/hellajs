@@ -92,7 +92,7 @@ describe("checkbox", () => {
     (variant) => {
       const checked = signal(false);
       const onCheckedChange = vi.fn((checked: boolean) => checked);
-      const { root } = mountCheckbox(variant, { checked: () => checked(), onCheckedChange });
+      const { root } = mountCheckbox(variant, { checked, onCheckedChange });
       expect(root.getAttribute("aria-checked")).toBe("false");
       checked(true);
       flush();

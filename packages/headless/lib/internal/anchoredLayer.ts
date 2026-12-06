@@ -53,7 +53,7 @@ export interface AnchoredLayerOptions {
  *   state, // () => "open" | "closed"
  *   anchor: () => triggerNode,
  *   onDismiss: () => open(false),
- *   onExited: () => unmount(),
+ *   onExited: unmount,
  * });
  * ```
  * @param node The layer element the wiring arms against.

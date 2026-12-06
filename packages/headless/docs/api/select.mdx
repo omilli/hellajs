@@ -141,7 +141,7 @@ const fruit = signal("");
 
 const Picker = () => {
   const Select = select({
-    value: () => fruit(),
+    value: fruit,
     onValueChange: (next) => fruit(next),
   });
   const labels: Record<string, string> = { apple: "Granny Smith" };
@@ -231,7 +231,7 @@ const fruit = signal("");
 
 const Picker = () => {
   const Select = select({
-    value: () => fruit(),
+    value: fruit,
     onValueChange: (next) => fruit(next),
   });
 

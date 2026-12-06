@@ -149,7 +149,7 @@ describe("combobox", () => {
       const current = signal("blueberry");
       const root = renderVariant(variant, {
         items: FRUITS,
-        value: () => current(),
+        value: current,
         onValueChange: (next) => {
           current(next as string);
           onValueChange(next);
@@ -234,7 +234,7 @@ describe("combobox", () => {
       const root = renderVariant(variant, {
         items: FRUITS,
         showClear: true,
-        value: () => current(),
+        value: current,
         onValueChange: (next) => {
           current(next as string);
           onValueChange(next);
@@ -285,7 +285,7 @@ describe("combobox", () => {
       const root = renderVariant(variant, {
         items: FRUITS,
         multiple: true,
-        value: () => current(),
+        value: current,
         onValueChange: (next) => {
           current(next as string[]);
           onValueChange(next);
@@ -319,7 +319,7 @@ describe("combobox", () => {
     const current = signal("");
     const root = renderVariant(variant, {
       items: FRUITS,
-      value: () => current(),
+      value: current,
       onValueChange: (next) => onValueChange(next),
     });
     const input = queryInput(root);

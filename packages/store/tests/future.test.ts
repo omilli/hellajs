@@ -73,7 +73,7 @@ describe("store", () => {
 
     test("re-runs snapshot effects exactly once when a key materializes", () => {
       const s = store({ count: 0 });
-      const tracker = vi.fn(() => s.$snapshot());
+      const tracker = vi.fn(s.$snapshot);
 
       effect(tracker);
       expect(tracker).toHaveBeenCalledTimes(1);

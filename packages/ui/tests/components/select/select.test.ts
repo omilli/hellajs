@@ -185,7 +185,7 @@ describe("select", () => {
     const onValueChange = vi.fn<(value: string) => void>(() => {});
     const trigger = renderVariant(variant, {
       items: FRUITS,
-      value: () => current(),
+      value: current,
       onValueChange: (next) => {
         current(next);
         onValueChange(next);

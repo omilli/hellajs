@@ -112,7 +112,7 @@ export function combobox(options: ComboboxOptions = {}): ComboboxComponents {
         text: entry.label ?? entry.value,
         disabled: entry.disabled === true,
       })),
-    active: () => activeValue(),
+    active: activeValue,
     isSelected: (optionValue) => selectedList().includes(optionValue),
     highlight: (optionValue) => activeValue(optionValue),
     commit: (optionValue) => commit(optionValue),

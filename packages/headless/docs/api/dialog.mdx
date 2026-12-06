@@ -106,7 +106,7 @@ const open = signal(false);
 
 const App = () => {
   const Dialog = dialog({
-    open: () => open(),
+    open,
     onOpenChange: (next) => open(next),
     fallbackMs: 500,
   });
@@ -141,7 +141,7 @@ const open = signal(false);
 
 const App = () => {
   const Dialog = dialog({
-    open: () => open(),
+    open,
     onOpenChange: (next) => open(next),
   });
 
@@ -222,7 +222,7 @@ const open = signal(false);
 
 const App = () => {
   const Dialog = dialog({
-    open: () => open(),
+    open,
     onOpenChange: (next) => open(next),
   });
 

@@ -21,7 +21,7 @@ const userId = signal(1);
 const user = resource(
   (id) => fetch(`/api/users/${id}`).then((r) => r.json()),
   {
-    key: () => userId(),
+    key: userId,
     refetchOnKeyChange: true, // Fetches at once, then on every id change
     cacheTime: 60000, // Each user stays cached for 1 minute
   },

@@ -35,7 +35,7 @@ import { popover, PopoverRows } from "@hellajs/headless";
 
 const open = signal(false);
 const Settings = popover({
-  open: () => open(),
+  open,
   onOpenChange: (next) => open(next),
 });
 

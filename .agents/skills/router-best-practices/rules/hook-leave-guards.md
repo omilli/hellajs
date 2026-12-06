@@ -17,7 +17,7 @@ import { router } from "@hellajs/router";
 router({
   routes: {
     "/editor": {
-      handler: () => renderEditor(),
+      handler: renderEditor,
       leave: () => "/save", // every departure redirects - including the one
       // away from /save; the loop caps at 20 hops and cancels
     },

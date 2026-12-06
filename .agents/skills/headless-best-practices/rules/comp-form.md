@@ -46,7 +46,7 @@ const EmailField = () => (
       Email
     </FormLabel>
     <FormControl invalid={() => form.errors().email != null} describedBy="email-hint">
-      <input id="email" value={() => form.values.email()} />
+      <input id="email" value={form.values.email} />
       <FormDescription id="email-hint">We only use this to reply</FormDescription>
     </FormControl>
     <FormMessage errors={() => (form.errors().email ? [form.errors().email!] : [])} />

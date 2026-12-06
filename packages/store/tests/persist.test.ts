@@ -46,7 +46,7 @@ describe("store", () => {
       const data = store({ theme: "light" });
       const handle = persistStore(data, { read, write, clear });
 
-      const reads = vi.fn(() => handle.hydrated());
+      const reads = vi.fn(handle.hydrated);
       effect(reads);
       expect(reads).toHaveBeenCalledTimes(1);
 

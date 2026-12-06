@@ -6,7 +6,7 @@ export function InputOtpDemo() {
   const code = signal("");
 
   const InputOtp = inputOtp({
-    value: () => code(),
+    value: code,
     onValueChange: (next) => code(next),
     maxLength: 6,
   });

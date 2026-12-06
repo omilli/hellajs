@@ -354,7 +354,7 @@ describe("doc", () => {
   });
 
   test.each([
-    { label: "circular data", make: () => circular() },
+    { label: "circular data", make: circular },
     { label: "function data", make: () => () => 1 },
   ])("throws the wrapped error for data JSON.stringify cannot serialize ($label)", ({ make }) => {
     expect(() => doc({ body: "X", data: make() })).toThrow(

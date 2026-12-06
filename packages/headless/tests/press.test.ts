@@ -53,9 +53,7 @@ describe("press family", () => {
   test("a controlled toggle reports onPressedChange without writing the accessor", () => {
     const pressed = signal(false);
     const onPressedChange = vi.fn((value: boolean) => value);
-    const root = mountPart(
-      toggle({ pressed: () => pressed(), onPressedChange }).Root({ children: "Bold" }),
-    );
+    const root = mountPart(toggle({ pressed, onPressedChange }).Root({ children: "Bold" }));
     root.dispatchEvent(new Event("click"));
     flush();
     expect(onPressedChange).toHaveBeenCalledTimes(1);
@@ -78,7 +76,7 @@ describe("press family", () => {
 
   test("a getter disabled toggle renders no disabled attribute until the getter flips", () => {
     const locked = signal(false);
-    const root = mountPart(toggle().Root({ disabled: () => locked(), children: "Bold" }));
+    const root = mountPart(toggle().Root({ disabled: locked, children: "Bold" }));
     expect(root.hasAttribute("disabled")).toBe(false);
     locked(true);
     flush();
@@ -90,7 +88,7 @@ describe("press family", () => {
 
   test("a getter disabled toggle blocks clicks while the getter reads true and presses once it reads false", () => {
     const locked = signal(true);
-    const root = mountPart(toggle().Root({ disabled: () => locked(), children: "Bold" }));
+    const root = mountPart(toggle().Root({ disabled: locked, children: "Bold" }));
     root.dispatchEvent(new Event("click"));
     flush();
     expect(root.getAttribute("aria-pressed")).toBe("false");
@@ -165,7 +163,7 @@ describe("press family", () => {
   test("a controlled checkbox reports onCheckedChange without writing the accessor", () => {
     const checked = signal(false);
     const onCheckedChange = vi.fn((value: boolean) => value);
-    const parts = checkbox({ checked: () => checked(), onCheckedChange });
+    const parts = checkbox({ checked, onCheckedChange });
     const root = mountPart(parts.Root({ children: parts.Indicator({}) }));
     root.dispatchEvent(new Event("click"));
     flush();
@@ -215,7 +213,7 @@ describe("press family", () => {
   test("a controlled switch reports onCheckedChange without writing the accessor", () => {
     const checked = signal(true);
     const onCheckedChange = vi.fn((value: boolean) => value);
-    const root = mountPart(toggleSwitch({ checked: () => checked(), onCheckedChange }).Root({}));
+    const root = mountPart(toggleSwitch({ checked, onCheckedChange }).Root({}));
     root.dispatchEvent(new Event("click"));
     flush();
     expect(onCheckedChange.mock.calls.at(-1)).toEqual([false]);
@@ -317,7 +315,7 @@ describe("press family", () => {
   test("a controlled single value reports requests without writing the accessor", () => {
     const value = signal("bold");
     const onValueChange = vi.fn((value: string | string[]) => value);
-    const parts = toggleGroup({ value: () => value(), onValueChange });
+    const parts = toggleGroup({ value, onValueChange });
     const root = mountPart(
       parts.Root({ children: [parts.Item({ value: "bold", children: "Bold" })] }),
     );
@@ -388,7 +386,7 @@ describe("press family", () => {
     const onValueChange = vi.fn((value: string | string[]) => value);
     const parts = toggleGroup({ onValueChange });
     const root = mountPart(
-      parts.Root({ children: parts.Item({ value: "b", disabled: () => locked(), children: "B" }) }),
+      parts.Root({ children: parts.Item({ value: "b", disabled: locked, children: "B" }) }),
     );
     const item = root.querySelector("[data-slot='toggle-group-item']") as HTMLElement;
     item.dispatchEvent(new Event("click"));
@@ -479,7 +477,7 @@ describe("press family", () => {
   test("a controlled radio group reports requests without writing the accessor", () => {
     const value = signal("alpha");
     const onValueChange = vi.fn((value: string) => value);
-    const parts = radioGroup({ value: () => value(), onValueChange });
+    const parts = radioGroup({ value, onValueChange });
     const root = mountPart(
       parts.Root({
         children: [

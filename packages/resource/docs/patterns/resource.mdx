@@ -33,7 +33,7 @@ const userId = signal(1);
 const posts = resource(
   (id) => fetch(`/api/users/${id}/posts`).then((r) => r.json()),
   {
-    key: () => userId(),
+    key: userId,
     refetchOnKeyChange: true,
   },
 );
@@ -72,7 +72,7 @@ const userId = signal(1);
 const fetchUser = async (id: number) => (await fetch(`/api/users/${id}`)).json();
 
 const userResource = resource(fetchUser, {
-  key: () => userId(),
+  key: userId,
   cacheTime: 60000,
 });
 
@@ -230,7 +230,7 @@ const gate = signal(false);
 const conditional = resource(
   () => fetch('/api/data').then((r) => r.json()),
   {
-    enabled: () => gate(),
+    enabled: gate,
     refetchOnKeyChange: true,
   }
 );

@@ -32,10 +32,7 @@ function mountAlertDialog(
 ) {
   const open = signal(false);
   const container = setupContainer();
-  mount(
-    <div>{variant.render({ ...props, open: () => open(), children: props.children ?? [] })}</div>,
-    container,
-  );
+  mount(<div>{variant.render({ ...props, open, children: props.children ?? [] })}</div>, container);
   const panel = async (): Promise<HTMLElement> => {
     for (let i = 0; i < 50; i++) {
       const newest = newestPanel();

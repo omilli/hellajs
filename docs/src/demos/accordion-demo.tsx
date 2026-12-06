@@ -73,7 +73,7 @@ export function AccordionControlledDemo() {
     <Accordion
       type="single"
       items={faq}
-      value={() => open()}
+      value={open}
       onValueChange={(v) => open(typeof v === "string" ? v : "")}
     />
     <p class="demo-muted">{() => `Open value: ${open() || "none"}`}</p>

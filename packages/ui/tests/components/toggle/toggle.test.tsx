@@ -64,7 +64,7 @@ describe("toggle", () => {
       const pressed = signal(false);
       const onPressedChange = vi.fn((pressed: boolean) => pressed);
       const root = mountToggle(variant, {
-        pressed: () => pressed(),
+        pressed,
         onPressedChange,
         children: variant.child("Bold"),
       });

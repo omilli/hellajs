@@ -36,7 +36,7 @@ export function CalendarRangeDemo() {
         from?: Date;
         to?: Date;
       }) => stay(range)} />
-      <p class="demo-muted">{() => stayLabel()}</p>
+      <p class="demo-muted">{stayLabel}</p>
     </>
   );
 }

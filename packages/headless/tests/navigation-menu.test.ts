@@ -397,7 +397,7 @@ describe("navigationMenu", () => {
   test("a controlled value accessor reports without writing; the controller's write reflects", async () => {
     const value = signal("");
     const onValueChange = vi.fn((next: string) => value(next));
-    const parts = navigationMenu({ value: () => value(), onValueChange });
+    const parts = navigationMenu({ value, onValueChange });
     const nav = mountNav(parts);
     await awaitWiring(nav.root);
     await nav.clickTrigger(nav.learnTrigger);

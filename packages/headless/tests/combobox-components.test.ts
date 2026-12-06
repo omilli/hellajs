@@ -55,7 +55,7 @@ describe("combobox parts", () => {
 
   test("the Value part renders the joined selection with getter reactivity", () => {
     const current = signal<string[]>(["apple", "blueberry"]);
-    const parts = combobox({ items: FRUITS, multiple: true, value: () => current() });
+    const parts = combobox({ items: FRUITS, multiple: true, value: current });
     const container = document.createElement("div");
     document.body.append(container);
     mount(parts.Value({}), container);

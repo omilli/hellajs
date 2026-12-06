@@ -131,7 +131,7 @@ const open = signal("");
 
 const Docs = () => {
   const Nav = navigationMenu({
-    value: () => open(),
+    value: open,
     onValueChange: (next) => open(next),
   });
 
@@ -234,7 +234,7 @@ const open = signal("");
 
 const Docs = () => {
   const Nav = navigationMenu({
-    value: () => open(),
+    value: open,
     onValueChange: (next) => open(next),
   });
 

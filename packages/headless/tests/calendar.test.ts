@@ -171,7 +171,7 @@ describe("calendar", () => {
   test("a controlled month accessor snaps the view back while navigation still reports", async () => {
     const onMonthChange = vi.fn(() => {});
     const month = signal(new Date(2025, 0, 1));
-    const parts = calendar({ month: () => month(), onMonthChange });
+    const parts = calendar({ month, onMonthChange });
     const root = await mountCalendar(parts, { key: "2025-01-14" });
     await awaitCell(root, "2025-01-14");
     expect(caption(root)).toBe("January 2025");
@@ -213,7 +213,7 @@ describe("calendar", () => {
     const onValueChange = vi.fn((value: unknown) => {
       picked(value as Date);
     });
-    const parts = calendar({ defaultMonth: MAR_2025, value: () => picked(), onValueChange });
+    const parts = calendar({ defaultMonth: MAR_2025, value: picked, onValueChange });
     const root = await mountCalendar(parts);
     click(root, "2025-03-14");
     flush();
@@ -414,7 +414,7 @@ describe("calendar", () => {
     expect(idle.tabIndex).toBe(-1);
 
     const flag = signal(false);
-    const reactive = mountPart(DayButton({ day: new Date(2025, 2, 14), focused: () => flag() }));
+    const reactive = mountPart(DayButton({ day: new Date(2025, 2, 14), focused: flag }));
     expect(reactive.tabIndex).toBe(-1);
     flag(true);
     flush();

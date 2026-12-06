@@ -43,7 +43,7 @@ describe("core", () => {
 
     test("a separate effect tracks and disposes independently of its creating parent", () => {
       const count = signal(0);
-      const childRuns = vi.fn(() => count());
+      const childRuns = vi.fn<() => number>(count);
       let childStop: () => void = () => {};
       effect(() => {
         childStop = effect(childRuns, { separate: true });
@@ -65,7 +65,7 @@ describe("core", () => {
     test("a parent re-run neither disposes nor re-runs its separate child", () => {
       const parentDep = signal(0);
       const childDep = signal(0);
-      const childRuns = vi.fn(() => childDep());
+      const childRuns = vi.fn<() => number>(childDep);
       effect(() => {
         parentDep();
         effect(childRuns, { separate: true });

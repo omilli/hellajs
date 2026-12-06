@@ -246,7 +246,7 @@ describe("slider", () => {
     const controlled = signal([40]);
     const onValueChange = vi.fn((value: number[]) => value);
     const { mounted } = mountSlider({
-      value: () => controlled(),
+      value: controlled,
       onValueChange,
     });
     await awaitWiring(mounted.root);

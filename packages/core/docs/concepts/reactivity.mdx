@@ -360,7 +360,7 @@ const count = signal(0);
 const multiplier = signal(10);
 
 // Recomputes only when count changes: multiplier is untracked
-const result = computed(() => count() * untracked(() => multiplier()));
+const result = computed(() => count() * untracked<number>(multiplier));
 
 count(5);
 console.log(result()); // 50

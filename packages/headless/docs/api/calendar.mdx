@@ -180,7 +180,7 @@ const chosen = signal<Date | undefined>(undefined);
 
 const DatePicker = () => {
   const Calendar = calendar({
-    value: () => chosen(),
+    value: chosen,
     onValueChange: (next) => chosen(next as Date),
   });
 

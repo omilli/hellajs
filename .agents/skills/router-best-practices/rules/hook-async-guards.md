@@ -24,7 +24,7 @@ router({
           if (!ok) navigateToLogin();
         });
       },
-      handler: () => renderAdmin(),
+      handler: renderAdmin,
     },
   },
 });

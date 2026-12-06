@@ -30,7 +30,7 @@ describe("core", () => {
 
     test("empty options behave identically to omitted options", () => {
       const count = signal(0);
-      const runs = vi.fn(() => count());
+      const runs = vi.fn<() => number>(count);
       const stop = effect(runs, {});
       expect(runs).toHaveBeenCalledTimes(1);
 

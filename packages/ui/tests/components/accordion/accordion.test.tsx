@@ -358,7 +358,7 @@ describe("accordion", () => {
       const open = signal<string>("beta");
       const { itemEls, triggers } = mountAccordion(variant, {
         items,
-        value: () => open(),
+        value: open,
         onValueChange: (v) => open(typeof v === "string" ? v : ""),
       });
       expect(openIndexes(itemEls)).toEqual([1]);

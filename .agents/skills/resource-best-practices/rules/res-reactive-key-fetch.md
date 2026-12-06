@@ -17,7 +17,7 @@ import { resource } from "@hellajs/resource";
 
 const userId = signal(1);
 const posts = resource((id: number) => fetch(`/api/users/${id}/posts`).then((r) => r.json()), {
-  key: () => userId(),
+  key: userId,
 });
 userId(2);
 // No refetch happens: key tracking is off, data() still holds user 1's posts
@@ -38,7 +38,7 @@ const fetchPosts = async (id: number | null): Promise<Post[]> =>
   (await fetch(`/api/users/${id}/posts`)).json();
 
 const posts = resource(fetchPosts, {
-  key: () => userId(), // null = not ready: the fetch is skipped
+  key: userId, // null = not ready: the fetch is skipped
   refetchOnKeyChange: true,
 });
 userId(2); // automatically fetches user 2's posts

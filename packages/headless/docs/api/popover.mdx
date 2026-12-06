@@ -117,7 +117,7 @@ const open = signal(false);
 
 const Settings = () => {
   const Popover = popover({
-    open: () => open(),
+    open,
     onOpenChange: (next) => open(next),
   });
 
@@ -198,7 +198,7 @@ const open = signal(false);
 
 const Settings = () => {
   const Popover = popover({
-    open: () => open(),
+    open,
     onOpenChange: (next) => open(next),
   });
 

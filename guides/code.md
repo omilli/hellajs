@@ -136,6 +136,7 @@ import { value } from "./internal/module";
 ### Templates
 
 - Zero-arg function and signal bindings are bare — `{fn}` (JSX prop, handler, child) — never `{() => fn()}`. Every consumption path calls function values with zero args (`resolveDeep` for children, the `mountNode` prop effect for props — `packages/dom/lib/internal/{utils,render}.ts`; ssr mirrors both), so the wrapper is a dead closure. Keep a wrapper only when it does work: consuming a parameter (`oninput={(v) => url(v)}` — a bare handler receives the event), preserving a receiver (`() => obj.method()`), or composing (`() => !open()`)
+- Type-layer traps under that rule: `computed(() => s())` keeps its wrapper — `computed` passes `previousValue`, writing a bare signal (`packages/core/lib/computed.ts`). A bare signal through a generic `() => T` parameter (`untracked(s)`, `vi.fn(s)`, an option typed `(() => K) | K`) infers `T` from `Signal<T>`'s setter overload (last call signature, `packages/core/lib/types.d.ts`): TS2322/TS2345 at a typed use, a silent `void` elsewhere — pass the type argument (`untracked<T>(s)`, `vi.fn<() => T>(s)`) or type the consuming parameter; `effect(s)` is safe (`() => unknown` parameter)
 - Mixed-string attribute values keep call syntax (`class="btn ${variant()}"`): the concat stringifies a bare function — bare bindings are full-slot only
 
 ### Types
@@ -372,7 +373,7 @@ Run this when holding a Code file (`.ts`/`.tsx`/`.mjs` under `lib/`, `scripts/`,
 - [ ] No external runtime dependency (type-only from `.d.ts`-only packages excepted)
 
 **Templates**
-- [ ] Zero-arg fn/signal bindings bare (`{fn}`) — no `{() => fn()}`; wrappers only when they consume a param, preserve a receiver, or compose; mixed-string attribute values keep call syntax
+- [ ] Zero-arg fn/signal bindings bare (`{fn}`) — no `{() => fn()}`; wrappers only when they consume a param, preserve a receiver, or compose; mixed-string attribute values keep call syntax; `computed(() => s())` stays wrapped (previousValue); a bare signal through a generic `() => T` parameter carries the explicit type argument (`untracked<T>(s)`)
 
 **Types**
 - [ ] `interface` for object shapes; `type` for unions/mapped/conditional

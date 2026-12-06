@@ -138,7 +138,7 @@ describe("inputOtp", () => {
   test("a controlled value accessor reports edits and follows external writes", async () => {
     const value = signal("");
     const onValueChange = vi.fn((next: string) => next);
-    const parts = inputOtp({ value: () => value(), onValueChange });
+    const parts = inputOtp({ value, onValueChange });
     const { input, slots } = await mountOtp(parts);
     input.focus();
     edit(input, "1", 1);
@@ -187,7 +187,7 @@ describe("inputOtp", () => {
 
   test("root disposal stops the selection and value wiring", async () => {
     const value = signal("1");
-    const parts = inputOtp({ value: () => value() });
+    const parts = inputOtp({ value });
     const { root, input } = await mountOtp(parts, 4);
     expect(input.value).toBe("1");
     root.remove();

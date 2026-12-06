@@ -20,7 +20,7 @@ router({
   routes: {
     "/admin": {
       before: async () => (await loadSession()).valid,
-      handler: () => renderAdmin(),
+      handler: renderAdmin,
     },
   },
   url: "/admin",

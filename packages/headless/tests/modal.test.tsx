@@ -23,13 +23,13 @@ function mountPanel(): {
   );
   const panel = document.getElementById("modal-panel")! as HTMLElement;
   const buttons = Array.from(panel.querySelectorAll("button")) as HTMLButtonElement[];
-  return { panel, buttons, unmount: () => app.unmount() };
+  return { panel, buttons, unmount: app.unmount };
 }
 
 /** The modal state as a signal-backed getter, per the foundation contract. */
 function stateSignal(initial: "open" | "closed") {
   const state = signal<"open" | "closed">(initial);
-  return { state: () => state(), set: (value: "open" | "closed") => state(value) };
+  return { state, set: (value: "open" | "closed") => state(value) };
 }
 
 /**

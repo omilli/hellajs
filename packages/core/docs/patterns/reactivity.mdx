@@ -234,7 +234,7 @@ const query = signal('');
 const auditTag = signal('[prod]');
 
 const stopAudit = effect(() => {
-  const tag = untracked(() => auditTag()); // Read without tracking
+  const tag = untracked<string>(auditTag); // Read without tracking
   console.log(`${tag} query changed: ${query()}`);
 }); // Initial run: "[prod] query changed: "
 

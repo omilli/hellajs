@@ -22,7 +22,7 @@ router({
       trackPageView(route().path);
     },
   },
-  routes: { "/": () => renderHome() },
+  routes: { "/": renderHome },
 });
 ```
 

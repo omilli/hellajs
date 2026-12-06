@@ -6,7 +6,7 @@ export function CollapsibleDemo() {
   const open = signal(false);
 
   const Collapsible = collapsible({
-    open: () => open(),
+    open,
     onOpenChange: (next) => open(next),
   });
 

@@ -150,7 +150,7 @@ const plan = signal("");
 
 const Picker = () => {
   const Radio = radioGroup({
-    value: () => plan(),
+    value: plan,
     onValueChange: (next) => plan(next),
   });
 

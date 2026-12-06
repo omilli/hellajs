@@ -21,7 +21,7 @@ const load = () => fetch("/api/stats").then((r) => r.json());
 // script and each region stays frozen on its fallback.
 const stream = ssr.stream(
   <main>
-    <Suspense fallback={<p>Loading...</p>}>{() => load()}</Suspense>
+    <Suspense fallback={<p>Loading...</p>}>{load}</Suspense>
   </main>,
 );
 ```
@@ -39,7 +39,7 @@ const load = () => fetch("/api/stats").then((r) => r.json());
 const nonce = crypto.randomUUID();
 const stream = ssr.stream(
   <main>
-    <Suspense fallback={<p>Loading...</p>}>{() => load()}</Suspense>
+    <Suspense fallback={<p>Loading...</p>}>{load}</Suspense>
   </main>,
   { nonce },
 );

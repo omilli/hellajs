@@ -127,7 +127,7 @@ const open = signal(false);
 
 const Profile = () => {
   const Card = hoverCard({
-    open: () => open(),
+    open,
     onOpenChange: (next) => open(next),
   });
 

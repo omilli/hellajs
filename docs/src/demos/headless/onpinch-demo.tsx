@@ -46,7 +46,7 @@ export function OnPinchDemo() {
       >
         Pinch pad
       </div>
-      <p class="note">{() => report()}</p>
+      <p class="note">{report}</p>
     </div>
   );
 }

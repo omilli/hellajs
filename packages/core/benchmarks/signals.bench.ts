@@ -27,7 +27,7 @@ group("Signal Read/Write", () => {
   });
 
   const s2 = signal(0);
-  effect(() => s2());
+  effect(s2);
   bench("write signal (1 subscriber)", () => {
     for (let i = 0; i < ITERATIONS; i++) {
       s2(i);
@@ -38,7 +38,7 @@ group("Signal Read/Write", () => {
 group("Computed Evaluation", () => {
   const s = signal(0);
   const c = computed(() => s() * 2);
-  effect(() => c());
+  effect(c);
   bench("simple computed", () => {
     for (let i = 0; i < ITERATIONS; i++) {
       s(i);
@@ -50,7 +50,7 @@ group("Computed Evaluation", () => {
   const diamondB = computed(() => diamondA() + 1);
   const diamondC = computed(() => diamondA() + 2);
   const diamondD = computed(() => diamondB() + diamondC());
-  effect(() => diamondD());
+  effect(diamondD);
   bench("diamond computed", () => {
     for (let i = 0; i < ITERATIONS; i++) {
       diamondA(i);

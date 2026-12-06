@@ -23,7 +23,7 @@ function isTopLayer(entry: LayerEntry): boolean {
  * Existing `onEscape`/`onOutside` stay untouched — dialog keeps its wiring.
  *
  * ```ts
- * const dispose = layerDismissal(() => [panelRef.current], () => close());
+ * const dispose = layerDismissal(() => [panelRef.current], close);
  * ```
  * @param nodes Getter returning the nodes counted as inside; null entries ignored.
  * @param onDismiss Zero-argument callback fired when the top layer is dismissed.

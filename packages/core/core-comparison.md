@@ -219,7 +219,7 @@ const total = computed(prev => prev + count());  // prev = previous result
 
 const stop = effect(() => {
   console.log(count(), total());          // reads subscribe
-  const snapshot = untracked(() => count()); // read without subscribing
+  const snapshot = untracked<number>(count); // read without subscribing
   return () => console.log('cleanup');      // runs before re-run and on stop
 });
 
@@ -227,8 +227,8 @@ count(1); count(2);                        // one effect run at the microtask dr
 flush();                                   // forces that drain synchronously
 
 const dispose = scope(() => {
-  effect(() => count());
-  effect(() => total());
+  effect(count);
+  effect(total);
 });
 dispose();                                  // both effects torn down together
 ```

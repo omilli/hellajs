@@ -16,7 +16,7 @@ import { router } from "@hellajs/router";
 
 router({
   mode: "memory",
-  routes: { "/step/:n": () => renderStep() },
+  routes: { "/step/:n": renderStep },
 });
 
 // later: wiring a back button against history that memory mode never writes

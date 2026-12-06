@@ -32,7 +32,7 @@ describe("resetRouter", () => {
   test("detaches prior listeners so re-init does not double-fire", () => {
     const handler = vi.fn(() => {});
     router({
-      routes: { "/": () => handler() },
+      routes: { "/": handler },
     });
     flush();
 
@@ -40,7 +40,7 @@ describe("resetRouter", () => {
     expect(route().handler).toBeNull();
 
     router({
-      routes: { "/": () => handler() },
+      routes: { "/": handler },
     });
     handler.mockClear();
     navigate("/");

@@ -30,7 +30,7 @@ router({
     '/': () => mount(<HomePage />),
     '/users/:id': (params) => mount(<UserProfile id={params.id} />),
     '/settings': {
-      before: () => checkAuth(), // false cancels the navigation; true lets it commit
+      before: checkAuth, // false cancels the navigation; true lets it commit
       handler: () => mount(<Settings />)
     }
   },

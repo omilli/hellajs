@@ -47,7 +47,7 @@ export function OnOutsideDemo() {
           Menu
         </button>
       </nav>
-      <p class="note">{() => report()}</p>
+      <p class="note">{report}</p>
     </div>
   );
 }

@@ -56,7 +56,7 @@ export function TabsControlledDemo() {
     <>
       <Tabs
         items={account}
-        value={() => active()}
+        value={active}
         onValueChange={(v) => active(v)}
       />
       <p class="demo-muted">{() => `Active tab: ${active()}`}</p>

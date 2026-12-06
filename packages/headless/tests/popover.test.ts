@@ -170,7 +170,7 @@ describe("popover", () => {
   test("a controlled open getter drives the parts and keeps internal state out", async () => {
     const open = signal(false);
     const onOpenChange = vi.fn<(open: boolean) => void>(() => {});
-    const parts = popover({ open: () => open(), onOpenChange });
+    const parts = popover({ open, onOpenChange });
     const trigger = mountPopover(parts);
 
     trigger.dispatchEvent(new Event("click"));
@@ -193,7 +193,7 @@ describe("popover", () => {
   test("unmounting the tree drops the dismissal listeners", async () => {
     const open = signal(false);
     const onOpenChange = vi.fn<(open: boolean) => void>(() => {});
-    const parts = popover({ open: () => open(), onOpenChange });
+    const parts = popover({ open, onOpenChange });
     const handle = mount(parts.Trigger({ children: [parts.Content({ children: "Body" })] }));
     open(true);
     const content = await openContent();

@@ -44,7 +44,7 @@ const open = signal(false);
 
 const Details = () => {
   const Collapsible = collapsible({
-    open: () => open(),
+    open,
     onOpenChange: (next) => open(next),
   });
 

@@ -45,7 +45,7 @@ export function TrapFocusDemo() {
         <input placeholder="First focusable" />
         <button type="button">Submit</button>
       </div>
-      <p class="note">{() => report()}</p>
+      <p class="note">{report}</p>
     </div>
   );
 }

@@ -185,7 +185,7 @@ export function persistStore<T extends Record<string, unknown>>(
   }
 
   return {
-    hydrated: () => hydratedSignal(),
+    hydrated: hydratedSignal,
     ready,
     dispose: () => {
       if (disposed) return;

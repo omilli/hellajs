@@ -225,7 +225,7 @@ describe("resource", () => {
       const r = resource(fetcher, {
         refetchInterval: 20,
         refetchOnKeyChange: true,
-        enabled: () => flag(),
+        enabled: flag,
       });
 
       effect(() => {
@@ -247,7 +247,7 @@ describe("resource", () => {
       const fetcher = vi.fn(() => delay(5).then(() => `data-${fetcher.mock.calls.length}`));
       const r = resource(fetcher, {
         refetchInterval: 20,
-        enabled: () => flag(),
+        enabled: flag,
       });
 
       effect(() => {
@@ -270,7 +270,7 @@ describe("resource", () => {
       const r = resource(fetcher, {
         refetchInterval: 20,
         refetchOnKeyChange: true,
-        key: () => keySignal(),
+        key: keySignal,
       });
 
       effect(() => {

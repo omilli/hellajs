@@ -18,7 +18,7 @@ describe("dom", () => {
     test("boolean function-ref renders a bare attribute and removes it when false", () => {
       const locked = signal(true);
       mount(<input id="toggle" />);
-      $ref("#toggle").attr({ disabled: () => locked() });
+      $ref("#toggle").attr({ disabled: locked });
 
       const input = document.getElementById("toggle") as HTMLInputElement;
       expect(input.getAttribute("disabled")).toBe("");

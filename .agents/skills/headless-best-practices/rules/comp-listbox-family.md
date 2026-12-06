@@ -53,11 +53,11 @@ const fruits = [
 
 const FruitCombo = combobox({
   items: () => fruits, // data-driven: value-keyed ids, hidden non-matches
-  value: () => picked(),
+  value: picked,
   onValueChange: (next) => picked(typeof next === "string" ? next : ""),
 });
 const FruitSelect = select({
-  value: () => picked(),
+  value: picked,
   onValueChange: (next) => picked(next),
 });
 const Actions = command({

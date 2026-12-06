@@ -36,7 +36,7 @@ const MenuHost = () => (
     <File.Trigger>File</File.Trigger>
     <File.Content side="bottom" align="start">
       <MenuRows.Item shortcut="Ctrl+S">Save</MenuRows.Item>
-      <MenuRows.CheckboxItem checked={() => autoSave()} onCheckedChange={(next) => autoSave(next)}>
+      <MenuRows.CheckboxItem checked={autoSave} onCheckedChange={(next) => autoSave(next)}>
         Autosave
       </MenuRows.CheckboxItem>
       <MenuRows.RadioGroup
@@ -50,7 +50,7 @@ const MenuHost = () => (
             label: "Dark",
           },
         ]}
-        value={() => theme()}
+        value={theme}
         onValueChange={(next) => theme(next)}
       />
       <MenuRows.Separator />

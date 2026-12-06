@@ -33,10 +33,7 @@ function mountSheet(
   const open = signal(false);
   const container = setupContainer();
   const panelCountAtMount = document.querySelectorAll('[data-slot="sheet-content"]').length;
-  mount(
-    <div>{variant.render({ ...props, open: () => open(), children: props.children ?? [] })}</div>,
-    container,
-  );
+  mount(<div>{variant.render({ ...props, open, children: props.children ?? [] })}</div>, container);
   const panel = async (): Promise<HTMLElement> => {
     // The count floor keeps a second sheet's resolver from aliasing an earlier
     // sheet's still-mounted panel while the newest insertion lags one

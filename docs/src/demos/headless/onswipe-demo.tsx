@@ -53,7 +53,7 @@ export function OnSwipeDemo() {
       >
         Swipe me
       </div>
-      <p class="note">{() => report()}</p>
+      <p class="note">{report}</p>
     </div>
   );
 }

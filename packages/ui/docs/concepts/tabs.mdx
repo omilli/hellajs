@@ -110,7 +110,7 @@ const settings = [
 
 const active = signal("account");
 
-<Tabs items={settings} value={() => active()} onValueChange={(next) => active(next)} />; // Clicking "Billing" writes "billing" into active
+<Tabs items={settings} value={active} onValueChange={(next) => active(next)} />; // Clicking "Billing" writes "billing" into active
 ```
 
 Without `value`, `initialId` keeps seeding the uncontrolled state.

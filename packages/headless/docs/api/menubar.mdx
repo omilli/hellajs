@@ -107,7 +107,7 @@ const openMenu = signal("");
 
 const Editor = () => {
   const Bar = menubar({
-    value: () => openMenu(),
+    value: openMenu,
     onValueChange: (next) => openMenu(next),
   });
   const File = Bar.menu({ value: "file" });

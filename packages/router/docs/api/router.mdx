@@ -172,7 +172,7 @@ const trackPageView = (page: string) => console.log("viewed", page);
 router({
   routes: {
     "/dashboard": {
-      before: () => checkAuth(),
+      before: checkAuth,
       handler: () => currentView("Dashboard"),
       after: () => trackPageView("dashboard")
     }

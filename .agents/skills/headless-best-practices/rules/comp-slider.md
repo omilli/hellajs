@@ -37,7 +37,7 @@ const Price = slider({
   max: 500,
   step: 10,
   minStepsBetweenThumbs: 2,
-  value: () => price(), // accessor: controlled - reports only
+  value: price, // accessor: controlled - reports only
   onValueChange: (next) => price(next), // live drag mirror
   onValueCommit: (next) => savePrice(next), // release and key steps
 });

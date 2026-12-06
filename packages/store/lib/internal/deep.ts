@@ -241,7 +241,7 @@ export function plainify(value: unknown): unknown {
  * @param container A store-installed collection container.
  */
 export function cleanupMembers(container: () => unknown): void {
-  const members = untracked(() => container());
+  const members = untracked(container);
   const cleanupMember = (member: unknown): void => {
     if (isStore(member)) {
       (member as { $cleanup: () => void }).$cleanup();

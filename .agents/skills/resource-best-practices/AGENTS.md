@@ -67,7 +67,7 @@ import { resource } from "@hellajs/resource";
 
 const page = signal(1);
 const rows = resource((p: number) => fetch(`/api/rows?page=${p}`).then((r) => r.json()), {
-  key: () => page(),
+  key: page,
   refetchOnKeyChange: true,
 });
 page(2);
@@ -89,7 +89,7 @@ const fetchRows = async (p: number): Promise<Row[]> =>
   (await fetch(`/api/rows?page=${p}`)).json();
 const page = signal(1);
 const rows = resource(fetchRows, {
-  key: () => page(),
+  key: page,
   refetchOnKeyChange: true,
   keepPreviousData: false, // page switch: data clears, status "loading" until settled
 });
@@ -112,7 +112,7 @@ import { resource } from "@hellajs/resource";
 
 const userId = signal(1);
 const posts = resource((id: number) => fetch(`/api/users/${id}/posts`).then((r) => r.json()), {
-  key: () => userId(),
+  key: userId,
 });
 userId(2);
 // No refetch happens: key tracking is off, data() still holds user 1's posts
@@ -133,7 +133,7 @@ const fetchPosts = async (id: number | null): Promise<Post[]> =>
   (await fetch(`/api/users/${id}/posts`)).json();
 
 const posts = resource(fetchPosts, {
-  key: () => userId(), // null = not ready: the fetch is skipped
+  key: userId, // null = not ready: the fetch is skipped
   refetchOnKeyChange: true,
 });
 userId(2); // automatically fetches user 2's posts
@@ -235,7 +235,7 @@ const since = signal(new Date("2026-01-01"));
 const log = resource(
   (d: Date) => fetch(`/api/log?since=${d.toISOString()}`).then((r) => r.json()),
   {
-    key: () => since(),
+    key: since,
     refetchOnKeyChange: true,
     cacheTime: 60_000,
   },
@@ -253,7 +253,7 @@ const since = signal("2026-01-01");
 const log = resource(
   (iso: string) => fetch(`/api/log?since=${iso}`).then((r) => r.json()),
   {
-    key: () => since(),
+    key: since,
     refetchOnKeyChange: true,
     cacheTime: 60_000,
   },
@@ -924,7 +924,7 @@ import { resource } from "@hellajs/resource";
 const topic = signal("react");
 let inFlight = false; // hand-rolled guard duplicating deduplicate
 const posts = resource((t: string) => fetch(`/api/posts?topic=${t}`).then((r) => r.json()), {
-  key: () => topic(),
+  key: topic,
 });
 function load() {
   if (inFlight) return;

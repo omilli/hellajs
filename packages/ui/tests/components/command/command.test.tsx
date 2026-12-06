@@ -316,7 +316,7 @@ describe("command", () => {
       const current = signal("apple");
       const root = renderVariant(variant, {
         items: GROUPED.map((entry) => ({ ...entry })),
-        value: () => current(),
+        value: current,
         onValueChange: (next) => {
           current(next);
           onValueChange(next);
@@ -393,7 +393,7 @@ describe("command", () => {
       const current = signal("apple");
       const root = renderVariant(variant, {
         items: GROUPED.map((entry) => ({ ...entry })),
-        value: () => current(),
+        value: current,
       });
       await delay();
       current("nonexistent");
@@ -480,10 +480,7 @@ describe("command", () => {
         open(false);
       });
       const container = setupContainer();
-      mountPart(
-        variant.render({ open: () => open(), onClose, title: "Palette", items: GROUPED }),
-        container,
-      );
+      mountPart(variant.render({ open, onClose, title: "Palette", items: GROUPED }), container);
       const panel = await awaitPortaled("dialog-content");
       expect(panel.getAttribute("role")).toBe("dialog");
       expect(panel.getAttribute("aria-modal")).toBe("true");

@@ -69,7 +69,7 @@ const wifi = signal(false);
 
 const Settings = () => {
   const Switch = toggleSwitch({
-    checked: () => wifi(),
+    checked: wifi,
     onCheckedChange: (next) => wifi(next),
   });
 

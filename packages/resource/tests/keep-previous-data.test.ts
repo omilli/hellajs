@@ -12,7 +12,7 @@ describe("resource", () => {
     test("keeps previous data visible during a key-change fetch window by default", async () => {
       const userId = signal(1);
       const fetcher = vi.fn((id: number) => delay({ id, name: `User ${id}` }, 30));
-      const r = resource(fetcher, { key: () => userId(), refetchOnKeyChange: true });
+      const r = resource(fetcher, { key: userId, refetchOnKeyChange: true });
 
       const cleanup = effect(() => {
         r.status();
@@ -36,7 +36,7 @@ describe("resource", () => {
       const userId = signal(1);
       const fetcher = vi.fn((id: number) => delay({ id, name: `User ${id}` }, 30));
       const r = resource(fetcher, {
-        key: () => userId(),
+        key: userId,
         refetchOnKeyChange: true,
         keepPreviousData: false,
       });
@@ -65,7 +65,7 @@ describe("resource", () => {
       const initialUser = { id: 0, name: "Initial" };
       const fetcher = vi.fn((id: number) => delay({ id, name: `User ${id}` }, 30));
       const r = resource(fetcher, {
-        key: () => userId(),
+        key: userId,
         refetchOnKeyChange: true,
         keepPreviousData: false,
         initialData: initialUser,
@@ -94,10 +94,10 @@ describe("resource", () => {
       const enabled = signal(false);
       const fetcher = vi.fn((id: number) => delay({ id, name: `User ${id}` }, 30));
       const r = resource(fetcher, {
-        key: () => userId(),
+        key: userId,
         refetchOnKeyChange: true,
         keepPreviousData: false,
-        enabled: () => enabled(),
+        enabled,
       });
 
       const cleanup = effect(() => {

@@ -35,7 +35,7 @@ export function buildNav(variant: ComponentVariant<NavigationMenuVariantProps>):
   const onValueChange = vi.fn<(value: string) => void>((next) => value(next));
   const toggle = (id: string): void => value(value() === id ? "" : id);
   const bar = renderVariant(variant, {
-    value: () => value(),
+    value,
     onValueChange,
     children: [
       part(variant, "List", {

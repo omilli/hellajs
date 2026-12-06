@@ -27,7 +27,7 @@ describe("dom", () => {
 
     test("unmount of a multi-root mount disposes effects inside the roots", () => {
       const count = signal(0);
-      const tracker = vi.fn(() => count());
+      const tracker = vi.fn(count);
       const app = mount(
         <>
           <span id="fx">{tracker}</span>

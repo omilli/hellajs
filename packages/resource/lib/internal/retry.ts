@@ -68,10 +68,7 @@ export function fetchWithRetry<T>(
         if (!retryConfig.shouldRetry(retryCount, categorizedError)) throw err;
         let onAbort!: () => void;
         await new Promise<void>((resolve) => {
-          const timeoutId = setTimeout(
-            () => resolve(),
-            retryConfig.getDelay(retryCount, categorizedError),
-          );
+          const timeoutId = setTimeout(resolve, retryConfig.getDelay(retryCount, categorizedError));
           // Clear the delay timer if aborted during the wait; the top-of-loop check then exits.
           onAbort = () => {
             clearTimeout(timeoutId);

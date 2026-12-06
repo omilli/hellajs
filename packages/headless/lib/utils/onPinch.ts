@@ -17,7 +17,7 @@ import type { PinchHandlers } from "../types/utils";
  * const dispose = onPinch(image, {
  *   onMove: ({ scale, dx, dy }) =>
  *     (image.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`),
- *   onEnd: () => clampOrReset(),
+ *   onEnd: clampOrReset,
  * });
  * ```
  * @param el Element receiving the pointer events.

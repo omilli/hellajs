@@ -8,12 +8,12 @@ export function CheckboxDemo() {
   const mixed = signal(true);
 
   const Updates = checkbox({
-    checked: () => updates(),
+    checked: updates,
     onCheckedChange: (next) => updates(next),
   });
   const Tasks = checkbox({
-    checked: () => tasks(),
-    indeterminate: () => mixed(),
+    checked: tasks,
+    indeterminate: mixed,
     onCheckedChange: (next) => {
       tasks(next);
       mixed(false);

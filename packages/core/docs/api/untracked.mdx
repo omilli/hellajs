@@ -14,7 +14,7 @@ const multiplier = signal(10);
 
 const result = computed(() => {
   const base = value(); // Tracked: result re-runs when value changes
-  const factor = untracked(() => multiplier()); // Not tracked: changes to multiplier never reach result
+  const factor = untracked<number>(multiplier); // Not tracked: changes to multiplier never reach result
   return base * factor;
 });
 
@@ -47,7 +47,7 @@ import { signal, untracked } from '@hellajs/core';
 const now = signal(Date.now());
 
 // Renders the value at mount and never updates
-<div>{untracked(() => now())}</div>
+<div>{untracked<number>(now)}</div>
 ```
 
 See [Templates](/learn/concepts/templates) for how JSX expressions become reactive.

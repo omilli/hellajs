@@ -157,13 +157,13 @@ describe("toggle-group", () => {
       const single = mountToggleGroup(variant, {
         items,
         type: "single",
-        value: () => value(),
+        value,
         onValueChange,
       });
       const multiple = mountToggleGroup(variant, {
         items,
         type: "multiple",
-        values: () => values(),
+        values,
         onValueChange,
       });
       await awaitWiring(single.root);

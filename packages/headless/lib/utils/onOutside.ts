@@ -4,7 +4,7 @@
  * content re-resolves without rewiring.
  *
  * ```ts
- * const dismiss = onOutside(() => [panel(), dialogRef], () => close());
+ * const dismiss = onOutside(() => [panel(), dialogRef], close);
  * ```
  * @param targets Getter returning the nodes counted as inside; null entries ignored.
  * @param handler Zero-argument callback fired on outside pointerdown.

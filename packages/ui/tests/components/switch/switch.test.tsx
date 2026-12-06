@@ -78,7 +78,7 @@ describe("switch", () => {
     (variant) => {
       const checked = signal(true);
       const onCheckedChange = vi.fn((checked: boolean) => checked);
-      const { root } = mountSwitch(variant, { checked: () => checked(), onCheckedChange });
+      const { root } = mountSwitch(variant, { checked, onCheckedChange });
       expect(root.getAttribute("aria-checked")).toBe("true");
       checked(false);
       flush();

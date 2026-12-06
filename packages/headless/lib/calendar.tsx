@@ -295,7 +295,7 @@ export function calendar(options: CalendarOptions = {}): CalendarComponents {
     }
     weeks(rows);
     // Untracked: a focus move must not re-run this rebuild effect (only the view signal tracks).
-    const focused = untracked(() => focusedKey());
+    const focused = untracked<string | undefined>(focusedKey);
     if (focused === undefined || !cellIndex.has(focused)) focusedKey(defaultFocusKey(rows));
   };
 
@@ -479,7 +479,7 @@ export function calendar(options: CalendarOptions = {}): CalendarComponents {
           class={props.buttonClass}
           on:click={() => props.onSelect(props.cell)}
           on:pointerenter={() => props.onHover(props.cell)}
-          on:pointerleave={() => props.onLeave()}
+          on:pointerleave={props.onLeave}
         />
       </td>
     );

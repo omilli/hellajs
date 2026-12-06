@@ -41,7 +41,7 @@ export function OnLongPressDemo() {
       >
         Hold me
       </div>
-      <p class="note">{() => report()}</p>
+      <p class="note">{report}</p>
     </div>
   );
 }

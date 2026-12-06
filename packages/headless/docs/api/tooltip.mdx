@@ -152,7 +152,7 @@ const open = signal(false);
 
 const Save = () => {
   const Tip = tooltip({
-    open: () => open(),
+    open,
     onOpenChange: (next) => open(next),
   });
 

@@ -193,13 +193,13 @@ describe("select", () => {
     const onValueChange = vi.fn<(value: string) => void>(() => {});
     const current = signal("");
     const parts = select({
-      value: () => current(),
+      value: current,
       onValueChange: (next) => {
         current(next);
         onValueChange(next);
       },
     });
-    const { trigger, content } = await openSelect(parts, { current: () => current() });
+    const { trigger, content } = await openSelect(parts, { current });
     const valueEl = trigger.querySelector("[data-slot='select-value']")!;
     expect(valueEl.textContent).toBe("");
     expect(valueEl.hasAttribute("data-placeholder")).toBe(true);
@@ -214,7 +214,7 @@ describe("select", () => {
     const current = signal("");
     const onValueChange = vi.fn<(value: string) => void>(() => {});
     const parts = select({
-      value: () => current(),
+      value: current,
       onValueChange: (next) => {
         current(next);
         onValueChange(next);

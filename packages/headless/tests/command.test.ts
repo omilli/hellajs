@@ -236,7 +236,7 @@ describe("command", () => {
     ];
     const parts = command({
       items: itemsSource,
-      value: () => current(),
+      value: current,
       onValueChange: (next) => {
         current(next);
         onValueChange(next);
@@ -270,7 +270,7 @@ describe("command", () => {
     document.body.append(container);
     const handle = mount(
       parts.Dialog({
-        open: () => open(),
+        open,
         onClose,
         title: "Palette",
         description: "Search commands",
@@ -303,7 +303,7 @@ describe("command", () => {
     const { handles } = mountCommand(parts, { items: ITEMS });
     const dialogHost = document.createElement("div");
     document.body.append(dialogHost);
-    const dialogHandle = mount(parts.Dialog({ open: () => open(), onClose: () => {} }), dialogHost);
+    const dialogHandle = mount(parts.Dialog({ open, onClose: () => {} }), dialogHost);
     await awaitPortaled("dialog-content");
     expect(document.querySelectorAll("[data-slot='dialog-content']").length).toBeGreaterThan(0);
     handles.forEach((handle) => handle.unmount());

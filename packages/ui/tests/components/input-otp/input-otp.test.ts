@@ -352,7 +352,7 @@ describe("input-otp", () => {
       const root = renderVariant(variant, {
         length: 6,
         children: code(),
-        value: () => external(),
+        value: external,
       }) as HTMLElement;
       await awaitWiring(root);
       expect(slotsOf(root).map((slot) => slot.textContent)).toEqual(["1", "2", "", "", "", ""]);

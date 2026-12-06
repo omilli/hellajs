@@ -218,7 +218,7 @@ const total = signal(0);
 
 // total is written on every run but never becomes a dependency
 effect(() => {
-  total(untracked(() => total()) + count());
+  total(untracked<number>(total) + count());
 });
 
 count(2);

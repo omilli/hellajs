@@ -28,7 +28,7 @@ import { effect, signal } from '@hellajs/core';
 const userId = signal(1);
 const userResource = resource(
   (id: number) => fetch(`https://api.example.com/users/${id}`).then(r => r.json()),
-  { key: () => userId() } // Reactive key function
+  { key: userId } // Reactive key function
 );
 
 // Or with a static key for simpler cases

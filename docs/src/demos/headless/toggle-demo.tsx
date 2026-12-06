@@ -6,7 +6,7 @@ export function ToggleDemo() {
   const pressed = signal(false);
 
   const Toggle = toggle({
-    pressed: () => pressed(),
+    pressed,
     onPressedChange: (next) => pressed(next),
   });
 

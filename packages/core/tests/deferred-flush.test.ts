@@ -6,7 +6,7 @@ describe("core", () => {
   describe("deferred flush", () => {
     test("a write does not run effects synchronously; one microtask hop drains once", async () => {
       const count = signal(0);
-      const runs = vi.fn(() => count());
+      const runs = vi.fn<() => number>(count);
       effect(runs);
 
       // Initial render stays synchronous (first run executes at creation)
@@ -39,7 +39,7 @@ describe("core", () => {
 
     test("a cancel-out pair in one tick still runs a signals-only effect once", async () => {
       const a = signal(0);
-      const runs = vi.fn(() => a());
+      const runs = vi.fn<() => number>(a);
       effect(runs);
       runs.mockClear();
 
@@ -55,7 +55,7 @@ describe("core", () => {
     test("a cancel-out pair in one tick skips a computed-mediated effect", async () => {
       const a = signal(0);
       const value = computed(() => a() + 1);
-      const runs = vi.fn(() => value());
+      const runs = vi.fn(value);
       effect(runs);
       runs.mockClear();
 

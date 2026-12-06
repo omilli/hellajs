@@ -129,7 +129,7 @@ describe("accordion", () => {
   test("a controlled value accessor reports without writing; the controller's write reflects", () => {
     const value = signal<string | string[]>("alpha");
     const onValueChange = vi.fn((next: string | string[]) => next);
-    const parts = accordion({ value: () => value(), onValueChange });
+    const parts = accordion({ value, onValueChange });
     const { triggers } = mountItems(parts);
     triggers[2]!.dispatchEvent(new Event("click"));
     flush();
@@ -192,9 +192,7 @@ describe("accordion", () => {
   test("a getter disabled trigger mirrors the resolved flag onto aria-disabled and disabled", () => {
     const locked = signal(false);
     const parts = accordion();
-    const trigger = mountPart(
-      parts.Trigger({ value: "a", disabled: () => locked(), children: "A" }),
-    );
+    const trigger = mountPart(parts.Trigger({ value: "a", disabled: locked, children: "A" }));
     expect(trigger.hasAttribute("aria-disabled")).toBe(false);
     expect(trigger.hasAttribute("disabled")).toBe(false);
     locked(true);
@@ -206,9 +204,7 @@ describe("accordion", () => {
   test("a getter disabled trigger toggles once the getter reads false", () => {
     const locked = signal(true);
     const parts = accordion();
-    const trigger = mountPart(
-      parts.Trigger({ value: "a", disabled: () => locked(), children: "A" }),
-    );
+    const trigger = mountPart(parts.Trigger({ value: "a", disabled: locked, children: "A" }));
     trigger.dispatchEvent(new Event("click"));
     flush();
     expect(trigger.getAttribute("data-state")).toBe("closed");

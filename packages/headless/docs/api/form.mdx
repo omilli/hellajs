@@ -56,7 +56,7 @@ const Profile = () => {
         <FormControl>
           <input
             id="name"
-            value={() => form.values.name()}
+            value={form.values.name}
             on:input={(event) => form.setField("name", (event.target as HTMLInputElement).value)}
           />
         </FormControl>
@@ -93,7 +93,7 @@ const Profile = () => {
         <FormControl invalid={emailInvalid} describedBy="email-message">
           <input
             id="email"
-            value={() => form.values.email()}
+            value={form.values.email}
             on:input={(event) => form.setField("email", (event.target as HTMLInputElement).value)}
             on:blur={() => form.blur("email")}
           />
@@ -128,7 +128,7 @@ const Profile = () => {
   return (
     <FormItem error={emailInvalid}>
       <FormLabel for="email" error={emailInvalid}>Email</FormLabel>
-      <button on:click={() => form.validate()}>Check</button>
+      <button on:click={form.validate}>Check</button>
     </FormItem>
   );
 };
@@ -150,7 +150,7 @@ import { createForm } from "@hellajs/headless";
 const Profile = () => {
   const form = createForm({ name: "" });
 
-  return <input value={() => form.values.name()} />;
+  return <input value={form.values.name} />;
 };
 
 mount(<Profile />, "#app"); // Unmounting Profile disposes the form's signals
@@ -171,7 +171,7 @@ const Profile = () => {
 
   return (
     <div>
-      <button on:click={() => form.validate()}>Check</button>
+      <button on:click={form.validate}>Check</button>
       <FormMessage errors={() => (form.errors().email ? [form.errors().email!] : [])} />
     </div>
   );

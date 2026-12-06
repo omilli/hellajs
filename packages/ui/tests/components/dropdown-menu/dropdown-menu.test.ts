@@ -108,7 +108,7 @@ describe("dropdown-menu", () => {
     const open = signal(false);
     const onOpenChange = vi.fn<(open: boolean) => void>(() => {});
     const trigger = renderVariant(variant, {
-      open: () => open(),
+      open,
       onOpenChange: (next) => {
         open(next);
         onOpenChange(next);

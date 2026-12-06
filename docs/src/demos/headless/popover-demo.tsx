@@ -6,7 +6,7 @@ export function PopoverDemo() {
   const open = signal(false);
 
   const Popover = popover({
-    open: () => open(),
+    open,
     onOpenChange: (next) => open(next),
   });
 

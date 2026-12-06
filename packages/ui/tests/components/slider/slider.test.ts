@@ -287,7 +287,7 @@ describe("slider", () => {
     "$style re-renders positions when a controlled value() signal writes",
     async (variant) => {
       const values = signal<number[]>([25]);
-      const root = renderVariant(variant, { value: () => values() }) as HTMLElement;
+      const root = renderVariant(variant, { value: values }) as HTMLElement;
       const thumb = root.querySelector("[data-slot='slider-thumb']") as HTMLElement;
       expect(thumb.getAttribute("aria-valuenow")).toBe("25");
       values([80]);

@@ -36,7 +36,7 @@ function mountDrawer(
   const open = signal(false);
   const container = setupContainer();
   const handle = mount(
-    <div>{variant.render({ ...props, open: () => open(), children: props.children ?? [] })}</div>,
+    <div>{variant.render({ ...props, open, children: props.children ?? [] })}</div>,
     container,
   );
   const panel = async (): Promise<HTMLElement> => {
@@ -52,7 +52,7 @@ function mountDrawer(
     }
     throw new Error("drawer panel never mounted");
   };
-  return { open: (value: boolean) => open(value), panel, unmount: () => handle.unmount() };
+  return { open: (value: boolean) => open(value), panel, unmount: handle.unmount };
 }
 
 /** Overrides the panel's rect measurement — HappyDOM zeroes client rects, so the drag math needs this seam. */

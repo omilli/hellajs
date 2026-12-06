@@ -6,7 +6,7 @@ export function ToggleGroupDemo() {
   const value = signal("");
 
   const ToggleGroup = toggleGroup({
-    value: () => value(),
+    value,
     onValueChange: (next) => value(next),
   });
 

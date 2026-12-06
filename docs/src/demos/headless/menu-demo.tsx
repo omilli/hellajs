@@ -9,7 +9,7 @@ export function MenuDemo() {
   const note = signal("Open the menu, then pick an item.");
 
   const Menu = menu({
-    open: () => open(),
+    open,
     onOpenChange: (next) => open(next),
   });
 
@@ -58,7 +58,7 @@ export function MenuDemo() {
           Save
         </MenuRows.Item>
         <MenuRows.CheckboxItem
-          checked={() => grid()}
+          checked={grid}
           onCheckedChange={(next) => {
             grid(next);
             note(next ? "Grid on" : "Grid off");
@@ -78,14 +78,14 @@ export function MenuDemo() {
               label: "Dark",
             },
           ]}
-          value={() => theme()}
+          value={theme}
           onValueChange={(next) => {
             theme(next);
             note(`Theme: ${next}`);
           }}
         />
       </Menu.Content>
-      <p class="note">{() => note()}</p>
+      <p class="note">{note}</p>
     </div>
   );
 }

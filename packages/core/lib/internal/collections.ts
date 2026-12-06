@@ -65,7 +65,7 @@ export function createHooks<T>(name: string, options?: CollectionOptions<T>): Co
  * @returns The current value.
  */
 export function peekSignal<T>(s: Signal<T>): T {
-  return untracked(() => s());
+  return untracked<T>(s);
 }
 
 /**

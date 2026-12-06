@@ -140,9 +140,7 @@ describe("menu", () => {
     const checked = signal(true);
     const parts = menu();
     const controlled = parts.Content({
-      children: [
-        MenuRows.CheckboxItem({ children: "Grid", checked: () => checked(), onCheckedChange }),
-      ],
+      children: [MenuRows.CheckboxItem({ children: "Grid", checked, onCheckedChange })],
     });
     const trigger = mountMenu(parts, controlled);
     trigger.dispatchEvent(new Event("click"));
@@ -183,7 +181,7 @@ describe("menu", () => {
     const content = parts.Content({
       children: [
         MenuRows.RadioGroup({
-          value: () => theme(),
+          value: theme,
           onValueChange,
           items: [{ value: "dark", label: "Dark" }],
         }),
@@ -375,7 +373,7 @@ describe("menu", () => {
   test("a controlled open getter drives the parts and keeps internal state out", async () => {
     const open = signal(false);
     const onOpenChange = vi.fn<(open: boolean) => void>(() => {});
-    const parts = menu({ open: () => open(), onOpenChange });
+    const parts = menu({ open, onOpenChange });
     const content = parts.Content({ children: [MenuRows.Item({ children: "Only" })] });
     const trigger = mountMenu(parts, content);
 
@@ -399,7 +397,7 @@ describe("menu", () => {
   test("unmounting the tree drops the dismissal and selection listeners", async () => {
     const open = signal(false);
     const onOpenChange = vi.fn<(open: boolean) => void>(() => {});
-    const parts = menu({ open: () => open(), onOpenChange });
+    const parts = menu({ open, onOpenChange });
     const handle = mount(
       parts.Trigger({
         children: [parts.Content({ children: [MenuRows.Item({ children: "Only" })] })],

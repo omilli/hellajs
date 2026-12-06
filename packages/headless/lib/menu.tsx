@@ -399,7 +399,7 @@ function makeSubComponents(
             pointerOnly: true,
             // A click can open the submenu without hover; leave and
             // outside-dismiss must still arm the close against real state.
-            isOpen: () => openState.isOpen(),
+            isOpen: openState.isOpen,
           });
         }}
         hook:beforeDestroy={() => {

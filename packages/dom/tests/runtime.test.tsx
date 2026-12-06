@@ -104,7 +104,7 @@ describe("dom", () => {
       text(document.getElementById("rt-zero")!, 0);
       expect(document.getElementById("rt-zero")!.textContent).toBe("0");
       const live = document.getElementById("rt-live")!;
-      text(live, () => name());
+      text(live, name);
       expect(live.textContent).toBe("a");
       name("b");
       flush();
@@ -307,7 +307,7 @@ describe("dom", () => {
       const value = signal("a");
       const build = mark(() => {
         const root = template(`<span id="rt-spread-reactive"></span>`)();
-        applySpread(root, { "data-x": () => value() });
+        applySpread(root, { "data-x": value });
         return root;
       });
       mount(<div id="rt-spread-reactive-host"></div>);
@@ -365,13 +365,13 @@ describe("dom", () => {
 
     test("component wrapping a fn-returning component drains inner effects on removal", async () => {
       const count = signal(0);
-      const innerTracker = vi.fn(() => count());
-      const bodyTracker = vi.fn(() => count());
+      const innerTracker = vi.fn<() => number>(count);
+      const bodyTracker = vi.fn<() => number>(count);
       const Counter = () => {
         effect(bodyTracker);
         return mark(() => {
           const root = template(`<div id="rt-comp"><span class="v"></span></div>`)();
-          text(root.children[0]!, () => count());
+          text(root.children[0]!, count);
           registry.addEffect(root, innerTracker);
           return root;
         });
@@ -400,8 +400,8 @@ describe("dom", () => {
 
     test("flagged fns resolve under a parent with overlay parity and chained component scopes", async () => {
       const count = signal(0);
-      const innerTracker = vi.fn(() => count());
-      const outerTracker = vi.fn(() => count());
+      const innerTracker = vi.fn<() => number>(count);
+      const outerTracker = vi.fn<() => number>(count);
       const Inner = () =>
         mark(() => {
           const root = template(`<div id="rt-inner"><span></span></div>`)();

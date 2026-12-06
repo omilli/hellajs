@@ -20,7 +20,7 @@ const since = signal(new Date("2026-01-01"));
 const log = resource(
   (d: Date) => fetch(`/api/log?since=${d.toISOString()}`).then((r) => r.json()),
   {
-    key: () => since(),
+    key: since,
     refetchOnKeyChange: true,
     cacheTime: 60_000,
   },
@@ -38,7 +38,7 @@ const since = signal("2026-01-01");
 const log = resource(
   (iso: string) => fetch(`/api/log?since=${iso}`).then((r) => r.json()),
   {
-    key: () => since(),
+    key: since,
     refetchOnKeyChange: true,
     cacheTime: 60_000,
   },

@@ -100,7 +100,7 @@ export function LayerDismissalDemo() {
           </div>
         ) : null
       }
-      <p class="note">{() => report()}</p>
+      <p class="note">{report}</p>
     </div>
   );
 }

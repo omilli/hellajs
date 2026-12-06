@@ -3,7 +3,7 @@
  * copy/paste components need — one line to wire, one dispose handle to clean up.
  *
  * ```ts
- * const dismiss = onEscape(panel, () => close());
+ * const dismiss = onEscape(panel, close);
  * ```
  * @param target Node or window receiving the keydown.
  * @param handler Zero-argument callback fired on Escape.

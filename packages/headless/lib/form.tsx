@@ -26,7 +26,7 @@ import type {
  *     <FormControl invalid={() => form.errors().email != null}>
  *       <input
  *         id="email"
- *         value={() => form.values.email()}
+ *         value={form.values.email}
  *         on:input={(e) => form.setField("email", (e.target as HTMLInputElement).value)}
  *       />
  *     </FormControl>

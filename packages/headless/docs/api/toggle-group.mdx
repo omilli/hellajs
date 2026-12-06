@@ -151,7 +151,7 @@ const align = signal("");
 
 const Align = () => {
   const Group = toggleGroup({
-    value: () => align(),
+    value: align,
     onValueChange: (next) => align(next as string),
   });
 

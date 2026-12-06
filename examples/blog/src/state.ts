@@ -82,7 +82,7 @@ export const postsResource = resource<PostsResponse, string>(
 export const postResource = resource<PostData, string | null>(
   (id) => fetch(`${BASE}/posts/${id}`).then((r) => r.json()),
   {
-    key: () => appStore.postId(),
+    key: appStore.postId,
     refetchOnKeyChange: true,
     cacheTime,
   },
@@ -91,7 +91,7 @@ export const postResource = resource<PostData, string | null>(
 export const userResource = resource<User, string | null>(
   (id) => fetch(`${BASE}/users/${id}`).then((r) => r.json()),
   {
-    key: () => appStore.userId(),
+    key: appStore.userId,
     refetchOnKeyChange: true,
     cacheTime,
   },
@@ -100,7 +100,7 @@ export const userResource = resource<User, string | null>(
 export const userPostsResource = resource<PostsResponse, string | null>(
   (id) => fetch(`${BASE}/users/${id}/posts`).then((r) => r.json()),
   {
-    key: () => appStore.userId(),
+    key: appStore.userId,
     refetchOnKeyChange: true,
     cacheTime,
   },

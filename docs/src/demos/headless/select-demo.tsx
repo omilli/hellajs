@@ -6,7 +6,7 @@ export function SelectDemo() {
   const value = signal("");
 
   const Select = select({
-    value: () => value(),
+    value,
     onValueChange: (next) => value(next),
   });
 

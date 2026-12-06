@@ -69,7 +69,7 @@ describe("resource", () => {
 
     test("invalidates on key change", async () => {
       const userId = signal(1);
-      const r = resource((id) => delay({ id, name: `User ${id}` }), { key: () => userId() });
+      const r = resource((id) => delay({ id, name: `User ${id}` }), { key: userId });
       r.fetch({ force: true });
       await delay(20);
       expect(r.data()?.name).toBe("User 1");
@@ -193,7 +193,7 @@ describe("resource", () => {
 
       const fetcher = vi.fn((id: number) => delay({ id, name: `User ${id}` }));
       const r = resource(fetcher, {
-        key: () => userId(),
+        key: userId,
       });
 
       const cleanup = effect(() => {
@@ -211,7 +211,7 @@ describe("resource", () => {
 
       const fetcher = vi.fn((id: number) => delay({ id, name: `User ${id}` }));
       const r = resource(fetcher, {
-        key: () => userId(),
+        key: userId,
         refetchOnKeyChange: true,
       });
 
@@ -238,7 +238,7 @@ describe("resource", () => {
 
       const fetcher = vi.fn((id: number) => delay({ id, name: `User ${id}` }));
       const r = resource(fetcher, {
-        key: () => userId(),
+        key: userId,
         refetchOnKeyChange: true,
         enabled: false,
       });
@@ -271,7 +271,7 @@ describe("resource", () => {
 
       const fetcher = vi.fn((id: number | undefined) => delay({ id, name: `User ${id}` }));
       const r = resource(fetcher, {
-        key: () => userId(),
+        key: userId,
         refetchOnKeyChange: true,
       });
 

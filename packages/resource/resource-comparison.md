@@ -279,7 +279,7 @@ const userId = signal(1);
 const user = resource(
   (id: number) => fetch(`/api/users/${id}`).then(r => r.json()),
   {
-    key: () => userId(),
+    key: userId,
     refetchOnKeyChange: true,
     cacheTime: 60_000,
     staleTime: 30_000,

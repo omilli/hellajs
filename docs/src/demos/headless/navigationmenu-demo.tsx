@@ -6,7 +6,7 @@ export function NavigationMenuDemo() {
   const value = signal("");
 
   const NavigationMenu = navigationMenu({
-    value: () => value(),
+    value,
     onValueChange: (next) => value(next),
   });
 

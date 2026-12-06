@@ -21,7 +21,7 @@ router({
       before: () => {
         if (!isAuthed()) navigate("/login");
       },
-      handler: () => renderAdmin(),
+      handler: renderAdmin,
     },
   },
 });

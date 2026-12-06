@@ -177,7 +177,7 @@ const open = signal(false);
 
 const Settings = () => {
   const Popover = popover({
-    open: () => open(),
+    open,
     onOpenChange: (next) => open(next),
   });
 
@@ -350,7 +350,7 @@ const Thumb = () => (
     }}
     hook:beforeDestroy={() => disposeDrag?.()}
   >
-    {() => dragOffset()}
+    {dragOffset}
   </div>
 );
 

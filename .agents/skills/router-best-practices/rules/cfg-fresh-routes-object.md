@@ -15,12 +15,12 @@ Route maps are cached by object identity: `router()` builds each map's sorted en
 import { router } from "@hellajs/router";
 
 const appRoutes = {
-  "/": () => renderHome(),
+  "/": renderHome,
 };
 
 router({ routes: appRoutes });
 
-appRoutes["/about"] = () => renderAbout(); // invisible: the entry cache still
+appRoutes["/about"] = renderAbout; // invisible: the entry cache still
 // holds the registration-time snapshot; "/about" resolves to notFound
 ```
 

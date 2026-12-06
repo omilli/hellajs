@@ -6,7 +6,7 @@ export function RadioGroupDemo() {
   const value = signal("");
 
   const RadioGroup = radioGroup({
-    value: () => value(),
+    value,
     onValueChange: (next) => value(next),
   });
 

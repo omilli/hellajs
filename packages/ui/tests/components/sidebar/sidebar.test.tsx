@@ -141,7 +141,7 @@ function mountTooltipButton(
   return {
     trigger,
     contentId: trigger.getAttribute("aria-describedby")!,
-    unmount: () => handle.unmount(),
+    unmount: handle.unmount,
   };
 }
 
@@ -218,7 +218,7 @@ describe("sidebar", () => {
       }>(variant, "SidebarProvider");
       const children = (state: SidebarThreadedState) => [Trigger({ onToggle: state.onToggle })];
       const rendered = Provider({
-        open: () => controlled(),
+        open: controlled,
         onOpenChange,
         children,
       });

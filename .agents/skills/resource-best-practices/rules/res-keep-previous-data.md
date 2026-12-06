@@ -17,7 +17,7 @@ import { resource } from "@hellajs/resource";
 
 const page = signal(1);
 const rows = resource((p: number) => fetch(`/api/rows?page=${p}`).then((r) => r.json()), {
-  key: () => page(),
+  key: page,
   refetchOnKeyChange: true,
 });
 page(2);
@@ -39,7 +39,7 @@ const fetchRows = async (p: number): Promise<Row[]> =>
   (await fetch(`/api/rows?page=${p}`)).json();
 const page = signal(1);
 const rows = resource(fetchRows, {
-  key: () => page(),
+  key: page,
   refetchOnKeyChange: true,
   keepPreviousData: false, // page switch: data clears, status "loading" until settled
 });

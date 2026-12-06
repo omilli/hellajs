@@ -17,7 +17,7 @@ import type { ModalOptions } from "../types/utils";
  * modal(node, {
  *   state, // () => "open" | "closed"
  *   onClose: () => open(false),
- *   onExited: () => unmount(),
+ *   onExited: unmount,
  * });
  * ```
  * @param node The panel element the wiring arms against.

@@ -60,7 +60,7 @@ describe("collapsible", () => {
   test("a controlled open accessor reports without writing; the controller's write reflects", () => {
     const open = signal(false);
     const onOpenChange = vi.fn((next: boolean) => next);
-    const parts = collapsible({ open: () => open(), onOpenChange });
+    const parts = collapsible({ open, onOpenChange });
     const { trigger, content } = mountPair(parts);
     trigger.dispatchEvent(new Event("click"));
     flush();

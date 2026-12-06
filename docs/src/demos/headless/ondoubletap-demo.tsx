@@ -46,7 +46,7 @@ export function OnDoubleTapDemo() {
       >
         Tap area
       </div>
-      <p class="note">{() => report()}</p>
+      <p class="note">{report}</p>
     </div>
   );
 }
