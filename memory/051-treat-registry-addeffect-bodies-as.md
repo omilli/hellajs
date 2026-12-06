@@ -2,7 +2,7 @@
 title: "Treat registry.addEffect bodies as void: capture teardown via beforeDestroy hooks, not cleanup returns"
 description: "A body passed to dom's registry.addEffect can never return a cleanup — the hooks-feature wrapper drops the return — so node-scoped teardown registers registry.addHook(node, \"beforeDestroy\", …) or holds handles in a closure the effect body drains at its start."
 tags: [dom, registry, addEffect, effect, cleanup, disposal, headless]
-confirmed: 2026-10-28
+confirmed: 2026-12-04
 ---
 # Why
 
