@@ -1,13 +1,23 @@
 ---
 title: Compiler passthrough components (ForEach, Portal, Lazy) bypass the component() wrapper
-description: "buildComponentCall wraps a JSX component position in component() for scope chaining unless the tag identifier is in PASSTHROUGH_NAMES = { ForEach, Portal, Lazy } - those emit a direct call and scope themselves internally, so prose claiming the compiler wraps EVERY component call overclaims."
+description: "buildComponentCall wraps JSX component calls in the @hellajs/dom/runtime component() uid unless the tag identifier is in PASSTHROUGH_NAMES = { ForEach, Portal, Lazy } - those emit direct Tag(props) calls with anchor-owned cleanup, so prose claiming the compiler wraps EVERY component call overclaims."
 tags: [compiler, dom, component, PASSTHROUGH_NAMES, scope, docs-claims]
-confirmed: 2026-11-12
+confirmed: 2026-12-13
 ---
 # Why
 
-`buildComponentCall` (`plugins/compiler/src/builders/component.mjs`) wraps a component position in `component(tagCallee, props)` "for automatic scope management" only when the tag identifier is not in `PASSTHROUGH_NAMES` (`plugins/compiler/src/constants.mjs`: `new Set(["ForEach", "Portal", "Lazy"])`); passthrough tags emit `Tag(props)` directly. The three passthrough names are control-flow components that establish their own disposal scopes, so the user-visible behavior ("every component is scope-managed") holds, but the mechanism-level claim ("the compiler wraps every component call in `component()`") is false. Prose in dom docs and agent files must phrase it as "wraps component calls" (no "every"), or scope the claim to user-defined components.
+`buildComponentCall` (`plugins/compiler/src/builders/component.mjs`) wraps a JSX component position in `componentCallee(tagCallee, finalProps)` (where `componentCallee` is the transform-collected `@hellajs/dom/runtime` uid for `component`, e.g. `_hellaComponent`) only when the tag is not a bare identifier in `PASSTHROUGH_NAMES` (`plugins/compiler/src/constants.mjs`: `new Set(["ForEach", "Portal", "Lazy"])`). For those three tags, `replaceJSXElement` (`plugins/compiler/src/transform.mjs`) injects a named `@hellajs/dom` import via `PASSTHROUGH_INJECTORS` (`plugins/compiler/src/utils/passthrough.mjs`) instead of collecting the runtime `component` helper, and `buildComponentCall` emits `Tag(finalProps)` directly on both `dom` and `ast` targets. (Other `isDynamic` built-ins such as `Transition` and `Suspense`, and member-expression tags, are not in `PASSTHROUGH_NAMES` and still compile through `component()`, which returns `isDynamic` render functions verbatim with the scope chained.)
+
+`ForEach`, `Portal`, and `Lazy` manage disposal through anchor-owned cleanup (`getState(anchor).{forEach,portal,lazy}Cleanup` plus `registry.addEffect(anchor, ...)`), so user-visible teardown still holds, but the mechanism-level claim that the compiler wraps *every* component call in `component()` is false. Prose in dom/compiler docs and agent files must say "wraps component calls" or "non-passthrough component calls", never "wraps every component call".
 
 # Evidence
 
-Source read 2026-11-12: `plugins/compiler/src/builders/component.mjs:33-40` (passthrough check + `callExpression(identifier("component"), ...)` fallback) and `plugins/compiler/src/constants.mjs:5` (`PASSTHROUGH_NAMES`). The overclaim was caught in `packages/dom/docs/api/runtime.mdx` ("wraps every component call") and fixed to "wraps component calls"; `vp run lint` exited 0 after the fix (doc-links, doc-structure, em-dash all green, 312 mdx files).
+Verified against source 2026-12-13:
+- `plugins/compiler/src/constants.mjs` (`PASSTHROUGH_NAMES = new Set(["ForEach", "Portal", "Lazy"])`)
+- `plugins/compiler/src/utils/passthrough.mjs` (`PASSTHROUGH_INJECTORS`)
+- `plugins/compiler/src/transform.mjs` (`replaceJSXElement` passthrough vs `collectRuntime(ctx, "component")` dispatch)
+- `plugins/compiler/src/builders/component.mjs` (`buildComponentCall` passthrough early return vs `callExpression(componentCallee, [tagCallee, finalProps])`)
+- `plugins/compiler/tests/transform.test.ts` (`calls passthrough components directly and injects their imports`) and `plugins/compiler/tests/imperative.test.ts` (`still compiles component call sites through component() under the dom target`)
+- `packages/dom/lib/ForEach.ts`, `packages/dom/lib/Portal.ts`, `packages/dom/lib/Lazy.ts`, `packages/dom/lib/internal/cleanup.ts` (anchor-owned `{forEach,portal,lazy}Cleanup` slots) and `packages/dom/lib/runtime.ts` (`component()` `isDynamic` passthrough)
+- `packages/dom/AGENTS.md` (`@hellajs/dom/runtime` section notes `component()` is "emitted by the compiler for every non-passthrough JSX component call")
+- Empirical `transform()` check (`plugins/compiler/index.mjs`) on both `dom` and `ast` targets confirmed direct `ForEach`/`Portal`/`Lazy` calls with `@hellajs/dom` imports and `_hellaComponent(...)` wrapping with `@hellajs/dom/runtime` imports for `Transition`, `Suspense`, and user components.

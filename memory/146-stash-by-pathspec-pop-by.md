@@ -2,7 +2,7 @@
 title: Stash by pathspec and pop by explicit ref in a worktree; git stash is shared with the main tree
 description: git stash is one stack per repository, shared by every linked worktree; inside a component worktree stash by explicit pathspec, check the push exit status, and pop only after confirming the top entry is yours.
 tags: [git, stash, worktree, safety, discrimination]
-confirmed: 2026-11-25
+confirmed: 2026-12-13
 ---
 # Why
 

@@ -2,7 +2,7 @@
 title: "Assert times with UTC getters: bun test normalized TZ to UTC, vitest inherits the system zone"
 description: "Time-of-day assertions on parsed or constructed dates must use getUTC*/setUTC* — bun test masked the system timezone, vitest/node forks expose it."
 tags: [testing, timezone, vitest, dates]
-confirmed: 2026-10-15
+confirmed: 2026-12-12
 ---
 # Why
 
@@ -10,4 +10,6 @@ confirmed: 2026-10-15
 
 # Evidence
 
-Empirical, same host (Asia/Bangkok, 2026-10-15): `bun test packages/store/tests/draft.test.ts` passed (16/16) while plain `node -e` and `bun -e` both printed `19` for `new Date('2024-01-15T12:00:00Z').getHours()`; `Intl.DateTimeFormat().resolvedOptions().timeZone` = Asia/Bangkok. The vitest run of the same test failed with `expected 19 to be 12`. Fix: packages/store/tests/draft.test.ts switched to `setUTCHours`/`getUTCHours` — green under both runners.
+- Runner config: `vite.config.ts` runs Vitest with `environment: "happy-dom"` and `pool: "forks"` with no `TZ` override; `scripts/coverage.ts` (`runTests`) forwards `process.env` unchanged aside from `NODE_OPTIONS=--expose-gc`; `.github/workflows/ci.yml` sets no `TZ`.
+- Empirical, same host (`Asia/Bangkok`, UTC+7): `node -e`, `bun -e`, and a `vp test` probe all evaluate `new Date("2024-01-15T12:00:00Z").getHours()` to `19` (`getUTCHours()` = `12`), whereas `bun test` normalizes `Intl.DateTimeFormat().resolvedOptions().timeZone` to `UTC` (`getHours()` = `12`).
+- `packages/store/tests/draft.test.ts` (`clones Date in draft update`) constructs `new Date("2024-01-15T12:00:00Z")` and uses `setUTCHours`/`getUTCHours` (passes under `vp run coverage store`, 200/200 tests); local-calendar tests (`packages/headless/tests/calendar.test.ts`) consistently use `new Date(y, m, d)` on both sides.

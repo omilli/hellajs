@@ -2,7 +2,7 @@
 title: Bare-core flush rethrow pins need an explicit setFlushErrorHandler(null)
 description: "@hellajs/dom's errors feature installs itself as core's scheduled-drain error handler at module init, so any test that transitively loads @hellajs/dom flips scheduled-drain throws from rethrow to dispatch — rethrow pins must call setFlushErrorHandler(null) first."
 tags: [core, dom, flush, scheduler, errors, testing, test-helpers]
-confirmed: 2026-11-12
+confirmed: 2026-12-13
 ---
 # Why
 

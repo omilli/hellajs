@@ -2,7 +2,7 @@
 title: "Treat the core env probes as internal: never reference them in user-facing docs or skills"
 description: "hasWindow/hasDocument/hasNavigator stay barrel-exported for internal workspace use only; user-facing docs, the docs site, and the *-best-practices skills must not mention them."
 tags: [core, env-probes, haswindow, hasdocument, hasnavigator, docs, skills, api-classification]
-confirmed: 2026-02-06
+confirmed: 2026-12-13
 ---
 # Why
 
@@ -10,4 +10,4 @@ The probes live in `packages/core/lib/internal/env.ts` and are re-exported from 
 
 # Evidence
 
-User decision plus scrub, verified green: removed `hasWindow` from `packages/core/docs/patterns/reactivity.mdx` (Mirror Browser State pattern), removed the `hasDocument()` parenthetical from `packages/css/docs/api/css.mdx`, deleted the `env-probe-globals` rule from `.agents/skills/core-best-practices/rules/` (plus its `_sections.md` category row and all four SKILL.md references), regenerated the compiled skill AGENTS.md via `vp run skills-build core-best-practices`, and synced the core-best-practices row in root `AGENTS.md`. Guards after the scrub: `vp run skills-check`, `lint:structure`, `doc-links`, `em-dash`, `dead-exports` all exit 0; `doc-snippets` exit 1 is the pre-existing headless toast base-red, with zero diagnostics for the edited pages. Repo-wide rg confirms no probe references remain under `packages/*/docs`, `docs/src`, or `.agents/skills`.
+User decision plus scrub, re-verified against source and guards: `packages/core/lib/internal/env.ts` defines `hasWindow`/`hasDocument`/`hasNavigator`, `packages/core/lib/index.ts` re-exports them as the shared kernel for sibling packages (`packages/dom`, `packages/css`, `packages/store`, `packages/resource`, `packages/router` via each package's `lib/internal/core.ts`), `packages/core/tests/env.test.ts` covers them, and neither `packages/core/docs/api/`, `docs/src/pages/reference/core/`, nor `packages/core/docs/index.mdx` documents them. `packages/core/docs/patterns/reactivity.mdx` (`Mirror Browser State into Signals`) has no `hasWindow` or server guard, `packages/css/docs/api/css.mdx` has no `hasDocument()`, `.agents/skills/core-best-practices/rules/` has no `env-probe-globals` rule (nor any env row in `_sections.md` or probe references in `SKILL.md`), and root `AGENTS.md` omits env probes from the `core-best-practices` row. Repo-wide `rg` confirms zero `hasWindow`/`hasDocument`/`hasNavigator` matches under `packages/*/docs`, `docs/src`, `examples/`, or `.agents/skills` (note: `.agents/skills/core-best-practices/metadata.json` and its compiled `AGENTS.md` abstract retain a residual `"environment probes"` phrase). Guards verified exit 0: `vp run skills-check`, `vp run lint:structure`, `vp run doc-links`, `vp run em-dash`, `vp run dead-exports`, and `vp run doc-snippets` (strict tier clean).

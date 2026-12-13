@@ -2,7 +2,7 @@
 title: Pass bench flags as single --key=value tokens
 description: scripts/bench.ts parseArgs only accepts --key=value in one argv token — space-separated flags ("--runs 5") fail with "unexpected argument" before any build runs.
 tags: [bench, cli, scripts]
-confirmed: 2026-10-22
+confirmed: 2026-12-12
 ---
 # Why
 

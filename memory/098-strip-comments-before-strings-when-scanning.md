@@ -2,7 +2,7 @@
 title: Strip comments before strings when regex-scanning TS source for identifier references
 description: Ordered regex strips (templates, then strings, then comments) let an apostrophe inside a block comment open a fake string literal that swallows real code spans and silently drops referenced identifiers — strip line/block comments first, or use a stack-based tokenizer that tracks template interpolation.
 tags: [tooling, parsing, typescript, regex, static-analysis]
-confirmed: 2026-10-31
+confirmed: 2026-12-13
 ---
 # Why
 

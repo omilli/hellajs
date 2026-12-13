@@ -1,0 +1,13 @@
+---
+title: Capture scheduled drain throws via queueMicrotask stub or uncaughtException
+description: "Core's scheduleFlush uses queueMicrotask, so uncaught throws emit process 'uncaughtException' (never 'unhandledRejection'); test them via a globalThis.queueMicrotask stub (restored in finally) or a process.on('uncaughtException') listener."
+tags: [testing, vitest, scheduler, queueMicrotask, uncaught-exception, unhandled-rejection]
+confirmed: 2026-12-13
+---
+# Why
+
+`scheduleFlush` (`packages/core/lib/internal/scheduler.ts`) defers effect drains with `queueMicrotask`, not a `Promise`. When no flush error handler is registered (`setFlushErrorHandler(null)`), a rethrown drain error surfaces in Node and Vitest's happy-dom environment (`globalThis.queueMicrotask` is Node's native `queueMicrotask`) as `process` `"uncaughtException"`, never `"unhandledRejection"` — even though core's comments and docs loosely describe it as an unhandled rejection. Attaching `process.on("unhandledRejection", ...)` captures zero errors and leaves Vitest with only its own `"uncaughtException"` listener, so the run exits 1 with `Uncaught Exception` (`Errors 1 error`). Vitest's worker error hook (`listenForErrors` in `node_modules/vitest/dist/chunks/init.*.js`) suppresses reporting whenever `process.listeners(event).length > 1`, so either pattern passes cleanly: (1) stubbing `globalThis.queueMicrotask` (original restored in `finally` per `guides/tests.md` §Patched browser globals) and invoking the captured callback synchronously inside `expect(() => scheduled[0]!()).toThrow(...)` — the convention used in `packages/core/tests/flush.test.ts` and `packages/core/tests/flush-errors.test.ts` — or (2) attaching `process.on("uncaughtException", ...)` (removed in `finally`) across `await delay()`.
+
+# Evidence
+
+Source read (2026-12-13): `packages/core/lib/internal/scheduler.ts` (`scheduleFlush` uses `queueMicrotask`), `node_modules/vitest/dist/chunks/init.DrHtV5zd.js` (`listenForErrors` skips `onUnhandledError` when `processListeners(event).length > 1`), and `packages/core/tests/flush.test.ts` / `packages/core/tests/flush-errors.test.ts` (`globalThis.queueMicrotask` capture restored in `finally`). Empirical probes under `./node_modules/.bin/vp test` (Vitest 5.0.4, happy-dom, 2026-12-13) with `setFlushErrorHandler(null)` and a throwing effect: `process.on("unhandledRejection")` + `await delay()` recorded 0 rejections and exited 1 with `Uncaught Exception` / `Errors 1 error`; `process.on("uncaughtException")` + `await delay()` recorded 1 uncaught exception and exited 0 with 0 runner errors; `packages/core/tests/flush.test.ts` and `packages/core/tests/flush-errors.test.ts` passed (`8 passed`, exit 0).

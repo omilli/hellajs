@@ -2,7 +2,7 @@
 title: Invoke vp as ./node_modules/.bin/vp — it is not on the agent shell PATH
 description: Agent shells resolve bare `vp` inconsistently — some session shells carry the repo bin on PATH, others exit 127; run `./node_modules/.bin/vp check` (or the `npm run <script>` wrapper) directly for deterministic resolution.
 tags: [vp, cli, path, lint, scripts]
-confirmed: 2026-11-04
+confirmed: 2026-12-12
 ---
 
 # Why

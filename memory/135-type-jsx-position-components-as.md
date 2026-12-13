@@ -2,7 +2,7 @@
 title: Type JSX-position components as () => JSX.Element, never ComponentFn
 description: "A JSX element position (`<mod.App />`) requires the component's return type assignable to the `JSX.Element` intersection - `ComponentFn`'s `ComponentReturn` union return reds TS2786 - so annotate the component `() => JSX.Element` and drop the `ComponentFn` import."
 tags: [dom, JSX, TS2786, ComponentFn, ComponentReturn, JSX.Element, fences, skills-check]
-confirmed: 2026-11-12
+confirmed: 2026-12-13
 ---
 # Why
 

@@ -1,8 +1,8 @@
 ---
 title: Make core-example calls type-invalid via wrong-typed EqualsOptions, never arity - signal has a 2-arg overload
-description: "`signal(1, 2)` fails tsc with TS2559 (2 has no properties in common with EqualsOptions<number>), not an arity error — `signal<T>(initialValue, options)` absorbs extra positional args, so type-invalid probe/Incorrect examples must use a wrong-typed second argument."
+description: "`signal(1, 2)` fails tsc with TS2559 (2 has no properties in common with EqualsOptions<number>), not an arity error — `signal<T>(initialValue, options)` absorbs a second positional arg, so 2-arg type-invalid probe/Incorrect examples fail on the wrong-typed `EqualsOptions` argument."
 tags: [core, signal, tsc, typecheck-probe, incorrect-examples, overloads]
-confirmed: 2026-02-05
+confirmed: 2026-12-13
 ---
 
 # Why
@@ -11,6 +11,6 @@ When a verification probe or an intentionally-wrong example needs a `@hellajs/co
 
 # Evidence
 
-- Overloads read at `packages/core/lib/signal.ts` (three signatures; implementation `signal<T>(initialValue?: T, options?: EqualsOptions<T>)`).
-- Throwaway tsc probe (2026-02-05, repo tsconfig shape with `@hellajs/core` path-mapped): module `import { signal } from "@hellajs/core"; const count = signal(1, 2);` reds `probe.ts(3,25): error TS2559: Type '2' has no properties in common with type 'EqualsOptions<number>'`.
-- Same run, wrong read API: `count.get()` reds `TS2339: Property 'get' does not exist on type 'Signal<number>'`; the callable form `const current = count();` is clean.
+- Overloads at `packages/core/lib/signal.ts` (three signatures; implementation `signal<T>(initialValue?: T, options?: EqualsOptions<T>)`); callable `Signal<T>` (`(): T` / `(value: T): void`, no `.get()`/`.set()`) and weak-type `EqualsOptions<T>` (`equals?: (oldValue: T, newValue: T) => boolean`) at `packages/core/lib/types.d.ts`, mirrored in `packages/core/dist/signal.d.ts` and `packages/core/docs/api/signal.mdx`.
+- Throwaway tsc probe (`./node_modules/.bin/tsc` 7.0.2 via `scripts/snippets/tsc.ts` `writeTsconfig`, `@hellajs/core` path-mapped): `import { signal } from "@hellajs/core"; const count = signal(1, 2);` reds `error TS2559: Type '2' has no properties in common with type 'EqualsOptions<number>'.` (a third positional arg `signal(1, 2, 3)` is needed for arity `TS2554: Expected 0-2 arguments, but got 3.`).
+- Same run, wrong read API: `count.get()` reds `error TS2339: Property 'get' does not exist on type 'Signal<number>'.`; the callable forms `count()` and `count(2)` are clean.

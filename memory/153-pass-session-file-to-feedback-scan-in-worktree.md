@@ -2,7 +2,7 @@
 title: Pass the session file to the feedback thread scan from a component worktree
 description: "`node .agents/skills/feedback/scripts/scan.ts` with no args derives the session dir from process.cwd() (~/.pi/agent/sessions/--<cwd>--/), and a component worktree cwd has no session dir, so it exits 1 with \"no session dir for cwd\"; run it with \"$PI_SESSION_FILE\", the main-tree session path the harness exports."
 tags: [feedback, scan, session, worktree, PI_SESSION_FILE]
-confirmed: 2026-11-26
+confirmed: 2026-12-13
 ---
 
 # Why

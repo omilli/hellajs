@@ -1,0 +1,16 @@
+---
+title: "Discriminate a store overload's R through Parameters of a property, never an Eq identity assertion"
+description: "The `Eq<A, B>` conditional-type identity trick reports `false` for an overload-returned `Store<T, R>` compared against the syntactically identical `Store<T, R>` (TS2344 on `Assert<Eq<...>>`), while it passes when both sides are one written type — so a type probe of `store()`'s overload resolution cannot assert the returned type by identity; discriminate `R` through a property instead: `Parameters<typeof s.key>` is `[]` for the readonly getter (`K extends R`) and `[value]` for the `Signal` (`R = never`), or pin it with a `@ts-expect-error` on the write the getter rejects."
+tags: [typescript, type-probe, Eq, identity, Store, overload, Parameters, ts-expect-error, store, plans]
+confirmed: 2026-12-11
+---
+
+# Why
+
+A plan contract that premises a delta on overload resolution ("this overload yields `Store<T, keyof T>`") needs a throwaway `tsc` probe of the usage before it is written. The obvious assertion, `type _1 = Assert<Eq<typeof s, Store<T, "n">>>` with `type Eq<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false`, is unsound on `Store`: the type is an intersection of a mapped type with a deferred conditional (`K extends R ? () => T[K] : …`) per key and an object literal of `$`-methods, and the instantiation that comes back through an overload's return is not *identical* to the one written at the assertion site even when it prints the same. Every such assertion fails with `typescript(TS2344): Type 'false' does not satisfy the constraint 'true'` — including the control case for an overload that did not change — so the probe reads as "the overload set is broken" and sends the author back to redesign a correct delta. Discriminating through a property is sound because it tests the *observable* consequence of `R` (`K extends R`) rather than type identity: a readonly key maps to the bare getter `() => T[K]` (one call signature, `Parameters` `[]`, rejects a write), a writable key to `Signal<T[K]>` (whose last overload is the setter, `Parameters` `[value: T[K]]`, accepts a write). `s.key extends () => unknown` is NOT a discriminator — a `Signal` is callable too, so it is `true` on both sides.
+
+# Evidence
+
+2026-12-11, `./node_modules/.bin/vp check --no-fmt <scratch .ts under packages/store/lib>` (tsgolint), three runs on a scratch file redeclaring the `store()` overload set from `packages/store/lib/store.ts` with `declare function`:
+- `type _id = Assert<Eq<Store<N, "n">, Store<N, "n">>>` → no diagnostic; `type _1 = Assert<Eq<typeof b, Store<N, "n">>>` for `const b = storeP({ n: 0 }, { readonly: true })` → `TS2344` (5 of 5 such assertions failed, the unchanged `{ readonly: true }` overload included).
+- `type _b = Assert<Eq<Parameters<typeof b.n>, []>>` (readonly) and `type _d = Assert<Eq<Parameters<typeof d.n>, [number]>>` (writable, middleware-only overload) → no diagnostics across all seven call shapes; `// @ts-expect-error` + `g.n(1)` on a readonly property consumed the directive (the write errors), `f.n(3)` on a writable one compiled. Final run: `pass: Found no warnings, lint errors, or type errors in 1 file`.

@@ -2,7 +2,7 @@
 title: Doc-structure guard false-positives on attributes ending in id
 description: "`scripts/doc-structure/check-example-conventions.ts` `WRAPPED_ATTR_RE` matches the `id={` substring inside longer attribute names (`invalid={() =>`, `data-id={() =>`); write derived flags as bare accessor bindings (`invalid={emailInvalid}`) instead of function-wrapped ones to avoid it."
 tags: [docs, doc-structure, guard, false-positive, regex, jsx]
-confirmed: 2026-12-02
+confirmed: 2026-12-12
 ---
 # Why
 

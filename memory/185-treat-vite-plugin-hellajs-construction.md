@@ -2,7 +2,7 @@
 title: Treat vite-plugin-hellajs construction as validating the target value only; unknown option keys construct silently
 description: "viteHellaJS(...) probes the engine with pluginOptions.target alone, so an invalid target value throws at construction but a typo'd or extra option key is dropped without error - a rule or doc claiming 'an invalid option throws' or 'a config that loads has valid options' over-claims for JS configs."
 tags: [vite-plugin-hellajs, options, validation, construction, target, probe, vite-best-practices, plugins]
-confirmed: 2026-12-02
+confirmed: 2026-12-13
 ---
 
 # Why

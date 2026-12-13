@@ -2,7 +2,7 @@
 title: Breakpoint-stated cva compounds register their class un-wrapped
 description: "A cva() compoundVariants entry that states a breakpoint (cols: { md: 'two' }) registers its class with NO media wrapper, because only the variant-selection path wraps breakpoint classes; the compound's styles therefore apply at every width once the selection names the breakpoint, and a doc or rule that says 'only from md up' is wrong."
 tags: [css, cva, compoundVariants, responsive, media, compound, docs, accuracy]
-confirmed: 2026-12-01
+confirmed: 2026-12-13
 ---
 # Why
 
@@ -10,4 +10,4 @@ A `cva()` doc block annotated its breakpoint-stated compound `// Wide gap only f
 
 # Evidence
 
-`packages/css/lib/cva.ts`: the compound branch calls `registerRule(\`compound:${ci}\`, cssValue, compoundLabel(compound))` with no fourth argument, while `variantClass` passes `query` as the `mediaQuery` for breakpoint selections. `packages/css/tests/cva-responsive.test.ts` "emits the compound class when its breakpoint selection matches" asserts `.${compound}{font-weight:700}` after the closed `@media` block. Node probe 2026-12-01 against the built dist: `grid({ cols: { md: 'two' } })` returned `cols-two-fuccmoi cols-md-two-kpyuotb`; `cssText()` was `@media (min-width: 768px) { .cols-two-fuccmoi { grid-template-columns: 1fr 1fr; } }` followed by an un-wrapped `.cols-md-two-kpyuotb { gap: 2rem; }`.
+`packages/css/lib/cva.ts`: the compound branch calls `registerRule(\`compound:${ci}\`, cssValue, compoundLabel(compound))` with no fourth argument, while `variantClass` passes `query` as the `mediaQuery` for breakpoint selections. `packages/css/tests/cva-responsive.test.ts` "emits the compound class when its breakpoint selection matches" asserts `.${compound}{font-weight:700}` after the closed `@media` block. Node probe 2026-12-01 against the built dist: `grid({ cols: { md: 'two' } })` returned `cols-two-fuccmoi cols-md-two-kpyuotb`; `cssText()` was `@media (min-width: 768px) { .cols-two-fuccmoi { grid-template-columns: 1fr 1fr; } }` followed by an un-wrapped `.cols-md-two-kpyuotb { gap: 2rem; }`. Re-run 2026-12-13 against the built dist: identical classes and `cssText()`. The docs carry the accurate description: `packages/css/docs/api/cva.mdx` (Compound Variants, breakpoint-compound example) annotates the compound `its class registers un-wrapped` and its result `cols-two sits under @media (min-width: 768px), the gap class does not`.

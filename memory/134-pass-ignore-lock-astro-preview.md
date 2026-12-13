@@ -2,7 +2,7 @@
 title: Pass --ignore-lock to astro preview in agent-run Playwright webServers
 description: "astro 7.x `preview` daemonizes and exits 0 when it detects an agent environment, breaking Playwright's webServer contract; `--ignore-lock` keeps the server foreground in both human and agent sessions."
 tags: [astro, playwright, e2e, webserver, examples, daemon]
-confirmed: 2026-11-11
+confirmed: 2026-12-13
 ---
 # Why
 

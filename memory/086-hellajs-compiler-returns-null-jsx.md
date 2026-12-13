@@ -2,7 +2,7 @@
 title: "hellajs-compiler returns null for JSX-free TS: TS-strip consumers need an esbuild fallback"
 description: "hellajs-compiler's transform returns null (not stripped code) for any JSX-free input including .ts/.tsx, so build glue that must strip types from plain-TS sources needs its own esbuild/oxc fallback on the null branch."
 tags: [hellajs-compiler, compiler, null-contract, esbuild, ts-strip, registry, build]
-confirmed: 2026-10-30
+confirmed: 2026-12-13
 ---
 # Why
 

@@ -1,23 +1,42 @@
 ---
 title: Worktree lint needs standalone installs for ssr examples; seed covers root only
-description: `vp run lint` inside a component worktree fails typechecking examples/ssr-islands and examples/ssr-routing (`Cannot find module 'hono'`) until `npm install` runs inside each example dir — the worktree seed's install covers the root workspace only.
+description: "`vp run lint` inside a component worktree fails typechecking examples/ssr-islands and examples/ssr-routing (`Cannot find module 'hono'` / `'@hono/node-server'`) until `npm install` runs inside each example dir — the worktree seed installs the root workspace only."
 tags: [worktree, lint, bootstrap, examples, ssr]
-confirmed: 2026-10-21
+confirmed: 2026-12-12
 ---
 
 # Why
 
-The plans-core-code-alien-signals-rebase worktree (seeded via
-`.agents/skills/worker/scripts/worktree.mjs new`) failed `vp run lint` with
-`typescript(TS2307): Cannot find module 'hono' / '@hono/node-server'` in
-`examples/ssr-islands/src/server.tsx` and `examples/ssr-routing/src/server.tsx`. The examples
-are not root workspaces: they install standalone with committed lockfiles, and hono lives in
-their own node_modules, which the seed does not create.
+`.agents/skills/worker/scripts/worktree.mjs` (`commandNew`) runs `bun install` at the
+worktree root only, which installs root `package.json` `workspaces` (`packages/*`,
+`plugins/*`) and never creates `node_modules` inside standalone `examples/*` directories
+(`node_modules` is gitignored in `.gitignore`). Root `package.json` `"lint"` runs `vp check`
+with `lint.options: { typeAware: true, typeCheck: true }` in `vite.config.ts`, and
+`examples/**` is not in `lint.ignorePatterns` (unlike `docs/**`, which is ignored by both
+`fmt` and `lint` and therefore does not need `npm install` for lint).
 
-# Fact
+`examples/ssr-islands/src/server.tsx` and `examples/ssr-routing/src/server.tsx` import
+`hono` and `@hono/node-server`, which exist only in those examples' own `devDependencies`
+and committed `package-lock.json` — not in root `package.json` or root `node_modules/`.
+Neither directory has its own `tsconfig.json`, so root `tsconfig.json` typechecks both files
+and fails with `TS2307` until `npm install` restores their standalone `node_modules` (zero
+git delta against the committed lockfiles).
 
-When a worktree run's gate includes `vp run lint` (or anything typechecking the examples),
-run `npm install` inside `examples/ssr-islands` and `examples/ssr-routing` (and any other
-example the lint include reaches) before the first lint. The installs are pure restores —
-committed lockfiles unchanged, zero git delta. Same class as the docs/ bootstrap rule in the
-worker skill; examples were just not on its derived green-set list.
+# Evidence
+
+- `.agents/skills/worker/scripts/worktree.mjs` (`commandNew`): runs `bun install` only at
+  `wtPath(slug)`.
+- `package.json`: `"workspaces": ["packages/*", "plugins/*"]`; `"lint"` invokes
+  `npx vp check && npm run lint:guards && npm run lint:structure`; neither `hono` nor
+  `@hono/node-server` is in root dependencies.
+- `vite.config.ts`: `lint.options` enables `typeAware: true, typeCheck: true`;
+  `lint.ignorePatterns` excludes `docs/**` but not `examples/**`.
+- `examples/ssr-islands/src/server.tsx`, `examples/ssr-routing/src/server.tsx` (and their
+  `package.json` / committed `package-lock.json`): both import `hono` and
+  `@hono/node-server`; neither directory has a local `tsconfig.json`.
+- `.agents/skills/worker/SKILL.md` (Step 1½ `Bootstrap (fresh cut)`): documents installing
+  standalone `examples/*` upfront for lint and skipping `docs/` for lint.
+- `./node_modules/.bin/vp check examples/ssr-islands/src/server.tsx examples/ssr-routing/src/server.tsx`
+  exits 0 after typechecking both files (confirming `vp check` reaches them), whereas
+  `./node_modules/.bin/vp check docs/src/utils/example-code.ts` exits 2 (excluded by ignore
+  rules).

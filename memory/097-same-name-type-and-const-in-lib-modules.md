@@ -2,7 +2,7 @@
 title: Never import a type and export a same-named const in one lib module
 description: "A const rows/part object cannot be annotated by an imported interface of the same name (TS2395 merged-declaration error); ship the const unannotated with self-typed members and reference the interface via `typeof` at internal signatures, leaving the d.ts interface as the public type."
 tags: [typescript, lib, exports, rows, components, tsc, merged-declarations]
-confirmed: "2026-11-01"
+confirmed: 2026-11-01
 ---
 # Why
 

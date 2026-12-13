@@ -1,8 +1,8 @@
 ---
 title: doc-snippets strict tier skips any block importing node or other non-hellajs bare specifiers
-description: "EXTERNAL_IMPORT_RE in scripts/doc-snippets.ts treats every bare specifier except `@hellajs/*` as external (node:http, node:stream, express, hono, vitest, vite-plus) and drops the whole block from the strict corpus."
+description: "EXTERNAL_IMPORT_RE in scripts/snippets/emit.ts (applied by scripts/doc-snippets.ts) treats every bare specifier except `@hellajs/*` as external (node:http, node:stream, express, hono, vitest, vite-plus) and drops the whole block from the strict corpus."
 tags: [doc-snippets, docs, verification, node, external-imports]
-confirmed: 2026-10-16
+confirmed: 2026-12-12
 ---
 # Why
 
@@ -10,4 +10,4 @@ A doc block that statically imports a node builtin is NOT typechecked by `vp run
 
 # Evidence
 
-Empirical probe (2026-10-16, worktree): appending a `import { createServer } from "node:http"` block to `packages/ssr/docs/patterns/ssr.mdx` and running `vp run doc-snippets` emitted no module code for it (`rg createSocket/createServer` over `.doc-snippets/run-*/strict/` empty). Source: `EXTERNAL_IMPORT_RE = /^import\s[^"']*from\s+["'](?!@hellajs\/)[^"']+["']/` at scripts/doc-snippets.ts with the skip `if (imports.some((statement) => EXTERNAL_IMPORT_RE.test(statement))) continue;`, documented in its header comment "Blocks importing externals".
+Source: `EXTERNAL_IMPORT_RE = /^import\s[^"']*from\s+["'](?!@hellajs\/)[^"']+["']/` in `scripts/snippets/emit.ts`, imported by `scripts/doc-snippets.ts` and applied in `extractCheckableBlocks` with `if (imports.some((statement) => EXTERNAL_IMPORT_RE.test(statement))) return false;`, documented in `scripts/doc-snippets.ts`'s header comment ("Blocks importing externals: static imports of bare specifiers other than `@hellajs/*`"). Verified against the strict corpus (`packages/ssr/docs/patterns/ssr.mdx`, `packages/ssr/docs/api/ssr.mdx`, `packages/ssr/docs/api/doc.mdx`, `packages/router/docs/api/resetrouter.mdx`, `docs/src/pages/learn/patterns/testing.mdx`, which contain `node:http`, `node:stream`, `express`, `hono`, `vitest`, and `vite-plus` imports): after running `node ./scripts/doc-snippets.ts` (`vp run doc-snippets`), `rg --no-ignore 'createServer|Readable\.from|vitest|vite-plus|express|hono' .doc-snippets/run-*/strict/` exits 1 with zero matches, and the emitted `packages_ssr_docs_patterns_ssr_mdx.tsx` omits the `node:http`, `express`, and `hono` blocks entirely.

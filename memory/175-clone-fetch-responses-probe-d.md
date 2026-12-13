@@ -2,7 +2,7 @@
 title: "Clone fetch responses in Probe D stubs: a repeated reference defeats equality-gated writes"
 description: "A node fetch stub whose json() returns the same table object on every call makes every successful fetch write an identical reference, so the signal's equality gate skips the write: key-change effects never fire, readers never re-run, and structuralSharing probes pass trivially (true with or without the option); return a fresh structuredClone per call, as a real server does."
 tags: [docs, probe-d, fetch-stub, structural-sharing, equality-gate, signal, sweep, verification, resource]
-confirmed: 2026-12-02
+confirmed: 2026-12-13
 ---
 
 # Why
@@ -11,4 +11,7 @@ Probe D for a data-fetching package stubs `globalThis.fetch` with a per-URL tabl
 
 # Evidence
 
-`packages/core/lib/signal.ts` setter: `if (se ? !se(previousValue, value) : !isEqual(previousValue, value)) { ... propagate(subs, false); scheduleFlush(); }`. 2026-12-02, worktree `../hellajs-wt/plans-code-examples`: with `json: async () => r`, a reader effect over `computed(() => report.data()?.rows ?? [])` printed once after data and never again across two forced polls; with `json: async () => structuredClone(r)` it printed after every poll, and the `structuralSharing: true` twin printed once.
+- `packages/core/lib/signal.ts` `signal` setter: `const previousValue = signalNode.pendingValue; if (se ? !se(previousValue, value as T) : !isEqual(previousValue, value)) { ... propagate(subs, false); scheduleFlush(); }`, with `isEqual` in `packages/core/lib/internal/utils.ts` (`a === b || (a !== a && b !== b)`).
+- `packages/resource/lib/resource.ts` `run` / `handleSuccess`: computes `shared = structuralSharing ? structuralShare(untracked(rawData), result) : result` (`packages/resource/lib/internal/structural.ts` `structuralShare`) and writes `rawData(shared)` (`data` is a `computed` over `rawData`).
+- Doc and rule targets affected: the three structural-sharing blocks in `packages/resource/docs/api/resource.mdx`, `packages/resource/docs/concepts/resources.mdx`, and `packages/resource/docs/patterns/resource.mdx`, plus `.agents/skills/resource-best-practices/rules/ctl-structural-sharing.md` (`computed(() => report.data()?.rows ?? [])`).
+- Node probe against `packages/core/dist/index.js` and `packages/resource/dist/index.js` over 3 forced fetches (`fetch({ force: true })` + `flush()`) with an effect reading `computed(() => report.data()?.rows ?? [])` (2026-12-13): with `json: async () => payload`, the effect ran once and `rows()` kept the same reference for both `structuralSharing: false` and `true`; with `json: async () => structuredClone(payload)`, `structuralSharing: false` ran 3 times with fresh references on every fetch while `structuralSharing: true` ran once and preserved the reference.

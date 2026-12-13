@@ -2,7 +2,7 @@
 title: Run throwaway tsc probes with --ignoreConfig and prove the type import resolved
 description: TypeScript 7 (`node_modules/.bin/tsc`, 7.0.2) exits 1 with TS5112 when files are passed on the command line while a tsconfig exists, unless `--ignoreConfig` is passed; and a probe whose type import fails to resolve (TS2307) collapses the imported types to `any`, so every call compiles and every `@ts-expect-error` reports TS2578 unused.
 tags: [tsc, typescript, probe, ts-expect-error, overload, plan]
-confirmed: 2026-11-25
+confirmed: 2026-12-13
 ---
 
 # Why

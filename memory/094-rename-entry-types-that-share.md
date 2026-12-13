@@ -2,7 +2,7 @@
 title: Rename entry types that share a deleted part's name
 description: "When a registry sweep deletes a standalone part whose identifier is also the items-entry type, rename the entry type to `<Name>Entry` instead of leaving the part's name on a data shape."
 tags: [ui, registry, parts, sweep, naming, entry-types, breaking]
-confirmed: "2026-10-31"
+confirmed: 2026-10-31
 ---
 # Why
 

@@ -2,7 +2,7 @@
 title: Never shadow document.body in Playwright addInitScript spies
 description: A Playwright addInitScript that defineProperty-traps document.body poisons every page script — the parser sets body through internal slots, so the trap's getter keeps returning null and produces fake "Cannot read properties of null" errors pointing at innocent page code.
 tags: [playwright, probe, addInitScript, document-body, false-positive, browser-debugging]
-confirmed: 2026-02-09
+confirmed: 2026-12-12
 ---
 
 # Why

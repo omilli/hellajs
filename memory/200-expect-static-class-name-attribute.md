@@ -2,7 +2,7 @@
 title: "Expect a static class={name} attribute to inline as a literal in the tailwind splice while a compose region becomes cn()"
 description: "In the ui registry's tailwind flavor, `class={name}` on a fixed innard inlines to `class=\"literal\"`, but an `@hella:compose` region becomes `class={cn(\"literal\")}` - the two shapes render the same class string yet produce different generated text, so a DoD probing generated tailwind output for `class=\"sr-only\"`-style literals pins the static-attribute form."
 tags: [ui, registry, applyStyleVariant, tailwind, compose, docs-ui, transform, probes]
-confirmed: 2026-12-04
+confirmed: 2026-12-13
 ---
 
 # Why

@@ -2,7 +2,7 @@
 title: Park ssr-stream wake tests after the $hs bootstrap; settled-close wake needs a rejecting drain
 description: A parked-pull test on ssr.stream must drain through the $hs bootstrap chunk before parking, and only a staged swap that REJECTS while a pull is parked executes the settled-close wake — a healthy append always preempts it by microtask ordering.
 tags: [ssr, ssr-stream, backpressure, wake, coverage, ReadableStream, microtask-ordering]
-confirmed: 2026-11-03
+confirmed: 2026-12-13
 ---
 # Why
 
@@ -15,4 +15,4 @@ Ignoring this: a coverage DoD on the settled-close lines fails with the wake tes
 
 # Evidence
 
-`packages/ssr/lib/ssrStream.ts` — bootstrap `queue.push` at flush entry (only `if (pending.length)`), per-drain append wake, `Promise.all(...).then(() => { settled = true; if (wake) ... })`, pull parking in `while (queue.length === 0)` with `wake = resolve`. Verified 2026-11-03 by two red `vp run coverage ssr` runs (append-wake test green yet `dist/ssrStream.js` settled-close lines still uncovered) then a rejecting-drain-while-parked test closing the package to 455/455 lines.
+`packages/ssr/lib/ssrStream.ts` — bootstrap `queue.push` at flush entry (only `if (pending.length)`), per-drain append wake (`if (wake) { wake(); wake = undefined; }`), `Promise.all(...).then(() => { settled = true; if (wake) ... })`, pull parking in `while (queue.length === 0)` with `wake = resolve`. Covered by the two parked-pull tests in `packages/ssr/tests/stream-swaps.test.tsx` (`a parked pull wakes when a staged swap appends` and `a parked pull is woken closed when every staged swap rejects (no hang)`), both draining through `function $hs` before parking. Originally verified 2026-11-03 when the append-wake test alone left `dist/ssrStream.js`'s settled-close lines uncovered until the rejecting-drain test was added; re-verified 2026-12-13 via `vp run coverage ssr` (230/230 tests, 463/463 lines, `dist/ssrStream.js` 100% lines).

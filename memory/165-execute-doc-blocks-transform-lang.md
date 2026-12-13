@@ -2,7 +2,7 @@
 title: Execute doc blocks with transform lang tsx, prepended imports, and an awaited console capture
 description: "Probe D for package-doc blocks: call hellajs-compiler transform with lang tsx (utils/test-helpers.js compileJsx hardcodes lang jsx, so every annotation and non-null ! fails to parse), prepend the imports later same-page blocks omit (runCompiledModule binds only names the block imports), and await the run inside the console capture (a sync captureLog restores console at the run's first await and records nothing)."
 tags: [doc-snippets, probe-d, docs, blocks, transform, tsx, compileJsx, runCompiledModule, happy-dom, console, verification]
-confirmed: 2026-12-01
+confirmed: 2026-12-13
 ---
 
 # Why
@@ -18,4 +18,6 @@ Also: a one-off per-file strict-tier check runs as a plain `.ts` under gitignore
 
 # Evidence
 
-2026-12-01, dom docs code-example sweep (worktree `../hellajs-wt/plans-code-examples`): scratch `packages/dom/tests/__probe.test.ts` and `__probe2.test.ts` (deleted after) reached 30/30 green over 32 result comments once the four facts were applied; each failure mode above was observed verbatim before its fix (`Unexpected token (4:47)` on `querySelector("button")!`, `ReferenceError: Transition is not defined`, `logs: []` with correct DOM state, `reading 'appendChild'` on a root Portal). `utils/test-helpers.js compileJsx` read at its `lang: options?.target ?? "ast"` call; `plugins/compiler/src/pipeline.mjs` `SUPPORTED_LANGS = new Set(["js", "jsx", "ts", "tsx"])` confirms `lang: "tsx"` is accepted.
+2026-12-01, dom docs code-example sweep: scratch `packages/dom/tests/__probe.test.ts` and `__probe2.test.ts` (deleted after) reached 30/30 green over 32 result comments once the four facts were applied; each failure mode above was observed verbatim before its fix (`Unexpected token (4:47)` on `querySelector("button")!`, `ReferenceError: Transition is not defined`, `logs: []` with correct DOM state, `reading 'appendChild'` on a root Portal). `utils/test-helpers.js compileJsx` passes `lang: "jsx"` with `target: options?.target ?? "ast"`, and its engine load is a lazy `await import("hellajs-compiler")`; `plugins/compiler/src/pipeline.mjs` `SUPPORTED_LANGS = new Set(["js", "jsx", "ts", "tsx"])` confirms `lang: "tsx"` is accepted, and `transform` returns `null` on input carrying no `<`.
+
+2026-12-13 re-verified against source: `packages/dom/lib/internal/handle.ts` `createMountHandle` unwraps ONE sync wrapper level, so a root `mount(<Portal .../>)` invokes the unflagged `isDynamic` render fn with no parent and `packages/dom/lib/Portal.ts` `parent.appendChild(anchor)` throws on `undefined`; `packages/dom/lib/runtime.ts` `component()` returns a meta-component (ForEach/Portal/Lazy/Transition/Suspense) result unflagged, so `mount(App)` returning `<Lazy/>` fails the `isTemplateBuild` gate in `packages/dom/lib/mount.ts` and throws the hand-built message. No `packages/dom/docs` block mounts `<Portal` or `<Lazy` at the root. `.gitignore` ignores `.cache`, and under the pinned Node 26.5.0 a plain `.ts` there runs through `node` with types stripped (probe exit 0). `scripts/doc-snippets.ts` `checkTier` is `extractBlocks` (`scripts/snippets/blocks.ts`) -> `emitModules` (`scripts/snippets/emit.ts`) -> `typecheckDir` (`scripts/snippets/tsc.ts`).

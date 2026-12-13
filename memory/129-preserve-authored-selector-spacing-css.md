@@ -2,7 +2,7 @@
 title: Preserve authored selector spacing in css() emission, reset.test.ts pins the preflight byte-exact
 description: Never canonicalize whitespace in process()'s composed selectors — the preflight exact-text suite asserts authored `", "` spacing, so normalize-and-rejoin breaks it.
 tags: [css, emission, spacing, reset, preflight, process, selectors]
-confirmed: 2026-11-10
+confirmed: 2026-12-13
 ---
 
 # Why
@@ -19,7 +19,13 @@ prefix supplies its own boundary).
 
 # Evidence
 
-A bare-`,` canonicalizing variant of `composeNestedSelector` failed
-`node ./scripts/coverage.ts css` on reset.test.ts "emits the exact preflight text"
-(281 passed, 1 failed); the raw-slice variant passed 283/283 with the reset suite
-unmodified (2026-11-10).
+`composeNestedSelector` in `packages/css/lib/css.ts` keeps raw slices for `&`-substituted
+and top-level (no-parent) parts and trims only descendant-composed parts before
+`composed.join(",")`. `packages/css/tests/reset.test.ts` ("emits the exact preflight text")
+pins the authored `", "` spacing of `packages/css/lib/reset.ts`'s leading selector block,
+and `packages/css/tests/ssr.test.ts` pins both preserved `", "` on `&`-substituted parts
+("commas inside quoted attribute values never split in cssText()") and trimmed bare `","`
+on descendant parts ("comma groups compose per part and parenthesized commas never split
+in cssText()"). A bare-`,` canonicalizing variant failed `node ./scripts/coverage.ts css`
+on reset.test.ts "emits the exact preflight text" (281 passed, 1 failed; 2026-11-10);
+`node ./scripts/coverage.ts css` passes 289/289 across 23 test files (2026-12-13).

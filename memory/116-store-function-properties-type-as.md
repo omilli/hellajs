@@ -2,7 +2,7 @@
 title: Store function properties type as preserved only when their signature accepts unknown args
 description: "A function property in store({...}) gets the preserved (swappable, directly callable) typing only when assignable to (...args: unknown[]) => unknown - zero-arg handlers qualify, a narrower-parameter handler types as Signal<fn> and blocks assignment."
 tags: [store, functions, typing, Signal, best-practices-skills, fences]
-confirmed: 2026-11-04
+confirmed: 2026-12-13
 ---
 
 # Why
@@ -11,5 +11,5 @@ confirmed: 2026-11-04
 
 # Evidence
 
-- `packages/store/lib/types.d.ts Store` property mapping (conditional `T[K] extends (...args: unknown[]) => unknown ? T[K] : ... Signal<T[K]>`) and `packages/store/lib/internal/create.ts materializeKey` (isFunction branch preserves as-is) read in-repo.
-- tsc (2026-11-04): `.skills-snippets/store-best-practices_shape-functions-preserved.ts(16,1) TS2322: Type '(text: string) => void' is not assignable to type 'Signal<(text: string) => void>'`; retyping the fence's handler zero-arg re-ran the full skills-check corpus green (165 blocks, 0 findings).
+- `packages/store/lib/types.d.ts Store` property mapping (conditional `T[K] extends (...args: unknown[]) => unknown ? T[K] : ... : K extends R ? () => T[K] : Signal<T[K]>`) and `packages/store/lib/internal/create.ts materializeKey` (`isFunction` branch defines the function verbatim via `defineStoreProperty` with default `writable: true`), plus `packages/store/tests/functions.test.ts` (`double: () => number`, `onSave: () => string`), `packages/store/docs/api/store.mdx` (Function Preservation), and `.agents/skills/store-best-practices/rules/shape-functions-preserved.md`.
+- `tsc` 7.0.2 (2026-12-13): assigning `(text: string) => void` to `editor.onSave` on `store({ text: "", onSave: (text: string) => {} })` fails with `TS2322: Type '(text: string) => void' is not assignable to type 'Signal<(text: string) => void>'`, while `() => {}` and `(x: unknown) => {}` preserve their function types and assign cleanly; `node ./scripts/skills-check.ts` passes (13 skills, 209 rule files, 209 blocks, 0 findings).

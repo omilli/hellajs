@@ -1,8 +1,8 @@
 ---
 title: Treat ForEach explicit-key row content as frozen snapshots
-description: ForEach rows keyed by node key/item id reuse their live node regardless of item reference, so use-callback reads of plain item properties resolve once and never update on toggle/replace writes.
+description: ForEach rows keyed by key extractor, node key, or item.id reuse their live node regardless of item reference, so use-callback reads of plain item properties resolve once and never update on toggle/replace writes.
 tags: [dom, ForEach, keyed reconciliation, row content, snapshot, e2e]
-confirmed: 2026-11-10
+confirmed: 2026-12-13
 ---
 # Why
 
@@ -17,14 +17,24 @@ than row internals.
 
 # Evidence
 
-`packages/dom/lib/ForEach.ts` (read 2026-11-10): the per-item key resolution
-marks extractor/node-`key`/`item.id` keys explicit, and the re-resolve branch
-skips when `explicit && keyToNode.has(key)` — retained keys reuse the live node
-"regardless of item reference". Documented contract:
-`.agents/skills/dom-best-practices/rules/list-stable-unique-keys.md`
-("Explicit-class keys ... reuse a live node by key identity regardless of item
-reference"). Empirical: a browser e2e click on a todo checkbox replaced the
-array item (immutable map) and the row `<span>` kept its initial hash class
-only — `getComputedStyle(span).text-decoration-line` stayed `none` across 14
-retries — while list-level stats, filters, and title (signal-driven outside
-rows) all updated.
+`packages/dom/lib/ForEach.ts` (`ForEach`): the reconcile loop marks `key`
+extractor (`props.key`), rendered-node `key` (`element.props?.key`), and
+`item.id` keys with `explicit = true`; an extractor skips `use` entirely when
+`keyToNode.has(key)`, and node-`key`/`item.id` skip `resolveNode` at
+`if (element !== undefined && (!node || (!explicit && keyToItem.get(key) !== item)))`
+(with prefix/suffix trim also skipping diff on `newExplicit[...] === 1`).
+Documented contract: `.agents/skills/dom-best-practices/rules/list-stable-unique-keys.md`
+("Explicit-class keys (extractor, node `key`, `item.id`) reuse a live node by
+key identity regardless of item reference"; "a retained node keeps the closures
+it was built with") and `packages/dom/docs/api/foreach.mdx` ("Changes Flow
+Through Signals": "A new item object with the same key does not change what the
+node shows, so put changing content in signals inside the item."). Unit tests:
+`packages/dom/tests/foreach.test.tsx` (`"extractor reuses the node for a
+same-key different-item reference"`, `"key-only reconciliation reuses DOM nodes
+and preserves signal children"`). Example & empirical: `examples/todo/src/main.tsx`
+keys rows with `key={todo.id}` and replaces toggled items via immutable
+`todos().map(...)`; a browser e2e click on a todo checkbox left the row `<span>`
+with its initial hash class only (`getComputedStyle(span).text-decoration-line`
+stayed `none` across 14 retries) while signal-driven stats, filters, and title
+outside rows all updated (`examples/todo/e2e/todo.spec.ts` scopes toggle specs
+to those outputs).

@@ -2,7 +2,7 @@
 title: "Async computed traps: Promise-as-value and untracked post-await reads"
 description: In an async computed getter, signal reads before the first await ARE tracked; the traps are the cached value being the Promise itself and post-await reads subscribing nothing.
 tags: [core, computed, async, reactivity]
-confirmed: 2026-11-04
+confirmed: 2026-12-13
 ---
 # Why
 
@@ -10,4 +10,4 @@ Prose claiming an async computed "never invalidates" or "tracks nothing" is wron
 
 # Evidence
 
-`packages/core/lib/internal/execution.ts` `updateComputed`: the getter runs synchronously under `setCurrentSub` with restore in `finally`. `packages/core/lib/computed.ts` caches `computedNode.value` from the getter's return, whatever it is. JS async semantics: the body runs synchronously to the first `await`. Verified 2026-11-04 while authoring the core best-practices skill; the rule file `cmp-sync-pure` states the corrected mechanism.
+`packages/core/lib/internal/execution.ts` `updateComputed`: runs `computedNode.getter(previousValue)` synchronously under `setCurrentSub(computedNode)`, caches `computedNode.value = newValue` from whatever the getter returns (including a `Promise`), and restores the prior subscriber in `finally`. `packages/core/lib/computed.ts` `computed`: delegates evaluation to `updateComputed` and returns `computedNode.value!`. `packages/core/lib/signal.ts` `signal`: links reads only while `currentValue` is active. JS async semantics: the body executes synchronously to the first `await` and resumes after `finally` has run. Documented in `.agents/skills/core-best-practices/rules/cmp-sync-pure.md` and `packages/core/docs/api/computed.mdx` (§Synchronous Functions Only).

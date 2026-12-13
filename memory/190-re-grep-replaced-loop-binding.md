@@ -2,7 +2,7 @@
 title: "Re-grep a replaced loop binding across its whole function before verifying"
 description: "Swapping a `readdirSync(dir, { withFileTypes: true })` loop for a names-only util call turns its `Dirent` binding into a plain string, and every other `entry.name` / `entry.isDirectory()` in that function is left dangling outside the edit's matched block; run `rg -n '\\b<binding>\\b' <file>` right after the edit, before any gate."
 tags: [scripts, refactor, dirent, readdir, loop-binding, rg, edit, verify, guards]
-confirmed: 2026-12-02
+confirmed: 2026-12-13
 ---
 
 # Why
@@ -11,4 +11,4 @@ The guard scripts under `scripts/` walk directories with `for (const entry of fs
 
 # Evidence
 
-2026-12-02, `scripts/type-visibility.ts` `findTypeFiles`: the loop head `const entries = fs.readdirSync(packagesDir, { withFileTypes: true }); for (const entry of entries) { if (!entry.isDirectory()) continue;` became `for (const pkg of getPackageDirectories()) {`, and the `types/${f}` push was rewritten to `pkg,`; the single-file push `results.push({ pkg: entry.name, relPath: "types.d.ts", fullPath: singleFile })` above it was missed. `./node_modules/.bin/vp run lint` exited 1 with `typescript(TS2304): Cannot find name 'entry'` at `scripts/type-visibility.ts:65:27`; `./node_modules/.bin/vp run lint:guards` exited 1 with `ReferenceError: entry is not defined` at the same line. `rg -n '\bentry\b' scripts/type-visibility.ts` printed exactly that one line; after changing it to `pkg,` both commands exited 0.
+2026-12-02, `scripts/type-visibility.ts` `findTypeFiles`: the loop head `const entries = fs.readdirSync(packagesDir, { withFileTypes: true }); for (const entry of entries) { if (!entry.isDirectory()) continue;` became `for (const pkg of getPackageDirectories()) {`, and the `types/${f}` push was rewritten to `pkg,`; the single-file push `results.push({ pkg: entry.name, relPath: "types.d.ts", fullPath: singleFile })` above it was missed. `./node_modules/.bin/vp run lint` exited 1 with `typescript(TS2304): Cannot find name 'entry'` at `scripts/type-visibility.ts:65:27`; `./node_modules/.bin/vp run lint:guards` exited 1 with `ReferenceError: entry is not defined` at the same line. `rg -n '\bentry\b' scripts/type-visibility.ts` printed exactly that one line; after changing it to `pkg,` both commands exited 0. The before/after is `git show 052bd8e7 -- scripts/type-visibility.ts` (the pre-fix push read `{ pkg: entry.name, relPath: "types.d.ts", ... }`); on the committed file the same `rg` probe matches only the JSDoc prose word `CLI entry` above `main` (no `entry` binding remains), and the push at `scripts/type-visibility.ts:65` reads `results.push({ pkg, relPath: "types.d.ts", fullPath: singleFile })`.

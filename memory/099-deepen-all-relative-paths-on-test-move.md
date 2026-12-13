@@ -2,7 +2,7 @@
 title: Deepen every module-relative path when relocating a test file, not just import specifiers
 description: A folder move shifts the depth of import specifiers, package-dist relative imports (`../../<pkg>/dist/...`), and runtime `join(import.meta.dirname, ...)` constants alike — sweep all three forms or the moved suite fails to load or read its fixtures.
 tags: [testing, file-layout, imports, refactor, vitest]
-confirmed: 2026-10-31
+confirmed: 2026-12-13
 ---
 # Why
 

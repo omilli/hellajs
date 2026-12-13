@@ -2,7 +2,7 @@
 title: Declare the factory part's narrowed prop name on the ui paste when the public prop differs
 description: "A ui paste whose public prop name differs from a headless part's narrowed prop must redeclare and destructure that prop name itself, or the attr-map rest spread fails the registry build's staged tsc."
 tags: [headless, ui, parts, types, HTMLAttributes, HellaPrimitive, rest-spread, registry, tsc, factories, tabs]
-confirmed: 2026-10-30
+confirmed: 2026-12-12
 ---
 # Why
 
@@ -10,4 +10,4 @@ When a headless part-prop interface narrows an attr-map field (`value?: string` 
 
 # Evidence
 
-2026-10-30 tabs rebuild: `packages/ui/registry/tabs/tabs.tsx` `TabsTrigger` destructured `id` and spread `...attrs` onto the headless `Trigger` (`value?: string`); `vp run bundle ui` failed with TS2322 at the spliced `.src/tabs/{css,tailwind}/tabs.tsx`. An isolated probe (`id?: string` narrowed, explicit `value={id}`) passed; adding `{...attrs}` reproduced it. Declaring `value?: string` in `tabs-types.ts` `TabsTriggerProps`/`TabsContentProps`, destructuring it, and forwarding `value ?? id` took the bundle to exit 0 with `vp run coverage ui` green (69 files, 1866 tests).
+`packages/dom/lib/types/attributes.d.ts` `ButtonHTMLAttributes` (`HTMLAttributes<"button">`) types `value?: HellaPrimitive` (and `disabled?: HellaPrimitive<boolean>`), while `packages/headless/lib/types/components.d.ts` narrows `value?: string` on `TabsTriggerProps`, `NavigationMenuTriggerProps`, `AccordionTriggerProps`, `ToggleGroupItemProps`, and `RadioGroupItemProps` (and narrows `disabled` on `SelectTriggerProps` / `CalendarDayButtonProps`). `scripts/bundle/registry.ts` `compileRegistry` stages flavor-resolved registry files under `packages/ui/dist/registry/.src/` and runs `node_modules/.bin/tsc` (`--ignoreConfig --emitDeclarationOnly --declaration --target esnext --module esnext --moduleResolution bundler --jsx preserve --strict --skipLibCheck --verbatimModuleSyntax --outDir dist/registry`). Live registry pastes match the narrowed names before spreading `{...attrs}` last: `packages/ui/registry/navigation-menu/navigation-menu-types.ts` + `navigation-menu.tsx` (`NavigationMenuTrigger` declares and destructures `value?: string` over `navigationMenu().Trigger`), `packages/ui/registry/select/select-types.ts` (`SelectProps` declares `disabled?: boolean` over `select().Trigger`). Reproduced under `./node_modules/.bin/tsc` (7.0.2) with `compileRegistry`'s flags against both `tabs().Trigger` and `navigationMenu().Trigger`: `interface P extends HTMLAttributes<"button"> { id?: string }` returning `<Trigger value={id} {...attrs} />` fails with `TS2322: Type 'HellaPrimitive | undefined' is not assignable to type 'string | undefined'` at `value={id}` (not at `{...attrs}`); omitting `{...attrs}` exits 0; redeclaring `value?: string`, destructuring `value`, and forwarding `value={value ?? id}` exits 0.

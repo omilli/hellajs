@@ -2,7 +2,7 @@
 title: doc-snippets emitter pitfalls - empty arrow bodies and inner-closer semicolons
 description: "In tutorial tsx blocks, a context marker inside an arrow's parenthesized body (`use={(x) => (\\n //... \\n)}`) is a hard TS1109 (empty parens), and terminateStatements appends `;` after ANY line ending in `/>` or `</tag>` whose next line is not a continuation - including closers inside JSX children, where the semicolon parses as a valid text child."
 tags: [doc-snippets, emit, tutorials, jsx, verification]
-confirmed: 2026-11-07
+confirmed: 2026-12-13
 ---
 # Why
 
@@ -10,4 +10,4 @@ confirmed: 2026-11-07
 
 # Evidence
 
-2026-11-07 todo tutorial pass: the emitted module failed TS1109 at exactly the `)} />` line of the `//...`-bodied ForEach in the Filtering section; replacing the empty body with `<li key={todo.id}>{/* ... same item markup as before ... */}</li>` cleared it. Probe: acorn+acorn-jsx parsed `<div><span>x</span>;\n<span>y</span></div>` clean, confirming the appended `;` after inner closers is valid JSX text; oxc (via hellajs-compiler transform) on the emitted module was the fastest balance oracle during diagnosis.
+`examples/todo/tutorial.mdx` ("Filtering and Statistics"): replacing a `//...`-only arrow body in `<ForEach>` (which fails `tsc --noEmit --jsx preserve` with `TS1109: Expression expected.` at `)} />`, and fails `plugins/compiler/src/pipeline.mjs::transform` via `oxc-transform` with `Empty parenthesized expression`) with `<li class={row} key={todo.id}>{/* ... same item markup as before ... */}</li>` avoids the parse error. Verified against `scripts/snippets/emit.ts::terminateStatements` + `node ./scripts/doc-snippets.ts` (emits `;` after inner JSX closers such as `</h1>;`, `<input ... />;`, `</span>;` with zero TS1xxx diagnostics); `acorn` + `acorn-jsx` parses `<div><span>x</span>;\n<span>y</span></div>` with `;` as a `JSXText` child, and `plugins/compiler/src/pipeline.mjs::transform` compiles it cleanly.

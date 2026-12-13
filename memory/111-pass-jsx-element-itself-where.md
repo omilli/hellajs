@@ -2,7 +2,7 @@
 title: Pass the JSX element itself where TemplateBuildFn is expected, never an arrow returning it
 description: "Props and handlers typed TemplateBuildFn (Lazy fallback, onError/ErrorFn returns) accept a JSX element expression directly - JSX.Element intersects TemplateBuildFn - but a fresh arrow `() => <X/>` fails TS2322 (no isTemplate member); only error:fallback takes (error) => element and mount/hydrate accept wrapper fns. Annotate ForEach key/use params with the full item type so T infers one shape."
 tags: [dom, TemplateBuildFn, JSX, fences, skills-check, typecheck, ForEach]
-confirmed: 2026-11-04
+confirmed: 2026-12-13
 ---
 
 # Why
@@ -11,4 +11,4 @@ confirmed: 2026-11-04
 
 # Evidence
 
-`vp run skills-check` over a 25-rule dom-best-practices corpus: first run exit 1 with 6 findings, 4 of them the arrow-vs-element conflation (`fallback={() => <p/>}` TS2322 in LazyProps; `return () => <p/>` from onError handlers TS2345 against ErrorFn) plus the ForEachProps split-inference TS2322 and a `signal<Todo>` annotation miss; after replacing the arrows with element expressions (`fallback={<p/>}`, `return <p role="alert">...</p>`) and unifying `key`/`use` param types, the gate exited 0 (`40 blocks (0 findings)`). Type sources read at `packages/dom/lib/index.ts` (JSX.Element intersection), `packages/dom/lib/types/nodes.d.ts` (`LazyProps.fallback?: TemplateBuildFn`, `ErrorFn` return union, `ForEachProps<T>` each/use/key), `packages/dom/lib/error.ts` (`ErrorConfig.fallback?: (error: Error) => TemplateBuildFn`).
+`npm run skills-check` passes across the full corpus (`checked 13 skill(s), 209 rule file(s), 209 blocks (0 findings)`, including the 25-rule `dom-best-practices` corpus). Re-verified each diagnostic directly via `scripts/snippets/tsc.ts` (`typecheckDir`): `Lazy` `fallback={() => <p />}` emits `TS2322` (`Type '() => JSX.Element' is not assignable to type 'TemplateBuildFn'`), `onError((err) => () => <p>{err.message}</p>)` emits `TS2345` against `ErrorFn`, narrower `ForEach` `key` param `(todo: { id: number }) => ...` with fuller `use` param emits `TS2322` (`not assignable to type 'ForEachRenderFn<{ id: number; }>'`), and `signal<Todo>` in `each` emits `TS2322`; passing JSX elements directly (`fallback={<p />}`, `return <p>...</p>`), passing `(error: Error) => <p />` to `ErrorConfig.fallback`, wrapping `<div />` or `() => <div />` in `mount`/`hydrate`, and unifying `ForEach` `key`/`use` param types on `signal<Todo[]>` all pass with 0 findings. Type sources verified at `packages/dom/lib/runtime.ts` (`TemplateBuildFn`), `packages/dom/lib/index.ts` (`JSX.Element` intersection and `TemplateBuildFn` re-export), `packages/dom/lib/types/nodes.d.ts` (`ErrorConfig.fallback?: (error: Error) => TemplateBuildFn`, `ErrorFn`, `LazyProps.fallback?: TemplateBuildFn`, `ForEachProps<T>`), `packages/dom/lib/mount.ts` (`mount`), and `packages/dom/lib/hydrate.ts` (`hydrate`).

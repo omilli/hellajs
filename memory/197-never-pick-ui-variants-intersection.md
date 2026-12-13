@@ -2,7 +2,7 @@
 title: "Never Pick from the ui variants intersection prop supertypes: optional props become required (TS2741)"
 description: "The ui component-test `variants.ts` prop supertypes (e.g. `SidebarPartVariantProps`) are `Omit<A, ...> & Omit<B, ...> & {...}` intersections; `Pick<Supertype, \"open\" | \"mobile\">` drops the `?` on every picked prop (homomorphic mapped types preserve optionality only over a single object type), so a helper parameter typed with it fails `vp run lint` with TS2741 \"Property 'mobile' is missing\". Type the helper's parameter shape explicitly instead (`{ open: () => boolean; mobile?: () => boolean }`)."
 tags: [ui, tests, typescript, Pick, intersection, TS2741, variants, helper-params]
-confirmed: 2026-12-04
+confirmed: 2026-12-13
 ---
 
 # Why

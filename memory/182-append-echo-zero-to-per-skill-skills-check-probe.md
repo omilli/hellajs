@@ -2,7 +2,7 @@
 title: "Append `|| echo 0` to the per-skill skills-check probe: rg -c prints nothing at a zero count"
 description: "The per-skill typecheck-block probe `ls -td .skills-snippets/run-*/ | head -1 | xargs -I{} sh -c 'ls {} | rg -c \"^<skill>_\"'` prints an empty line, not 0, for a skill that contributes zero checkable blocks (rg -c omits zero-count files and exits 1, so xargs returns 123); pipe it through `|| echo 0` so the no-drop check reads as a number."
 tags: [skills-check, skills-snippets, probe, rg-c, zero-count, xargs, plugin-skills, checkableBlocks, external-import]
-confirmed: 2026-12-02
+confirmed: 2026-12-13
 ---
 
 # Why
