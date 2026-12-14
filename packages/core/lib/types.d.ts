@@ -96,8 +96,8 @@ export interface SignalArray<T, W = T> {
  * calling it with a `Map` reconciles key-wise. `W` is the write-side value type
  * (`set` and the reconcile setter accept it); it defaults to `V` — a host package
  * converting values on entry sets `W` to the raw form while reads return the
- * converted `V`. `entry(k)` returns a stable handle whose readers wake only on
- * that key's value or membership changes.
+ * converted `V`. `entry(k)` returns a stable read-only handle whose readers
+ * wake only on that key's value or membership changes.
  * @template K Key type.
  * @template V Read-side (stored) value type.
  * @template W Write-side value type accepted by writes; defaults to `V`.
@@ -123,8 +123,8 @@ export interface SignalMap<K, V, W = V> {
   keys(): K[];
   /** Returns the live values in a plain array, tracking the version and every value read during iteration. */
   values(): V[];
-  /** Returns a stable handle reading the current value of `k` (`undefined` when absent); wakes only on that key's value or membership changes. */
-  entry(k: K): Signal<V | undefined>;
+  /** Returns a stable read-only handle for the current value of `k` (`undefined` when absent); it has no setter. Wakes only on that key's value or membership changes. */
+  entry(k: K): () => V | undefined;
 }
 
 /**

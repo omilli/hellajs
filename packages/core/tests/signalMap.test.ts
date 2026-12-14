@@ -86,6 +86,15 @@ describe("signalMap", () => {
     expect(reader).toHaveBeenCalledTimes(3);
   });
 
+  test("ignores a write argument on an entry handle", () => {
+    const scores = signalMap<string, number>([["alice", 90]]);
+    // The read-only type forbids the call, so the write goes through a cast
+    const handle = scores.entry("alice") as unknown as (v: number) => void;
+    handle(99);
+    expect(scores.get("alice")).toBe(90);
+    expect(scores.entry("alice")()).toBe(90);
+  });
+
   test("the callable returns a fresh plain Map tracking every change", () => {
     const scores = signalMap<string, number>([["alice", 1]]);
     const snapshot = scores();

@@ -204,7 +204,7 @@ Only Solid still runs effects synchronously at the write; HellaJS joined Vue and
 - **Computed auto-GC with cascade**: losing the last subscriber detaches the whole dependency branch and re-marks for lazy rebuild (`lib/internal/scheduler.ts`)
 - **Zero-allocation steady-state tracking**: same-order re-reads reuse link objects via the `depsTail` bookmark (`lib/internal/system.ts`)
 - **Manual-stack iterative DFS everywhere**: `propagate` and `checkDirty` allocate one lightweight stack frame per branch, never recurse (`lib/internal/system.ts`)
-- **Keyed identity handles**: `nodeAt(i)`/`entry(k)` hand out the per-element signal itself, surviving reorders and deletes (`lib/signalArray.ts`, `lib/signalMap.ts`)
+- **Keyed identity handles**: `nodeAt(i)` hands out the per-element signal itself and `entry(k)` a stable read-only handle; both survive reorders and deletes (`lib/signalArray.ts`, `lib/signalMap.ts`)
 - **Microtask-deferred flush with a synchronous drain**: writes auto-batch per tick; `flush()` forces the drain (`lib/internal/scheduler.ts`)
 
 ---

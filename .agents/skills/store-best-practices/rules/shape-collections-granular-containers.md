@@ -7,7 +7,7 @@ tags: collections, arrays, maps, sets, SignalArray, reconcile
 
 ## Drive collections through the container surface, never the bare-call copy
 
-Array, `Map`, and `Set` keys install granular containers (`signalArray`/`signalMap`/`signalSet` from `@hellajs/core`): plain-object elements convert to element stores, so a field write wakes exactly that field's readers. The write surface is the container's methods - structural operations (`push`, `pop`, `splice`, `insert`), element handles (`get(i)`, `set(i, patch)`, `Map.entry(k)`) - and the whole-callable write, which reconciles position-wise: equal positions write nothing, changed positions patch, length changes restructure. A bare read `todos.todos()` returns a fresh plain array snapshot of the current elements; mutating that copy notifies nobody. `$snapshot()` is the deep-plain form for rendering (element stores flattened to plain objects).
+Array, `Map`, and `Set` keys install granular containers (`signalArray`/`signalMap`/`signalSet` from `@hellajs/core`): plain-object elements convert to element stores, so a field write wakes exactly that field's readers. The write surface is the container's methods - structural operations (`push`, `pop`, `splice`, `insert`), element handles (`get(i)`, `set(i, patch)`, the read-only `Map.entry(k)`) - and the whole-callable write, which reconciles position-wise: equal positions write nothing, changed positions patch, length changes restructure. A bare read `todos.todos()` returns a fresh plain array snapshot of the current elements; mutating that copy notifies nobody. `$snapshot()` is the deep-plain form for rendering (element stores flattened to plain objects).
 
 **Incorrect (what is wrong):**
 

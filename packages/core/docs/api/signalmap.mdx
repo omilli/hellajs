@@ -26,7 +26,7 @@ console.log(scores()); // Map { 'alice' => 5, 'bob' => 20 }
 
 ```typescript
 import { signalMap } from '@hellajs/core';
-import type { Signal, SignalMap, CollectionOptions } from '@hellajs/core';
+import type { SignalMap, CollectionOptions } from '@hellajs/core';
 
 function signalMap<K, V>(initial?: Iterable<readonly [K, V]>, options?: CollectionOptions<V>): SignalMap<K, V>;
 ```
@@ -47,7 +47,7 @@ interface SignalMap<K, V, W = V> {
   forEach(fn: (value: V, key: K) => void): void;
   keys(): K[];
   values(): V[];
-  entry(k: K): Signal<V | undefined>;
+  entry(k: K): () => V | undefined;
 }
 ```
 
@@ -119,7 +119,7 @@ console.log(scores.get('alice')); // 1: alice kept its equal value
 
 ### Key Handles with entry
 
-`entry(k)` returns a signal for one key's value, `undefined` while the key is absent. Its readers re-run only when that key's value or membership changes.
+`entry(k)` returns a read-only handle for one key's value, `undefined` while the key is absent. It has no setter, so a value write goes through `set(k, v)`. Its readers re-run only when that key's value or membership changes.
 
 ```typescript
 import { signalMap, effect, flush } from '@hellajs/core';
