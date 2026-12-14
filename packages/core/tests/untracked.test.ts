@@ -60,5 +60,11 @@ describe("core", () => {
       // so the cached value stands
       expect(sum()).toBe(3);
     });
+
+    test("throws on a non-function untracked callback", () => {
+      expect(() => untracked(undefined as unknown as () => number)).toThrow(
+        "[core] untracked: untrackedFn must be a function, received undefined",
+      );
+    });
   });
 });

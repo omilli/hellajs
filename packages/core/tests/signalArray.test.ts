@@ -8,6 +8,7 @@ describe("signalArray", () => {
     effect(() => first(items.get(0)));
     expect(first).toHaveBeenCalledTimes(1);
     items.set(1, 20);
+    flush();
     expect(first).toHaveBeenCalledTimes(1);
     items.set(0, 10);
     flush();
@@ -32,6 +33,7 @@ describe("signalArray", () => {
     const reader = vi.fn((value: number) => value);
     effect(() => reader(handle()));
     items.splice(0, 1); // The element moves from index 2 to index 1
+    flush();
     expect(reader).toHaveBeenCalledTimes(1);
     items.set(1, 20); // Writes the relocated element
     flush();
@@ -156,6 +158,7 @@ describe("signalArray", () => {
     effect(() => reader(untracked(() => items.get(0))));
     items.set(0, 5);
     items.push(2);
+    flush();
     expect(reader).toHaveBeenCalledTimes(1);
   });
 
@@ -164,6 +167,7 @@ describe("signalArray", () => {
     const reader = vi.fn((value: { n: number } | undefined) => value);
     effect(() => reader(items.get(0)));
     items.set(0, { n: 1 }); // Content-equal: write skipped
+    flush();
     expect(reader).toHaveBeenCalledTimes(1);
     items.set(0, { n: 2 });
     flush();
@@ -171,16 +175,14 @@ describe("signalArray", () => {
     expect(reader).toHaveBeenLastCalledWith({ n: 2 });
   });
 
-  test("throws when options members are not functions", () => {
-    expect(() => signalArray([1], { equals: 1 as unknown as undefined })).toThrow(
-      "[core] signalArray: equals must be a function, received number",
-    );
-    expect(() => signalArray([1], { wrap: "x" as unknown as undefined })).toThrow(
-      "[core] signalArray: wrap must be a function, received string",
-    );
-    expect(() => signalArray([1], { merge: true as unknown as undefined })).toThrow(
-      "[core] signalArray: merge must be a function, received boolean",
-    );
+  test.each([
+    ["equals", 1, "equals must be a function, received number"],
+    ["wrap", "x", "wrap must be a function, received string"],
+    ["merge", true, "merge must be a function, received boolean"],
+  ] as const)("throws when the %s option is not a function", (option, value, message) => {
+    expect(() =>
+      signalArray([1], { [option]: value } as unknown as Parameters<typeof signalArray>[1]),
+    ).toThrow(`[core] signalArray: ${message}`);
   });
 
   test("throws on structurally invalid input", () => {
@@ -202,6 +204,18 @@ describe("signalArray", () => {
     const items = signalArray([1, 2]);
     items([]); // Reconciling to an empty array is a legal structural write
     expect(items()).toEqual([]);
+  });
+
+  test("splice without a delete count removes through the end", () => {
+    const items = signalArray([1, 2, 3]);
+    const native = [1, 2, 3];
+    expect(items.splice(1)).toEqual(native.splice(1));
+    expect(items()).toEqual(native);
+  });
+
+  test("nodeAt past the end returns undefined", () => {
+    const items = signalArray([1, 2, 3]);
+    expect(items.nodeAt(9)).toBeUndefined();
   });
 
   describe("element lifecycle hooks", () => {
@@ -229,6 +243,7 @@ describe("signalArray", () => {
       const reader = vi.fn((value: { n: number }) => value);
       effect(() => reader(handle()));
       items.set(0, { n: 5 });
+      flush();
       expect(reader).toHaveBeenCalledTimes(1); // Handled in place: no child write
       expect(handle().n).toBe(5); // The mutation is visible through the node value
       expect(merge).toHaveBeenCalledTimes(1);

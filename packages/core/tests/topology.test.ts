@@ -211,6 +211,7 @@ describe("core", () => {
       cleanup();
 
       a("aa");
+      flush();
 
       expect(spyB).not.toHaveBeenCalled();
       expect(spyC).not.toHaveBeenCalled();

@@ -68,10 +68,12 @@ describe("core", () => {
       // Same reference - no update
       const currentObj = obj();
       obj(currentObj);
+      flush();
       expect(runs).toHaveBeenCalledTimes(3);
 
       const currentArr = arr();
       arr(currentArr);
+      flush();
       expect(runs).toHaveBeenCalledTimes(3);
     });
 

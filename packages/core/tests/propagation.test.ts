@@ -23,7 +23,7 @@ describe("core", () => {
       expect(count()).toBe(10);
     });
 
-    test("reading the same signal twice in one effect keeps a single subscription", () => {
+    test("reading the same signal twice in one effect runs once per write", () => {
       const first = signal(1);
       const second = signal(10);
       const runs = vi.fn(() => {

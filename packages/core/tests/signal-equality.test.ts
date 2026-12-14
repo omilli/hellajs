@@ -16,6 +16,7 @@ describe("core", () => {
 
       const before = todos();
       todos([{ id: 1 }]); // Content-equal, new reference
+      flush();
       expect(runs).toHaveBeenCalledTimes(1); // No propagation
       expect(todos()).toBe(before); // Old reference kept
     });
@@ -36,8 +37,8 @@ describe("core", () => {
       expect(todos()).toEqual([{ id: 1 }, { id: 2 }]);
     });
 
-    test("Object.is equals stabilizes NaN writes", () => {
-      const s = signal(NaN, { equals: Object.is });
+    test("Object.is equals distinguishes -0 from 0", () => {
+      const s = signal(0, { equals: Object.is });
 
       const runs = vi.fn(() => {
         s();
@@ -45,12 +46,10 @@ describe("core", () => {
       effect(runs);
       expect(runs).toHaveBeenCalledTimes(1);
 
-      s(NaN); // Object.is(NaN, NaN) is true: no propagation
-      expect(runs).toHaveBeenCalledTimes(1);
-
-      s(1); // Different value: propagates
+      s(-0); // Object.is(0, -0) is false: propagates where the default === would skip
       flush();
       expect(runs).toHaveBeenCalledTimes(2);
+      expect(Object.is(s(), -0)).toBe(true);
     });
 
     test("equals compares against the freshest value across sequential writes", () => {
@@ -70,6 +69,7 @@ describe("core", () => {
       expect(runs).toHaveBeenCalledTimes(3);
 
       s(1); // Same as freshest: no propagation
+      flush();
       expect(runs).toHaveBeenCalledTimes(3);
     });
 
@@ -109,6 +109,7 @@ describe("core", () => {
 
       withEmpty(1); // Same reference/value: no propagation
       withUndefined(1);
+      flush();
       expect(runsEmpty).toHaveBeenCalledTimes(1);
       expect(runsUndefined).toHaveBeenCalledTimes(1);
 

@@ -36,9 +36,6 @@ describe("core", () => {
       expect(scopedRuns).toHaveBeenCalledTimes(4);
       expect(unscopedRuns).toHaveBeenCalledTimes(3);
 
-      // Multiple dispose calls safe
-      expect(() => dispose()).not.toThrow();
-
       cleanupUnscoped();
     });
 
@@ -174,6 +171,12 @@ describe("core", () => {
       });
       expect(() => dispose()).toThrow("boom");
       expect(() => dispose()).not.toThrow();
+    });
+
+    test("throws on a non-function scope callback", () => {
+      expect(() => scope("x" as unknown as () => void)).toThrow(
+        "[core] scope: fn must be a function, received string",
+      );
     });
   });
 });

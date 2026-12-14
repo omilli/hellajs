@@ -10,6 +10,7 @@ describe("signalMap", () => {
     const alice = vi.fn((value: number | undefined) => value);
     effect(() => alice(scores.get("alice")));
     scores.set("bob", 20);
+    flush();
     expect(alice).toHaveBeenCalledTimes(1);
     scores.set("alice", 10);
     flush();
@@ -33,6 +34,7 @@ describe("signalMap", () => {
     const keys = vi.fn((value: string[]) => value);
     effect(() => keys(scores.keys()));
     scores.set("alice", 10); // Value-only write
+    flush();
     expect(keys).toHaveBeenCalledTimes(1);
     scores.set("bob", 2);
     flush();
@@ -49,6 +51,7 @@ describe("signalMap", () => {
     const aliceHas = vi.fn((present: boolean) => present);
     effect(() => aliceHas(scores.has("alice")));
     scores.set("alice", 10); // Value write: membership unchanged
+    flush();
     expect(aliceHas).toHaveBeenCalledTimes(1);
     scores.delete("alice");
     flush();
@@ -83,6 +86,7 @@ describe("signalMap", () => {
     expect(reader).toHaveBeenCalledTimes(3);
     expect(reader).toHaveBeenLastCalledWith(undefined);
     scores.set("carol", 9); // Unrelated structural change: absorbed by the equality gate
+    flush();
     expect(reader).toHaveBeenCalledTimes(3);
   });
 
@@ -144,6 +148,7 @@ describe("signalMap", () => {
         ["carol", 3],
       ]),
     );
+    flush();
     expect(alice).toHaveBeenCalledTimes(1); // Equal value kept: no child write
     expect(scores()).toEqual(
       new Map([
@@ -196,6 +201,7 @@ describe("signalMap", () => {
     const reader = vi.fn((value: Item | undefined) => value);
     effect(() => reader(rows.get("a")));
     rows.set("a", { n: 5 });
+    flush();
     expect(reader).toHaveBeenCalledTimes(1); // Merged in place: no child write
     expect(rows.get("a")?.n).toBe(5);
   });
@@ -222,19 +228,18 @@ describe("signalMap", () => {
     effect(() => reader(untracked(() => scores.get("alice"))));
     scores.set("alice", 10);
     scores.delete("alice");
+    flush();
     expect(reader).toHaveBeenCalledTimes(1);
   });
 
-  test("throws when options members are not functions", () => {
-    expect(() => signalMap([["a", 1]], { equals: 1 as unknown as undefined })).toThrow(
-      "[core] signalMap: equals must be a function, received number",
-    );
-    expect(() => signalMap([["a", 1]], { wrap: "x" as unknown as undefined })).toThrow(
-      "[core] signalMap: wrap must be a function, received string",
-    );
-    expect(() => signalMap([["a", 1]], { merge: true as unknown as undefined })).toThrow(
-      "[core] signalMap: merge must be a function, received boolean",
-    );
+  test.each([
+    ["equals", 1, "equals must be a function, received number"],
+    ["wrap", "x", "wrap must be a function, received string"],
+    ["merge", true, "merge must be a function, received boolean"],
+  ] as const)("throws when the %s option is not a function", (option, value, message) => {
+    expect(() =>
+      signalMap([["a", 1]], { [option]: value } as unknown as Parameters<typeof signalMap>[1]),
+    ).toThrow(`[core] signalMap: ${message}`);
   });
 
   test("throws on structurally invalid input", () => {

@@ -16,10 +16,12 @@ describe("core", () => {
       // The cleanup disposes the effect before the re-run: the scheduler sees the
       // zeroed flags and stops — the disposed effect never re-executes
       count(1);
+      flush();
       expect(runs).toHaveBeenCalledTimes(1);
 
       // The disposal also dropped the subscription
       count(2);
+      flush();
       expect(runs).toHaveBeenCalledTimes(1);
     });
 
@@ -37,6 +39,7 @@ describe("core", () => {
 
       childStop();
       count(1);
+      flush();
       expect(childRuns).toHaveBeenCalledTimes(1);
       expect(parentRuns).toHaveBeenCalledTimes(1);
     });

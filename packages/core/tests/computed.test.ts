@@ -1,9 +1,22 @@
-import { describe, expect, test, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { computed, effect, flush, signal } from "@hellajs/core";
 import { delay } from "@utils/test-helpers.js";
+import type { Signal } from "@hellajs/core";
 
 describe("core", () => {
   describe("computed", () => {
+    let data: Signal<number>;
+    let shouldThrow: Signal<boolean>;
+    let badComputed: () => number;
+
+    beforeEach(() => {
+      data = signal(10);
+      shouldThrow = signal(true);
+      badComputed = computed(() => {
+        if (shouldThrow()) throw new Error("fail");
+        return data() * 2;
+      });
+    });
     test("computed derives and chains values with caching", () => {
       const firstName = signal("John");
       const lastName = signal("Doe");
@@ -57,23 +70,13 @@ describe("core", () => {
       items([10, 20, 15]);
       expect(total()).toEqual({ sum: 45, count: 3 });
 
-      // Same reference: no recomputation
       const same = items();
       items(same);
       expect(total()).toEqual({ sum: 45, count: 3 });
     });
 
     test("errors in computed recover dependency tracking on re-execution", () => {
-      const data = signal(10);
-      const shouldThrow = signal(true);
-
-      // Error thrown before reading dependency: tracking missed on first run
-      const badComputed = computed(() => {
-        if (shouldThrow()) throw new Error("fail");
-        return data() * 2;
-      });
-
-      // First read throws
+      // First read throws before reading data: tracking missed on first run
       expect(() => badComputed()).toThrow("fail");
 
       // Re-execution after switching shouldThrow reads data and rebuilds tracking
@@ -86,14 +89,6 @@ describe("core", () => {
     });
 
     test("rethrows on every read until a dependency changes", () => {
-      const data = signal(10);
-      const shouldThrow = signal(true);
-
-      const badComputed = computed(() => {
-        if (shouldThrow()) throw new Error("fail");
-        return data() * 2;
-      });
-
       // First read throws
       expect(() => badComputed()).toThrow("fail");
 
@@ -106,26 +101,16 @@ describe("core", () => {
     });
 
     test("a previously successful computed that starts throwing rethrows instead of returning its stale cache", () => {
-      const data = signal(10);
-      const shouldThrow = signal(false);
-
-      const flakyComputed = computed(() => {
-        if (shouldThrow()) throw new Error("flaky");
-        return data() * 2;
-      });
-
-      expect(flakyComputed()).toBe(20);
+      shouldThrow(false);
+      expect(badComputed()).toBe(20);
 
       // A dep change turns the fn throwing: the stale 20 is never served
       shouldThrow(true);
-      expect(() => flakyComputed()).toThrow("flaky");
-      expect(() => flakyComputed()).toThrow("flaky");
+      expect(() => badComputed()).toThrow("fail");
+      expect(() => badComputed()).toThrow("fail");
     });
 
     test("try/catch in computed preserves dependency tracking", () => {
-      const data = signal(10);
-      const shouldThrow = signal(true);
-
       const safeComputed = computed(() => {
         const throwFlag = shouldThrow();
         const value = data();
@@ -143,7 +128,7 @@ describe("core", () => {
       expect(safeComputed()).toBe(10);
     });
 
-    test("computed auto-GC removes dependencies when all subscribers removed", () => {
+    test("a computed read after its last subscriber disposes recomputes from its dependencies", () => {
       const a = signal(1);
       const b = computed(() => a() * 10);
 
@@ -222,7 +207,7 @@ describe("core", () => {
 
       // The canary must flow into the returned value: a bare `held;` statement optimizes
       // out of the closure and the probe reports a false negative
-      const canary = (() => {
+      const canary = await (async () => {
         const held = { tag: "multi-dep" };
         const sum = computed(() => ({ total: a() + b(), tag: held }));
         const stop = effect(() => {
@@ -251,7 +236,7 @@ describe("core", () => {
       // b ─┘
       // The canary rides inner's cached value, so it stays retained unless outer's
       // auto-GC cascades through inner and releases both of inner's dependencies
-      const canary = (() => {
+      const canary = await (async () => {
         const held = { tag: "inner" };
         const inner = computed(() => ({ total: a() + b(), tag: held }));
         const outer = computed(() => inner().total + 1);
@@ -346,6 +331,22 @@ describe("core", () => {
       src(5); // Recomputes to 1: unchanged
       flush();
       expect(runs).toHaveBeenCalledTimes(2);
+    });
+
+    test("throws on a non-function computed callback", () => {
+      expect(() => computed(1 as unknown as () => number)).toThrow(
+        "[core] computed: computedFn must be a function, received number",
+      );
+    });
+
+    test("a dep-less computed loses its last subscriber without throwing", () => {
+      const c = computed(() => 7);
+      const stop = effect(() => {
+        c();
+      });
+      expect(c()).toBe(7);
+      expect(() => stop()).not.toThrow();
+      expect(c()).toBe(7);
     });
   });
 });

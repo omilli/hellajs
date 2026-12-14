@@ -25,6 +25,7 @@ describe("core", () => {
       // Cleanup stops tracking
       cleanup();
       count(10);
+      flush();
       expect(runs).toHaveBeenCalledTimes(2);
     });
 
@@ -54,6 +55,7 @@ describe("core", () => {
 
       stop();
       count(3);
+      flush();
       expect(runs).toHaveBeenCalledTimes(3);
     });
 
@@ -314,7 +316,8 @@ describe("core", () => {
       expect(() => effect(body)).toThrow("first run");
 
       // Dep writes no longer re-throw or re-run: the effect was disposed before rethrowing
-      expect(() => count(1)).not.toThrow();
+      count(1);
+      expect(() => flush()).not.toThrow();
       expect(body).toHaveBeenCalledTimes(1);
     });
 
@@ -334,10 +337,18 @@ describe("core", () => {
       });
 
       // Dep writes never throw, scope disposal is safe, no zombie re-runs
-      expect(() => count(1)).not.toThrow();
+      count(1);
+      expect(() => flush()).not.toThrow();
       dispose();
-      expect(() => count(2)).not.toThrow();
+      count(2);
+      expect(() => flush()).not.toThrow();
       expect(body).toHaveBeenCalledTimes(1);
+    });
+
+    test("throws on a non-function effect callback", () => {
+      expect(() => effect(null as unknown as () => unknown)).toThrow(
+        "[core] effect: effectFn must be a function, received object",
+      );
     });
   });
 });

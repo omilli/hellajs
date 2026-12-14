@@ -17,6 +17,7 @@ describe("core", () => {
 
       const before = doubled();
       items([1, 2, 3]); // New array reference, same content: recomputes to an equal result
+      flush();
       expect(runs).toHaveBeenCalledTimes(1); // Downstream not re-run
       expect(doubled()).toBe(before); // Old cached reference retained
     });

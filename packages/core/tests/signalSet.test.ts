@@ -7,8 +7,10 @@ describe("signalSet", () => {
     const hasA = vi.fn((present: boolean) => present);
     effect(() => hasA(tags.has("a")));
     tags.add("b");
+    flush();
     expect(hasA).toHaveBeenCalledTimes(1); // Different value: no wake
     tags.delete("b");
+    flush();
     expect(hasA).toHaveBeenCalledTimes(1);
     tags.delete("a");
     flush();
@@ -27,6 +29,7 @@ describe("signalSet", () => {
     const hasA = vi.fn((present: boolean) => present);
     effect(() => hasA(tags.has("a")));
     tags.add("a");
+    flush();
     expect(reader).toHaveBeenCalledTimes(1);
     expect(hasA).toHaveBeenCalledTimes(1);
   });
@@ -56,6 +59,7 @@ describe("signalSet", () => {
     const reader = vi.fn((value: Set<string>) => value);
     effect(() => reader(tags()));
     expect(tags.delete("zz")).toBe(false);
+    flush();
     expect(reader).toHaveBeenCalledTimes(1);
   });
 
@@ -74,9 +78,15 @@ describe("signalSet", () => {
 
   test("the reconcile-setter adds missing and drops absent values", () => {
     const tags = signalSet(["a", "b"]);
+    const reader = vi.fn((value: Set<string>) => value);
+    effect(() => reader(tags()));
     tags(new Set(["b", "c"]));
+    flush();
+    expect(reader).toHaveBeenCalledTimes(2);
     expect(tags()).toEqual(new Set(["b", "c"]));
     tags(new Set(["b", "c"])); // No membership change: no wake
+    flush();
+    expect(reader).toHaveBeenCalledTimes(2);
     expect(tags.size()).toBe(2);
   });
 
@@ -121,6 +131,7 @@ describe("signalSet", () => {
     effect(() => reader(untracked(() => tags.has("a"))));
     tags.add("b");
     tags.delete("a");
+    flush();
     expect(reader).toHaveBeenCalledTimes(1);
   });
 
@@ -162,6 +173,7 @@ describe("signalSet", () => {
     expect(() => tags(42 as unknown as Set<string>)).toThrow(
       "[core] signalSet: value must be a Set, received number",
     );
+    flush();
     expect(tags.size()).toBe(2);
     expect(reader).toHaveBeenCalledTimes(1);
   });
@@ -174,15 +186,13 @@ describe("signalSet", () => {
     expect(tags.size()).toBe(0);
   });
 
-  test("throws when options members are not functions", () => {
-    expect(() => signalSet(["a"], { equals: 1 as unknown as undefined })).toThrow(
-      "[core] signalSet: equals must be a function, received number",
-    );
-    expect(() => signalSet(["a"], { wrap: "x" as unknown as undefined })).toThrow(
-      "[core] signalSet: wrap must be a function, received string",
-    );
-    expect(() => signalSet(["a"], { merge: true as unknown as undefined })).toThrow(
-      "[core] signalSet: merge must be a function, received boolean",
-    );
+  test.each([
+    ["equals", 1, "equals must be a function, received number"],
+    ["wrap", "x", "wrap must be a function, received string"],
+    ["merge", true, "merge must be a function, received boolean"],
+  ] as const)("throws when the %s option is not a function", (option, value, message) => {
+    expect(() =>
+      signalSet(["a"], { [option]: value } as unknown as Parameters<typeof signalSet>[1]),
+    ).toThrow(`[core] signalSet: ${message}`);
   });
 });

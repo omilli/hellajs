@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vite-plus/test";
 import { effect, flush, setFlushErrorHandler, signal } from "@hellajs/core";
 import { delay } from "@utils/test-helpers.js";
+import { captureScheduledMicrotasks } from "./helpers";
 
 describe("core", () => {
   describe("flush", () => {
@@ -22,24 +23,14 @@ describe("core", () => {
       // rethrow path under pin is opt-in
       setFlushErrorHandler(null);
 
-      // Capture the scheduled microtask so the unit-01 drain throw can be
-      // asserted without leaking an uncaught exception into the runner —
-      // unguarded, this callback's throw surfaces as an uncaught exception
-      const scheduled: Array<() => void> = [];
-      const nativeQueueMicrotask = globalThis.queueMicrotask;
-      globalThis.queueMicrotask = (callback: () => void) => {
-        scheduled.push(callback);
-      };
-      try {
+      const scheduled = captureScheduledMicrotasks(() => {
         s(1);
-        expect(scheduled).toHaveLength(1);
-        // The drain runs the thrower (subscribed first) and aborts before the survivor
-        expect(() => scheduled[0]!()).toThrow("drain aborted");
-        expect(thrower).toHaveBeenCalledTimes(1);
-        expect(survivor).not.toHaveBeenCalled();
-      } finally {
-        globalThis.queueMicrotask = nativeQueueMicrotask;
-      }
+      });
+      expect(scheduled).toHaveLength(1);
+      // The drain runs the thrower (subscribed first) and aborts before the survivor
+      expect(() => scheduled[0]!()).toThrow("drain aborted");
+      expect(thrower).toHaveBeenCalledTimes(1);
+      expect(survivor).not.toHaveBeenCalled();
 
       // The next drain recovers the survivors
       flush();
@@ -82,6 +73,28 @@ describe("core", () => {
 
       flush();
       expect(runs).not.toHaveBeenCalled();
+    });
+
+    test("flush inside a running effect is a no-op; appended effects run after it completes", () => {
+      const s = signal(0);
+      const other = signal(0);
+      const order: string[] = [];
+      effect(() => {
+        order.push("writer:start");
+        other(s()); // a fresh value per run: appends the reader to the queue mid-pass
+        flush(); // no-op: a drain is already running
+        order.push("writer:end");
+      });
+      const reader = vi.fn(() => {
+        other();
+        order.push("reader");
+      });
+      effect(reader);
+      order.length = 0;
+      s(1);
+      flush();
+      expect(order).toEqual(["writer:start", "writer:end", "reader"]);
+      expect(reader).toHaveBeenCalledTimes(2);
     });
   });
 });

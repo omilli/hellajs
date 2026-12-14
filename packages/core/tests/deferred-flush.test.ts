@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vite-plus/test";
-import { computed, effect, flush, signal } from "@hellajs/core";
+import { computed, effect, signal } from "@hellajs/core";
 import { delay } from "@utils/test-helpers.js";
 
 describe("core", () => {
