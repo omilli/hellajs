@@ -3,7 +3,7 @@ import { unlink, checkDirty, setSystemHost } from "./system";
 import type { EffectNode } from "../effect";
 import type { SignalNode } from "../signal";
 import type { ComputedNode } from "../computed";
-import type { FlushErrorHandler } from "../types";
+import type { FlushErrorFn } from "../types";
 import {
   NONE,
   MUTABLE,
@@ -33,7 +33,7 @@ let flushScheduled = false;
 let draining = false;
 
 /** Handler for scheduled-drain errors; undefined restores the rethrow path. */
-let flushErrorHandler: FlushErrorHandler | undefined;
+let flushErrorHandler: FlushErrorFn | undefined;
 
 /**
  * Sets the handler invoked when a scheduled (microtask) drain aborts on a
@@ -42,7 +42,7 @@ let flushErrorHandler: FlushErrorHandler | undefined;
  * error surfaces as an unhandled microtask rejection.
  * @param handler The handler to register, or `null` to unregister.
  */
-export function setFlushErrorHandler(handler: FlushErrorHandler | null): void {
+export function setFlushErrorHandler(handler: FlushErrorFn | null): void {
   flushErrorHandler = handler ?? undefined;
 }
 

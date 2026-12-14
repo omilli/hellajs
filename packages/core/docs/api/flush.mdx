@@ -107,7 +107,7 @@ See [error propagation](/reference/core/effect#error-propagation) for the full e
 A scheduled run has no caller to throw to. Register a handler with `setFlushErrorHandler` to receive those errors.
 
 ```typescript
-function setFlushErrorHandler(handler: FlushErrorHandler | null): void
+function setFlushErrorHandler(handler: FlushErrorFn | null): void
 ```
 
 - **`handler`**: Called with the thrown error when a scheduled drain aborts; `null` unregisters.

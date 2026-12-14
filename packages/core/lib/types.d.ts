@@ -161,4 +161,4 @@ export interface SignalSet<T, W = T> {
  * queue stays intact for the next flush, and a manual `flush()` never dispatches
  * here (it throws to its caller instead).
  */
-export type FlushErrorHandler = (error: unknown) => void;
+export type FlushErrorFn = (error: unknown) => void;
