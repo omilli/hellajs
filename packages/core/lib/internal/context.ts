@@ -3,6 +3,8 @@ import type { ReactiveNode } from "./system";
 
 /**
  * @internal The currently executing reactive context (effect or computed).
+ * Exported `let` is deliberate: `setCurrentSub` swaps it on every effect/computed
+ * entry and exit while every importer keeps the live binding.
  */
 export let currentValue: ReactiveNode | undefined;
 

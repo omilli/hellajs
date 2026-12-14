@@ -85,7 +85,6 @@ export function computed<T>(
       // re-marks DIRTY and rethrows on every later read (never a stale cache)
       updateComputed(computedNode);
     }
-    // Track this computed as a dependency if we're inside a reactive context
     const sub = currentValue;
     if (sub !== undefined) {
       link(computedNode, sub, 0);

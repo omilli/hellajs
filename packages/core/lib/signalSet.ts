@@ -1,5 +1,6 @@
 import { signal } from "./signal";
 import { createHooks, createVersion } from "./internal/collections";
+import { currentValue } from "./internal/context";
 import { isFunction } from "./internal/utils";
 import type { Signal, SignalSet, CollectionOptions } from "./types";
 
@@ -30,6 +31,16 @@ export function signalSet<T>(initial?: Iterable<T>, options?: CollectionOptions<
   const { read: version, bump } = createVersion();
   const membership = new Map<T, Signal<boolean>>(); // Per-value membership signals; lazily created by has() probes
   const live = new Set<T>(); // Membership truth
+  // Revives a deleted value's retained membership signal, or creates one for a never-seen value
+  const addValue = (value: T): void => {
+    const existing = membership.get(value);
+    if (existing) {
+      existing(true);
+    } else {
+      membership.set(value, signal(true));
+    }
+    live.add(value);
+  };
 
   if (initial !== undefined) {
     const values = Array.from(initial);
@@ -63,13 +74,7 @@ export function signalSet<T>(initial?: Iterable<T>, options?: CollectionOptions<
     while (i < len) {
       const value = wrappedValues[i]!;
       if (!live.has(value)) {
-        const existing = membership.get(value);
-        if (existing) {
-          existing(true);
-        } else {
-          membership.set(value, signal(true));
-        }
-        live.add(value);
+        addValue(value);
         isStructural = true;
       }
       i++;
@@ -102,18 +107,13 @@ export function signalSet<T>(initial?: Iterable<T>, options?: CollectionOptions<
   container.add = (raw: T): SignalSet<T> => {
     const value = hooks.wrap(raw);
     if (live.has(value)) return container; // Equality gate: a present value stays a no-op
-    const existing = membership.get(value);
-    if (existing) {
-      existing(true);
-    } else {
-      membership.set(value, signal(true));
-    }
-    live.add(value);
+    addValue(value);
     bump();
     return container;
   };
 
   container.has = (value: T): boolean => {
+    if (currentValue === undefined) return live.has(value); // Untracked probe: nothing can observe a membership signal
     let handle = membership.get(value);
     if (handle === undefined) {
       // Lazily create the membership signal so a later add/delete of this value wakes the reader

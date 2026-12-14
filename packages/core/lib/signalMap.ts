@@ -38,6 +38,16 @@ export function signalMap<K, V>(
   const handleEquals = hooks.ce ? { equals: hooks.ce } : undefined;
   const createHandle = (value: V): Signal<V> =>
     handleEquals ? signal(value, handleEquals) : signal(value);
+  // Revives a deleted key's retained handle, or creates one for a never-seen key
+  const addKey = (key: K, value: V): void => {
+    const existing = handles.get(key);
+    if (existing) {
+      existing(hooks.wrap(value));
+    } else {
+      handles.set(key, createHandle(hooks.wrap(value)));
+    }
+    live.add(key);
+  };
 
   if (initial !== undefined) {
     const initialEntries = Array.from(initial);
@@ -64,13 +74,7 @@ export function signalMap<K, V>(
       if (live.has(key)) {
         writeValue(handles.get(key)!, next.get(key)!, hooks);
       } else {
-        const existing = handles.get(key);
-        if (existing) {
-          existing(hooks.wrap(next.get(key)!));
-        } else {
-          handles.set(key, createHandle(hooks.wrap(next.get(key)!)));
-        }
-        live.add(key);
+        addKey(key, next.get(key)!);
         isStructural = true;
       }
       i++;
@@ -118,13 +122,7 @@ export function signalMap<K, V>(
       writeValue(handles.get(k)!, value, hooks);
       return;
     }
-    const existing = handles.get(k);
-    if (existing) {
-      existing(hooks.wrap(value));
-    } else {
-      handles.set(k, createHandle(hooks.wrap(value)));
-    }
-    live.add(k);
+    addKey(k, value);
     bump();
   };
 

@@ -57,18 +57,6 @@ export function createHooks<T>(name: string, options?: CollectionOptions<T>): Co
 }
 
 /**
- * Reads a signal's current value without establishing a dependency; write paths
- * must not track the values they compare and return.
- * @internal
- * @template T
- * @param s The signal to read.
- * @returns The current value.
- */
-export function peekSignal<T>(s: Signal<T>): T {
-  return untracked<T>(s);
-}
-
-/**
  * Write pipeline for an existing element target: `merge` first (returning `true`
  * marks the write handled: no child write, no version bump), then `wrap`, then the
  * child write whose per-element `equals` gate decides propagation. Merge-before-wrap
@@ -82,6 +70,6 @@ export function peekSignal<T>(s: Signal<T>): T {
  * @param hooks The container's normalized hooks.
  */
 export function writeValue<T>(s: Signal<T>, next: T, hooks: CollectionHooks<T>): void {
-  if (hooks.merge && hooks.merge(peekSignal(s), next)) return;
+  if (hooks.merge && hooks.merge(untracked<T>(s), next)) return;
   s(hooks.wrap(next));
 }

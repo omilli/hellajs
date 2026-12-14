@@ -12,8 +12,8 @@ import type { EffectOptions } from "./types";
  * @internal
  */
 export interface EffectNode extends ReactiveNode {
-  /** The function to execute as a side effect. */
-  fn(): void;
+  /** The function to execute as a side effect. May return a cleanup function. */
+  fn(): unknown;
   /** Cleanup function returned by the effect, called before re-execution and on disposal. */
   cleanup?: () => void;
 }
@@ -41,11 +41,11 @@ export function effect(effectFn: () => unknown, options?: EffectOptions): () => 
     flags: WATCHING | RECURSED_CHECK | SIGNAL_DEPS,
   };
 
-  // Link to the parent effect if nested: the parent subscribes to this child, so the
-  // scheduler's notify can queue ancestors ahead of children and a parent disposal
-  // detaches the child. Must happen before setCurrentSub so the link targets the parent.
-  // `separate` skips the link: the effect tracks, runs, and disposes independently —
-  // post-028 the link drives nothing observable (notify walks no ancestors), so an
+  // Link to the parent effect if nested: the parent subscribes to this child (the edge
+  // lands in parent.deps / child.subs), so a parent disposal consumes the edge and the
+  // child survives it (accumulation pin), while a child disposal detaches the edge from
+  // the parent. Must happen before setCurrentSub so the link targets the parent.
+  // `separate` skips the link: the effect tracks, runs, and disposes independently — an
   // external registry owning the lifetime needs no edge
   const parent = currentValue;
   !options?.separate && parent !== undefined && link(effectNode, parent, 0);

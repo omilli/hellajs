@@ -80,6 +80,30 @@ describe("signalSet", () => {
     expect(tags.size()).toBe(2);
   });
 
+  test("revives a deleted value through the reconcile setter", () => {
+    const tags = signalSet(["a"]);
+    const hasA = vi.fn((present: boolean) => present);
+    effect(() => hasA(tags.has("a")));
+    tags.delete("a");
+    flush();
+    expect(hasA).toHaveBeenLastCalledWith(false);
+    tags(new Set(["a"]));
+    flush();
+    expect(hasA).toHaveBeenCalledTimes(3);
+    expect(hasA).toHaveBeenLastCalledWith(true);
+  });
+
+  test("a has reader of a never-seen value wakes on its first add", () => {
+    const tags = signalSet(["a"]);
+    const hasB = vi.fn((present: boolean) => present);
+    effect(() => hasB(tags.has("b")));
+    expect(hasB).toHaveBeenLastCalledWith(false);
+    tags.add("b");
+    flush();
+    expect(hasB).toHaveBeenCalledTimes(2);
+    expect(hasB).toHaveBeenLastCalledWith(true);
+  });
+
   test("mutations in one tick propagate once", () => {
     const tags = signalSet(["a"]);
     const reader = vi.fn((value: Set<string>) => value);

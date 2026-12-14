@@ -3,10 +3,8 @@ import { unlink } from "./system";
 
 /**
  * @internal Unlinks every dependency after `depsTail` — the links the last
- * execution did not re-access. The new-engine replacement for endTracking: the
- * execute paths reset `depsTail` before running, so everything past it is stale.
+ * execution did not re-access.
  * @param sub The subscriber whose stale dependency links should be purged.
- * @returns Nothing; the graph is pruned in place.
  */
 export function purgeDeps(sub: ReactiveNode): void {
   const depsTail = sub.depsTail;

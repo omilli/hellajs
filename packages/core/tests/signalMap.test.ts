@@ -154,6 +154,35 @@ describe("signalMap", () => {
     expect(scores.has("bob")).toBe(false);
   });
 
+  test("revives a deleted key through the reconcile setter", () => {
+    const scores = signalMap<string, number>([["alice", 1]]);
+    const alice = scores.entry("alice");
+    const reader = vi.fn((value: number | undefined) => value);
+    effect(() => reader(alice()));
+    expect(scores.delete("alice")).toBe(true);
+    flush();
+    expect(reader).toHaveBeenLastCalledWith(undefined);
+    scores(new Map([["alice", 95]]));
+    expect(scores.get("alice")).toBe(95);
+    flush();
+    expect(reader).toHaveBeenCalledTimes(3);
+    expect(reader).toHaveBeenLastCalledWith(95);
+  });
+
+  test("revives a deleted key through set", () => {
+    const scores = signalMap<string, number>([["alice", 1]]);
+    const alice = scores.entry("alice");
+    const reader = vi.fn((value: number | undefined) => value);
+    effect(() => reader(alice()));
+    scores.delete("alice");
+    flush();
+    scores.set("alice", 95);
+    expect(scores.has("alice")).toBe(true);
+    flush();
+    expect(reader).toHaveBeenCalledTimes(3);
+    expect(reader).toHaveBeenLastCalledWith(95);
+  });
+
   test("wrap and merge flow through value writes", () => {
     type Item = { n: number };
     const merge = vi.fn<(prev: Item, next: Item) => boolean>((prev, next) => {

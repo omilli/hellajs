@@ -1,15 +1,7 @@
 import { signal } from "./signal";
-import { createHooks, createVersion, peekSignal, writeValue } from "./internal/collections";
+import { untracked } from "./untracked";
+import { createHooks, createVersion, writeValue } from "./internal/collections";
 import type { Signal, SignalArray, CollectionOptions } from "./types";
-
-/**
- * Per-element node: one child signal per element; the node array is the index map.
- * @template T
- */
-interface ArrayNode<T> {
-  /** The element's child signal. */
-  s: Signal<T>;
-}
 
 /**
  * Creates a granular array signal: one child signal per element plus a structural
@@ -34,20 +26,30 @@ export function signalArray<T>(initial?: T[], options?: CollectionOptions<T>): S
     throw new Error(`[core] signalArray: initial must be an array, received ${typeof initial}`);
   }
   const { read: version, bump } = createVersion();
-  const nodes: ArrayNode<T>[] = [];
+  const nodes: Signal<T>[] = [];
   const equals = hooks.ce ? { equals: hooks.ce } : undefined;
-  const create = (value: T): ArrayNode<T> => ({
-    s: equals ? signal(value, equals) : signal(value),
-  });
-
-  if (initial !== undefined) {
-    let i = 0;
-    const len = initial.length;
+  const create = (value: T): Signal<T> => (equals ? signal(value, equals) : signal(value));
+  // Child signals for `values[from..]`, each wrapped, appended straight onto the node array
+  const appendNodes = (values: T[], from: number): void => {
+    let i = from;
+    const len = values.length;
     while (i < len) {
-      nodes.push(create(hooks.wrap(initial[i]!)));
+      nodes.push(create(hooks.wrap(values[i]!)));
       i++;
     }
-  }
+  };
+  const createNodes = (values: T[]): Signal<T>[] => {
+    const created: Signal<T>[] = [];
+    let i = 0;
+    const len = values.length;
+    while (i < len) {
+      created.push(create(hooks.wrap(values[i]!)));
+      i++;
+    }
+    return created;
+  };
+
+  if (initial !== undefined) appendNodes(initial, 0);
 
   const container = function (next?: T[]) {
     if (arguments.length > 0) {
@@ -59,14 +61,11 @@ export function signalArray<T>(initial?: T[], options?: CollectionOptions<T>): S
       const nextLen = (next as T[]).length;
       let i = 0;
       while (i < nextLen && i < nodes.length) {
-        writeValue(nodes[i]!.s, (next as T[])[i]!, hooks);
+        writeValue(nodes[i]!, (next as T[])[i]!, hooks);
         i++;
       }
       if (nextLen > nodes.length) {
-        while (i < nextLen) {
-          nodes.push(create(hooks.wrap((next as T[])[i]!)));
-          i++;
-        }
+        appendNodes(next as T[], i);
         bump();
       } else if (nextLen < nodes.length) {
         nodes.length = nextLen;
@@ -79,7 +78,7 @@ export function signalArray<T>(initial?: T[], options?: CollectionOptions<T>): S
     let i = 0;
     const len = nodes.length;
     while (i < len) {
-      out.push(nodes[i]!.s());
+      out.push(nodes[i]!());
       i++;
     }
     return out;
@@ -88,14 +87,14 @@ export function signalArray<T>(initial?: T[], options?: CollectionOptions<T>): S
   container.get = (i: number): T | undefined => {
     version();
     const node = nodes[i];
-    return node ? node.s() : undefined;
+    return node ? node() : undefined;
   };
 
   container.set = (i: number, value: T): void => {
     if (i < 0) return; // Native indexed-assignment parity: a negative index never addresses an element
     const node = nodes[i];
     if (node) {
-      writeValue(node.s, value, hooks);
+      writeValue(node, value, hooks);
       return;
     }
     // Past the end: extend like native indexed assignment, filling gaps with undefined nodes
@@ -107,13 +106,8 @@ export function signalArray<T>(initial?: T[], options?: CollectionOptions<T>): S
   };
 
   container.push = (...values: T[]): number => {
-    let i = 0;
-    const len = values.length;
-    while (i < len) {
-      nodes.push(create(hooks.wrap(values[i]!)));
-      i++;
-    }
-    len > 0 && bump();
+    appendNodes(values, 0);
+    values.length > 0 && bump();
     return nodes.length;
   };
 
@@ -121,7 +115,7 @@ export function signalArray<T>(initial?: T[], options?: CollectionOptions<T>): S
     const node = nodes.pop();
     if (!node) return undefined;
     bump();
-    return peekSignal(node.s);
+    return untracked<T>(node);
   };
 
   container.splice = (start: number, deleteCount?: number, ...insert: T[]): T[] => {
@@ -136,35 +130,23 @@ export function signalArray<T>(initial?: T[], options?: CollectionOptions<T>): S
       deleteCount === undefined
         ? len - from
         : Math.min(Math.max(Math.trunc(deleteCount), 0), len - from);
-    const insertNodes: ArrayNode<T>[] = [];
-    let i = 0;
-    const insertLen = insert.length;
-    while (i < insertLen) {
-      insertNodes.push(create(hooks.wrap(insert[i]!)));
-      i++;
-    }
+    const insertNodes = createNodes(insert);
     const removed = nodes.splice(from, count, ...insertNodes);
-    (removed.length > 0 || insertLen > 0) && bump();
+    (removed.length > 0 || insert.length > 0) && bump();
     const out: T[] = [];
-    i = 0;
+    let i = 0;
     const removedLen = removed.length;
     while (i < removedLen) {
-      out.push(peekSignal(removed[i]!.s));
+      out.push(untracked<T>(removed[i]!));
       i++;
     }
     return out;
   };
 
-  container.insert = (i: number, ...values: T[]): void => {
+  container.insert = (index: number, ...values: T[]): void => {
     if (values.length === 0) return;
-    const insertNodes: ArrayNode<T>[] = [];
-    let vi = 0;
-    const len = values.length;
-    while (vi < len) {
-      insertNodes.push(create(hooks.wrap(values[vi]!)));
-      vi++;
-    }
-    nodes.splice(i, 0, ...insertNodes); // Native splice clamps `i`
+    const insertNodes = createNodes(values);
+    nodes.splice(index, 0, ...insertNodes); // Native splice clamps `index`
     bump();
   };
 
@@ -185,7 +167,7 @@ export function signalArray<T>(initial?: T[], options?: CollectionOptions<T>): S
     let i = 0;
     const len = nodes.length;
     while (i < len) {
-      out.push(fn(nodes[i]!.s(), i));
+      out.push(fn(nodes[i]!(), i));
       i++;
     }
     return out;
@@ -196,15 +178,12 @@ export function signalArray<T>(initial?: T[], options?: CollectionOptions<T>): S
     let i = 0;
     const len = nodes.length;
     while (i < len) {
-      fn(nodes[i]!.s(), i);
+      fn(nodes[i]!(), i);
       i++;
     }
   };
 
-  container.nodeAt = (i: number): Signal<T> | undefined => {
-    const node = nodes[i];
-    return node ? node.s : undefined;
-  };
+  container.nodeAt = (i: number): Signal<T> | undefined => nodes[i];
 
   return container;
 }

@@ -47,17 +47,17 @@ export function setFlushErrorHandler(handler: FlushErrorFn | null): void {
 }
 
 /**
- * @internal Host `update` callback: re-evaluates a mutable node, dispatching on
- * node kind. Effects never carry MUTABLE, so only the two value kinds arrive.
+ * Host `update` callback: re-evaluates a mutable node, dispatching on node kind.
+ * Effects never carry MUTABLE, so only the two value kinds arrive.
  * @param node The computed or signal to re-evaluate.
  * @returns True if the committed value changed.
  */
-export function update(node: ReactiveNode): boolean {
+function update(node: ReactiveNode): boolean {
   return "getter" in node ? updateComputed(node as ComputedNode) : updateSignal(node as SignalNode);
 }
 
 /**
- * @internal Host `notify` callback: appends an effect to the flush queue. Queue
+ * Host `notify` callback: appends an effect to the flush queue. Queue
  * dedup is the WATCHING bit — notify clears it, and callers only notify WATCHING
  * nodes, so an effect is never queued twice. A SIGNAL_DEPS effect takes DIRTY
  * here: the write that reached it already proved change, so flush runs it
@@ -72,14 +72,14 @@ export function update(node: ReactiveNode): boolean {
  *
  * @param effect The armed effect to queue.
  */
-export function notify(effect: ReactiveNode): void {
+function notify(effect: ReactiveNode): void {
   effect.flags & SIGNAL_DEPS && (effect.flags |= DIRTY);
   effectQueue[queuedLength++] = effect;
   effect.flags &= ~WATCHING;
 }
 
 /**
- * @internal Host `unwatched` callback: a node lost its last subscriber. Only
+ * Host `unwatched` callback: a node lost its last subscriber. Only
  * computeds react — marked for lazy rebuild and fully detached from their own
  * dependencies (cascading into dep computeds that lose their last subscriber).
  * Signals hold nothing to release. Effects deliberately no-op: a nested effect
@@ -87,7 +87,7 @@ export function notify(effect: ReactiveNode): void {
  * until explicitly disposed.
  * @param node The node whose last subscriber went away.
  */
-export function unwatched(node: ReactiveNode): void {
+function unwatched(node: ReactiveNode): void {
   if ("getter" in node) {
     const computedNode = node as ComputedNode;
     const depsTail = computedNode.depsTail;
@@ -146,14 +146,12 @@ function executeEffect(effect: EffectNode, flags: number): void {
       purgeDeps(effect); // Clean up unused dependencies from the previous execution
     }
 
-    return; // Early return - effect was executed
+    return;
   }
 
-  // Validated clean — re-arm the effect and drop its pending state. Unconditional
-  // for effects with dependencies: notify's ancestor walk queues parents with no
-  // DIRTY/PENDING at all, and a skipped dequeue must restore WATCHING or the effect
-  // is never notified again
-  effect.deps !== undefined && (effect.flags = WATCHING | (flags & SIGNAL_DEPS));
+  // Validated clean — re-arm and drop the pending state: nothing re-queues an effect
+  // that lost `WATCHING`.
+  effect.flags = WATCHING | (flags & SIGNAL_DEPS);
 }
 
 /**

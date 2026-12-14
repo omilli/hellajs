@@ -75,7 +75,7 @@ export function signal<T>(initialValue?: T, options?: EqualsOptions<T>) {
         signalNode.flags = MUTABLE | DIRTY;
         const subs = signalNode.subs;
         if (subs !== undefined) {
-          propagate(subs, false); // Notify all subscribers
+          propagate(subs, false);
           scheduleFlush(); // Effects drain once at the microtask boundary
         }
       }
@@ -84,7 +84,6 @@ export function signal<T>(initialValue?: T, options?: EqualsOptions<T>) {
     // Getter path: commit a staged write, then dirt-mark subscribers of the changed signal
     const { flags: rf, subs } = signalNode;
     rf & DIRTY && updateSignal(signalNode) && subs !== undefined && shallowPropagate(subs);
-    // Track dependency if we're inside a reactive context
     currentValue && link(signalNode, currentValue, 0);
 
     return signalNode.currentValue;
