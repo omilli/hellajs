@@ -19,7 +19,7 @@ Two standing rules, user-authorized here, overriding the never-commit default fo
 
 **Re-entry:** a continuation pass may resume partial progress — main-tree ticks or landed commits from a previous attempt. Verify what already landed (`git log`, `bun .agents/skills/worker/scripts/worktree.mjs status <slug>`) before doing anything; never re-merge landed commits.
 
-Mechanics are script-owned (`worktree.mjs` = `bun .agents/skills/worker/scripts/worktree.mjs` — `commit`, `status`, `clean` as invoked here); this skill adds the judgment the script must never have: completeness and overlap checks, conflict resolution, commit messages, memory-ID collisions.
+Mechanics are script-owned (`worktree.mjs` = `bun .agents/skills/worker/scripts/worktree.mjs` — `commit`, `status`, `clean` as invoked here); this skill adds the judgment the script must never have: completeness and overlap checks, conflict resolution, commit messages, memory-ID collisions. The `baseline=` sha `status` prints is a parentless seed commit (`commit-tree`, no parent): `git log <baseline>..<sha>` prints the whole history and `git merge-base` is empty — read base drift as a tree diff (`git diff --stat <baseline> HEAD -- <paths>`), never as a commit range.
 
 ## Step 1 — Pre-commit checks
 
