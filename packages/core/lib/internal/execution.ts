@@ -1,6 +1,6 @@
 import type { SignalNode } from "../signal";
 import type { ComputedNode } from "../computed";
-import { MUTABLE, DIRTY, RECURSED_CHECK } from "./flags";
+import { MUTABLE, DIRTY, RECURSED_CHECK, EVALUATED } from "./flags";
 import { setCurrentSub } from "./context";
 import { purgeDeps } from "./tracking";
 import { isEqual } from "./utils";
@@ -29,27 +29,26 @@ export function updateSignal(signalNode: SignalNode): boolean {
 export function updateComputed<T = unknown>(computedNode: ComputedNode<T>): boolean {
   const previousSub = setCurrentSub(computedNode);
   computedNode.depsTail = undefined; // Reset the tracking bookmark for a fresh pass
-  computedNode.flags = MUTABLE | RECURSED_CHECK;
+  const hasEvaluated = (computedNode.flags & EVALUATED) !== 0;
+  computedNode.flags = MUTABLE | RECURSED_CHECK | (hasEvaluated ? EVALUATED : 0);
 
   try {
     const previousValue = computedNode.value;
     const newValue = computedNode.getter(previousValue);
     // Equality override: an equal result keeps the old reference and reports no change.
-    // Skipped on the first evaluation (previous undefined) — comparators assume real
-    // values, and the default check below already treats that case identically.
-    if (
-      computedNode.ce &&
-      previousValue !== undefined &&
-      computedNode.ce(previousValue, newValue)
-    ) {
+    // Skipped until the node has completed one successful evaluation (`EVALUATED`) —
+    // comparators assume real values, and the default check below already treats the
+    // never-evaluated case identically.
+    if (hasEvaluated && computedNode.ce && computedNode.ce(previousValue as T, newValue)) {
       return false;
     }
+    computedNode.flags |= EVALUATED;
     computedNode.value = newValue;
     return !isEqual(previousValue, newValue);
   } catch (error) {
     // The flag rebuild above dropped DIRTY — without re-marking it, later reads skip
     // re-execution and serve the stale cache (undefined after a first-read throw)
-    computedNode.flags = MUTABLE | DIRTY;
+    computedNode.flags = MUTABLE | DIRTY | (hasEvaluated ? EVALUATED : 0);
     throw error;
   } finally {
     setCurrentSub(previousSub);

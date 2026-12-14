@@ -118,7 +118,19 @@ items([1, 2, 3]); // Nothing logged: the new array is equal by content
 items([4]); // Logs: "Effect: [8]"
 ```
 
-The `equals` function is skipped on the first run, when there is no previous result.
+The `equals` function is skipped on the first run, when there is no previous result. It runs on every later run, including a run whose previous result was `undefined`.
+
+```typescript
+import { signal, computed } from '@hellajs/core';
+
+const toggle = signal(true);
+const value = computed(() => (toggle() ? undefined : 1), { equals: () => true });
+
+console.log(value()); // undefined: the first run skips equals
+
+toggle(false);
+console.log(value()); // undefined: equals compared undefined with 1 and kept the old result
+```
 
 ### Lazy Evaluation
 

@@ -4,7 +4,16 @@ import type { EffectNode } from "../effect";
 import type { SignalNode } from "../signal";
 import type { ComputedNode } from "../computed";
 import type { FlushErrorHandler } from "../types";
-import { NONE, MUTABLE, WATCHING, RECURSED_CHECK, DIRTY, PENDING, SIGNAL_DEPS } from "./flags";
+import {
+  NONE,
+  MUTABLE,
+  WATCHING,
+  RECURSED_CHECK,
+  DIRTY,
+  PENDING,
+  SIGNAL_DEPS,
+  EVALUATED,
+} from "./flags";
 import { setCurrentSub } from "./context";
 import { purgeDeps } from "./tracking";
 import { updateSignal, updateComputed } from "./execution";
@@ -83,7 +92,7 @@ export function unwatched(node: ReactiveNode): void {
     const computedNode = node as ComputedNode;
     const depsTail = computedNode.depsTail;
     if (depsTail !== undefined) {
-      computedNode.flags = MUTABLE | DIRTY; // lazy rebuild on next read
+      computedNode.flags = MUTABLE | DIRTY | (computedNode.flags & EVALUATED); // lazy rebuild on next read
       let link: Link | undefined = depsTail;
       while (link !== undefined) {
         const previous: Link | undefined = link.prevDep;

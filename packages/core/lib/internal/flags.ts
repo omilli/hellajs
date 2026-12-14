@@ -1,7 +1,7 @@
 /**
  * Bitmask flags for the state of a reactive node. Values 0-32 are the vendored
- * reactive system's contract (lib/internal/system.ts) — do not renumber; 128 is a
- * host-owned extension.
+ * reactive system's contract (lib/internal/system.ts) — do not renumber; 128 and 256
+ * are host-owned extensions.
  */
 
 /** Clean state. */
@@ -27,3 +27,6 @@ export const PENDING = 32;
 
 /** Effect's dependencies are all signals — a write proves change, so notify marks it DIRTY directly and flush runs it without stale validation. */
 export const SIGNAL_DEPS = 128;
+
+/** Computed has completed at least one successful evaluation; its cached value is a real result, so `equals` applies to it. */
+export const EVALUATED = 256;

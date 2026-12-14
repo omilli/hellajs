@@ -191,7 +191,7 @@ Reference: `packages/core/lib/signal.ts` and `packages/core/tests/signals.test.t
 
 **Impact: HIGH** - map/filter derivations allocate a fresh reference per recompute, re-running downstream effects even when the derived content is unchanged
 
-A `computed` whose getter allocates (`map`, `filter`, spread, object literal) produces a new reference on every recompute, and the default reference check sees a change: downstream effects re-run regardless of content. Pass an `equals` comparator to `computed`: an equal recomputed result keeps the old cached reference and stops propagation at that node, so downstream effects skip the run entirely. The comparator is skipped on the first evaluation (previous value is `undefined`).
+A `computed` whose getter allocates (`map`, `filter`, spread, object literal) produces a new reference on every recompute, and the default reference check sees a change: downstream effects re-run regardless of content. Pass an `equals` comparator to `computed`: an equal recomputed result keeps the old cached reference and stops propagation at that node, so downstream effects skip the run entirely. The comparator is skipped on the first evaluation only; a later evaluation whose previous result is `undefined` still consults it.
 
 **Incorrect (what is wrong):**
 
