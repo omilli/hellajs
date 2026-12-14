@@ -112,7 +112,7 @@ function setFlushErrorHandler(handler: FlushErrorFn | null): void
 
 - **`handler`**: Called with the thrown error when a scheduled drain aborts; `null` unregisters.
 
-Pass `null` to remove the handler. With no handler, the error surfaces as an unhandled promise rejection. A manual `flush()` never calls the handler, and always throws to its caller.
+Pass `null` to remove the handler. With no handler, the error surfaces as an uncaught exception. A manual `flush()` never calls the handler, and always throws to its caller.
 
 In a `@hellajs/dom` app, [`onError`](/reference/dom/onerror) receives those errors with `context.phase` set to `'flush'`. It carries no element, and no error boundary applies.
 

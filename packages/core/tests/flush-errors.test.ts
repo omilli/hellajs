@@ -27,7 +27,7 @@ describe("core", () => {
       survivor.mockClear();
 
       // Capture the scheduled drain so the handled abort never leaks an
-      // unhandled rejection into the runner
+      // uncaught exception into the runner
       const scheduled: Array<() => void> = [];
       const nativeQueueMicrotask = globalThis.queueMicrotask;
       globalThis.queueMicrotask = (callback: () => void) => {

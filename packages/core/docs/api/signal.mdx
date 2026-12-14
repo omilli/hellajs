@@ -39,7 +39,7 @@ function signal<T>(): Signal<T | undefined>;
 function signal<T>(initialValue: T, options: EqualsOptions<T>): Signal<T>;
 ```
 - `initialValue`: The initial value for the signal. Omit to start as `undefined`.
-- `options`: An optional `{ equals }` comparator that replaces the default equality check (`===`, with `NaN` equal to itself). Pass `signal(undefined, { equals })` to combine a comparator with no initial value.
+- `options`: An optional `{ equals }` comparator that replaces the default equality check (`===`, with `NaN` equal to itself). For a comparator with no initial value, spell the type: `signal<number | undefined>(undefined, { equals })`. Bare `signal(undefined, { equals })` infers `T` as `undefined`, so that signal can hold nothing else.
 - **Returns**: A `Signal<T>` function that gets the value when called with no arguments, or sets the value when called with an argument. Importable as `import type { Signal } from '@hellajs/core'` for typing function parameters.
 
 ## Key Concepts

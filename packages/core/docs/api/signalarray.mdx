@@ -93,12 +93,12 @@ items.push(4); // A structural operation
 flush(); // Logs: "index 2: 3": readers of a position re-run, and the handle reader does not
 ```
 
-| Operation | Index readers (`get`) | Node readers (`nodeAt`) | Iteration and length readers |
-|---|---|---|---|
-| `set(i, v)`, changed | only `get(i)` | only `nodeAt(i)` | yes |
-| `set(i, v)`, equal | no wake | no wake | no wake |
-| `push` / `pop` / `insert` / `splice` | all | no wake | yes |
-| `items(next)` | position diff | written positions only | on length change |
+| Operation | Index readers (`get`) | Node readers (`nodeAt`) | Iteration and whole-array readers | `length()` readers |
+|---|---|---|---|---|
+| `set(i, v)`, changed | only `get(i)` | only `nodeAt(i)` | all | no wake |
+| `set(i, v)`, equal | no wake | no wake | no wake | no wake |
+| `push` / `pop` / `insert` / `splice` | all | no wake | all | all |
+| `items(next)` | position diff | written positions only | all | on length change |
 
 A `get(i)` past the end returns `undefined`. It still re-runs when the array grows to that index.
 
@@ -124,7 +124,7 @@ flush(); // Logs: "First: 7": any length change wakes readers of a position
 console.log(items.get(1)); // undefined: the array now has one element
 ```
 
-### Element Handles with nodeAt
+### Element Handles with `nodeAt`
 
 `nodeAt(i)` returns the signal of the element at `i`. Reading that signal re-runs only when the element itself is written, never when it moves.
 

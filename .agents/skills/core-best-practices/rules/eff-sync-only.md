@@ -1,13 +1,13 @@
 ---
 title: Keep effect bodies synchronous
 impact: CRITICAL
-impactDescription: an async effect returns before reading dependencies, so nothing is tracked and the effect never re-runs
+impactDescription: reads after the first await in an async effect subscribe nothing, and a read before it re-runs the body on every change, restarting the async work
 tags: effect, async, tracking
 ---
 
 ## Keep effect bodies synchronous
 
-Dependency tracking is active only while the effect function runs synchronously. An `async` function returns a pending `Promise` at the first `await`; the tracking context is already restored by then, so every signal read after the first `await` subscribes nothing. The effect executes once and never re-runs. Keep the body synchronous, and start async work (fetch, timers, promises) inside the sync body, resolving results by writing signals from `.then` callbacks.
+Dependency tracking is active only while the effect function runs synchronously. An `async` function returns a pending `Promise` at the first `await`; the tracking context is already restored by then, so every signal read after the first `await` subscribes nothing. A signal read before the first `await` is tracked, and a later write re-runs the body, starting the async work again. Keep the body synchronous, and start async work (fetch, timers, promises) inside the sync body, resolving results by writing signals from `.then` callbacks.
 
 **Incorrect (what is wrong):**
 

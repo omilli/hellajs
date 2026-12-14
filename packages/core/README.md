@@ -25,17 +25,14 @@ npm install @hellajs/core
 ```typescript
 import { signal, signalArray, computed, effect, untracked, scope } from '@hellajs/core';
 
-// Create signals (writable state)
 const count = signal(0);
 const multiplier = signal(2);
 
-// Create computed (derived state)
-const doubled = computed(() => count() * multiplier());
+const doubled = computed(() => count() * multiplier()); // Derived: re-runs when count or multiplier changes
 
-// Create effect (side effect that auto-runs when dependencies change)
 const effectCleanup = effect(() => {
   console.log(`Count: ${count()}, Doubled: ${doubled()}`);
-});
+}); // Initial run: "Count: 0, Doubled: 0"
 
 // Two writes in one tick: effects drain once at the microtask boundary
 count(count() + 1);

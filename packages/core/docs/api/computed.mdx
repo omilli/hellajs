@@ -246,7 +246,7 @@ effect(() => {
 });
 ```
 
-Signals read after the `await` are never tracked, so the value never updates. Move async work into an `effect`, and write the result into a signal.
+Signals read after the `await` are never tracked, and the result is the promise itself, never the resolved data. A signal read before the first `await` re-runs the function, which replaces the promise with a new one. Move async work into an `effect`, and write the result into a signal.
 
 ### Error Recovery
 

@@ -93,11 +93,11 @@ scores.delete('alice'); // An absent key: nothing changes
 flush(); // Nothing logged
 ```
 
-| Operation | `get(k)` readers | `entry(k)` readers | `has` / `keys` / `size` / iteration |
-|---|---|---|---|
-| `set(k, v)` existing key, changed | only `get(k)` | `entry(k)` | no wake |
-| `set(k, v)` existing key, equal | no wake | no wake | no wake |
-| `set(k, v)` new key / `delete(k)` | all | that key | all |
+| Operation | `get(k)` readers | `entry(k)` readers | `has` / `keys` / `size` readers | `values` / `forEach` / whole-`Map` readers |
+|---|---|---|---|---|
+| `set(k, v)` existing key, changed | only `get(k)` | `entry(k)` | no wake | all |
+| `set(k, v)` existing key, equal | no wake | no wake | no wake | no wake |
+| `set(k, v)` new key / `delete(k)` | all | that key | all | all |
 
 `keys()` readers re-run on membership changes and never on value writes. `values()` and `forEach` also track every value they read.
 
@@ -117,7 +117,7 @@ flush(); // Logs: "Keys: alice,carol"
 console.log(scores.get('alice')); // 1: alice kept its equal value
 ```
 
-### Key Handles with entry
+### Key Handles with `entry`
 
 `entry(k)` returns a read-only handle for one key's value, `undefined` while the key is absent. It has no setter, so a value write goes through `set(k, v)`. Its readers re-run only when that key's value or membership changes.
 

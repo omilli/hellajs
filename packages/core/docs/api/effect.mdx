@@ -126,7 +126,7 @@ Pass it when your own code keeps the returned function.
 
 ### Avoid Async
 
-The function must be synchronous. Signals read after the first `await` of an `async` function are never tracked, so the effect never re-runs.
+The function must be synchronous. Signals read after the first `await` of an `async` function are never tracked. A signal read before the first `await` is tracked, and a later change re-runs the function, which starts the request again.
 
 ```typescript
 import { signal, effect } from '@hellajs/core';
@@ -259,7 +259,7 @@ flush(); // Logs: 0, because the effect is alive and re-runs
 cleanup(); // Stops the effect for good
 ```
 
-A manual `flush()` throws the error to its caller. A scheduled run has no caller, so the error goes to the handler registered with `setFlushErrorHandler`. With no handler, it shows up as an unhandled promise rejection.
+A manual `flush()` throws the error to its caller. A scheduled run has no caller, so the error goes to the handler registered with `setFlushErrorHandler`. With no handler, it surfaces as an uncaught exception.
 
 A throw on the first run is different: the effect never started, so it is disposed before the error escapes. Later writes to the signals it read do nothing.
 

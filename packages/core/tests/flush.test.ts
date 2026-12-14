@@ -23,8 +23,8 @@ describe("core", () => {
       setFlushErrorHandler(null);
 
       // Capture the scheduled microtask so the unit-01 drain throw can be
-      // asserted without leaking an unhandled rejection into the runner —
-      // unguarded, this callback surfaces as an unhandled microtask rejection
+      // asserted without leaking an uncaught exception into the runner —
+      // unguarded, this callback's throw surfaces as an uncaught exception
       const scheduled: Array<() => void> = [];
       const nativeQueueMicrotask = globalThis.queueMicrotask;
       globalThis.queueMicrotask = (callback: () => void) => {

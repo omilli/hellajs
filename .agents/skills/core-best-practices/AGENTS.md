@@ -379,9 +379,9 @@ Reference: `packages/core/lib/effect.ts` and `packages/core/tests/effect-lifecyc
 
 ### 3.3 Keep effect bodies synchronous
 
-**Impact: CRITICAL** - an async effect returns before reading dependencies, so nothing is tracked and the effect never re-runs
+**Impact: CRITICAL** - reads after the first await in an async effect subscribe nothing, and a read before it re-runs the body on every change, restarting the async work
 
-Dependency tracking is active only while the effect function runs synchronously. An `async` function returns a pending `Promise` at the first `await`; the tracking context is already restored by then, so every signal read after the first `await` subscribes nothing. The effect executes once and never re-runs. Keep the body synchronous, and start async work (fetch, timers, promises) inside the sync body, resolving results by writing signals from `.then` callbacks.
+Dependency tracking is active only while the effect function runs synchronously. An `async` function returns a pending `Promise` at the first `await`; the tracking context is already restored by then, so every signal read after the first `await` subscribes nothing. A signal read before the first `await` is tracked, and a later write re-runs the body, starting the async work again. Keep the body synchronous, and start async work (fetch, timers, promises) inside the sync body, resolving results by writing signals from `.then` callbacks.
 
 **Incorrect (what is wrong):**
 
@@ -491,7 +491,7 @@ Reference: `packages/core/lib/internal/scheduler.ts scheduleFlush` and `packages
 
 **Impact: LOW** - misunderstanding the abort behavior leaves queued effects stranded until an unrelated write drains them
 
-`flush()` is the scheduler's synchronous drain, exported for advanced and testing use. Normal writes schedule their own microtask drain, so explicit `flush()` calls in application code are noise unless effects must run before the next line. One real use: when an effect throws, the drain aborts with the remaining queue entries intact but unrun. On the scheduled path the throw dispatches to the handler registered with `setFlushErrorHandler` when one is registered (dom's errors feature registers its `onError` dispatch), and surfaces as an unhandled microtask rejection otherwise; a manual `flush()` throws to the caller and never dispatches. Swallowing either strands the survivors; a bare `flush()` in the recovery path runs each exactly once.
+`flush()` is the scheduler's synchronous drain, exported for advanced and testing use. Normal writes schedule their own microtask drain, so explicit `flush()` calls in application code are noise unless effects must run before the next line. One real use: when an effect throws, the drain aborts with the remaining queue entries intact but unrun. On the scheduled path the throw dispatches to the handler registered with `setFlushErrorHandler` when one is registered (dom's errors feature registers its `onError` dispatch), and surfaces as an uncaught exception otherwise; a manual `flush()` throws to the caller and never dispatches. Swallowing either strands the survivors; a bare `flush()` in the recovery path runs each exactly once.
 
 **Incorrect (what is wrong):**
 
@@ -503,7 +503,7 @@ effect(() => {
   if (count() === 1) throw new Error("boom");
 });
 effect(() => console.log("after", count()));
-count(1); // The scheduled drain aborts at the throw (unhandled rejection)
+count(1); // The scheduled drain aborts at the throw (uncaught exception)
 // Swallowed: the effect queued after the throwing one never ran ("after 1" is
 // never logged) and stays queued until some later write happens to drain it
 ```

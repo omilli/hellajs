@@ -10,11 +10,11 @@ Every value computes at most once per update, and effects never observe partiall
 
 ## Reactive Primitives
 
-Reactive data starts with a [`signal`](/reference/core/signal) which holds a value, writing to it triggers an update.
+Reactive data starts with a [`signal`](/reference/core/signal) that holds a value. Writing to it triggers an update.
 
 A [`computed`](/reference/core/computed) function derives a new value from whatever signals it reads.
 
-An [`effect`](/reference/core/effect) runs and re-runs whenever any signals it reads changes.
+An [`effect`](/reference/core/effect) runs and re-runs whenever a signal it reads changes.
 
 ### Reactive State
 
@@ -32,7 +32,7 @@ count(5); // Write a new value
 console.log(count()); // 5
 ```
 
-New values are compared by reference. See [Objects and Arrays](#working-with-objects-and-arrays) for working with those data types.
+New values are compared by reference. See [Objects and Arrays](#objects-and-arrays) for working with those data types.
 
 ### Derived Values
 
@@ -67,8 +67,6 @@ effect(() => {
 
 count(5); // Logs: "Count: 5, Doubled: 10"
 ```
-
-`effect` re-runs whenever a `signal` it read changes. Dependencies are collected automatically on every run, and whatever the function reads, it subscribes to.
 
 ## Objects and Arrays
 
@@ -121,7 +119,7 @@ todos([
 
 Collection signals split the collection into one child `signal` per element: [`signalArray`](/reference/core/signalarray), [`signalMap`](/reference/core/signalmap), and [`signalSet`](/reference/core/signalset).
 
-Writing one element wakes only that element's readers; structural operations (`push`, `splice`, adding keys) wake readers of the collection shape, without cloning anything. Call [`flush`](/reference/core/flush) after each write, so the next line shows the result.
+Writing one element wakes only that element's readers; structural operations (`push`, `splice`, adding keys) wake readers of the collection shape. Call [`flush`](/reference/core/flush) after each write, so the next line shows the result.
 
 ```typescript
 import { signalArray, effect, flush } from '@hellajs/core';
@@ -328,7 +326,7 @@ const counterMultiplier = signal(1);
 const display = computed(() => `Count: ${counterValue()}`);
 
 counterMultiplier(2); // display does not recompute
-counterValue(1); // display recomputes
+counterValue(1); // display recomputes on its next read
 
 console.log(display()); // "Count: 1"
 ```
@@ -414,7 +412,7 @@ raw('{"count":5}');
 flush(); // Logs: "count: 5"
 ```
 
-## Stopping Effects with scope
+## Stopping Effects with `scope`
 
 Effects keep running until disposed. [`scope`](/reference/core/scope) collects every `effect` created inside its callback and returns a cleanup that disposes them. See the `scope` reference for nested scopes, lazy scopes, and cleanup edge cases.
 

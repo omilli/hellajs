@@ -39,7 +39,7 @@ let flushErrorHandler: FlushErrorFn | undefined;
  * Sets the handler invoked when a scheduled (microtask) drain aborts on a
  * thrown error. Manual `flush()` calls never dispatch — they throw to their
  * caller. Passing `null` unregisters, restoring the rethrow path where the
- * error surfaces as an unhandled microtask rejection.
+ * error surfaces as an uncaught exception.
  * @param handler The handler to register, or `null` to unregister.
  */
 export function setFlushErrorHandler(handler: FlushErrorFn | null): void {
@@ -166,7 +166,7 @@ function executeEffect(effect: EffectNode, flags: number): void {
  * aborted by then (indices untouched — survivors recover on the next flush;
  * `draining` reset in its finally), so the handler runs against settled state
  * and its own writes schedule a fresh drain. No handler registered → rethrow,
- * surfacing as an unhandled microtask rejection.
+ * surfacing as an uncaught exception.
  */
 export function scheduleFlush(): void {
   if (flushScheduled || draining) return;

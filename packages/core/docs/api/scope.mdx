@@ -30,7 +30,7 @@ flush(); // Nothing logged
 ```typescript
 function scope(fn: () => void): () => void
 ```
-- `fn`: All `effect` functions created during execution are collected
+- `fn`: All [`effect`](/reference/core/effect) functions created during execution are collected
 - **Returns**: A cleanup function that disposes all collected effects
 
 ## Key Concepts

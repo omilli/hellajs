@@ -30,7 +30,7 @@ The package is a single reactive engine: three node kinds, one edge type, one st
 - Three node kinds share one `ReactiveNode` base: `deps` (dependency bookmark), `depsTail` (dependency-list tail), `subs` (first subscriber link), `subsTail` (subscriber-list tail), `flags` (state bitmask) (`lib/internal/system.ts`). Edges are version-stamped `Link` nodes carrying `dep`/`sub` plus four list pointers, forming two parallel doubly-linked lists per node (`lib/internal/system.ts`).
 - A bitmask state machine drives every transition: `NONE`, `MUTABLE`, `WATCHING`, `RECURSED_CHECK`, `DIRTY`, `PENDING`, plus the host-owned `SIGNAL_DEPS` fast-path bit (`lib/internal/flags.ts`). All checks are inline bitwise tests with no method dispatch (`lib/signal.ts`).
 - Signals and computeds share the `MUTABLE` bit so propagation descends into both; effects are sinks: the host's `notify` queues them (clearing `WATCHING`) rather than traversing into them (`lib/internal/scheduler.ts`). The host `update` callback dispatches between computed and signal execution by node kind (`"getter" in node`) (`lib/internal/scheduler.ts`); the vendored graph machinery itself is factory-isolated, with `createReactiveSystem` leaving node kinds, queueing, and disposal to the host (`lib/internal/system.ts`).
-- The whole surface is eight primitives (`signal`, `computed`, `effect`, `untracked`, `scope`, and the collection factories `signalArray`, `signalMap`, `signalSet`) plus a `flush` drain for advanced use (`lib/index.ts`). No owner tree, no context system, no scheduler modes. The collection signals are pure composition over `signal`/`computed` (`lib/internal/collections.ts`): no new node kinds, no scheduler or flag changes.
+- The reactive surface is eight primitives (`signal`, `computed`, `effect`, `untracked`, `scope`, and the collection factories `signalArray`, `signalMap`, `signalSet`) plus a `flush` drain for advanced use; `setFlushErrorHandler` and the util and env probes sibling packages consume round out the barrel (`lib/index.ts`). No owner tree, no context system, no scheduler modes. The collection signals are pure composition over `signal`/`computed` (`lib/internal/collections.ts`): no new node kinds, no scheduler or flag changes.
 
 ### Solid
 
@@ -161,7 +161,7 @@ HellaJS, Vue, and Angular all converge on linked-list edges with some form of "u
 
 HellaJS's default is a **microtask-deferred flush**. A signal write propagates immediately (`lib/signal.ts`: stages the value, dirt-marks subscribers), then schedules one shared microtask drain (`scheduleFlush`, `lib/internal/scheduler.ts`): consecutive synchronous writes in the same tick coalesce into a single effect pass observing final state. Reads stay synchronous the whole time: a signal getter or computed read commits the staged write and returns the fresh value before any effect runs. A write to a signal with no subscribers does no work at all (`lib/signal.ts`).
 
-`flush()` is the synchronous drain (`lib/internal/scheduler.ts`): it runs the queued effects before returning, for tests and integration code that need effects before the next line. Writes inside a running drain append to the same pass, so an effect writing a signal it also reads stabilizes without a nested drain. The `WATCHING` bit dedups queue entries: `notify` clears it at queue time and propagation only notifies armed effects, so one propagation touching an effect through multiple paths queues it once (`lib/internal/scheduler.ts`). The flush itself drains the queue in order with per-effect staleness validation; a parent effect re-runs before effects subscribed to it through its own dependency write appending to the same pass (`lib/internal/scheduler.ts`). An uncaught effect error aborts the remaining queue (the queue indices stay untouched), and the next flush recovers the survivors (`packages/core/tests/flush.test.ts`). A scheduled drain's throw dispatches through the settable `setFlushErrorHandler` handler instead of surfacing as an unhandled rejection, while a manual `flush()` drain still throws to its caller (`packages/core/tests/flush-errors.test.ts`); `@hellajs/dom` registers its `onError` dispatch as that handler.
+`flush()` is the synchronous drain (`lib/internal/scheduler.ts`): it runs the queued effects before returning, for tests and integration code that need effects before the next line. Writes inside a running drain append to the same pass, so an effect writing a signal it also reads stabilizes without a nested drain. The `WATCHING` bit dedups queue entries: `notify` clears it at queue time and propagation only notifies armed effects, so one propagation touching an effect through multiple paths queues it once (`lib/internal/scheduler.ts`). The flush itself drains the queue in order with per-effect staleness validation; a parent effect re-runs before effects subscribed to it through its own dependency write appending to the same pass (`lib/internal/scheduler.ts`). An uncaught effect error aborts the remaining queue (the queue indices stay untouched), and the next flush recovers the survivors (`packages/core/tests/flush.test.ts`). A scheduled drain's throw dispatches through the settable `setFlushErrorHandler` handler instead of surfacing as an uncaught exception, while a manual `flush()` drain still throws to its caller (`packages/core/tests/flush-errors.test.ts`); `@hellajs/dom` registers its `onError` dispatch as that handler.
 
 | Framework | Default timing | Batching primitive | Notes |
 |---|---|---|---|
@@ -215,7 +215,7 @@ Only Solid still runs effects synchronously at the write; HellaJS joined Vue and
 import { signal, computed, effect, flush, untracked, scope } from '@hellajs/core';
 
 const count = signal(0);
-const total = computed(prev => prev + count());  // prev = previous result
+const total = computed<number>((prev = 0) => prev + count()); // prev = previous result, 0 on the first run
 
 const stop = effect(() => {
   console.log(count(), total());          // reads subscribe
@@ -241,7 +241,7 @@ The signal-is-a-function shape matches Solid's accessor and Angular's getter at 
 - **vs. React**: `useState` returns a snapshot, not a live value: reading it later gives the render-time value, and the only way to observe change is to re-render. A HellaJS signal is readable anywhere, anytime, and observers are per-read.
 - **vs. Angular**: the call shapes are identical, but Angular's `effect()` requires an injection context or explicit injector and schedules through change detection; HellaJS's `effect()` runs anywhere and executes synchronously on flush (`lib/effect.ts`).
 
-One deliberate sharp edge, stated in the docs: effects must be synchronous. An `async` effect body returns before its dependencies are read, breaking tracking; async work is started inside the body and results written back to signals (`packages/core/docs/api/effect.mdx`).
+One deliberate sharp edge, stated in the docs: effects must be synchronous. An `async` effect body returns a promise at its first `await`: reads before it are tracked and re-run the body, reads after it are never tracked; async work is started inside the body and results written back to signals (`packages/core/docs/api/effect.mdx`).
 
 ---
 
@@ -253,7 +253,7 @@ What sets HellaJS apart (and no single competitor matches all of):
 
 1. **Zero dependencies, zero peers, no framework**: a complete reactive DAG usable in any JS runtime with nothing installed alongside it (`packages/core/package.json`). `@vue/reactivity` needs `@vue/shared`; Solid's core carries its runtime; Svelte and Angular require their compilers; React has no separable reactivity.
 2. **One primitive per concept**: one signal, one computed, one effect with cleanup-by-return; no memo/eager/render effect variants, no owner tree, no injection context, no compiler (`lib/index.ts`).
-3. **Synchronous flush by default with explicit `batch`**: nothing asynchronous happens implicitly; effects run at the write, once, in dependency order (`lib/signal.ts`, `lib/batch.ts`). Only Solid shares the synchronous default; none combine it with zero coupling.
+3. **Microtask-deferred flush with a synchronous `flush()` drain**: writes auto-batch per tick and effects run once at the microtask boundary; `flush()` forces the drain for tests and integration code (`lib/internal/scheduler.ts` `scheduleFlush`/`flush`). Only Solid still runs effects synchronously at the write.
 4. **Computed auto-GC with cascading rebuild**: a computed that loses its last subscriber detaches its entire dependency branch and rebuilds lazily on next read (`lib/internal/scheduler.ts`).
 5. **Previous-value compute functions**: `computed(prev => …)` enables incremental accumulation with no extra API surface (`lib/computed.ts`).
 6. **Zero-allocation steady state**: re-executions that read the same dependencies in the same order reuse link objects outright (`lib/internal/system.ts`).
