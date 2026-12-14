@@ -12,10 +12,10 @@ The self-improvement loop: AGENTS.md, `guides/`, and `.agents/skills/` govern th
 
 Ground truth before recall — run the thread scan (skip only when the handoff gate just produced the report):
 
-    node .agents/skills/feedback/scripts/scan.ts        # this thread's session
-    node .agents/skills/feedback/scripts/scan.ts --all  # every session + cross-run recurrence
+    node .agents/skills/feedback/scripts/scan.ts "$PI_SESSION_FILE"  # this thread's session
+    node .agents/skills/feedback/scripts/scan.ts --all               # every session + cross-run recurrence
 
-No session file resolves → say so and evaluate from run awareness alone. Classify every scan hit before judging rows:
+Both derive the session dir from cwd: from a component worktree, `$PI_SESSION_FILE` (harness-exported) pins this thread's file, and `--all` (which ignores a positional) runs from the main tree. No session file resolves → say so and evaluate from run awareness alone. Classify every scan hit before judging rows:
 
 - **Preventable** — a missing or vague instruction caused it (name guessed wrong, output re-derived, an unshaped dump) → maps to a trigger row; propose.
 - **Noise** — typo, environment, one-off exploration miss. Recorded; no proposal.
