@@ -84,5 +84,30 @@ describe("core", () => {
       flush();
       expect(childRuns).toHaveBeenCalledTimes(4);
     });
+
+    test("rethrows a cleanup error from the disposer", () => {
+      const dispose = effect(() => () => {
+        throw new Error("boom");
+      });
+      expect(() => dispose()).toThrow("boom");
+    });
+
+    test("fully disposes the effect when its cleanup throws", () => {
+      const s = signal(1);
+      const runs = vi.fn(() => {
+        s();
+        return () => {
+          throw new Error("boom");
+        };
+      });
+      const dispose = effect(runs);
+      expect(() => dispose()).toThrow("boom");
+
+      // The error reached the caller, but the effect is already unlinked: the
+      // write reaches nothing and the drain runs clean
+      s(2);
+      expect(() => flush()).not.toThrow();
+      expect(runs).toHaveBeenCalledTimes(1);
+    });
   });
 });

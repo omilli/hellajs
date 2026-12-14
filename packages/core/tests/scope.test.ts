@@ -133,5 +133,47 @@ describe("core", () => {
     test("empty scopes return a shared no-op cleanup", () => {
       expect(scope(() => {})).toBe(scope(() => {}));
     });
+
+    test("disposes every effect when one cleanup throws", () => {
+      const s = signal(1);
+      const bRuns = vi.fn(() => {
+        s();
+      });
+      const dispose = scope(() => {
+        effect(() => () => {
+          throw new Error("boom");
+        });
+        effect(bRuns);
+      });
+
+      // The throwing cleanup does not stop the scope: B disposed too, so the
+      // write reaches nothing and the drain runs clean
+      expect(() => dispose()).toThrow("boom");
+      s(2);
+      expect(() => flush()).not.toThrow();
+      expect(bRuns).toHaveBeenCalledTimes(1);
+    });
+
+    test("rethrows the first cleanup error when several throw", () => {
+      const dispose = scope(() => {
+        effect(() => () => {
+          throw new Error("first");
+        });
+        effect(() => () => {
+          throw new Error("second");
+        });
+      });
+      expect(() => dispose()).toThrow("first");
+    });
+
+    test("a scope disposer that threw stays idempotent", () => {
+      const dispose = scope(() => {
+        effect(() => () => {
+          throw new Error("boom");
+        });
+      });
+      expect(() => dispose()).toThrow("boom");
+      expect(() => dispose()).not.toThrow();
+    });
   });
 });

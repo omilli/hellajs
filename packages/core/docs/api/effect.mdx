@@ -282,6 +282,30 @@ count(1);
 flush(); // Nothing happens: the effect is gone
 ```
 
+A cleanup can throw too. The effect is fully disposed before the error reaches the caller, so a later `flush()` does not throw it again.
+
+```typescript
+import { signal, effect, flush } from '@hellajs/core';
+
+const count = signal(0);
+
+const dispose = effect(() => {
+  count();
+  return () => {
+    throw new Error('boom');
+  };
+});
+
+try {
+  dispose(); // Throws: Error 'boom'
+} catch {
+  console.log('caught'); // "caught": the effect is already gone
+}
+
+count(1);
+flush(); // Nothing happens: the effect is gone
+```
+
 ### Returned Functions Become Cleanup
 
 A run that returns a function makes that function the cleanup, even by accident. Any other return value is ignored.

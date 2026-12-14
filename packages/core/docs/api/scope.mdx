@@ -107,6 +107,8 @@ dispose(); // Nothing happens
 dispose(); // Nothing happens
 ```
 
+If a returned cleanup throws, the scope still disposes every effect. It then throws the first error to the caller. Calling the returned function again after that does nothing and does not throw again.
+
 ### Effects Outside Scope
 
 A scope collects only the effects created inside its callback.

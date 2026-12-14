@@ -213,15 +213,20 @@ export function flush(): void {
  * @param effect The effect to dispose.
  */
 export function disposeEffect(effect: EffectNode): void {
-  // Run cleanup return value if it exists
-  effect.cleanup?.();
-  // Remove all outgoing dependency links (what this effect depends on)
-  let link = effect.deps;
-  while (link !== undefined) {
-    link = unlink(link, effect);
+  // A throwing cleanup must not leave the effect linked: the unlinks and the NONE mark
+  // land in finally, then the error propagates to the disposer's caller.
+  try {
+    // Run cleanup return value if it exists
+    effect.cleanup?.();
+  } finally {
+    // Remove all outgoing dependency links (what this effect depends on)
+    let link = effect.deps;
+    while (link !== undefined) {
+      link = unlink(link, effect);
+    }
+    // Remove the incoming subscription link (the parent effect subscribing to this one)
+    const sub = effect.subs;
+    sub !== undefined && unlink(sub);
+    effect.flags = NONE; // Mark as disposed
   }
-  // Remove the incoming subscription link (the parent effect subscribing to this one)
-  const sub = effect.subs;
-  sub !== undefined && unlink(sub);
-  effect.flags = NONE; // Mark as disposed
 }

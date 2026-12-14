@@ -39,7 +39,20 @@ export function scope(fn: () => void): () => void {
   if (!scopeState.effects) return NOOP;
 
   return () => {
-    scopeState.effects!.forEach((cleanup) => cleanup());
-    scopeState.effects!.clear();
+    const effects = scopeState.effects!;
+    let firstError: unknown;
+    let thrown = false;
+    effects.forEach((cleanup) => {
+      try {
+        cleanup();
+      } catch (error) {
+        if (!thrown) {
+          thrown = true;
+          firstError = error;
+        }
+      }
+    });
+    effects.clear();
+    if (thrown) throw firstError;
   };
 }
