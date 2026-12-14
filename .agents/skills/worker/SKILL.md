@@ -50,14 +50,18 @@ Plan-file runs execute in an isolated worktree — the main tree routinely holds
 
 Green baseline first — any red afterward is attributable to your change. Baseline red → stop and report; never layer changes on a broken start. DoD items are the primary contract; the type-floor is the safety net for checks a weak DoD omits.
 
+**Load before the first edit of every task** — produce through the row's inputs whether or not the plan's Strategy names them; re-slice per file, never from memory. A file's own extension picks its guide over its task's row (AGENTS.md §Style guides).
+
 Verification commands are fixed by AGENTS.md §Scripts + §Testing — never bare `vp test` (packages test against `dist/`; `vp run coverage` rebuilds it first):
 
-| Type | Baseline | Verification floor after |
-|---|---|---|
-| **Code/Tests** (`packages/*`) | `vp run coverage <pkg>` + `vp run lint` | DoD green; `vp run lint` exits 0 — lint red = not done, fix before ticking; guides' structural rules hold on changed files (rules coverage can't see → the matching `audit-*` skill); new/changed exports documented; backward compatible or a migration note exists |
-| **Code/Tests** (`plugins/*`) | `vp run coverage <plugin>` + `vp run lint` (plugin scope still bundles first — astro tests load `@hellajs/core`'s dist; `guides/tests.md` §Triage & Gate Semantics) | DoD green; same floor |
-| **Docs** | cross-check examples against current source | examples resolve; `vp run lint` exits 0; no claim contradicts the implementation |
-| **Config / agent files** | the runnable checks the plan names (`vp run lint`, guards as applicable) | checks pass; referenced scripts still resolve |
+| Type | Load before writing | Baseline | Verification floor after |
+|---|---|---|---|
+| **Code/Tests** (`packages/*`) | `guides/code.md` (`lib/`), `guides/tests.md` (`tests/`) | `vp run coverage <pkg>` + `vp run lint` | DoD green; `vp run lint` exits 0 — lint red = not done, fix before ticking; guides' structural rules hold on changed files (rules coverage can't see → the matching `audit-*` skill); new/changed exports documented; backward compatible or a migration note exists |
+| **Code/Tests** (`plugins/*`) | same | `vp run coverage <plugin>` + `vp run lint` (plugin scope still bundles first — astro tests load `@hellajs/core`'s dist; `guides/tests.md` §Triage & Gate Semantics) | DoD green; same floor |
+| **Docs** | `docs-writer` + `guides/docs.md`; that workspace's `*-best-practices` (below) | cross-check examples against current source | examples resolve; `vp run lint` exits 0; no claim contradicts the implementation |
+| **Config / agent files** | `guides/code.md` §Config Verification Checklist (config), `guides/scripts.md` (`scripts/**`, `utils/**`), `author` (skills, `AGENTS.md`, `guides/`) | the runnable checks the plan names (`vp run lint`, guards as applicable) | checks pass; referenced scripts still resolve |
+
+**Docs tasks produce through `docs-writer`** — Steps 1-6 on every touched page; `{pkg}-comparison.md` → `comparison`. Each touched doc under `packages/<pkg>/` or `plugins/<p>/` pulls that workspace's `<name>-best-practices` skill into the unit: load it for the examples, then `rg -l '<touched path>' .agents/skills/<name>-best-practices/rules/` — every citing rule still reads true or is edited in the same unit through `rules/*.md` (never the compiled `AGENTS.md`), then `vp run skills-build <name>-best-practices>` and `vp run skills-check` exit 0.
 
 Docs-only changes skip typecheck/coverage — they verify code, not prose — never lint: `vp run lint`'s guard suite polices docs (structure, doc-links, em-dash). Exception: site code under `docs/src/` (`.ts`/`.tsx`) has no typecheck gate — lint ignores `docs/**` and `astro check` refuses TypeScript 7 (`@astrojs/check` not installed) — so typecheck a touched set with a scoped probe: a temp tsconfig extending `docs/tsconfig.json` whose `include` is the touched glob, `./node_modules/.bin/tsc -p <file> --noEmit`, its error set diffed against the same probe on HEAD (the demos carry pre-existing errors); delete the temp file. A scoped run failing on files outside the target package is foreign, not yours — `guides/tests.md` §Triage & Gate Semantics.
 
@@ -83,7 +87,7 @@ Task header `## [ ] Task` → `## [x] Task` only when every DoD is `[x]` and the
 
 ## Step 4 — Blast-radius check
 
-Before declaring done: nothing outside touched files regressed — run checks in every module importing a changed symbol; coverage not below baseline; no doc contradicts code; no sibling test asserts dead behavior.
+Before declaring done: nothing outside touched files regressed — run checks in every module importing a changed symbol; coverage not below baseline; no doc contradicts code; no `<name>-best-practices` rule still states the old behavior (`rg -l '<changed symbol>' .agents/skills/<name>-best-practices/rules/`; edits as in Step 2); no sibling test asserts dead behavior.
 
 ## Step 5 — Completion pipeline and report
 
