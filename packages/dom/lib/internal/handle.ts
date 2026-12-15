@@ -81,8 +81,8 @@ export function createMountHandle(
 
   // Unwrap ONE sync wrapper level, stopping at flagged builds: the build fn is the mount
   // input and must reach `attachImpl` un-invoked — the attach path invokes it exactly once
-  // through `resolveNode`'s flagged branch (build frame + componentScope wiring). Invoking
-  // here would construct outside the frame and strip the scope wiring.
+  // through `resolveNode`'s flagged branch (the componentScope wiring). Invoking here would
+  // construct outside that branch and strip the scope wiring.
   const resolved = isFunction(node) && !isTemplateBuild(node) ? (node as () => unknown)() : node;
 
   if (isObject(resolved) && isFunction((resolved as { then?: unknown }).then)) {

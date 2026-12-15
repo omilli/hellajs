@@ -9,7 +9,7 @@ beforeEach(() => {
 });
 
 describe("dom", () => {
-  describe("cleanup overlay", () => {
+  describe("subtree cleanup", () => {
     test("drains state-carrying descendants through stateless wrappers on tracked removal", () => {
       const beforeLI = vi.fn();
       const beforeP = vi.fn();
@@ -49,40 +49,7 @@ describe("dom", () => {
       expect(peekState(span)).toBeUndefined();
     });
 
-    test("drops the stale overlay link of a node moved out before its old ancestor cleans", async () => {
-      const destroyX = vi.fn();
-      const hostA = document.createElement("div");
-      const hostB = document.createElement("div");
-      document.body.append(hostA, hostB);
-      const handleA = mount(
-        <div id="wrapA" on:click={() => {}}>
-          <span id="x" on:click={() => {}} hook:beforeDestroy={destroyX} />
-        </div>,
-        hostA,
-      );
-      const handleB = mount(
-        <div id="wrapB" on:click={() => {}}>
-          <div id="slotB" />
-        </div>,
-        hostB,
-      );
-      const x = document.getElementById("x") as HellaElement;
-      const wrapA = document.getElementById("wrapA") as HellaElement;
-      expect(peekState(x)?.registeredIn).toBe(wrapA);
-      document.getElementById("slotB")!.appendChild(x);
-      handleA.unmount();
-      expect(destroyX).not.toHaveBeenCalled();
-      expect(peekState(x)).toBeDefined();
-
-      await delay(0);
-      expect(peekState(x)?.registeredIn).toBe(document.getElementById("wrapB"));
-
-      handleB.unmount();
-      expect(destroyX).toHaveBeenCalledTimes(1);
-      expect(peekState(x)).toBeUndefined();
-    });
-
-    test("re-registers a moved state-carrying node into the new ancestor's overlay", async () => {
+    test("cleans a moved state-carrying node with its new ancestor, not the old one", async () => {
       const destroyX = vi.fn();
       const hostA = document.createElement("div");
       const hostB = document.createElement("div");
@@ -102,14 +69,12 @@ describe("dom", () => {
       const x = document.getElementById("x") as HellaElement;
 
       document.getElementById("slotB")!.appendChild(x);
-      await delay(0);
-      expect(peekState(x)?.registeredIn).toBe(document.getElementById("wrapB"));
-
-      handleA.unmount();
+      handleA.unmount(); // x left wrapA first - the old ancestor's cleanup must not reach it
       expect(destroyX).not.toHaveBeenCalled();
       expect(peekState(x)).toBeDefined();
 
-      handleB.unmount();
+      await delay(0);
+      handleB.unmount(); // the new ancestor's cleanup does
       expect(destroyX).toHaveBeenCalledTimes(1);
       expect(peekState(x)).toBeUndefined();
     });
@@ -147,7 +112,7 @@ describe("dom", () => {
       expect(afterLeaf).toHaveBeenCalledTimes(1);
     });
 
-    test("registers a fragment tail carrier's existing descendants at scope wiring", () => {
+    test("cleans a fragment tail carrier's existing descendants when the region switches away", () => {
       const destroyInner = vi.fn();
       const show = signal(true);
       const Frag = () => (
@@ -162,7 +127,7 @@ describe("dom", () => {
       const tail = document.getElementById("tail") as HellaElement;
       const inner = document.getElementById("inner") as HellaElement;
       expect(peekState(tail)).toBeDefined();
-      expect(peekState(inner)?.registeredIn).toBe(tail);
+      expect(peekState(inner)).toBeDefined();
 
       show(false);
       flush();

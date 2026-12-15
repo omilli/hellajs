@@ -1,8 +1,5 @@
 import type { HellaElement } from "../types/nodes";
-import { setNamespaceResolution, HTML_NS } from "../internal/render";
-
-const SVG_NS = "http://www.w3.org/2000/svg";
-const MATHML_NS = "http://www.w3.org/1998/Math/MathML";
+import { setNamespaceResolution, HTML_NS, MATHML_NS, SVG_NS } from "../internal/render";
 
 /**
  * Creates elements in their authored namespace: an `svg` root always creates in the SVG

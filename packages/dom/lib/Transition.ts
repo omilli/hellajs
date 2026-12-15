@@ -1,5 +1,5 @@
 import { isString } from "./internal/core";
-import { resolveValue } from "./internal/utils";
+import { resolveValue, unwrapChildren } from "./internal/utils";
 import { resolveNode, childNamespaceOf } from "./internal/render";
 import { cleanupSubtree } from "./internal/cleanup";
 import { registry } from "./registry";
@@ -31,6 +31,16 @@ export function Transition(props: TransitionProps): JSX.Element {
       const isFirst = isFirstRender;
       isFirstRender = false;
 
+      // A single-element children array unwraps to the element (the compiler's
+      // compiled component-children convention) — resolveNode maps
+      // arrays to a fragment, and a fragment `current` silently skips every
+      // `instanceof Element` branch below (enter/appear classes, leave removal).
+      const child = unwrapChildren(children);
+      const applyAppear = (node: Node) => {
+        const appearClass = isString(appear) ? appear : enter;
+        if (appearClass && node instanceof Element) node.classList.add(appearClass);
+      };
+
       const isVisible = resolveValue(show) as boolean;
 
       if (isVisible) {
@@ -48,7 +58,6 @@ export function Transition(props: TransitionProps): JSX.Element {
           // the frame seeds the claim cursor at the region head, so the build's construction
           // calls adopt the existing nodes in place (handlers/effects attach to the server
           // DOM); claimed nodes are already positioned, so nothing is inserted.
-          const child = Array.isArray(children) && children.length === 1 ? children[0] : children;
           let adopted!: Node;
           adoptClaimFrame(
             parent,
@@ -59,30 +68,17 @@ export function Transition(props: TransitionProps): JSX.Element {
             hctx.claimBound ?? null,
           );
           current = adopted;
-          if (appear) {
-            const appearClass = isString(appear) ? appear : enter;
-            if (appearClass && current instanceof Element) {
-              current.classList.add(appearClass);
-            }
-          }
+          if (appear) applyAppear(current);
           return;
         }
 
         if (current) return;
 
-        // A single-element children array unwraps to the element (the compiler's
-        // compiled component-children convention) — resolveNode maps
-        // arrays to a fragment, and a fragment `current` silently skips every
-        // `instanceof Element` branch below (enter/appear classes, leave removal).
-        const child = Array.isArray(children) && children.length === 1 ? children[0] : children;
         current = resolveNode(child, parent, childNamespaceOf(parent));
         anchor.parentNode?.insertBefore(current, anchor);
 
         if (isFirst && appear) {
-          const appearClass = isString(appear) ? appear : enter;
-          if (appearClass && current instanceof Element) {
-            current.classList.add(appearClass);
-          }
+          applyAppear(current);
         } else if (!isFirst && enter && current instanceof Element) {
           current.classList.add(enter);
         }

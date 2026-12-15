@@ -9,7 +9,7 @@ import type {
 import type { DOMEventMap } from "./types/attributes";
 import { createReactive } from "./internal/reactive";
 import { isString } from "./internal/core";
-import { multiSelectors, ensureRefObserver } from "./internal/selectors";
+import { multiSelectors, registerMultiOp } from "./internal/selectors";
 import { queueMountNode, drainMountQueue } from "./internal/queue";
 
 /**
@@ -74,13 +74,7 @@ export function $ref<T extends Element = Element>(target: string | T): DomRef<T>
       entry.ops.length === 0 && multiSelectors.delete(selector);
     };
 
-    const entry = multiSelectors.get(selector) || {
-      ops: [],
-      processedNodes: new WeakSet(),
-    };
-    entry.ops.push(processNode);
-    multiSelectors.set(selector, entry);
-    ensureRefObserver();
+    registerMultiOp(selector, processNode);
   };
 
   const result = (() => targetNode) as DomRef<T>;

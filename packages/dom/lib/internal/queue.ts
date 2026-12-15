@@ -1,17 +1,16 @@
 import { hasDocument } from "./core";
 import { cleanupSubtree, setCleanedRootMarker } from "./cleanup";
-import { peekState, hasState, registerOverlay } from "./state";
+import { hasState } from "./state";
 
 // Wiring breaks the import cycle: cleanup.ts marks cleaned roots after each sync clean, but
 // the mark state lives here with the observer (queue.ts imports cleanupSubtree from
-// cleanup.ts, so cleanup.ts cannot import this module) — mirrors setMountNode in mount.ts.
+// cleanup.ts, so cleanup.ts cannot import this module).
 setCleanedRootMarker(markCleanedRoot);
 
 /**
- * @internal
  * Queue of nodes pending cleanup processing.
  */
-export const cleanupQueue = new Set<Node>();
+const cleanupQueue = new Set<Node>();
 
 let isCleaning = false;
 let isCleanupScheduled = false;
@@ -34,7 +33,7 @@ let cleanedMarksExist = false;
  * The hooks feature (`lib/features/hooks.ts`, loaded by `hook:` JSX via the compiler) installs the real arm through {@link setMountQueueArm}.
  *
  * Exported `let` is deliberate: the feature swaps the implementation at module init
- * (the `setMountNode` injection pattern) while every importer keeps the live binding.
+ * (the injection pattern) while every importer keeps the live binding.
  * @param node The inserted root node to walk.
  */
 export let queueMountWalk: (node: Node) => void = () => {};
@@ -86,8 +85,8 @@ let countMountQueue: () => number = () => 0;
 
 /**
  * @internal
- * Registers the hooks feature's mount-queue arm (the `setMountNode` injection
- * pattern — the queue, its drain, and the observer's addition tracking live in
+ * Registers the hooks feature's mount-queue arm (the injection pattern — the queue, its
+ * drain, and the observer's addition tracking live in
  * `lib/features/hooks.ts` so the afterMount walk tree-shakes out of hook-free
  * bundles).
  * @param arm The mount-queue arm
@@ -204,15 +203,6 @@ function ensureContainerObserver() {
       while (ai < aLen) {
         const addedNode = addedNodes[ai++]!;
         const isElement = addedNode.nodeType === Node.ELEMENT_NODE;
-        // A moved state-carrying node keeps its state across re-parenting — without
-        // re-registration the new ancestor's overlay misses it and its subtree cleanup
-        // would skip it. Ungated: additions iteration cannot stay behind the hook gate.
-        const addedState = isElement ? peekState(addedNode) : undefined;
-        if (addedState) {
-          const registeredIn = addedState.registeredIn;
-          if (registeredIn) peekState(registeredIn)?.dirtyChildren?.delete(addedNode);
-          registerOverlay(addedNode, addedState);
-        }
         // A cleaned root re-inserted with fresh state mounted under (or on) it must not skip
         // the walk when removed again — unmark the added node and every ancestor up to the
         // observed container (a marked grandparent is stale even when the direct parent is
@@ -264,7 +254,7 @@ export function processCleanupQueue() {
   const len = nodes.length;
   while (i < len) {
     const node = nodes[i++]!;
-    if ((node as ChildNode).isConnected) continue;
+    if (node.isConnected) continue;
     cleanupSubtree(node);
   }
 

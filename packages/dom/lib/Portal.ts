@@ -7,13 +7,13 @@ import { peekHydrateContext } from "./internal/hydrate";
 import { constructFresh } from "./internal/adoption";
 import type { PortalProps, HellaChild } from "./types/nodes";
 
-const INSERT_METHODS: Record<string, keyof Element> = {
+const INSERT_METHODS: Record<string, keyof Element> = Object.freeze({
   prepend: "prepend",
   replace: "replaceChildren",
   before: "before",
   after: "after",
   append: "appendChild",
-};
+});
 
 /**
  * Renders children to a different DOM location while maintaining lifecycle.
@@ -64,9 +64,10 @@ export function Portal(props: PortalProps): JSX.Element {
       // Deliver afterMount for the inserted content: the remote target is not a
       // registered observer container, so the insertion is invisible to the
       // scoped observer — the walk must be queued explicitly.
-      let w = 0;
-      while (w < portalNodes.length) {
-        const inserted = portalNodes[w++]!;
+      i = 0;
+      const portalLen = portalNodes.length;
+      while (i < portalLen) {
+        const inserted = portalNodes[i++]!;
         queueMountWalk(inserted);
       }
     });

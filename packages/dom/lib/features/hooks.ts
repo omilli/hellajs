@@ -80,7 +80,7 @@ function processMountQueue() {
     const len = nodes.length;
     while (i < len) {
       const node = nodes[i++]!;
-      if (!(node as ChildNode).isConnected) continue;
+      if (!node.isConnected) continue;
       traverseDescendants(node, (n) => {
         if (n.nodeType !== Node.ELEMENT_NODE) return;
         const state = peekState(n);

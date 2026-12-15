@@ -78,18 +78,18 @@ export function checkMultiSelectors() {
   if (multiSelectors.size === 0) return;
 
   const selectorKeys = Array.from(multiSelectors.keys());
-  let si = 0;
-  const sLen = selectorKeys.length;
-  while (si < sLen) {
-    const selector = selectorKeys[si++]!;
+  let i = 0;
+  const len = selectorKeys.length;
+  while (i < len) {
+    const selector = selectorKeys[i++]!;
     const { ops, processedNodes } = multiSelectors.get(selector)!;
     const nodes = document.querySelectorAll(selector);
     const newNodes: Element[] = [];
 
-    let i = 0;
+    let ni = 0;
     const nLen = nodes.length;
-    while (i < nLen) {
-      const node = nodes[i++]!;
+    while (ni < nLen) {
+      const node = nodes[ni++]!;
       if (!processedNodes.has(node)) {
         processedNodes.add(node);
         newNodes.push(node);

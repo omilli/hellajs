@@ -1,6 +1,6 @@
 import { isFunction } from "./internal/core";
 import { resolveNode, clearRenderedNodes, childNamespaceOf } from "./internal/render";
-import { resolveDeep } from "./internal/utils";
+import { resolveDeep, unwrapChildren } from "./internal/utils";
 import { cleanupSubtree } from "./internal/cleanup";
 import { peekHydrateContext } from "./internal/hydrate";
 import { adoptClaimFrame } from "./internal/claims";
@@ -54,8 +54,8 @@ function suspendChild(
   };
   // One deep resolution classifies every child shape: a plain producer fn resolves to its
   // value (a Promise suspends; a flagged build/classified value renders), while a flagged
-  // build fn classifies by itself — `resolveNode`'s flagged branch invokes it (frame + scope
-  // wiring), never the pre-invocation here, which would construct outside a build frame.
+  // build fn classifies by itself — `resolveNode`'s flagged branch invokes it (scope
+  // wiring included), never the pre-invocation here, which would construct outside that branch.
   const resolved = resolveDeep(value);
   if (resolved && isFunction((resolved as Promise<unknown>).then)) {
     (resolved as Promise<unknown>)
@@ -90,15 +90,14 @@ function suspendChild(
  */
 export function Suspense(props: SuspenseProps): JSX.Element {
   const fn = ((parent: Element) => {
+    // Compiled JSX wraps a single child in an array (`children: [child]`); a length-1 array
+    // unwraps so an async producer is evaluated, not stringified by resolveNode.
+    const child = unwrapChildren(props.children);
     const hctx = peekHydrateContext();
     if (hctx) {
       if (hctx.stageMissing) {
         // interrupted stream: the staged <template> never arrived — degrade to fresh-mount semantics
         console.warn("[dom] hydrate: suspense stage missing - re-suspending on client");
-        const child =
-          Array.isArray(props.children) && props.children.length === 1
-            ? props.children[0]
-            : props.children;
         const value = isFunction(child) ? (child as () => HellaChild | HellaChild[])() : child;
         // the gathered region nodes ARE the rendered fallback — removed once the child settles
         suspendChild(parent, hctx.anchor, value, () =>
@@ -112,10 +111,6 @@ export function Suspense(props: SuspenseProps): JSX.Element {
       // (the documented hydrate contract — never replacing the server DOM; works identically
       // for a deferred stage arriving under the region watch, where the entry establishes
       // the claim context). The stageMissing degradation arm above keeps fresh-mount semantics.
-      const child =
-        Array.isArray(props.children) && props.children.length === 1
-          ? props.children[0]
-          : props.children;
       adoptClaimFrame(
         parent,
         hctx.existingNodes[0] ?? null,
@@ -123,7 +118,7 @@ export function Suspense(props: SuspenseProps): JSX.Element {
           // The runtime child dispatch owns every child shape: a flagged build claims through
           // claimFlaggedChild, a getter adopts its marker-bounded region reactively — feeding
           // resolveNode directly would stringify fn children (they never reach the wiring).
-          wireChild(parent as unknown as Element, child as HellaChild);
+          wireChild(parent, child as HellaChild);
         },
         hctx.claimBound ?? null,
       );
@@ -135,12 +130,6 @@ export function Suspense(props: SuspenseProps): JSX.Element {
     // fallback is pending-only and is removed once the suspense resolves.
     const anchor = document.createTextNode("");
     parent.appendChild(anchor);
-    // Compiled JSX wraps a single child in an array (`children: [child]`).
-    // Unwrap a length-1 array so an async producer is evaluated, not stringified by resolveNode.
-    const child =
-      Array.isArray(props.children) && props.children.length === 1
-        ? props.children[0]
-        : props.children;
     let fallbackNode: Node | null = null;
     const clearFallback = () => {
       if (fallbackNode?.parentNode) fallbackNode.parentNode.removeChild(fallbackNode);

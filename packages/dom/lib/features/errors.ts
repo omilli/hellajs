@@ -119,8 +119,8 @@ function dispatchError(error: Error, context: ErrorContext): TemplateBuildFn | n
 
     const handlerArr = Array.from(handlers);
     let i = 0;
-    const hLen = handlerArr.length;
-    while (i < hLen) {
+    const len = handlerArr.length;
+    while (i < len) {
       const result = handlerArr[i++]!(error, contextWithReset);
       if (result) return result;
     }

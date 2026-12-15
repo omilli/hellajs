@@ -108,6 +108,56 @@ describe("dom", () => {
       onError(null);
     });
 
+    test("renders the boundary fallback for a hydrated reactive region that throws on re-run", async () => {
+      const { container, client } = await twoTargetContainer(`
+        import { signal } from "@hellajs/core";
+        const shouldThrow = signal(false);
+        const App = () => (
+          <div id="b" error:fallback={(e) => <span>FB:{e.message}</span>}>
+            <b id="pre">pre</b>
+            {() => {
+              if (shouldThrow()) throw new Error("region");
+              return "ok";
+            }}
+            <b id="post">post</b>
+          </div>
+        );
+        const __out = { App, shouldThrow };
+      `);
+      fallbackHandler();
+      hydrate(client.App as TemplateBuildFn, container);
+      (client.shouldThrow as (v: boolean) => void)(true);
+      await delay();
+      onError(null);
+      expect(container.textContent).toBe("preFB:regionpost"); // fallback seated at the anchor, siblings preserved
+    });
+
+    test("renders the boundary fallback for a hydrated reactive region whose getter throws on first run", async () => {
+      const { container, client } = await twoTargetContainer(`
+        import { signal } from "@hellajs/core";
+        const shouldThrow = signal(__HELLA_ARM !== "server");
+        const App = () => (
+          <div id="b" error:fallback={(e) => <span>FB:{e.message}</span>}>
+            <b id="pre">pre</b>
+            {() => {
+              if (shouldThrow()) throw new Error("region");
+              return "ok";
+            }}
+            <b id="post">post</b>
+          </div>
+        );
+        const __out = { App, shouldThrow };
+      `);
+      fallbackHandler();
+      hydrate(client.App as TemplateBuildFn, container); // server rendered "ok"; the client getter throws on the effect's first run
+      expect(container.textContent).toBe("preFB:regionpost");
+
+      (client.shouldThrow as (v: boolean) => void)(false);
+      await delay();
+      onError(null);
+      expect(container.textContent).toBe("preokpost"); // the recovered run replaces the fallback
+    });
+
     test("throws the mismatch error when a raw child's region markers are missing", async () => {
       const { container, client } = await twoTargetContainer(`
         import { raw } from "@hellajs/dom";

@@ -2,6 +2,26 @@ import type { ErrorConfig, ErrorContext } from "../types/nodes";
 import type { TemplateBuildFn } from "../runtime";
 
 /**
+ * Error-dispatch signature — the errors feature's `dispatchError` implementation.
+ */
+type DispatchErrorFn = (error: Error, context: ErrorContext) => TemplateBuildFn | null;
+
+/**
+ * Boundary-lookup signature — the errors feature's `findBoundary` implementation.
+ */
+type FindBoundaryFn = (origin: Element | undefined) => Element | null;
+
+/**
+ * Error-config lookup signature — the errors feature's `resolveErrorConfig` implementation.
+ */
+type ResolveErrorConfigFn = (origin: Element) => ErrorConfig | undefined;
+
+/**
+ * Handler-reset signature — the errors feature's `resetErrorState` implementation.
+ */
+type ResetErrorStateFn = () => void;
+
+/**
  * @internal
  * Clears all registered error handlers. The default (errors feature not loaded) does
  * nothing — the handler set only exists when the feature does.
@@ -9,7 +29,7 @@ import type { TemplateBuildFn } from "../runtime";
  * Exported `let` is deliberate: swapped at module init by the errors feature via
  * {@link setErrorDispatch} while every importer keeps the live binding.
  */
-export let resetErrorState: () => void = () => {};
+export let resetErrorState: ResetErrorStateFn = () => {};
 
 /**
  * @internal
@@ -25,9 +45,7 @@ export let resetErrorState: () => void = () => {};
  * @param context The error context with phase, element, and event info
  * @returns Fallback flagged build fn to render, or null for no UI change
  */
-export let dispatchError: (error: Error, context: ErrorContext) => TemplateBuildFn | null = (
-  error,
-) => {
+export let dispatchError: DispatchErrorFn = (error) => {
   console.error("[dom]", error);
   return null;
 };
@@ -40,7 +58,7 @@ export let dispatchError: (error: Error, context: ErrorContext) => TemplateBuild
  * @param origin The element where the error occurred
  * @returns The boundary element, or null if none found
  */
-export let findBoundary: (origin: Element | undefined) => Element | null = () => null;
+export let findBoundary: FindBoundaryFn = () => null;
 
 /**
  * @internal
@@ -49,16 +67,16 @@ export let findBoundary: (origin: Element | undefined) => Element | null = () =>
  * @param origin The element where the error occurred
  * @returns The error config, or undefined if none found
  */
-export let resolveErrorConfig: (origin: Element) => ErrorConfig | undefined = () => undefined;
+export let resolveErrorConfig: ResolveErrorConfigFn = () => undefined;
 
 /**
  * The errors feature's dispatch implementations, registered at its module init.
  */
 interface ErrorDispatch {
-  dispatchError: (error: Error, context: ErrorContext) => TemplateBuildFn | null;
-  findBoundary: (origin: Element | undefined) => Element | null;
-  resolveErrorConfig: (origin: Element) => ErrorConfig | undefined;
-  resetErrorState: () => void;
+  dispatchError: DispatchErrorFn;
+  findBoundary: FindBoundaryFn;
+  resolveErrorConfig: ResolveErrorConfigFn;
+  resetErrorState: ResetErrorStateFn;
 }
 
 /**

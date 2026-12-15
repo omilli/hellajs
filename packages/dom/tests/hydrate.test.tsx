@@ -1,9 +1,14 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
 import { flush } from "@hellajs/core";
 import { resetTestState, setupContainer, delay, suppressConsole } from "@utils/test-helpers.js";
-import { hydrate, onError } from "@hellajs/dom";
+import { hydrate, mount, Lazy, onError } from "@hellajs/dom";
 import type { TemplateBuildFn } from "@hellajs/dom";
-import { twoTargetContainer, fallbackHandler, suppressWarn } from "./helpers";
+import {
+  twoTargetContainer,
+  twoTargetAsyncContainer,
+  fallbackHandler,
+  suppressWarn,
+} from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -552,6 +557,35 @@ describe("dom", () => {
       hydrate(client.App as TemplateBuildFn, container);
       expect(container.firstChild).toBe(rootBefore);
       expect(container.querySelectorAll("span").length).toBe(spansBefore);
+    });
+
+    test("leaves no hydration context behind when a Lazy loader throws synchronously", async () => {
+      const { container, client } = await twoTargetAsyncContainer(`
+        import { Lazy } from "@hellajs/dom";
+        const loader = () =>
+          __HELLA_ARM === "server"
+            ? Promise.resolve(() => <i>srv</i>)
+            : (() => {
+                throw new Error("sync");
+              })();
+        const App = () => (
+          <div id="root">
+            <Lazy loader={loader}></Lazy>
+          </div>
+        );
+        const __out = { App };
+      `);
+      expect(() => hydrate(client.App as TemplateBuildFn, container)).toThrow("sync");
+
+      const second = setupContainer();
+      mount(
+        <div id="second">
+          <Lazy loader={async () => () => <b id="l">loaded</b>} loading={<i>loading</i>}></Lazy>
+        </div>,
+        second,
+      );
+      await delay(0);
+      expect(second.querySelector("#l")?.textContent).toBe("loaded"); // a leaked ctx would anchor this Lazy into the hydrate container
     });
   });
 });

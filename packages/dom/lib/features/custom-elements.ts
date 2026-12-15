@@ -13,7 +13,8 @@ function containsCustomElement(node: Node): boolean {
   if ((node as Element).localName.includes("-")) return true;
   const children = node.childNodes;
   let i = 0;
-  while (i < children.length) {
+  const len = children.length;
+  while (i < len) {
     if (containsCustomElement(children[i]!)) return true;
     i++;
   }
@@ -39,7 +40,8 @@ function upgradedShell(element: Element): Element | undefined {
   const fresh = document.createElement(local);
   const attrs = element.attributes;
   let i = 0;
-  while (i < attrs.length) {
+  const len = attrs.length;
+  while (i < len) {
     const attr = attrs[i]!;
     fresh.setAttribute(attr.name, attr.value);
     i++;
@@ -58,7 +60,8 @@ function upgradedShell(element: Element): Element | undefined {
 function upgradeClones(parent: Node): void {
   const children = Array.from(parent.childNodes);
   let i = 0;
-  while (i < children.length) {
+  const len = children.length;
+  while (i < len) {
     const child = children[i]!;
     if (child.nodeType === Node.ELEMENT_NODE) {
       const fresh = upgradedShell(child as Element);

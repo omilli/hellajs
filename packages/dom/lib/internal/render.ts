@@ -5,14 +5,22 @@ import { dispatchError, findBoundary, toError } from "./dispatch";
 import { constructFresh, peekAdoption } from "./adoption";
 import { registry } from "../registry";
 import { cleanupSubtree } from "./cleanup";
-import {
-  getState,
-  peekState,
-  popBuildParent,
-  pushBuildParent,
-  popInsertionNs,
-  pushInsertionNs,
-} from "./state";
+import { getState, peekState, popInsertionNs, pushInsertionNs } from "./state";
+
+/**
+ * Element-creation signature — the namespaces feature's `createDomElement` implementation.
+ */
+type CreateDomElementFn = (tag: string, ns: string | undefined) => HellaElement;
+
+/**
+ * Child-namespace derivation signature — the namespaces feature's `childNamespaceOf` implementation.
+ */
+type ChildNamespaceOfFn = (parent: Node | null) => string | undefined;
+
+/**
+ * Raw-HTML parser signature — the raw feature's `parseRawHtml` implementation.
+ */
+type ParseRawHtmlFn = (html: string) => DocumentFragment;
 
 /**
  * @internal
@@ -31,6 +39,18 @@ export const HTML_NS = "http://www.w3.org/1999/xhtml";
 
 /**
  * @internal
+ * The SVG namespace URI.
+ */
+export const SVG_NS = "http://www.w3.org/2000/svg";
+
+/**
+ * @internal
+ * The MathML namespace URI.
+ */
+export const MATHML_NS = "http://www.w3.org/1998/Math/MathML";
+
+/**
+ * @internal
  * Creates an element in its authored namespace. The default (namespaces feature not
  * loaded) is HTML-only — every tag creates with `document.createElement`; the
  * namespaces feature (`lib/features/namespaces.ts`, loaded by svg/math JSX via the compiler, or by the hydrate entry) installs the SVG/MathML roots and
@@ -43,7 +63,7 @@ export const HTML_NS = "http://www.w3.org/1999/xhtml";
  * @param ns The namespace URI inherited from the insertion parent, or undefined for HTML
  * @returns The created element
  */
-export let createDomElement: (tag: string, ns: string | undefined) => HellaElement = (tag) =>
+export let createDomElement: CreateDomElementFn = (tag) =>
   document.createElement(tag) as HellaElement;
 
 /**
@@ -59,14 +79,14 @@ export let createDomElement: (tag: string, ns: string | undefined) => HellaEleme
  * @param parent The node whose children are being created
  * @returns The namespace URI to create children in, or undefined for HTML
  */
-export let childNamespaceOf: (parent: Node | null) => string | undefined = () => undefined;
+export let childNamespaceOf: ChildNamespaceOfFn = () => undefined;
 
 /**
  * The namespaces feature's resolution implementations, registered at its module init.
  */
 interface NamespaceResolution {
-  createDomElement: (tag: string, ns: string | undefined) => HellaElement;
-  childNamespaceOf: (parent: Node | null) => string | undefined;
+  createDomElement: CreateDomElementFn;
+  childNamespaceOf: ChildNamespaceOfFn;
 }
 
 /**
@@ -93,8 +113,7 @@ export function setNamespaceResolution(resolution: NamespaceResolution): void {
  * @param html The raw HTML string
  * @returns The parsed fragment
  */
-export let parseRawHtml: (html: string) => DocumentFragment = () =>
-  document.createDocumentFragment();
+export let parseRawHtml: ParseRawHtmlFn = () => document.createDocumentFragment();
 
 /**
  * @internal
@@ -103,7 +122,7 @@ export let parseRawHtml: (html: string) => DocumentFragment = () =>
  * never import `raw`).
  * @param parse The HTML parser implementation
  */
-export function setRawHtmlParser(parse: (html: string) => DocumentFragment): void {
+export function setRawHtmlParser(parse: ParseRawHtmlFn): void {
   parseRawHtml = parse;
 }
 
@@ -155,7 +174,8 @@ export function getBoundaryConfig(boundary: Element | undefined): ErrorConfig | 
 
 /**
  * @internal
- * Clears a tracked rendered-nodes array, cleaning up each node before removal.
+ * Clears a tracked rendered-nodes array, cleaning up each node before removal. A node the
+ * app moved out of `parent` since the region rendered it is still cleaned, but not removed.
  * @param nodes The array of rendered nodes to clear, or undefined when the region has
  * rendered no nodes yet (lazy allocation — no-op)
  * @param parent The parent DOM node to remove children from
@@ -167,7 +187,7 @@ export function clearRenderedNodes(nodes: Node[] | undefined, parent: Node) {
   while (i < len) {
     const n = nodes[i++]!;
     cleanupSubtree(n);
-    parent.removeChild(n);
+    if (n.parentNode === parent) parent.removeChild(n);
   }
   nodes.length = 0;
 }
@@ -231,17 +251,15 @@ export function resolveNode(value: HellaChild | HellaChild[], parent?: Node, ns?
   }
   if (isObject(value) && "raw" in value) return parseRawHtml((value as { raw: string }).raw);
   if (isFunction(value)) {
-    // A flagged template build fn constructs its own root — invoke it (build frame around the
-    // call so creation-time overlay climbs see `parent`), then wire its componentScope onto
-    // the returned root: element roots carry it on their own state; fragment roots are
+    // A flagged template build fn constructs its own root — invoke it, then wire its componentScope
+    // onto the returned root: element roots carry it on their own state; fragment roots are
     // ephemeral on append, so the scope rides the fragment's first child (the carrier
     // `fragment()` pre-states) through the shared fragment-scope wiring.
     if (isTemplateBuild(value)) {
       // try/finally, not bare push/pop: the build genuinely fails at runtime (first-call template
       // parse throws on rootless html) and a leaked frame would feed every later build a stale
-      // insertion namespace / build parent.
+      // insertion namespace.
       try {
-        if (parent) pushBuildParent(parent);
         if (ns !== undefined) pushInsertionNs(ns);
         const root = value();
         if (value.componentScope) {
@@ -264,7 +282,6 @@ export function resolveNode(value: HellaChild | HellaChild[], parent?: Node, ns?
         return root;
       } finally {
         if (ns !== undefined) popInsertionNs();
-        if (parent) popBuildParent();
       }
     }
     // A reactive child is a region, not text: deep-resolve, then swap nodes or text inside a
@@ -284,6 +301,29 @@ export function resolveNode(value: HellaChild | HellaChild[], parent?: Node, ns?
     return carrier;
   }
   return document.createTextNode(toText(value));
+}
+
+/**
+ * @internal
+ * Creates the proxy parent an isDynamic render function receives inside a marker-bounded
+ * region: its `appendChild` inserts before the region's anchor instead of appending, so the
+ * region's content stays ahead of the anchor. Every other property reads through to the live
+ * parent, methods bound to it. Shared by the mount (`runReactiveChild`) and hydrate
+ * (`adoptReactiveRegion`) region effects.
+ * @param parent The region's live parent
+ * @param anchor The region's persistent trailing anchor node
+ * @returns The proxy parent
+ */
+export function createRegionProxy(parent: Element, anchor: Node): Element {
+  return new Proxy(parent, {
+    get(target, prop) {
+      if (prop === "appendChild") {
+        return (node: Node) => target.insertBefore(node, anchor);
+      }
+      const val = (target as unknown as Record<string, unknown>)[prop as string];
+      return isFunction(val) ? (val as (...args: unknown[]) => unknown).bind(target) : val;
+    },
+  });
 }
 
 /**
@@ -331,20 +371,8 @@ export function runReactiveChild(
         const leadState = getState(lead);
         leadState.componentScope = chainScopes(leadState.componentScope, renderScope);
       }
-      const proxyParent = new Proxy(actualParent as Element, {
-        get(target, prop) {
-          if (prop === "appendChild") {
-            return (node: Node) => target.insertBefore(node, anchor);
-          }
-          const val = (target as unknown as Record<string, unknown>)[prop as string];
-          return isFunction(val) ? (val as (...args: unknown[]) => unknown).bind(target) : val;
-        },
-      });
-      // Build frame: the region content mounts detached during this run — the frame lets its
-      // creation-time overlay climb see the live parent (mount-path runs precede any observer).
-      pushBuildParent(actualParent);
+      const proxyParent = createRegionProxy(actualParent, anchor);
       (resolved as RenderFn)(proxyParent as HellaElement);
-      popBuildParent();
       return;
     }
 
@@ -355,9 +383,7 @@ export function runReactiveChild(
       (isObject(resolved) && "raw" in resolved)
     ) {
       lead.textContent = "";
-      pushBuildParent(actualParent);
       const newNode = resolveNode(resolved as HellaChild, parent, ns);
-      popBuildParent();
 
       if (newNode.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
         let fragChild: ChildNode | null;
@@ -381,9 +407,7 @@ export function runReactiveChild(
       clearRegionSpan(lead, anchor);
       lead.textContent = "";
 
-      pushBuildParent(actualParent);
       const fbNode = constructFresh(() => resolveNode(fallback, parent, ns));
-      popBuildParent();
       actualParent.insertBefore(fbNode, anchor);
     }
   }

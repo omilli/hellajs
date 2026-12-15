@@ -2,7 +2,7 @@ import type { TemplateBuildFn } from "../runtime";
 import { dispatchError, findBoundary, resolveErrorConfig, toError } from "./dispatch";
 import { resolveNode } from "./render";
 import { constructFresh } from "./adoption";
-import { getState, peekState, popBuildParent, pushBuildParent } from "./state";
+import { getState, peekState } from "./state";
 
 const globalListeners = new Set<string>();
 
@@ -31,16 +31,14 @@ export function setNodeHandler(element: Element, type: string, handler: EventLis
  * element's own) children. Shared by the delegated and direct handler paths
  * (the direct handler implementation lives in the direct-events feature).
  * The fallback is a flagged build fn — invoked through `resolveNode`'s flagged
- * branch (its build frame + componentScope wiring are the shared seams) and
- * swapped in over the boundary-or-element target.
+ * branch (its componentScope wiring is the shared seam) and swapped in over the
+ * boundary-or-element target.
  * @param element The element whose handler threw
  * @param fallback The fallback flagged build fn to render
  */
 export function renderEventFallback(element: Element, fallback: TemplateBuildFn) {
   const target = findBoundary(element) ?? element;
-  pushBuildParent(target);
   const fresh = constructFresh(() => resolveNode(fallback, target));
-  popBuildParent();
   target.replaceChildren(fresh);
 }
 

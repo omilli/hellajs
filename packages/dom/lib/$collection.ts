@@ -50,14 +50,13 @@ export function $collection<T extends Element = Element>(selector: string): DomC
     }
   };
 
-  const initialNodes = Array.from(document.querySelectorAll(selector) as NodeListOf<T>);
+  const initialNodes = Array.from(document.querySelectorAll<T>(selector));
   processNewNodes(initialNodes);
 
   registerMultiOp(selector, processNewNodes, initialNodes);
 
-  const result = function (index = 0): T | undefined {
-    return elementWrappers[index]?.node ?? undefined;
-  } as DomCollection<T>;
+  const result = ((index = 0): T | undefined =>
+    elementWrappers[index]?.node ?? undefined) as DomCollection<T>;
 
   Object.defineProperty(result, "length", {
     get: () => elementWrappers.length,

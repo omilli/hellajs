@@ -61,8 +61,8 @@ export function Lazy(props: LazyProps): JSX.Element {
         if (existing.length) clearRenderedNodes(existing, parent); // swap the server-rendered region for the fresh mount
         // A flagged build is bound (component() results carry no props param) — used directly;
         // an unbound ComponentFn is called with the forwarded props. The loaded build then
-        // invokes through `resolveNode`'s flagged branch — its build frame (parent passed) and
-        // componentScope wiring are the shared seams; the root inserts at the anchor in the
+        // invokes through `resolveNode`'s flagged branch — its componentScope wiring is the
+        // shared seam; the root inserts at the anchor in the
         // anchor's namespace, preserving the existing swap order.
         const resolved = isTemplateBuild(component)
           ? component

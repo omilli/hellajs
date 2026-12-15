@@ -5,6 +5,7 @@ import type {
   HellaElement,
   HookFn,
   HookType,
+  HellaRaw,
   RenderFn,
 } from "./types/nodes";
 import { hasDocument, isFunction, isNumber, isObject, isString, scope } from "./internal/core";
@@ -19,24 +20,18 @@ import {
 import { setNodeHandler } from "./internal/events";
 import { bindDirectHandler } from "./internal/cleanup";
 import { dispatchError, findBoundary, toError } from "./internal/dispatch";
-import {
-  adopting,
-  claims,
-  constructFresh,
-  peekClaimParent,
-  routeClaimParent,
-} from "./internal/adoption";
+import { adopting, claims, constructFresh, routeClaimParent } from "./internal/adoption";
 import { registry } from "./registry";
-import { getState, peekInsertionNs } from "./internal/state";
+import { getState } from "./internal/state";
 import {
   NO_VALUE,
   childNamespaceOf,
-  cloneUpgrading,
   getBoundaryConfig,
   parseRawHtml,
   resolveNode,
   runReactiveChild,
 } from "./internal/render";
+import { parseBuilder } from "./internal/parse";
 
 /**
  * A build function flagged by {@link mark} (or `component()`): calling it constructs a fresh
@@ -59,167 +54,6 @@ export type TemplateBuildFn = (() => Element) & {
  */
 const templateBuilders = new Map<string, () => Element>();
 const fragmentBuilders = new Map<string, () => DocumentFragment>();
-
-/** SVG namespace URI — the compiler emits this constant for svg-interior templates (`template(html, ns)`). */
-const SVG_XMLNS = "http://www.w3.org/2000/svg";
-/** MathML namespace URI — the MathML counterpart of {@linkcode SVG_XMLNS}. */
-const MATHML_XMLNS = "http://www.w3.org/1998/Math/MathML";
-
-/**
- * Rebuilds a parsed template tree in the namespace the live tree requires: children inherit a
- * foreign parent's namespace, `foreignObject` is the HTML integration point, and inline
- * `svg`/`math` elements switch context natively. The root intent is the caller's `ns` — the
- * compiler emits it from static JSX ancestry (happy-dom lacks the foreignObject/MathML
- * integration points and its HTML-context parse misnamespaces foreign-interior content, so
- * parsed trees are re-created through `createElementNS`; no tag tables — the compiler's param
- * replaced them). Runs once per unique html string (builders cache their create fns); the
- * create path itself stays a plain `cloneNode(true)`.
- * @param node The parsed node to rebuild
- * @param ns The parse namespace inherited from the insertion ancestry, or undefined for HTML
- * @returns The rebuilt node
- */
-function rebuildInNamespace(node: Node, ns: string | undefined): Node {
-  if (node.nodeType !== Node.ELEMENT_NODE) return node.cloneNode(true);
-  const element = node as Element;
-  const tag = element.tagName;
-  const lower = tag.toLowerCase();
-  // Unknown-in-HTML elements preserve the authored case in tagName (clipPath); known HTML
-  // tags arrive uppercased, where creation is case-insensitive anyway.
-  let elementNs = ns;
-  if (lower === "svg") elementNs = SVG_XMLNS;
-  else if (lower === "math") elementNs = MATHML_XMLNS;
-  // An HTML-context parse uppercases unknown tagNames ("CIRCLE"); foreign-namespace creation
-  // is case-sensitive, so an all-uppercase tag rebuilds from its lowercase form while mixed-case
-  // authors (clipPath) pass through as parsed.
-  const foreignTag = tag === tag.toUpperCase() && tag !== lower ? lower : tag;
-  const rebuilt = elementNs
-    ? document.createElementNS(elementNs, foreignTag)
-    : document.createElement(tag);
-  const attrs = element.attributes;
-  for (let i = 0; i < attrs.length; i++) {
-    const attr = attrs[i]!;
-    rebuilt.setAttribute(attr.name, attr.value);
-  }
-  // foreignObject is the HTML integration point: its children reset to HTML (the svg/math
-  // inheritance rule mirrors childNamespaceOf — a foreign parent passes its namespace down
-  // unless it is a foreignObject, and html parents pass undefined).
-  const childNs = elementNs !== undefined && lower !== "foreignobject" ? elementNs : undefined;
-  const children = element.childNodes;
-  for (let i = 0; i < children.length; i++) {
-    rebuilt.appendChild(rebuildInNamespace(children[i]!, childNs));
-  }
-  return rebuilt;
-}
-
-/**
- * Rebuilds a fragment's children in `ns` (the fragment itself is a passive container —
- * {@link rebuildInNamespace} recurses from each child element).
- * @param source The fragment whose children rebuild
- * @param ns The parse namespace, or undefined for HTML
- * @returns A fresh fragment holding the rebuilt children
- */
-function rebuildFragment(source: DocumentFragment, ns: string | undefined): DocumentFragment {
-  const rebuilt = document.createDocumentFragment();
-  const children = source.childNodes;
-  for (let i = 0; i < children.length; i++) {
-    rebuilt.appendChild(rebuildInNamespace(children[i]!, ns));
-  }
-  return rebuilt;
-}
-
-/**
- * Parses `html` and repairs namespaces: the parsed content rebuilds through
- * {@link rebuildInNamespace} so foreign-interior subtrees carry the namespace the compiled
- * ancestry requires (a bare `<circle>` template parsed in HTML would create an
- * HTMLUnknownElement — insertion into a live `<svg>` never upgrades the namespace).
- * @param html The template html
- * @param ns The parse namespace (compiler-supplied), or undefined for HTML
- * @returns The parsed content, correctly namespaced
- */
-function parseWithContext(html: string, ns: string | undefined): DocumentFragment {
-  const tpl = document.createElement("template");
-  tpl.innerHTML = html;
-  return rebuildFragment(tpl.content, ns);
-}
-
-/**
- * Parses `html` once into a `<template>` element and returns its create function.
- * @param html The html to parse
- * @param singleRoot When true, the create fn clones the parsed root element (throwing when
- * the html has no element root); otherwise it clones the whole content fragment
- * @returns The create function over the parsed template
- */
-function parseBuilder(
-  html: string,
-  singleRoot: boolean,
-  ns: string | undefined,
-): () => Element | DocumentFragment {
-  const content = parseWithContext(html, ns);
-  if (singleRoot && !content.firstElementChild) {
-    throw new Error(`[dom] template: html must contain a root element, received ${html}`);
-  }
-  const proto = singleRoot ? content.firstElementChild! : content;
-  // The custom-elements feature (loaded by the compiler for hyphenated JSX tag names)
-  // registers the parse-time scan + create-time upgrade; the default resolves every template
-  // to a no-upgrade create path — the scan itself is the feature module's internal detail.
-  const upgrade = cloneUpgrading?.hasCustomElements(proto)
-    ? cloneUpgrading.upgradeClone
-    : undefined;
-  return singleRoot
-    ? () => {
-        // Adoption: claim the matching server node instead of cloning (identity preserved — the
-        // claimed node is already positioned, so callers never re-append it).
-        if (adopting()) {
-          const claimed = claims!.claimElement(peekClaimParent(), proto as Element);
-          claims!.verifyFoldedChildren(claimed, proto as Element);
-          getState(claimed);
-          return claimed;
-        }
-        let root = proto.cloneNode(true) as Element;
-        // Component-boundary content (ForEach items, Lazy loaders, Suspense children) parses
-        // without compiler knowledge of its insertion ancestry — the resolver's frame carries
-        // the foreign namespace here; re-create only on mismatch (compiler-ns parses match).
-        const intent = peekInsertionNs();
-        if (intent !== undefined && root.namespaceURI !== intent) {
-          root = rebuildInNamespace(root, intent) as Element;
-        }
-        if (upgrade) {
-          const fresh = upgrade(root);
-          // The pass replaces a node only with its own upgraded counterpart (same tag),
-          // so the single-root arm's replacement is an Element.
-          if (fresh) root = fresh as Element;
-        }
-        // Root-state-first: child wiring called after this registers into the root's cleanup
-        // overlay through the parentNode climb, so build fns never order their calls.
-        getState(root);
-        return root;
-      }
-    : () => {
-        // Adoption: claim the static roots eagerly (inter-root regions are consumed into the
-        // claim record for the wiring calls to dequeue). The token routes wiring calls to the
-        // enclosing claim parent and carries the fragment scope via its first claimed root —
-        // a fragment build never member-addresses its children, so the token itself is the
-        // only surface the compiled output touches.
-        if (adopting()) {
-          return claims!.claimFragmentRoots(peekClaimParent(), proto as DocumentFragment);
-        }
-        const clone = proto.cloneNode(true) as DocumentFragment;
-        const intent = peekInsertionNs();
-        if (
-          intent !== undefined &&
-          clone.firstElementChild &&
-          clone.firstElementChild.namespaceURI !== intent
-        ) {
-          clone.replaceChildren(...rebuildFragment(clone, intent).childNodes);
-        }
-        if (upgrade) upgrade(clone);
-        // The first child carries the fragment's scope once mounted (mount anchors trail
-        // content, so a leading static child is swap-stable); seeding its state here gives
-        // the scope wiring a live carrier — the fragment itself is ephemeral on append.
-        if (clone.firstChild) getState(clone.firstChild);
-        return clone;
-      };
-}
 
 /**
  * Compiles a single-root html string into a cached create function. Each call of the
@@ -351,6 +185,21 @@ export function component<P extends Record<string, unknown>>(
 }
 
 /**
+ * Wires a raw HTML sentinel onto `parent`. Under adoption, consumes the region's markers
+ * opaquely, leaving the server nodes unwired in place (raw regions are always marker-bounded; a
+ * missing marker is divergence); otherwise parses and appends the html.
+ * @param parent The parent element
+ * @param value The raw sentinel
+ */
+function wireRaw(parent: Element, value: HellaRaw): void {
+  if (adopting()) {
+    claims!.claimOpaqueRegion(routeClaimParent(parent));
+    return;
+  }
+  parent.appendChild(parseRawHtml(value.raw));
+}
+
+/**
  * Wires a text child onto `parent`. Static values append one text node; function values
  * (signals, getters) append a persistent empty-text anchor once and register an effect
  * that keeps it in sync — the anchor doubles as the live text node for the region's
@@ -380,11 +229,7 @@ export function text(parent: Element, value: unknown): void {
   // appending would duplicate it. The create path appends; adoption is a no-op. A raw sentinel
   // value routes to the raw arms instead (the compiler emits raw children as static text calls).
   if (isObject(value) && "raw" in value) {
-    if (adopting()) {
-      claims!.claimOpaqueRegion(routeClaimParent(parent));
-      return;
-    }
-    parent.appendChild(parseRawHtml((value as { raw: string }).raw));
+    wireRaw(parent, value as HellaRaw);
     return;
   }
   if (adopting()) return;
@@ -540,7 +385,7 @@ export function errorConfig(el: Element, config: ErrorConfig, build: TemplateBui
  * happy-dom's textContent setter drops falsy values); functions build a reactive
  * region (persistent anchor + effect, `runReactiveChild` semantics); arrays
  * recurse in order; `raw()` html parses and inserts; flagged build fns invoke
- * inside a build frame and append the constructed root. Hand-built HellaNode
+ * through `resolveNode` and append the constructed root. Hand-built HellaNode
  * children (an ast-compiled fragment inside a dom-compiled tree) throw the
  * documented rejection. Booleans, null, and undefined render nothing.
  *
@@ -548,6 +393,7 @@ export function errorConfig(el: Element, config: ErrorConfig, build: TemplateBui
  * across semver, not a hand-authoring API.
  * @param parent The parent element
  * @param value The child value in any compiled form
+ * @throws {Error} When `value` is a hand-built HellaNode (ast-target output inside a dom-target build).
  */
 export function child(parent: Element, value: unknown): void {
   if (isFunction(value)) {
@@ -560,7 +406,7 @@ export function child(parent: Element, value: unknown): void {
       // Adoption: the claim machinery owns meta dispatch (the walker's hydrateDynamic
       // equivalent) — the region machinery would bypass the hydration context.
       if (adopting()) {
-        claims!.claimFlaggedChild(parent, value as never);
+        claims!.claimFlaggedChild(parent, value as RenderFn);
         return;
       }
       (value as RenderFn)(parent as HellaElement);
@@ -632,12 +478,6 @@ export function child(parent: Element, value: unknown): void {
     return;
   }
   if (isObject(value) && "raw" in value) {
-    // Adoption: today's rule — consume the region's markers opaquely, leaving the server nodes
-    // unwired in place. Raw regions are always marker-bounded; a missing marker is divergence.
-    if (adopting()) {
-      claims!.claimOpaqueRegion(routeClaimParent(parent));
-      return;
-    }
-    parent.appendChild(parseRawHtml((value as { raw: string }).raw));
+    wireRaw(parent, value as HellaRaw);
   }
 }

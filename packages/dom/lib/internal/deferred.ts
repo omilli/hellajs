@@ -29,7 +29,7 @@ let swapStageFn!: StageSwapFn;
 /**
  * @internal
  * Registers the walker-coupled region adopter + suspense-stage swapper from `internal/hydrate.ts`.
- * Breaks the circular import the same way `setMountNode` does: hydrate.ts imports this module's
+ * Breaks the circular import by registration instead of import: hydrate.ts imports this module's
  * deferred-state accessors, so this module must not import hydrate.ts values back.
  * @param adopt `adoptRegion` — pushes a HydrateCtx and invokes the region's render fn
  * @param swap `swapSuspenseStage` — swaps a fallback for its staged `<template>` children
@@ -60,7 +60,9 @@ interface DeferredRegion {
 }
 
 /** Discrete event types buffered for replay against pending regions (React's selective-hydration replay set). */
-const REPLAY_EVENT_TYPES = new Set(["click", "mousedown", "mouseup", "keydown", "change"]);
+const REPLAY_EVENT_TYPES = Object.freeze(
+  new Set(["click", "mousedown", "mouseup", "keydown", "change"]),
+);
 
 /** Pending deferred regions — emptied as each adopts, drained on stream death, cleared on reset. */
 const deferredRegions: DeferredRegion[] = [];
@@ -140,10 +142,10 @@ function bufferReplayEvent(event: Event): void {
   const target = event.target;
   if (!(target instanceof Node)) return; // platform-invoked listener — untrusted target
   const path = event.composedPath();
-  let ri = 0;
-  const rLen = deferredRegions.length;
-  while (ri < rLen) {
-    const region = deferredRegions[ri++]!;
+  let i = 0;
+  const len = deferredRegions.length;
+  while (i < len) {
+    const region = deferredRegions[i++]!;
     let ni = 0;
     const nLen = region.nodes.length;
     while (ni < nLen) {
@@ -169,9 +171,10 @@ function bufferReplayEvent(event: Event): void {
  * tears down when the last region adopts.
  */
 function recheckDeferredRegions(): void {
-  let ri = 0;
-  while (ri < deferredRegions.length) {
-    const region = deferredRegions[ri]!;
+  let i = 0;
+  // Live length: the loop splices the regions array while iterating it.
+  while (i < deferredRegions.length) {
+    const region = deferredRegions[i]!;
     let adopted: Node[] | null = null;
     if (region.sentinel.isConnected) {
       const staged = document.getElementById(region.sentinel.nodeValue!);
@@ -203,11 +206,12 @@ function recheckDeferredRegions(): void {
       }
     }
     if (adopted) {
-      deferredRegions.splice(ri, 1);
+      deferredRegions.splice(i, 1);
       // replay the region's buffered events: on the original target while it survived, else on the
       // adopted node at the same top-level index (positional — a detached target cannot reach the
       // delegated body listener where the handler lives; no connected counterpart → dropped)
       let qi = 0;
+      // Live length: the loop splices the replay queue while iterating it.
       while (qi < replayQueue.length) {
         const entry = replayQueue[qi]!;
         if (entry.region !== region) {
@@ -233,7 +237,7 @@ function recheckDeferredRegions(): void {
         }
       }
     } else {
-      ri++;
+      i++;
     }
   }
   if (deferredRegions.length === 0) stopDeferredRegionWatch();
@@ -245,10 +249,10 @@ function recheckDeferredRegions(): void {
  * fresh-mount semantics. Buffered events are discarded: degrade wires no handlers at drain time.
  */
 function drainDeferredRegions(): void {
-  let ri = 0;
-  const rLen = deferredRegions.length;
-  while (ri < rLen) {
-    const region = deferredRegions[ri++]!;
+  let i = 0;
+  const len = deferredRegions.length;
+  while (i < len) {
+    const region = deferredRegions[i++]!;
     adoptRegionFn(region.parent, region.child, region.anchor, region.nodes, true);
   }
   deferredRegions.length = 0;

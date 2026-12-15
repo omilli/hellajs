@@ -50,13 +50,13 @@ function bindDirectHandler(
  * @param handlers The node's direct-handler map (caller already holds the state)
  */
 function removeDirectHandlers(node: Node, handlers: Map<string, DirectListenerSpec>) {
-  const iter = handlers.keys();
-  let result = iter.next();
-  while (!result.done) {
-    const key = result.value;
+  const keys = Array.from(handlers.keys());
+  let i = 0;
+  const len = keys.length;
+  while (i < len) {
+    const key = keys[i++]!;
     const stored = handlers.get(key)!;
     node.removeEventListener(key, stored.handler, stored.options);
-    result = iter.next();
   }
   handlers.clear();
 }

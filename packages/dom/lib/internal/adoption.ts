@@ -9,6 +9,7 @@
  * registered machinery, so the null-default seam is unreachable, not silently wrong.
  */
 
+import type { RenderFn } from "../types/nodes";
 import type { TemplateBuildFn } from "../runtime";
 
 /**
@@ -49,16 +50,16 @@ export interface FragmentClaim {
 export interface AdoptionContext {
   cursors: Map<Element, Node | null>;
   fragments: Map<Node, FragmentClaim>;
-  parents: Node[];
+  parents: Element[];
 }
 
 let adoption: AdoptionContext | undefined;
 
 /**
  * The documented divergence contract: a claim with no matching server DOM, or server DOM no claim
- * consumed. @internal Exported for `internal/claims.ts` — defined here because
- * {@link peekClaimParent} throws it and the import direction runs machinery → state. Defined on the state half because {@link peekClaimParent} throws it and the import
+ * consumed. Defined on the state half because {@link peekClaimParent} throws it and the import
  * direction runs machinery → state (`internal/claims.ts` reuses the constant — never a cycle).
+ * @internal Exported for `internal/claims.ts`.
  */
 export const ADOPTION_MISMATCH = "[dom] hydrate: unmatched server DOM for imperative root";
 
@@ -76,7 +77,7 @@ interface Claims {
   verifyFoldedChildren: (claimed: Element, proto: Element) => void;
   claimElement: (parent: Element, proto: Element) => Element;
   claimFragmentRoots: (parent: Element, proto: DocumentFragment) => DocumentFragment;
-  claimFlaggedChild: (parent: Element, value: TemplateBuildFn) => void;
+  claimFlaggedChild: (parent: Element, value: TemplateBuildFn | RenderFn) => void;
   claimAndAdoptRegion: (parent: Element, value: unknown) => void;
   claimOpaqueRegion: (parent: Element) => void;
 }
@@ -145,7 +146,7 @@ export function popAdoptionContext(prev: AdoptionContext | undefined): void {
 export function peekClaimParent(): Element {
   const parent = adoption?.parents[adoption.parents.length - 1];
   if (!adoption || !parent) throw new Error(ADOPTION_MISMATCH);
-  return parent as Element;
+  return parent;
 }
 
 /** Resolves the parent a wiring call claims from — an adopting fragment token routes to the enclosing claim parent captured at claim time (the fragment itself is ephemeral; its server content lives in the real parent). @internal Exported for the runtime's wiring calls. */

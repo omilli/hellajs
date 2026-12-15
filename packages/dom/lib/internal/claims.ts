@@ -1,9 +1,8 @@
-import type { HellaChild, HellaElement, RenderFn } from "../types/nodes";
+import type { HellaChild, RenderFn } from "../types/nodes";
 import type { TemplateBuildFn } from "../runtime";
+import type { AdoptionContext, FragmentClaim } from "./adoption";
 import {
   ADOPTION_MISMATCH,
-  type AdoptionContext,
-  type FragmentClaim,
   peekAdoption,
   popAdoptionContext,
   pushAdoptionContext,
@@ -34,7 +33,7 @@ import { resolveNode } from "./render";
  * failed adoption cannot leak the context into later create-path renders.
  * @internal Exported for `lib/hydrate.ts`'s flagged-root branch.
  * @param container The hydrate target whose children are the server output
- * @param invoke The flagged build invocation (through `resolveNode`, so the scope wiring and build frame are the shared seams)
+ * @param invoke The flagged build invocation (through `resolveNode`, so the scope wiring is the shared seam)
  * @returns The invoked build's root
  * @throws {Error} `ADOPTION_MISMATCH` when a claim finds no matching server node or server DOM remains unconsumed
  */
@@ -43,9 +42,10 @@ export function adoptTemplateRoot(container: Element, invoke: () => Node): Node 
   adoptClaimFrame(container, container.firstChild, () => {
     root = invoke();
     const fragmentClaims = Array.from(peekAdoption()!.fragments.values());
-    let fi = 0;
-    while (fi < fragmentClaims.length) {
-      if (fragmentClaims[fi++]!.regions.length > 0) throw new Error(ADOPTION_MISMATCH);
+    let i = 0;
+    const len = fragmentClaims.length;
+    while (i < len) {
+      if (fragmentClaims[i++]!.regions.length > 0) throw new Error(ADOPTION_MISMATCH);
     }
   });
   return root;
@@ -63,7 +63,7 @@ export function adoptTemplateRoot(container: Element, invoke: () => Node): Node 
  * @internal Exported for `lib/hydrate.ts`'s registration, `Suspense`'s swapped-stage arm, and the nested flagged-build dispatch below.
  * @param parent The element whose claim cursor is seeded
  * @param head The node the claims start from — the stage's first node (null when the stage is empty)
- * @param invoke The flagged child invocation (through `resolveNode`, so the scope wiring and build frame are the shared seams)
+ * @param invoke The flagged child invocation (through `resolveNode`, so the scope wiring is the shared seam)
  * @param bound Where the frame's ownership ends — the leftover-marker scan stops here (the region's close-marker successor; null for the root frame, which owns the container to its end)
  * @throws {Error} `ADOPTION_MISMATCH` when an unconsumed region marker remains after the build
  */
@@ -83,9 +83,10 @@ export function adoptClaimFrame(
   try {
     invoke();
     const cursorEntries = Array.from(ctx.cursors.values());
-    let ci = 0;
-    while (ci < cursorEntries.length) {
-      let cur: Node | null = cursorEntries[ci++]!;
+    let i = 0;
+    const len = cursorEntries.length;
+    while (i < len) {
+      let cur: Node | null = cursorEntries[i++]!;
       while (cur && cur !== bound) {
         if (isMarkOpen(cur)) throw new Error(ADOPTION_MISMATCH);
         cur = cur.nextSibling;
@@ -111,14 +112,15 @@ export function adoptClaimFrame(
 export function verifyFoldedChildren(claimed: Element, proto: Element): void {
   const protoKids = proto.children;
   const claimedKids = claimed.children;
-  let pi = 0;
-  while (pi < protoKids.length) {
-    const expected = protoKids[pi]!;
-    const actual = claimedKids[pi];
+  let i = 0;
+  const len = protoKids.length;
+  while (i < len) {
+    const expected = protoKids[i]!;
+    const actual = claimedKids[i];
     if (!actual || !tagMatches(actual, expected.tagName)) {
       throw new Error(ADOPTION_MISMATCH);
     }
-    pi++;
+    i++;
   }
 }
 
@@ -234,7 +236,7 @@ function fragmentView(record: FragmentClaim): DocumentFragment {
  * seeding its create-fn claims.
  * @internal Exported for the seam object (`internal/adoption.ts`'s `Claims`).
  */
-export function claimFlaggedChild(parent: Element, value: TemplateBuildFn): void {
+export function claimFlaggedChild(parent: Element, value: TemplateBuildFn | RenderFn): void {
   const ctx = peekAdoption()!;
   const rp = routeClaimParent(parent);
   let probe = claimCursor(ctx, rp);
@@ -248,21 +250,21 @@ export function claimFlaggedChild(parent: Element, value: TemplateBuildFn): void
     // component site) owns the gathered region as its static content — seed the claim
     // cursor at the gathered head so its create fns claim the region's nodes in place
     // (the Suspense swapped-stage shape, generalized). IsDynamic renders dispatch below.
-    if (!(value as unknown as RenderFn).isDynamic) {
+    if (!(value as RenderFn).isDynamic) {
       adoptClaimFrame(
-        rp as Element,
+        rp,
         existing[0] ?? null,
-        () => resolveNode(value, rp as Element),
+        () => resolveNode(value as TemplateBuildFn, rp),
         next,
       );
       return;
     }
     // A marker-bounded flagged build that IS dynamic is an isDynamic render fn by construction — only isDynamic
     // components own marker-bounded sites, and the `ssr` meta the dispatch reads rides the fn.
-    adoptDynamicRegion(rp as HellaElement, value as unknown as RenderFn, anchor, existing, next);
+    adoptDynamicRegion(rp, value as RenderFn, anchor, existing, next);
     return;
   }
-  runInClaimFrame(ctx, rp, () => resolveNode(value, rp));
+  runInClaimFrame(ctx, rp, () => resolveNode(value as TemplateBuildFn, rp));
 }
 
 /**
@@ -282,7 +284,7 @@ export function claimAndAdoptRegion(parent: Element, value: unknown): void {
   // Both claim paths land an anchor in the enclosing parent — retain it for the post-build
   // scope-carrier pick (an all-wirings fragment's token is returned before the wirings ran).
   record?.claimedAnchors.push(anchor);
-  adoptReactiveRegion(rp as HellaElement, value as HellaChild, anchor, existing);
+  adoptReactiveRegion(rp, value as HellaChild, anchor, existing);
 }
 
 /**

@@ -32,8 +32,8 @@ let hooksFeatureActive = false;
  * entirely. Replaced when the hooks feature loads.
  *
  * Exported `let` is deliberate: the feature swaps the implementation at module init
- * through {@link setHooksFeature} (the `setMountNode` injection pattern) while every
- * importer keeps the live binding. Runs on every effect flush — the hot path.
+ * through {@link setHooksFeature} (the injection pattern) while every importer keeps the
+ * live binding. Runs on every effect flush — the hot path.
  * @param node The registered node
  * @param state The node's element state (captured by the caller — no WeakMap re-read per run)
  * @param effectFn The registered effect body
@@ -93,8 +93,8 @@ export const registry = {
 
 /**
  * @internal
- * Registers the hooks feature's registry implementations (the `setMountNode` injection
- * pattern — hook registration and the effect-body update-hook bracket live in
+ * Registers the hooks feature's registry implementations (the injection pattern —
+ * hook registration and the effect-body update-hook bracket live in
  * `lib/features/hooks.ts` so hook lifecycle wiring tree-shakes out of hook-free
  * bundles).
  * @param feature The hook registration + effect-body implementations

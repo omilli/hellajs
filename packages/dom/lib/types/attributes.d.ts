@@ -73,15 +73,15 @@ type PrefixedHooks = {
 };
 
 /**
- * Core HTML attributes without prefixes.
- */
-/**
  * CSS declarations for the `style` attribute. camelCase keys serialize to
  * kebab-case, falsy declarations are skipped, and numbers carry no automatic
  * units — write `"12px"`, not `12`.
  */
 export type StyleObject = Record<string, string | number | null | undefined>;
 
+/**
+ * Core HTML attributes without prefixes.
+ */
 interface CoreHTMLAttributes {
   id?: HellaPrimitive;
   class?: HellaPrimitive | (string | null | undefined | boolean)[];
@@ -156,11 +156,6 @@ export interface GlobalHTMLAttributes
   // Index signature to allow arbitrary string keys
   [key: string]: unknown;
 }
-
-/**
- * Passthrough; retained so HTMLAttributeMap entries compile unchanged.
- */
-type WithElementPrefixes<T> = T;
 
 // Element-specific attributes
 interface AnchorHTMLAttributes extends GlobalHTMLAttributes {
@@ -572,44 +567,44 @@ interface UlHTMLAttributes extends GlobalHTMLAttributes {}
  * Map of HTML tag names to their specific attribute interfaces.
  */
 export interface HTMLAttributeMap {
-  a: WithElementPrefixes<AnchorHTMLAttributes>;
+  a: AnchorHTMLAttributes;
   abbr: GlobalHTMLAttributes;
   address: GlobalHTMLAttributes;
-  area: WithElementPrefixes<AreaHTMLAttributes>;
+  area: AreaHTMLAttributes;
   article: ArticleHTMLAttributes;
   aside: AsideHTMLAttributes;
-  audio: WithElementPrefixes<AudioHTMLAttributes>;
+  audio: AudioHTMLAttributes;
   b: GlobalHTMLAttributes;
-  base: WithElementPrefixes<BaseHTMLAttributes>;
+  base: BaseHTMLAttributes;
   bdi: GlobalHTMLAttributes;
   bdo: GlobalHTMLAttributes;
-  blockquote: WithElementPrefixes<BlockquoteHTMLAttributes>;
+  blockquote: BlockquoteHTMLAttributes;
   body: GlobalHTMLAttributes;
   br: BrHTMLAttributes;
-  button: WithElementPrefixes<ButtonHTMLAttributes>;
-  canvas: WithElementPrefixes<CanvasHTMLAttributes>;
+  button: ButtonHTMLAttributes;
+  canvas: CanvasHTMLAttributes;
   caption: GlobalHTMLAttributes;
   cite: GlobalHTMLAttributes;
   code: GlobalHTMLAttributes;
-  col: WithElementPrefixes<ColHTMLAttributes>;
-  colgroup: WithElementPrefixes<ColgroupHTMLAttributes>;
-  data: WithElementPrefixes<DataHTMLAttributes>;
+  col: ColHTMLAttributes;
+  colgroup: ColgroupHTMLAttributes;
+  data: DataHTMLAttributes;
   datalist: GlobalHTMLAttributes;
   dd: GlobalHTMLAttributes;
   del: GlobalHTMLAttributes;
-  details: WithElementPrefixes<DetailsHTMLAttributes>;
+  details: DetailsHTMLAttributes;
   dfn: GlobalHTMLAttributes;
-  dialog: WithElementPrefixes<DialogHTMLAttributes>;
+  dialog: DialogHTMLAttributes;
   div: DivHTMLAttributes;
   dl: GlobalHTMLAttributes;
   dt: GlobalHTMLAttributes;
   em: GlobalHTMLAttributes;
-  embed: WithElementPrefixes<EmbedHTMLAttributes>;
-  fieldset: WithElementPrefixes<FieldsetHTMLAttributes>;
+  embed: EmbedHTMLAttributes;
+  fieldset: FieldsetHTMLAttributes;
   figcaption: GlobalHTMLAttributes;
   figure: GlobalHTMLAttributes;
   footer: FooterHTMLAttributes;
-  form: WithElementPrefixes<FormHTMLAttributes>;
+  form: FormHTMLAttributes;
   h1: HeadingHTMLAttributes;
   h2: HeadingHTMLAttributes;
   h3: HeadingHTMLAttributes;
@@ -620,68 +615,68 @@ export interface HTMLAttributeMap {
   header: HeaderHTMLAttributes;
   hgroup: GlobalHTMLAttributes;
   hr: HrHTMLAttributes;
-  html: WithElementPrefixes<HtmlHTMLAttributes>;
+  html: HtmlHTMLAttributes;
   i: GlobalHTMLAttributes;
-  iframe: WithElementPrefixes<IframeHTMLAttributes>;
-  img: WithElementPrefixes<ImgHTMLAttributes>;
-  input: WithElementPrefixes<InputHTMLAttributes>;
+  iframe: IframeHTMLAttributes;
+  img: ImgHTMLAttributes;
+  input: InputHTMLAttributes;
   ins: GlobalHTMLAttributes;
   kbd: GlobalHTMLAttributes;
-  label: WithElementPrefixes<LabelHTMLAttributes>;
+  label: LabelHTMLAttributes;
   legend: GlobalHTMLAttributes;
-  li: WithElementPrefixes<LiHTMLAttributes>;
-  link: WithElementPrefixes<LinkHTMLAttributes>;
+  li: LiHTMLAttributes;
+  link: LinkHTMLAttributes;
   main: MainHTMLAttributes;
-  map: WithElementPrefixes<MapHTMLAttributes>;
+  map: MapHTMLAttributes;
   mark: GlobalHTMLAttributes;
   menu: GlobalHTMLAttributes;
-  meta: WithElementPrefixes<MetaHTMLAttributes>;
-  meter: WithElementPrefixes<MeterHTMLAttributes>;
+  meta: MetaHTMLAttributes;
+  meter: MeterHTMLAttributes;
   nav: NavHTMLAttributes;
   noscript: GlobalHTMLAttributes;
-  object: WithElementPrefixes<ObjectHTMLAttributes>;
-  ol: WithElementPrefixes<OlHTMLAttributes>;
-  optgroup: WithElementPrefixes<OptgroupHTMLAttributes>;
-  option: WithElementPrefixes<OptionHTMLAttributes>;
-  output: WithElementPrefixes<OutputHTMLAttributes>;
+  object: ObjectHTMLAttributes;
+  ol: OlHTMLAttributes;
+  optgroup: OptgroupHTMLAttributes;
+  option: OptionHTMLAttributes;
+  output: OutputHTMLAttributes;
   p: ParagraphHTMLAttributes;
   param: GlobalHTMLAttributes;
   picture: GlobalHTMLAttributes;
   pre: GlobalHTMLAttributes;
-  progress: WithElementPrefixes<ProgressHTMLAttributes>;
+  progress: ProgressHTMLAttributes;
   q: GlobalHTMLAttributes;
   rp: GlobalHTMLAttributes;
   rt: GlobalHTMLAttributes;
   ruby: GlobalHTMLAttributes;
   s: GlobalHTMLAttributes;
   samp: GlobalHTMLAttributes;
-  script: WithElementPrefixes<ScriptHTMLAttributes>;
+  script: ScriptHTMLAttributes;
   section: SectionHTMLAttributes;
-  select: WithElementPrefixes<SelectHTMLAttributes>;
+  select: SelectHTMLAttributes;
   small: GlobalHTMLAttributes;
-  source: WithElementPrefixes<SourceHTMLAttributes>;
+  source: SourceHTMLAttributes;
   span: SpanHTMLAttributes;
   strong: GlobalHTMLAttributes;
-  style: WithElementPrefixes<StyleHTMLAttributes>;
+  style: StyleHTMLAttributes;
   sub: GlobalHTMLAttributes;
   summary: GlobalHTMLAttributes;
   sup: GlobalHTMLAttributes;
-  table: WithElementPrefixes<TableHTMLAttributes>;
+  table: TableHTMLAttributes;
   tbody: GlobalHTMLAttributes;
-  td: WithElementPrefixes<TdHTMLAttributes>;
+  td: TdHTMLAttributes;
   template: GlobalHTMLAttributes;
-  textarea: WithElementPrefixes<TextareaHTMLAttributes>;
+  textarea: TextareaHTMLAttributes;
   tfoot: GlobalHTMLAttributes;
-  th: WithElementPrefixes<ThHTMLAttributes>;
+  th: ThHTMLAttributes;
   thead: GlobalHTMLAttributes;
-  time: WithElementPrefixes<TimeHTMLAttributes>;
+  time: TimeHTMLAttributes;
   title: GlobalHTMLAttributes;
   tr: GlobalHTMLAttributes;
-  track: WithElementPrefixes<TrackHTMLAttributes>;
+  track: TrackHTMLAttributes;
   u: GlobalHTMLAttributes;
   ul: UlHTMLAttributes;
   var: GlobalHTMLAttributes;
-  video: WithElementPrefixes<VideoHTMLAttributes>;
+  video: VideoHTMLAttributes;
   wbr: GlobalHTMLAttributes;
   // Default fallback
   [tag: string]: GlobalHTMLAttributes;

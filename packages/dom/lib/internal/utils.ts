@@ -1,7 +1,6 @@
 import { isFunction, isPlainObject, isObject, isFalsy, isString } from "./core";
-import { getState, peekState, registerOverlay } from "./state";
-import { traverseDescendants } from "./cleanup";
-import type { HellaNode, HellaElement, RenderFn } from "../types/nodes";
+import { getState, peekState } from "./state";
+import type { HellaChildren, HellaNode, HellaElement, RenderFn } from "../types/nodes";
 import type { TemplateBuildFn } from "../runtime";
 
 /**
@@ -168,19 +167,7 @@ export function wireFragmentScope(start: Node | null, bound: Node | null, scope:
     node = node.nextSibling;
   }
   if (node && node !== bound) {
-    // Every call site wires after the carrier's subtree rendered/adopted — when the carrier had
-    // no state, its state-carrying descendants registered nowhere at their creation (the
-    // ancestor did not exist yet, often while the fragment was detached). Registering them now
-    // keeps the cleanup overlay complete; only stateless carriers take the walk.
-    const existing = peekState(node);
-    const state = existing ?? getState(node);
-    if (!existing) {
-      traverseDescendants(node, (descendant) => {
-        if (descendant === node) return;
-        const descendantState = peekState(descendant);
-        if (descendantState) registerOverlay(descendant, descendantState);
-      });
-    }
+    const state = peekState(node) ?? getState(node);
     state.componentScope = chainScopes(state.componentScope, scope);
   } else {
     scope();
@@ -210,10 +197,20 @@ export function resolveValue(value: unknown): unknown {
 export function resolveDeep(value: unknown): unknown {
   let current = value;
   // A flagged template build fn classifies by itself (the region swaps its constructed root in),
-  // so the chain stops there — invoking it here would construct outside the consumer's build
-  // frame and reduce the root to a text-coercion.
+  // so the chain stops there — invoking it here would reduce the root to a text coercion.
   while (isFunction(current) && !(current as RenderFn).isDynamic && !isTemplateBuild(current)) {
     current = (current as () => unknown)();
   }
   return current;
+}
+
+/**
+ * @internal
+ * Unwraps the compiled component-children convention: JSX children arrive as an array, so a
+ * length-1 array yields its single child and every other shape passes through unchanged.
+ * @param children The component's children value
+ * @returns The single child of a length-1 array, otherwise `children` as given
+ */
+export function unwrapChildren(children: HellaChildren): HellaChildren {
+  return Array.isArray(children) && children.length === 1 ? children[0] : children;
 }

@@ -6,7 +6,6 @@ import { resolveNode } from "./internal/render";
 import { peekHydrateContext } from "./internal/hydrate";
 import { hasDeferredRegions, startDeferredRegionWatch } from "./internal/deferred";
 import { registerContainer } from "./internal/queue";
-import { popBuildParent, pushBuildParent } from "./internal/state";
 import { createMountHandle } from "./internal/handle";
 import { adoptTemplateRoot } from "./internal/claims";
 import { setForEachHydrateContextSource } from "./ForEach";
@@ -69,12 +68,10 @@ export function hydrate(
       }
       // Flagged imperative root: the construction calls ADOPT the server DOM (create-vs-adopt
       // selected by the adoption context, one compiled output). An empty container mounts
-      // fresh through the same create arms. The scope wiring and build frame are resolveNode's
-      // flagged branch — the shared seam, not a parallel path.
+      // fresh through the same create arms. The scope wiring is resolveNode's flagged
+      // branch — the shared seam, not a parallel path.
       if (!container.hasChildNodes()) {
-        pushBuildParent(container);
         const el = resolveNode(resolvedNode, container);
-        popBuildParent();
         container.replaceChildren(el);
         roots = Array.from(container.childNodes);
       } else {

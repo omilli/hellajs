@@ -11,9 +11,10 @@ import {
   clearRegionSpan,
   childNamespaceOf,
   HTML_NS,
+  createRegionProxy,
 } from "./render";
 import { drainAnchorCleanup } from "./cleanup";
-import { claims } from "./adoption";
+import { claims, constructFresh } from "./adoption";
 
 /**
  * @internal
@@ -140,10 +141,10 @@ export interface StageSwapResult {
 export function swapSuspenseStage(existing: Node[], anchor: Node): StageSwapResult {
   let template: HTMLTemplateElement | null = null;
   let sentinel: Comment | null = null;
-  let si = 0;
-  const sLen = existing.length;
-  while (si < sLen) {
-    const n = existing[si++]!;
+  let i = 0;
+  const len = existing.length;
+  while (i < len) {
+    const n = existing[i++]!;
     if (n.nodeType === Node.COMMENT_NODE && n.nodeValue) {
       if (HS_STAGE_REGEX.test(n.nodeValue)) sentinel = n as Comment;
       const staged = document.getElementById(n.nodeValue);
@@ -156,17 +157,16 @@ export function swapSuspenseStage(existing: Node[], anchor: Node): StageSwapResu
   if (!template) return { nodes: existing, missing: !isNull(sentinel), sentinel };
   const swapped = Array.from(template.content.childNodes);
   const parent = anchor.parentNode;
-  let ri = 0;
-  const rLen = existing.length;
-  while (ri < rLen) {
-    const n = existing[ri++]!;
+  i = 0;
+  while (i < len) {
+    const n = existing[i++]!;
     if (n.parentNode) n.parentNode.removeChild(n); // drop fallback + sentinel
   }
   if (parent) {
-    let pi = 0;
-    const pLen = swapped.length;
-    while (pi < pLen) {
-      parent.insertBefore(swapped[pi++]!, anchor); // place resolved children
+    i = 0;
+    const swappedLen = swapped.length;
+    while (i < swappedLen) {
+      parent.insertBefore(swapped[i++]!, anchor); // place resolved children
     }
   }
   template.remove();
@@ -179,9 +179,11 @@ export function swapSuspenseStage(existing: Node[], anchor: Node): StageSwapResu
  * isDynamic component fn (which adopts via {@link peekHydrateContext}), then pops. The body owns
  * its own claiming: Suspense frames at the stage head under `claimBound`; the bare-adopt bodies
  * (ForEach/Transition/Lazy) pair nodes positionally without claims, and their degrade paths run
- * `constructFresh` (mount semantics under an active root frame). Exported for
- * `internal/deferred.ts`, whose deferred arms adopt arrived/late regions through the registered
- * adopter — the region coupling (the ctx stack) lives here.
+ * `constructFresh` (mount semantics under an active root frame). The pop sits in a `finally`:
+ * a component that throws synchronously (a sync loader call, a sync resolve) leaves no context
+ * behind for later mounts. Exported for `internal/deferred.ts`, whose deferred arms adopt
+ * arrived/late regions through the registered adopter — the region coupling (the ctx stack)
+ * lives here.
  */
 export function adoptRegion(
   parent: HellaElement,
@@ -195,8 +197,11 @@ export function adoptRegion(
   // own nested frame (Suspense) stops its leftover scan at the region's edge instead of the
   // parent's following sibling sites.
   pushHydrateContext({ anchor, existingNodes: existing, stageMissing, claimBound: next });
-  child(parent);
-  popHydrateContext();
+  try {
+    child(parent);
+  } finally {
+    popHydrateContext();
+  }
 }
 
 // Registration breaks the circular import: deferred.ts needs these region-coupled fns, hydrate.ts needs its state accessors (the injection pattern)
@@ -211,7 +216,9 @@ setDeferredAdopters(adoptRegion, swapSuspenseStage);
  * later run clears the live DOM span between lead and anchor (`clearRegionSpan`) — fresh content
  * always inserts before the anchor. Each re-run first drains any component state left on the
  * persistent region anchor (`drainAnchorCleanup` — a no-op for the common text/element case), so a
- * dynamic component's effect and disposers never outlive their run.
+ * dynamic component's effect and disposers never outlive their run. A run that throws dispatches
+ * to the boundary of `parent` and renders the returned fallback at the anchor, as the mount
+ * path's reactive region does.
  * @internal Exported for the runtime's adoption machinery — the compiled text/child arms drive it.
  */
 export function adoptReactiveRegion(
@@ -219,7 +226,6 @@ export function adoptReactiveRegion(
   child: unknown,
   anchor: Node,
   existing: Node[],
-  boundaryElement?: Element,
 ): void {
   const renderedNodes: Node[] = existing;
   let firstRun = existing.length > 0;
@@ -231,6 +237,18 @@ export function adoptReactiveRegion(
   // span every later run clears.
   const lead = document.createTextNode("");
   let leadSeated = false;
+  /** Places a region run's content before the anchor — a fragment drains its children there one by one. */
+  const insertBeforeAnchor = (into: Node, node: Node) => {
+    if (node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) {
+      into.insertBefore(node, anchor);
+      return;
+    }
+    let child = node.firstChild;
+    while (child) {
+      into.insertBefore(child, anchor);
+      child = node.firstChild;
+    }
+  };
   registry.addEffect(parent, () => {
     drainAnchorCleanup(anchor);
     const actualParent = anchor.parentNode;
@@ -244,11 +262,11 @@ export function adoptReactiveRegion(
       // (what keeps text-region node identity there); only the hydrate adopt drills.
       let resolved = deep;
       if (Array.isArray(deep)) {
-        let di = 0;
+        let i = 0;
         let drills = false;
-        const dLen = deep.length;
-        while (di < dLen) {
-          const el: unknown = deep[di++];
+        const len = deep.length;
+        while (i < len) {
+          const el: unknown = deep[i++];
           if (isFunction(el) && !(el as RenderFn).isDynamic) {
             drills = true;
             break;
@@ -256,11 +274,11 @@ export function adoptReactiveRegion(
         }
         if (drills) {
           const drilled = deep.slice();
-          di = 0;
-          while (di < dLen) {
-            const el: unknown = drilled[di];
-            if (isFunction(el) && !(el as RenderFn).isDynamic) drilled[di] = resolveDeep(el);
-            di++;
+          i = 0;
+          while (i < len) {
+            const el: unknown = drilled[i];
+            if (isFunction(el) && !(el as RenderFn).isDynamic) drilled[i] = resolveDeep(el);
+            i++;
           }
           resolved = drilled;
         }
@@ -291,10 +309,10 @@ export function adoptReactiveRegion(
             actualParent as Element,
             existing[0] ?? null,
             () => {
-              let bi = 0;
-              const bLen = resolved.length;
-              while (bi < bLen) {
-                const el: unknown = resolved[bi++];
+              let i = 0;
+              const len = resolved.length;
+              while (i < len) {
+                const el: unknown = resolved[i++];
                 if (isTemplateBuild(el)) {
                   resolveNode(el as HellaChild, parent, childNamespaceOf(parent));
                 }
@@ -313,20 +331,11 @@ export function adoptReactiveRegion(
       }
       if (renderedNodes.length) {
         clearRenderedNodes(renderedNodes, actualParent);
-        renderedNodes.length = 0;
       } else {
         clearRegionSpan(lead, anchor);
       }
       if (isDyn) {
-        const proxyParent = new Proxy(actualParent as Element, {
-          get(target, prop) {
-            if (prop === "appendChild") {
-              return (node: Node) => target.insertBefore(node, anchor);
-            }
-            const val = (target as unknown as Record<string, unknown>)[prop as string];
-            return isFunction(val) ? (val as (...args: unknown[]) => unknown).bind(target) : val;
-          },
-        });
+        const proxyParent = createRegionProxy(actualParent as Element, anchor);
         (resolved as RenderFn)(proxyParent as HellaElement);
         return;
       }
@@ -340,25 +349,40 @@ export function adoptReactiveRegion(
         isTemplateBuild(resolved) ||
         (isObject(resolved) && "raw" in resolved)
       ) {
-        const node = resolveNode(resolved as HellaChild, parent, childNamespaceOf(parent));
-        if (node.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
-          let f: ChildNode | null = node.firstChild;
-          while (f) {
-            actualParent.insertBefore(f, anchor);
-            f = node.firstChild;
-          }
-        } else {
-          actualParent.insertBefore(node, anchor);
-        }
+        insertBeforeAnchor(
+          actualParent,
+          resolveNode(resolved as HellaChild, parent, childNamespaceOf(parent)),
+        );
         return;
       }
       anchor.textContent = toText(resolved);
     } catch (err) {
       // Run-time boundary resolution (mirrors the mount path): the nearest boundary of
-      // the region's parent, falling back to the caller's threaded one.
-      const boundary = boundaryElement ?? findBoundary(parent) ?? undefined;
+      // the region's parent.
+      const boundary = findBoundary(parent) ?? undefined;
       const config = getBoundaryConfig(boundary);
-      dispatchError(toError(err), { phase: "mount", element: parent, config });
+      const fallback = dispatchError(toError(err), { phase: "mount", element: parent, config });
+      if (fallback) {
+        // The fallback takes the region like any re-run's content: seat the lead marker,
+        // clear what the region holds, and build fresh at the anchor. A first-run throw
+        // never reached the adopt branch's own flip, so the region leaves its adopted
+        // state here — the next run must re-render, not bare-adopt.
+        firstRun = false;
+        if (!leadSeated) {
+          leadSeated = true;
+          actualParent.insertBefore(lead, anchor);
+        }
+        if (renderedNodes.length) {
+          clearRenderedNodes(renderedNodes, actualParent);
+        } else {
+          clearRegionSpan(lead, anchor);
+        }
+        anchor.textContent = "";
+        insertBeforeAnchor(
+          actualParent,
+          constructFresh(() => resolveNode(fallback, parent, childNamespaceOf(parent))),
+        );
+      }
     }
   });
 }

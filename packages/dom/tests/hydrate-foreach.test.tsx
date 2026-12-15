@@ -478,5 +478,42 @@ describe("dom", () => {
       expect(suppressed.errors).toHaveLength(1);
       expect(suppressed.errors[0]![0]).toBe("[dom] Lazy:");
     });
+
+    test("renders the loaded content after the adopted Lazy server node moved out of the region", async () => {
+      const { container, client } = await twoTargetAsyncContainer(`
+        import { Lazy } from "@hellajs/dom";
+        let settleClient;
+        const loader = () =>
+          __HELLA_ARM === "server"
+            ? Promise.resolve(<b id="c">server</b>)
+            : new Promise((resolve) => {
+                settleClient = resolve;
+              });
+        const Fresh = () => <span id="fresh">fresh</span>;
+        const App = () => (
+          <div id="root">
+            <Lazy loader={loader} loading={<i>loading</i>}></Lazy>
+          </div>
+        );
+        const __out = { App, Fresh, resolveClient: (v) => settleClient(v) };
+      `);
+      hydrate(client.App as TemplateBuildFn, container);
+      await delay();
+      const elsewhere = document.createElement("aside");
+      document.body.appendChild(elsewhere);
+      const serverNode = container.querySelector("#c")!;
+      elsewhere.appendChild(serverNode); // the app re-parents the adopted node before the loader settles
+
+      const suppressed = suppressConsole();
+      try {
+        (client.resolveClient as (v: unknown) => void)(client.Fresh);
+        await delay(0);
+      } finally {
+        suppressed.restore();
+      }
+      expect(suppressed.errors).toEqual([]);
+      expect(container.querySelector("#root")?.textContent).toBe("fresh");
+      expect(serverNode.parentNode).toBe(elsewhere);
+    });
   });
 });

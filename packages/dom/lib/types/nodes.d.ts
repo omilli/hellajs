@@ -96,7 +96,7 @@ export interface DirectListenerSpec<E extends Event = Event> {
 }
 
 /**
- * Represents a virtual DOM node — the server-target currency: machine-authored by the compiler's `"ast"` target for [`@hellajs/ssr`](/@hellajs/ssr)'s pure stringifier.
+ * Represents a virtual DOM node — the server-target currency: machine-authored by the compiler's `"ast"` target for `@hellajs/ssr`'s pure stringifier.
  * It is NOT a mount/hydrate input on the client: `mount`/`hydrate` accept flagged build
  * fns (`target: "dom"` output), and a hand-built HellaNode input throws the documented
  * rejection.
@@ -130,8 +130,8 @@ export interface HellaNode<T extends HTMLTagName = HTMLTagName> {
 export type HellaProps<T extends HTMLTagName = HTMLTagName> = HTMLAttributes<T> & ElementHooks;
 
 /**
- * A DOM element augmented with HellaJS-specific properties.
- * This is a real DOM Element with added internal properties for tracking.
+ * A real DOM Element with two typed members: `textContent` (`string | null`) and an optional
+ * `value`. Nothing is added to the node itself — element state lives in a WeakMap.
  */
 export type HellaElement = Element & {
   textContent: string | null;
@@ -152,6 +152,7 @@ export interface MountHandle {
 // Types for component functions, props, and rendering
 // ============================================================================
 
+/** What a component function returns: a server-currency HellaNode or a flagged client build fn. */
 export type ComponentReturn = HellaNode | TemplateBuildFn;
 
 /**
@@ -162,10 +163,6 @@ export interface ComponentFn {
   isDynamic?: boolean;
 }
 
-/**
- * Render function type for a component that renders into a parent element.
- * This is a function with an isDynamic flag that receives a parent element.
- */
 /**
  * SSR rendering descriptor attached to isDynamic components.
  * Consumed type-only by `@hellajs/ssr`; carries the resolved props so a pure
@@ -178,6 +175,10 @@ export interface SsrMeta {
   props: object;
 }
 
+/**
+ * Render function type for a component that renders into a parent element.
+ * This is a function with an isDynamic flag that receives a parent element.
+ */
 export type RenderFn = ((element: HellaElement) => void) & { isDynamic: true; ssr?: SsrMeta };
 
 /**
@@ -391,6 +392,7 @@ export interface TransitionProps {
  * Options passed to the Lazy loader function.
  */
 export interface LazyOptions {
+  /** Aborted when the Lazy anchor leaves the DOM before the loader settles. */
   signal?: AbortSignal;
 }
 
@@ -398,13 +400,17 @@ export interface LazyOptions {
  * Props for the Lazy component.
  */
 export interface LazyProps {
+  /** Loads the component; called once per mount with the abort options. */
   loader: (options?: LazyOptions) => Promise<ComponentFn | TemplateBuildFn>;
+  /** Rendered while the loader is pending on a client fresh mount (server-rendered content stays until the loader settles). */
   loading?: HellaChild;
+  /** Rendered when the loader rejects. */
   fallback?: TemplateBuildFn;
+  /** Forwarded to an unbound loaded component. */
   props?: Record<string, unknown>;
 }
 
-/** Props for [`Suspense`](../dom) — a streaming + async boundary. */
+/** Props for {@link Suspense} — a streaming + async boundary. */
 export interface SuspenseProps {
   /** Content rendered while children are unresolved (shown during ssr.stream streaming + on a client fresh mount while a Promise child is pending; dropped under `ssr`/`ssr.async`). */
   fallback?: HellaChild;

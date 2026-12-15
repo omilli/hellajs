@@ -68,10 +68,10 @@ export function createReactive<T extends HellaElement>(element: T): DomWrapper<T
 
     hooks: (hooksObj: ElementHooks) => {
       const hookKeys = Object.keys(hooksObj);
-      let hi = 0;
-      const hLen = hookKeys.length;
-      while (hi < hLen) {
-        const type = hookKeys[hi++]! as HookType;
+      let i = 0;
+      const len = hookKeys.length;
+      while (i < len) {
+        const type = hookKeys[i++]! as HookType;
         const fn = hooksObj[type];
         if (!fn) continue;
         registry.addHook(element, type, fn as (() => void) | ElementMountFn);

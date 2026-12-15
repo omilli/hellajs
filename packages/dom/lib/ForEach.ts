@@ -2,7 +2,6 @@ import { isTemplateBuild, resolveValue } from "./internal/utils";
 import { isFunction } from "./internal/core";
 import { registry } from "./registry";
 import { resolveNode, childNamespaceOf } from "./internal/render";
-import { popBuildParent, pushBuildParent } from "./internal/state";
 import { cleanupSubtree } from "./internal/cleanup";
 import { claims, constructFresh } from "./internal/adoption";
 import { getState } from "./internal/state";
@@ -12,7 +11,7 @@ import type { HellaChild, ForEachProps } from "./types/nodes";
 /**
  * Hydration-context source for the adoption branches below — the hydrate entry
  * (`lib/hydrate.ts`) registers the hydrate walker's context peek here at module init
- * (the `setMountNode` injection pattern: ForEach must not import `internal/hydrate.ts`,
+ * (the injection pattern: ForEach must not import `internal/hydrate.ts`,
  * which would pin the whole walker into bundles that never hydrate). The default
  * (hydrate not loaded) yields undefined — every list builds fresh.
  */
@@ -35,6 +34,55 @@ function removeTrackedItem(item: Node, parent: Element): void {
   if (item.parentNode !== parent) return;
   cleanupSubtree(item);
   parent.removeChild(item);
+}
+
+/**
+ * Indices of the longest increasing subsequence of `mapped`, skipping `-1` entries (fresh
+ * keys). Patience method: a binary search over the candidate tails plus a predecessor chain.
+ */
+function longestIncreasingSubsequence(mapped: number[]): number[] {
+  const len = mapped.length;
+  const tails: number[] = [];
+  const prevIndices = new Array(len).fill(-1);
+  let i = 0;
+
+  while (i < len) {
+    if (mapped[i] === -1) {
+      i++;
+      continue;
+    }
+
+    let left = 0,
+      right = tails.length;
+
+    while (left < right) {
+      const mid = Math.floor((left + right) / 2);
+      if (mapped[tails[mid]!]! < mapped[i]!) {
+        left = mid + 1;
+      } else {
+        right = mid;
+      }
+    }
+
+    left > 0 && (prevIndices[i] = tails[left - 1]);
+
+    if (left === tails.length) {
+      tails.push(i);
+    } else {
+      tails[left] = i;
+    }
+    i++;
+  }
+
+  const lis: number[] = [];
+  if (tails.length > 0) {
+    let curr = tails[tails.length - 1]!;
+    while (curr !== -1) {
+      lis.unshift(curr);
+      curr = prevIndices[curr]!;
+    }
+  }
+  return lis;
 }
 
 /**
@@ -86,13 +134,8 @@ export function ForEach<T>(props: ForEachProps<T>): JSX.Element {
      * a full-list clear pays no per-node record or removal cost.
      */
     const removeAllTracked = (listParent: Element) => {
-      const tracked = new Set<Node>();
-      let iter = keyToNode.values();
-      let entry = iter.next();
-      while (!entry.done) {
-        tracked.add(entry.value);
-        entry = iter.next();
-      }
+      const items = Array.from(keyToNode.values());
+      const tracked = new Set<Node>(items);
       let child = listParent.firstChild as ChildNode | null;
       let ownsParent = true;
       while (child) {
@@ -103,360 +146,362 @@ export function ForEach<T>(props: ForEachProps<T>): JSX.Element {
         child = child.nextSibling;
       }
       if (!ownsParent) {
-        iter = keyToNode.values();
-        entry = iter.next();
-        while (!entry.done) {
-          removeTrackedItem(entry.value, listParent);
-          entry = iter.next();
+        let i = 0;
+        const len = items.length;
+        while (i < len) {
+          removeTrackedItem(items[i++]!, listParent);
         }
         return;
       }
-      iter = keyToNode.values();
-      entry = iter.next();
-      while (!entry.done) {
-        const item = entry.value;
+      let i = 0;
+      const len = items.length;
+      while (i < len) {
+        const item = items[i++]!;
         if (item.parentNode === listParent) cleanupSubtree(item);
-        entry = iter.next();
       }
       listParent.replaceChildren(anchor);
+    };
+
+    /**
+     * First render under hydrate: adopts the marker-gathered server nodes when their count
+     * matches the list. A flagged-build item claims+wires its server node in place (the compiled
+     * build's construction calls attach its handlers/effects); a non-build result pairs
+     * positionally. Returns false when there is nothing to adopt or the counts diverge — the
+     * caller fresh-builds the region instead.
+     */
+    const adoptServerItems = (
+      actualParent: Element,
+      itemNs: string | undefined,
+      arr: T[],
+    ): boolean => {
+      if (!hctx || hctx.existingNodes.length !== arr.length) return false;
+      let i = 0;
+      const len = arr.length;
+      while (i < len) {
+        const item = arr[i]!;
+        const element = use(item, i);
+        let key: unknown;
+        const extracted = extractKey !== undefined ? extractKey(item, i) : undefined;
+        if (extracted !== undefined) {
+          key = extracted;
+        } else if (element && isTemplateBuild(element)) {
+          const vnodeKey = element.props?.key;
+          if (vnodeKey !== undefined) key = vnodeKey;
+        }
+        if (key === undefined) {
+          const id = (item as { id?: unknown })?.id;
+          key = id !== undefined ? id : i;
+        }
+        if (element && isTemplateBuild(element)) {
+          // Claim+wire: the build's construction calls claim this item's server node
+          // (head = the item's gathered node) and attach its handlers/effects. The
+          // per-item bound is the next item's head, so the leftover-marker scan never
+          // walks into sibling items; the last item owns the region's remaining span.
+          let node!: Node;
+          claims!.adoptClaimFrame(
+            actualParent,
+            hctx.existingNodes[i]!,
+            () => {
+              const resolved = resolveNode(element, undefined, itemNs);
+              if (resolved.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
+                throw new Error("[dom] ForEach: use must return a single element");
+              }
+              node = resolved;
+            },
+            i + 1 < len ? hctx.existingNodes[i + 1]! : (hctx.claimBound ?? null),
+          );
+          keyToNode.set(key, node);
+        } else {
+          keyToNode.set(key, hctx.existingNodes[i]!);
+        }
+        keyToItem.set(key, item);
+        currentKeys.push(key);
+        i++;
+      }
+      // Mount-semantics anchor placement: reconcile inserts land before the boundary
+      // (first suffix node, else the anchor), so the anchor must trail the adopted
+      // items — post-hydrate appends then land after them, not in front of them.
+      actualParent.insertBefore(anchor, hctx.existingNodes[len - 1]!.nextSibling);
+      return true;
+    };
+
+    /**
+     * First render with fresh builds (plain mount, or hydrate after a count mismatch): under
+     * hydrate, warns and clears the region's server nodes first; builds every item with mount
+     * semantics and inserts the batch before the anchor.
+     */
+    const buildFreshItems = (actualParent: Element, itemNs: string | undefined, arr: T[]): void => {
+      if (hctx) {
+        // count mismatch (server/client divergence) — warn, clear the region's server nodes, fresh-build
+        console.warn(
+          `[dom] hydrate mismatch: ForEach region had ${hctx.existingNodes.length} nodes, expected ${arr.length}`,
+        );
+        let i = 0;
+        const len = hctx.existingNodes.length;
+        while (i < len) {
+          const rem = hctx.existingNodes[i++]!;
+          if (rem.parentNode === actualParent) {
+            cleanupSubtree(rem);
+            actualParent.removeChild(rem);
+          }
+        }
+      }
+      const fragment = document.createDocumentFragment();
+      const len = arr.length;
+      let i = 0;
+      while (i < len) {
+        const item = arr[i]!;
+        const element = use(item, i);
+        let key: unknown;
+        const extracted = extractKey !== undefined ? extractKey(item, i) : undefined;
+        if (extracted !== undefined) {
+          key = extracted;
+        } else if (element && isTemplateBuild(element)) {
+          const vnodeKey = element.props?.key;
+          if (vnodeKey !== undefined) key = vnodeKey;
+        }
+        if (key === undefined) {
+          const id = (item as { id?: unknown })?.id;
+          key = id !== undefined ? id : i;
+        }
+        // Fresh build (hydrate mismatch or plain mount) — mount semantics even under an
+        // active adoption claim frame (the mismatch degrade clears the region and rebuilds;
+        // its rows must never claim the parent's remaining children).
+        const node = constructFresh(() => resolveNode(element, undefined, itemNs));
+        if (node.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
+          throw new Error("[dom] ForEach: use must return a single element");
+        }
+        fragment.appendChild(node);
+        keyToNode.set(key, node);
+        keyToItem.set(key, item);
+        currentKeys.push(key);
+        i++;
+      }
+      actualParent.insertBefore(fragment, anchor);
+    };
+
+    /**
+     * Resolves every new item's key, node, and reuse class into the temp collections. Key
+     * resolution stays inlined in the loop (no per-item helper call). An extractor key or a
+     * template-build `key` prop is explicit; a retained explicit key reuses its live node
+     * without re-invoking `use`.
+     */
+    const collectNewItems = (arr: T[], itemNs: string | undefined): void => {
+      const len = arr.length;
+      let i = 0;
+      while (i < len) {
+        const item = arr[i]!;
+        let element: HellaChild | undefined;
+        let key: unknown;
+        let explicit = false;
+        const extracted = extractKey !== undefined ? extractKey(item, i) : undefined;
+        if (extracted !== undefined) {
+          key = extracted;
+          explicit = true;
+          // Extractor present: retained keys reuse their live node without re-invoking use.
+          if (!keyToNode.has(key)) element = use(item, i);
+        } else {
+          element = use(item, i);
+          if (element && isTemplateBuild(element)) {
+            const vnodeKey = element.props?.key;
+            if (vnodeKey !== undefined) {
+              key = vnodeKey;
+              explicit = true;
+            }
+          }
+          if (key === undefined) {
+            const id = (item as { id?: unknown })?.id;
+            if (id !== undefined) {
+              key = id;
+              explicit = true;
+            } else {
+              key = i;
+            }
+          }
+        }
+
+        let node = keyToNode.get(key);
+        if (element !== undefined && (!node || (!explicit && keyToItem.get(key) !== item))) {
+          const resolved = resolveNode(element, undefined, itemNs);
+          if (resolved.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
+            throw new Error("[dom] ForEach: use must return a single element");
+          }
+          node = resolved;
+        }
+        newKeys.push(key);
+        newExplicit.push(explicit ? 1 : 0);
+        newKeyToNode.set(key, node!);
+        newKeyToItem.set(key, item);
+        i++;
+      }
+    };
+
+    /**
+     * Diffs the middle (untrimmed) range `[prefix, midEnd)`: maps each retained key to its old
+     * index; an all-fresh middle inserts as one fragment before `boundary`, otherwise the longest
+     * increasing subsequence of old indices stays put and every other node moves before the
+     * boundary, back to front.
+     */
+    const applyMiddle = (
+      actualParent: Element,
+      prefix: number,
+      midEnd: number,
+      boundary: Node,
+    ): void => {
+      keyToOldIndex.clear();
+      toMove.clear();
+      const suffix = newKeys.length - midEnd;
+      const oldMidEnd = currentKeys.length - suffix;
+      let i = prefix;
+      while (i < oldMidEnd) {
+        keyToOldIndex.set(currentKeys[i], i);
+        i++;
+      }
+
+      const midLen = midEnd - prefix;
+      const mapped = new Array(midLen);
+      let hasRetained = false;
+      i = 0;
+      while (i < midLen) {
+        toMove.add(i);
+        const key = newKeys[prefix + i];
+        const oldNode = keyToNode.get(key);
+        const newNode = newKeyToNode.get(key);
+        if (oldNode && oldNode === newNode) {
+          mapped[i] = keyToOldIndex.get(key) ?? -1;
+          hasRetained = true;
+        } else {
+          mapped[i] = -1;
+        }
+        i++;
+      }
+
+      if (!hasRetained) {
+        // Every middle key is fresh — one batched fragment insert before the boundary.
+        const fragment = document.createDocumentFragment();
+        i = prefix;
+        while (i < midEnd) {
+          fragment.appendChild(newKeyToNode.get(newKeys[i++])!);
+        }
+        actualParent.insertBefore(fragment, boundary);
+        return;
+      }
+
+      const lis = longestIncreasingSubsequence(mapped);
+      const lisLen = lis.length;
+      i = 0;
+      while (i < lisLen) {
+        toMove.delete(lis[i++]!);
+      }
+
+      let moveAnchor: Node | null = boundary;
+      i = midEnd - 1;
+      while (i >= prefix) {
+        const node = newKeyToNode.get(newKeys[i]!)!;
+        toMove.has(i - prefix) && actualParent.insertBefore(node, moveAnchor);
+        moveAnchor = node;
+        i--;
+      }
+    };
+
+    /**
+     * Keyed reconcile of a non-first render: collects the new key/node/item sets, removes the
+     * stale live nodes, trims the unchanged prefix/suffix, diffs the middle, then swaps the new
+     * collections in as live.
+     */
+    const reconcile = (actualParent: Element, itemNs: string | undefined, arr: T[]): void => {
+      newKeys.length = 0;
+      newExplicit.length = 0;
+      newKeyToNode.clear();
+      newKeyToItem.clear();
+      nodesToRemove.length = 0;
+
+      collectNewItems(arr, itemNs);
+
+      const liveEntries = Array.from(keyToNode.entries());
+      let i = 0;
+      const len = liveEntries.length;
+      while (i < len) {
+        const [key, node] = liveEntries[i++]!;
+        if (node.parentNode !== actualParent) continue;
+        const newNode = newKeyToNode.get(key);
+        (!newNode || newNode !== node) && nodesToRemove.push(node);
+      }
+
+      i = 0;
+      const removeLen = nodesToRemove.length;
+      while (i < removeLen) {
+        removeTrackedItem(nodesToRemove[i++]!, actualParent);
+      }
+      nodesToRemove.length = 0;
+
+      // Prefix/suffix trim: positions whose key, node identity, and reuse class are unchanged
+      // skip the diff entirely. Index-fallback keys must also hold the item reference, or a
+      // positionally-equal replacement would trim stale content.
+      const newLen = newKeys.length;
+      const oldLen = currentKeys.length;
+      const maxTrim = newLen < oldLen ? newLen : oldLen;
+      let prefix = 0;
+      while (
+        prefix < maxTrim &&
+        newKeys[prefix] === currentKeys[prefix] &&
+        newKeyToNode.get(newKeys[prefix]) === keyToNode.get(currentKeys[prefix]) &&
+        (newExplicit[prefix] === 1 || keyToItem.get(currentKeys[prefix]) === arr[prefix])
+      ) {
+        prefix++;
+      }
+      let suffix = 0;
+      const maxSuffix = maxTrim - prefix;
+      while (
+        suffix < maxSuffix &&
+        newKeys[newLen - 1 - suffix] === currentKeys[oldLen - 1 - suffix] &&
+        newKeyToNode.get(newKeys[newLen - 1 - suffix]) ===
+          keyToNode.get(currentKeys[oldLen - 1 - suffix]) &&
+        (newExplicit[newLen - 1 - suffix] === 1 ||
+          keyToItem.get(currentKeys[oldLen - 1 - suffix]) === arr[newLen - 1 - suffix])
+      ) {
+        suffix++;
+      }
+
+      const midEnd = newLen - suffix;
+      if (midEnd > prefix) {
+        // Insertion boundary: first suffix node, else the region anchor. Moves and inserts
+        // never touch trimmed positions.
+        const boundary = suffix > 0 ? newKeyToNode.get(newKeys[midEnd])! : anchor;
+        applyMiddle(actualParent, prefix, midEnd, boundary);
+      }
+
+      const tempNode = keyToNode;
+      const tempItem = keyToItem;
+      const tempKeys = currentKeys;
+      const tempExplicit = newExplicit;
+      keyToNode = newKeyToNode;
+      keyToItem = newKeyToItem;
+      currentKeys = newKeys;
+      newExplicit = tempExplicit;
+      newKeyToNode = tempNode;
+      newKeyToItem = tempItem;
+      newKeys = tempKeys;
     };
 
     registry.addEffect(anchor, () => {
       const actualParent = anchor.parentNode as Element;
       if (!actualParent) return;
       const itemNs = childNamespaceOf(actualParent);
-
       const arr: T[] = resolveValue(each) as T[];
 
-      if (arr.length > 0) {
-        if (currentKeys.length === 0) {
-          if (hctx && hctx.existingNodes.length === arr.length) {
-            // hydrate adoption: reuse the marker-gathered server nodes. A flagged-build item
-            // claims+wires its server node in place (the compiled build's construction calls
-            // attach its handlers/effects); a non-build result pairs positionally as before.
-            let i = 0;
-            const len = arr.length;
-            while (i < len) {
-              const item = arr[i]!;
-              const element = use(item, i);
-              let key: unknown;
-              const extracted = extractKey !== undefined ? extractKey(item, i) : undefined;
-              if (extracted !== undefined) {
-                key = extracted;
-              } else if (element && isTemplateBuild(element)) {
-                const vnodeKey = element.props?.key;
-                if (vnodeKey !== undefined) key = vnodeKey;
-              }
-              if (key === undefined) {
-                const id = (item as { id?: unknown })?.id;
-                key = id !== undefined ? id : i;
-              }
-              if (element && isTemplateBuild(element)) {
-                // Claim+wire: the build's construction calls claim this item's server node
-                // (head = the item's gathered node) and attach its handlers/effects. The
-                // per-item bound is the next item's head, so the leftover-marker scan never
-                // walks into sibling items; the last item owns the region's remaining span.
-                let node!: Node;
-                claims!.adoptClaimFrame(
-                  actualParent,
-                  hctx.existingNodes[i]!,
-                  () => {
-                    pushBuildParent(actualParent);
-                    const resolved = resolveNode(element, undefined, itemNs);
-                    popBuildParent();
-                    if (resolved.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
-                      throw new Error("[dom] ForEach: use must return a single element");
-                    }
-                    node = resolved;
-                  },
-                  i + 1 < len ? hctx.existingNodes[i + 1]! : (hctx.claimBound ?? null),
-                );
-                keyToNode.set(key, node);
-              } else {
-                keyToNode.set(key, hctx.existingNodes[i]!);
-              }
-              keyToItem.set(key, item);
-              currentKeys.push(key);
-              i++;
-            }
-            // Mount-semantics anchor placement: reconcile inserts land before the boundary
-            // (first suffix node, else the anchor), so the anchor must trail the adopted
-            // items — post-hydrate appends then land after them, not in front of them.
-            actualParent.insertBefore(anchor, hctx.existingNodes[len - 1]!.nextSibling);
-            return;
-          }
-          if (hctx) {
-            // count mismatch (server/client divergence) — warn, clear the region's server nodes, fresh-build
-            console.warn(
-              `[dom] hydrate mismatch: ForEach region had ${hctx.existingNodes.length} nodes, expected ${arr.length}`,
-            );
-            let ri = 0;
-            const rLen = hctx.existingNodes.length;
-            while (ri < rLen) {
-              const rem = hctx.existingNodes[ri]!;
-              if (rem.parentNode === actualParent) {
-                cleanupSubtree(rem);
-                actualParent.removeChild(rem);
-              }
-              ri++;
-            }
-          }
-          const fragment = document.createDocumentFragment();
-          const len = arr.length;
-          let i = 0;
-          while (i < len) {
-            const item = arr[i]!;
-            const element = use(item, i);
-            let key: unknown;
-            const extracted = extractKey !== undefined ? extractKey(item, i) : undefined;
-            if (extracted !== undefined) {
-              key = extracted;
-            } else if (element && isTemplateBuild(element)) {
-              const vnodeKey = element.props?.key;
-              if (vnodeKey !== undefined) key = vnodeKey;
-            }
-            if (key === undefined) {
-              const id = (item as { id?: unknown })?.id;
-              key = id !== undefined ? id : i;
-            }
-            // Fresh build (hydrate mismatch or plain mount) — mount semantics even under an
-            // active adoption claim frame (the mismatch degrade clears the region and rebuilds;
-            // its rows must never claim the parent's remaining children).
-            pushBuildParent(actualParent);
-            const node = constructFresh(() => resolveNode(element, undefined, itemNs));
-            popBuildParent();
-            if (node.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
-              throw new Error("[dom] ForEach: use must return a single element");
-            }
-            fragment.appendChild(node);
-            keyToNode.set(key, node);
-            keyToItem.set(key, item);
-            currentKeys.push(key);
-            i++;
-          }
-          actualParent.insertBefore(fragment, anchor);
-          return;
-        }
-
-        newKeys.length = 0;
-        newExplicit.length = 0;
-        newKeyToNode.clear();
-        newKeyToItem.clear();
-        nodesToRemove.length = 0;
-
-        const len = arr.length;
-        let i = 0;
-        while (i < len) {
-          const item = arr[i]!;
-          let element: HellaChild | undefined;
-          let key: unknown;
-          let explicit = false;
-          const extracted = extractKey !== undefined ? extractKey(item, i) : undefined;
-          if (extracted !== undefined) {
-            key = extracted;
-            explicit = true;
-            // Extractor present: retained keys reuse their live node without re-invoking use.
-            if (!keyToNode.has(key)) element = use(item, i);
-          } else {
-            element = use(item, i);
-            if (element && isTemplateBuild(element)) {
-              const vnodeKey = element.props?.key;
-              if (vnodeKey !== undefined) {
-                key = vnodeKey;
-                explicit = true;
-              }
-            }
-            if (key === undefined) {
-              const id = (item as { id?: unknown })?.id;
-              if (id !== undefined) {
-                key = id;
-                explicit = true;
-              } else {
-                key = i;
-              }
-            }
-          }
-
-          let node = keyToNode.get(key);
-          if (element !== undefined && (!node || (!explicit && keyToItem.get(key) !== item))) {
-            pushBuildParent(actualParent);
-            const resolved = resolveNode(element, undefined, itemNs);
-            popBuildParent();
-            if (resolved.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
-              throw new Error("[dom] ForEach: use must return a single element");
-            }
-            node = resolved;
-          }
-          newKeys.push(key);
-          newExplicit.push(explicit ? 1 : 0);
-          newKeyToNode.set(key, node!);
-          newKeyToItem.set(key, item);
-          i++;
-        }
-
-        const iter = keyToNode.entries();
-        let entry = iter.next();
-        while (!entry.done) {
-          const key = entry.value[0];
-          const node = entry.value[1];
-          entry = iter.next();
-          if (node.parentNode !== actualParent) continue;
-          const newNode = newKeyToNode.get(key);
-          (!newNode || newNode !== node) && nodesToRemove.push(node);
-        }
-
-        let ri = 0;
-        const rLen = nodesToRemove.length;
-        while (ri < rLen) {
-          removeTrackedItem(nodesToRemove[ri]!, actualParent);
-          ri++;
-        }
-        nodesToRemove.length = 0;
-
-        // Prefix/suffix trim: positions whose key, node identity, and reuse class are unchanged
-        // skip the diff entirely. Index-fallback keys must also hold the item reference, or a
-        // positionally-equal replacement would trim stale content.
-        const newLen = newKeys.length;
-        const oldLen = currentKeys.length;
-        const maxTrim = newLen < oldLen ? newLen : oldLen;
-        let prefix = 0;
-        while (
-          prefix < maxTrim &&
-          newKeys[prefix] === currentKeys[prefix] &&
-          newKeyToNode.get(newKeys[prefix]) === keyToNode.get(currentKeys[prefix]) &&
-          (newExplicit[prefix] === 1 || keyToItem.get(currentKeys[prefix]) === arr[prefix])
-        ) {
-          prefix++;
-        }
-        let suffix = 0;
-        const maxSuffix = maxTrim - prefix;
-        while (
-          suffix < maxSuffix &&
-          newKeys[newLen - 1 - suffix] === currentKeys[oldLen - 1 - suffix] &&
-          newKeyToNode.get(newKeys[newLen - 1 - suffix]) ===
-            keyToNode.get(currentKeys[oldLen - 1 - suffix]) &&
-          (newExplicit[newLen - 1 - suffix] === 1 ||
-            keyToItem.get(currentKeys[oldLen - 1 - suffix]) === arr[newLen - 1 - suffix])
-        ) {
-          suffix++;
-        }
-
-        const midEnd = newLen - suffix;
-        if (midEnd > prefix) {
-          keyToOldIndex.clear();
-          toMove.clear();
-          const oldMidEnd = oldLen - suffix;
-          let oi = prefix;
-          while (oi < oldMidEnd) {
-            keyToOldIndex.set(currentKeys[oi], oi);
-            oi++;
-          }
-
-          const midLen = midEnd - prefix;
-          const mapped = new Array(midLen);
-          let hasRetained = false;
-          let mi = 0;
-          while (mi < midLen) {
-            toMove.add(mi);
-            const key = newKeys[prefix + mi];
-            const oldNode = keyToNode.get(key);
-            const newNode = newKeyToNode.get(key);
-            if (oldNode && oldNode === newNode) {
-              mapped[mi] = keyToOldIndex.get(key) ?? -1;
-              hasRetained = true;
-            } else {
-              mapped[mi] = -1;
-            }
-            mi++;
-          }
-
-          // Insertion boundary: first suffix node, else the region anchor. Moves and inserts
-          // never touch trimmed positions.
-          const boundary = suffix > 0 ? newKeyToNode.get(newKeys[midEnd])! : anchor;
-          if (!hasRetained) {
-            // Every middle key is fresh — one batched fragment insert before the boundary.
-            const fragment = document.createDocumentFragment();
-            let fi = prefix;
-            while (fi < midEnd) {
-              fragment.appendChild(newKeyToNode.get(newKeys[fi])!);
-              fi++;
-            }
-            actualParent.insertBefore(fragment, boundary);
-          } else {
-            const tails: number[] = [];
-            const prevIndices = new Array(midLen).fill(-1);
-            let ki = 0;
-
-            while (ki < midLen) {
-              if (mapped[ki] === -1) {
-                ki++;
-                continue;
-              }
-
-              let left = 0,
-                right = tails.length;
-
-              while (left < right) {
-                const mid = Math.floor((left + right) / 2);
-                if (mapped[tails[mid]!] < mapped[ki]) {
-                  left = mid + 1;
-                } else {
-                  right = mid;
-                }
-              }
-
-              left > 0 && (prevIndices[ki] = tails[left - 1]);
-
-              if (left === tails.length) {
-                tails.push(ki);
-              } else {
-                tails[left] = ki;
-              }
-              ki++;
-            }
-
-            const lis: number[] = [];
-            if (tails.length > 0) {
-              let curr = tails[tails.length - 1]!;
-              while (curr !== -1) {
-                lis.unshift(curr);
-                curr = prevIndices[curr]!;
-              }
-            }
-
-            const lisLen = lis.length;
-            let li = 0;
-            while (li < lisLen) {
-              toMove.delete(lis[li]!);
-              li++;
-            }
-
-            let moveAnchor: Node | null = boundary;
-            let wi = midEnd - 1;
-            while (wi >= prefix) {
-              const node = newKeyToNode.get(newKeys[wi])!;
-              toMove.has(wi - prefix) && actualParent.insertBefore(node, moveAnchor);
-              moveAnchor = node;
-              wi--;
-            }
-          }
-        }
-
-        const tempNode = keyToNode;
-        const tempItem = keyToItem;
-        const tempKeys = currentKeys;
-        const tempExplicit = newExplicit;
-        keyToNode = newKeyToNode;
-        keyToItem = newKeyToItem;
-        currentKeys = newKeys;
-        newExplicit = tempExplicit;
-        newKeyToNode = tempNode;
-        newKeyToItem = tempItem;
-        newKeys = tempKeys;
-      } else {
+      if (arr.length === 0) {
         removeAllTracked(actualParent);
         resetTracking();
+        return;
       }
+      if (currentKeys.length === 0) {
+        if (!adoptServerItems(actualParent, itemNs, arr)) {
+          buildFreshItems(actualParent, itemNs, arr);
+        }
+        return;
+      }
+      reconcile(actualParent, itemNs, arr);
     });
 
     // anchor-owned lifecycle: the component's own text anchor carries the effect + this disposer,

@@ -4,7 +4,6 @@ import { isString } from "./internal/core";
 import { isTemplateBuild } from "./internal/utils";
 import { resolveNode } from "./internal/render";
 import { registerContainer } from "./internal/queue";
-import { popBuildParent, pushBuildParent } from "./internal/state";
 import { createMountHandle } from "./internal/handle";
 
 /**
@@ -33,17 +32,14 @@ export function mount(
 
   return createMountHandle(container, node, (resolvedNode) => {
     // The handle unwraps only the outer wrapper — the flagged build arrives un-invoked.
-    // It invokes through `resolveNode`'s flagged branch — the shared seam for the build
-    // frame (creation-time overlay climbs see the container) and the componentScope
+    // It invokes through `resolveNode`'s flagged branch — the shared seam for the componentScope
     // wiring (element roots on their own state; fragment roots on their first child).
     if (!isTemplateBuild(resolvedNode)) {
       throw new Error(
         "[dom] mount: hand-built HellaNode input is not supported — compile via hellajs-compiler or build imperatively via @hellajs/dom/runtime",
       );
     }
-    pushBuildParent(container);
     const el = resolveNode(resolvedNode, container);
-    popBuildParent();
     container.replaceChildren(el);
     registerContainer(container);
     // replaceChildren has already spread a fragment root's children — the container's live child set is the root set
