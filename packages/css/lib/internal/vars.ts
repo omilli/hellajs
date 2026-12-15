@@ -1,11 +1,6 @@
-import { hostQualifier, removeRule, upsertRule } from "./sheet";
-import { pad, wrapBlock } from "./shared";
+import { VARS_ID, hostQualifier, removeRule, upsertRule } from "./sheet";
+import { pad, wrapBlock } from "./emit";
 import type { CSSVars, VarsOptions } from "../types";
-/**
- * id attribute of the `<style>` element all vars() rules inject into.
- * @internal
- */
-export const VARS_ID = "hella-vars";
 
 /**
  * Scope+media+layer bucket registry keyed by the composite bucket key.
@@ -41,9 +36,8 @@ export const CACHE_MAX = 100;
 
 /**
  * Global-dot pattern for rewriting dotted var keys to nested-scope hyphens.
- * @internal
  */
-export const DOT_REGEX = /\./g;
+const DOT_REGEX = /\./g;
 
 /**
  * Case/digit boundary pattern for `kebabVarName`: matches the left character
@@ -152,14 +146,13 @@ function varsBucketKey(scope: string, media: string, layer: string, host?: Paren
 }
 
 /**
- * @internal
  * Full rule text for one scope+media+layer bucket: declarations wrapped in
  * the scope selector, then in the media at-rule when present, then in the
  * layer at-rule (outermost) when present — pretty-printed, one `--k: v;`
  * declaration per line indented under the scope selector.
  * @param entries Variable entries to serialize into the scope block
  */
-export function varsRuleText(
+function varsRuleText(
   scope: string,
   media: string,
   layer: string,

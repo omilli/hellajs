@@ -2,7 +2,7 @@
 title: Preserve authored selector spacing in css() emission, reset.test.ts pins the preflight byte-exact
 description: Never canonicalize whitespace in process()'s composed selectors — the preflight exact-text suite asserts authored `", "` spacing, so normalize-and-rejoin breaks it.
 tags: [css, emission, spacing, reset, preflight, process, selectors]
-confirmed: 2026-12-13
+confirmed: 2026-12-15
 ---
 
 # Why
@@ -12,14 +12,14 @@ server `cssText()` of `css(reset)` verbatim, including authored `", "` spacing i
 top-level group keys like `"*, ::after, ::before, ::backdrop, ::file-selector-button"`
 (`packages/css/lib/reset.ts`). Any emission change that trims parts or normalizes the
 comma join (bare `,`) rewrites that text and fails the suite even though the CSS
-matches identically. `process()` in `packages/css/lib/css.ts` therefore composes
+matches identically. `process()` in `packages/css/lib/internal/emit.ts` therefore composes
 nested selector parts from their raw slices: `&`-substituted and verbatim parts keep
 the spacing around each comma; only a descendant-composed part trims (the parent
 prefix supplies its own boundary).
 
 # Evidence
 
-`composeNestedSelector` in `packages/css/lib/css.ts` keeps raw slices for `&`-substituted
+`composeNestedSelector` in `packages/css/lib/internal/emit.ts` keeps raw slices for `&`-substituted
 and top-level (no-parent) parts and trims only descendant-composed parts before
 `composed.join(",")`. `packages/css/tests/reset.test.ts` ("emits the exact preflight text")
 pins the authored `", "` spacing of `packages/css/lib/reset.ts`'s leading selector block,

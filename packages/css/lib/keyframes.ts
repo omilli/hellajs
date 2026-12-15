@@ -1,7 +1,7 @@
 import { isPlainObject } from "./internal/core";
+import { process, wrapBlock } from "./internal/emit";
+import { hash, stringify } from "./internal/identity";
 import { registerText } from "./internal/injection";
-import { hash, stringify, wrapBlock } from "./internal/shared";
-import { process } from "./css";
 import type { KeyframesObject } from "./types";
 
 /**

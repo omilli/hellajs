@@ -76,10 +76,10 @@ function matchesCompound(
     const selection = resolved[key];
     if (isPlainObject(stated)) {
       const slots = Object.keys(stated);
-      let j = 0;
-      const jLen = slots.length;
-      while (j < jLen) {
-        const slot = slots[j++] as string;
+      let si = 0;
+      const sLen = slots.length;
+      while (si < sLen) {
+        const slot = slots[si++] as string;
         const statedValue = (stated as Record<string, unknown>)[slot];
         if (statedValue === undefined) continue;
         const resolvedValue = slot === "initial" ? selection?.initial : selection?.bps?.[slot];
@@ -109,10 +109,10 @@ function compoundLabel(compound: Record<string, unknown>): string {
     const stated = compound[key];
     if (isPlainObject(stated)) {
       const slots = Object.keys(stated);
-      let j = 0;
-      const jLen = slots.length;
-      while (j < jLen) {
-        const slot = slots[j++] as string;
+      let si = 0;
+      const sLen = slots.length;
+      while (si < sLen) {
+        const slot = slots[si++] as string;
         const value = (stated as Record<string, unknown>)[slot];
         if (value !== undefined) {
           parts.push(slot === "initial" ? `${key}-${value}` : `${key}-${slot}-${value}`);
@@ -232,10 +232,10 @@ export function cva<V extends CVAVariants, M extends CVAMedia>(
       const bps = selection.bps;
       if (bps !== undefined) {
         const bpKeys = Object.keys(bps);
-        let j = 0;
-        const jLen = bpKeys.length;
-        while (j < jLen) {
-          const bp = bpKeys[j++] as string;
+        let bi = 0;
+        const bLen = bpKeys.length;
+        while (bi < bLen) {
+          const bp = bpKeys[bi++] as string;
           appendClass(classes, variantClass(key, bps[bp]!, bp));
         }
       }

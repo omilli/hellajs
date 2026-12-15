@@ -69,6 +69,38 @@ The name and rule are derived from the object again, so an equal object in any k
 
 ## Important Considerations
 
+### Function Values Throw
+
+A function as a declaration value throws here too, the same as in `keyframes()`. Pass the fixed steps the `keyframes()` call registered:
+
+```typescript
+import { keyframes, removeKeyframes } from '@hellajs/css';
+
+const blink = keyframes({
+  from: {
+    opacity: '0',
+  },
+});
+// One reference
+
+// ❌ Throws; a function is not a fixed step
+removeKeyframes({
+  from: {
+    opacity: () => '0.5',
+  },
+});
+
+// ✅ The fixed steps the keyframes() call registered
+removeKeyframes({
+  from: {
+    opacity: '0',
+  },
+});
+// Zero references: the @keyframes rule leaves the sheet
+```
+
+Reactive values belong in [`vars`](/reference/css/vars).
+
 ### Unknown Input
 
 `removeKeyframes` is a no-op for steps that no `keyframes()` call registered. Nothing throws and the style sheet does not change.

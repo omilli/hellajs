@@ -1,5 +1,5 @@
 import type { CSSVarInputObject, VarsOptions } from "./types";
-import { hash, stringify } from "./internal/shared";
+import { hash, stringify } from "./internal/identity";
 import {
   varsRegistryReactive,
   varsResultReactive,

@@ -45,4 +45,4 @@ const varsTag = `<style id="hella-vars">${cssText.vars()}</style>`;
 
 A single `<style id="hella-css">${cssText()}</style>` embed carries both halves in one tag; the split members exist for two-tag delivery where each sheet keeps its own element.
 
-Reference: `packages/css/lib/internal/sheet.ts adoptElementRules` and `packages/css/docs/concepts/styling.mdx`
+Reference: `packages/css/lib/internal/adoption.ts adoptElementRules` and `packages/css/docs/concepts/styling.mdx`

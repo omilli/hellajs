@@ -91,5 +91,19 @@ describe("keyframes", () => {
       // @ts-expect-error - testing invalid input
       expect(() => keyframes(invalid)).toThrow("[css] keyframes:");
     });
+
+    test("keyframes throws on a function declaration value", () => {
+      // @ts-expect-error - testing invalid input
+      expect(() => keyframes({ from: { opacity: () => 1 } })).toThrow(
+        "[css] function values are not supported",
+      );
+    });
+
+    test("removeKeyframes throws on a function declaration value", () => {
+      // @ts-expect-error - testing invalid input
+      expect(() => removeKeyframes({ from: { opacity: () => 1 } })).toThrow(
+        "[css] function values are not supported",
+      );
+    });
   });
 });

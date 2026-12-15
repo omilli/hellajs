@@ -40,4 +40,4 @@ const button = style("theme-btn", {
 });
 ```
 
-Reference: `packages/css/lib/css.ts process` and `packages/css/docs/concepts/styling.mdx`
+Reference: `packages/css/lib/internal/emit.ts process` and `packages/css/docs/concepts/styling.mdx`

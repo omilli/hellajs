@@ -5,28 +5,41 @@
  * `document.head`.
  */
 
+import { adoptedClaims, adoptElementRules, ruleIsBraced } from "./adoption";
 import { hasDocument } from "./core";
-import { splitTopLevelRules } from "./shared";
 
-const indexMap = new Map<string, number>();
+/**
+ * id attribute of the `<style>` element all css()/style() rules inject into.
+ * @internal
+ */
+export const STYLE_ID = "hella-css";
+
+/**
+ * id attribute of the `<style>` element all vars() rules inject into.
+ * @internal
+ */
+export const VARS_ID = "hella-vars";
+
+/**
+ * A registered rule: the CSSOM index of its latest insert in its sheet, plus
+ * the authored text that produced it. `text` memoizes the authored rule so an
+ * unchanged re-upsert returns before any CSSOM read — the platform's
+ * re-serialized `cssText` never equals the authored text, so the comparison
+ * stays authored-to-authored. `index` rebases in place with every shift of
+ * the sheet.
+ */
+interface SheetRule {
+  index: number;
+  text: string;
+}
+
+/**
+ * Rule registry: `${qid}:${key}` → the sheet rule. Spans both sheet ids and
+ * every host (the qualified id keeps them apart). An entry dies with its
+ * rule: removal, a platform-rejected insert, or the sheet's reset sweep.
+ */
+const indexMap = new Map<string, SheetRule>();
 const sheets = new Map<string, CSSStyleSheet>();
-
-/**
- * Style elements already adopted from SSR delivery. Adoption runs once per
- * element: delivered rules are claimed into the registration state (or, when
- * the delivery cannot be trusted, drained) so hydration never duplicates what
- * the server shipped.
- */
-const adoptedElements = new WeakSet<HTMLStyleElement>();
-
-/**
- * Claimed rule texts per adopted sheet: raw rule text → the sheet index the
- * delivered text placed it at. upsertRule's miss path consults the map before
- * inserting, consumes the hit, and adopts the delivered rule in place — no
- * duplicate, no churn. Entries rebase with the sheet's indexes; unconsumed
- * entries die with the sheet (WeakMap).
- */
-const adoptedClaims = new WeakMap<CSSStyleSheet, Map<string, number>>();
 
 /**
  * Stable serial per host node. Never reset: qualified registry keys derived
@@ -56,10 +69,19 @@ export function hostQualifier(host?: ParentNode): string {
  * Hosted sheets, one registry entry per id — a WeakMap keyed by host so a
  * discarded host drops its sheets. Each id keeps its own <style> per host
  * (mirroring the two-element document split) so css-rule and vars-rule
- * indexes never share a cssRules list. Reset drops the id's entry (WeakMap
- * cannot be enumerated); the abandoned <style> elements keep their rules.
+ * indexes never share a cssRules list. Never reset: the entry survives a
+ * reset so the next hosted call reuses the host's (emptied) <style>.
  */
 const hostSheets = new Map<string, WeakMap<ParentNode, CSSStyleSheet>>();
+
+/**
+ * Every hosted sheet created per id, held weakly — the enumerable companion
+ * the WeakMap above lacks, so a reset clears each live sheet's rules while a
+ * discarded host still collects (its dead ref is pruned on the next reset).
+ * Entries outlive resets: a reused sheet is never re-created, so never
+ * re-registered.
+ */
+const hostedSheets = new Map<string, Set<WeakRef<CSSStyleSheet>>>();
 
 /**
  * Composite key qualifying a sheet id (and its indexMap entries) by host.
@@ -69,99 +91,11 @@ function sheetKey(id: string, host?: ParentNode): string {
 }
 
 /**
- * Parse-probe sheet for adoption: replays delivered segments where writing
- * the live sheet would duplicate rules. Constructable stylesheets where the
- * platform has them; otherwise a style element in an inert document (never
- * rendered). Undefined when neither is available — adoption then drains.
- */
-function createProbeSheet(): CSSStyleSheet | undefined {
-  try {
-    return new CSSStyleSheet();
-  } catch {
-    try {
-      const doc = document.implementation.createHTMLDocument("");
-      const el = doc.createElement("style");
-      doc.body.appendChild(el);
-      return el.sheet as CSSStyleSheet;
-    } catch {
-      return undefined;
-    }
-  }
-}
-
-/**
- * Adopts a pre-existing (SSR-emitted) style element's rules, once per element.
- * The delivered text splits on blank lines into registrations, each through
- * the same quote-aware top-level splitter registration uses, so a matching
- * client registration byte-equals its segment — both sides come from the same
- * deterministic composer, no CSSOM round-trip. Each segment then replays into
- * a parse-probe sheet: a segment the platform rejected when it parsed the
- * delivered text (a vendor-prefixed selector, a dropped statement) rejects
- * here too, so accepted segments align one-to-one with the sheet's rules no
- * matter what the platform dropped. When the accepted count equals the parsed
- * rule count, every accepted segment is seeded as a claim at its probe index
- * and nothing is deleted: a miss-path upsert adopts its delivered rule in
- * place instead of inserting a duplicate (no flash window). Otherwise the
- * text cannot be aligned with the sheet (a quoted blank line mis-splits a
- * rule into pieces that both reject; no probe sheet is available) and the
- * drain runs: bottom-up deleteRule of braced rules, statements stay — the
- * client never re-emits them (a leading cascade layer-order statement is
- * exactly what keeps `hella` declared after the linked stylesheet's layers
- * once hydration re-inserts its `@layer` blocks; draining it re-declares
- * `hella` first and hands the cascade back to preflight). Bottom-up
- * deleteRule; a rule the platform rejects (exotic types, e.g. @layer in
- * happy-dom) stays rather than aborting the drain — client registrations
- * still repopulate around it.
- */
-function adoptElementRules(el: HTMLStyleElement): void {
-  if (adoptedElements.has(el)) return;
-  adoptedElements.add(el);
-  const s = el.sheet as CSSStyleSheet | null;
-  if (!s) return;
-  const chunks = (el.textContent ?? "").split("\n\n");
-  const segments: string[] = [];
-  let ci = 0;
-  while (ci < chunks.length) {
-    const rules = splitTopLevelRules(chunks[ci++]!);
-    let ri = 0;
-    while (ri < rules.length) segments.push(rules[ri++]!);
-  }
-  const probe = createProbeSheet();
-  const claims = new Map<string, number>();
-  let accepted = 0;
-  let i = 0;
-  const len = segments.length;
-  while (probe && i < len) {
-    try {
-      probe.insertRule(segments[i]!, accepted);
-      claims.set(segments[i]!, accepted);
-      accepted++;
-    } catch {
-      // Platform-rejected segment: the live parse dropped it too — seed no
-      // claim and shift no index for it.
-    }
-    i++;
-  }
-  if (probe && accepted === s.cssRules.length) {
-    adoptedClaims.set(s, claims);
-    return;
-  }
-  i = s.cssRules.length;
-  while (i--) {
-    if (!ruleIsBraced(s, i)) continue;
-    try {
-      s.deleteRule(i);
-    } catch {
-      // Undeleteable rule — skip; repopulation does not depend on it.
-    }
-  }
-}
-
-/**
  * Returns or creates the CSSStyleSheet for the given style element id.
  * With a host, skips the id lookup entirely (id collisions across hosts are
  * fine — the created <style> carries no id) and creates one <style> per id
- * inside the host, cached weakly by host. On the default path, creation
+ * inside the host, cached weakly by host and registered per id for the
+ * reset walk. On the default path, creation
  * enforces the canonical document order (`hella-css` before `hella-vars`,
  * regardless of first-write order) so the cascade matches cssText()'s
  * css-side-then-vars emission. A pre-existing element (SSR hydration) is
@@ -184,6 +118,15 @@ function getSheet(id: string, host?: ParentNode): CSSStyleSheet | undefined {
       host.appendChild(el);
       hs = el.sheet as CSSStyleSheet;
       hostSheetMap.set(host, hs);
+      // A disconnected host yields no sheet yet (`null`): nothing to register.
+      if (hs) {
+        let refs = hostedSheets.get(id);
+        if (!refs) {
+          refs = new Set();
+          hostedSheets.set(id, refs);
+        }
+        refs.add(new WeakRef(hs));
+      }
     }
     return hs;
   }
@@ -200,7 +143,7 @@ function getSheet(id: string, host?: ParentNode): CSSStyleSheet | undefined {
     // hella-css slots before an existing hella-vars so cross-sheet cascade
     // order is first-write-independent and matches cssText()'s emission;
     // a null anchor (css registered first, or this is hella-vars) appends.
-    const anchor = id === "hella-css" ? document.getElementById("hella-vars") : null;
+    const anchor = id === STYLE_ID ? document.getElementById(VARS_ID) : null;
     document.head.insertBefore(el, anchor ?? null);
   }
   s = el.sheet as CSSStyleSheet;
@@ -225,8 +168,8 @@ function mapKey(id: string, key: string): string {
  */
 function rebaseIndexes(s: CSSStyleSheet, qid: string, removedIndex: number): void {
   const prefix = `${qid}:`;
-  indexMap.forEach((v, k) => {
-    if (v > removedIndex && k.startsWith(prefix)) indexMap.set(k, v - 1);
+  indexMap.forEach((rule, k) => {
+    if (rule.index > removedIndex && k.startsWith(prefix)) rule.index--;
   });
   const claims = adoptedClaims.get(s);
   if (claims) {
@@ -246,29 +189,14 @@ function rebaseIndexes(s: CSSStyleSheet, qid: string, removedIndex: number): voi
  */
 function shiftIndexesUp(s: CSSStyleSheet, qid: string, insertedIndex: number): void {
   const prefix = `${qid}:`;
-  indexMap.forEach((v, k) => {
-    if (v >= insertedIndex && k.startsWith(prefix)) indexMap.set(k, v + 1);
+  indexMap.forEach((rule, k) => {
+    if (rule.index >= insertedIndex && k.startsWith(prefix)) rule.index++;
   });
   const claims = adoptedClaims.get(s);
   if (claims) {
     claims.forEach((v, k) => {
       if (v >= insertedIndex) claims.set(k, v + 1);
     });
-  }
-}
-
-/**
- * Whether the rule at `index` is braced (a real rule) versus a block-less
- * statement (`@import`, `@charset`, a layer-order `@layer a, b;`). cssText
- * access throws on a rule the platform has invalidated; such a rule counts
- * as braced — the placement-safe side for inserts and the drained side for
- * adoption.
- */
-function ruleIsBraced(s: CSSStyleSheet, index: number): boolean {
-  try {
-    return s.cssRules[index]!.cssText.includes("{");
-  } catch {
-    return true;
   }
 }
 
@@ -293,7 +221,8 @@ function resolveInsertIndex(s: CSSStyleSheet, cssText: string): number {
 /**
  * @internal
  * Insert or replace a single rule by key.
- * Uses the index map to avoid unnecessary DOM operations. Block-less statement
+ * Uses the index map to avoid unnecessary DOM operations: an unchanged
+ * authored text returns before any CSSOM access. Block-less statement
  * segments insert ahead of the first braced rule (CSSOM statements must
  * precede all rules); a mid-sheet insert shifts later rules up, and their
  * stored indexes rebase to match.
@@ -306,29 +235,25 @@ export function upsertRule(id: string, key: string, cssText: string, host?: Pare
   const existing = indexMap.get(ruleKey);
 
   if (existing !== undefined) {
-    try {
-      if (s.cssRules[existing]?.cssText === cssText) return;
-    } catch {
-      // cssRules access throws when the underlying rule has been invalidated by the browser; rebuild below.
-    }
+    if (existing.text === cssText) return;
 
     indexMap.delete(ruleKey);
     let shifted = false;
     try {
-      s.deleteRule(existing);
+      s.deleteRule(existing.index);
       shifted = true;
     } catch {
       // Index already invalidated; the insertRule below will repopulate it.
     }
     try {
-      s.insertRule(cssText, existing);
-      indexMap.set(ruleKey, existing);
+      s.insertRule(cssText, existing.index);
+      indexMap.set(ruleKey, { index: existing.index, text: cssText });
     } catch {
       // Some CSS rule types may not be parseable by the platform (e.g. @layer in happy-dom);
       // the rule is skipped entirely — indexMap stays clean, no fallback path carries it.
       // A successful deleteRule above shifted later rules down and the rejected insert never
       // refilled the hole — rebase so remaining stored indexes match the sheet again.
-      if (shifted) rebaseIndexes(s, qid, existing);
+      if (shifted) rebaseIndexes(s, qid, existing.index);
       console.warn(`[css] rule rejected by the platform and skipped: ${cssText}`);
     }
     return;
@@ -340,7 +265,7 @@ export function upsertRule(id: string, key: string, cssText: string, host?: Pare
     // Claimed delivery: adopt the sheet's rule in place — no insert, no
     // churn. Consumed so a later removal re-registration inserts fresh.
     claims!.delete(cssText);
-    indexMap.set(ruleKey, claimed);
+    indexMap.set(ruleKey, { index: claimed, text: cssText });
     return;
   }
 
@@ -352,7 +277,7 @@ export function upsertRule(id: string, key: string, cssText: string, host?: Pare
     const shifts = index < s.cssRules.length;
     s.insertRule(cssText, index);
     if (shifts) shiftIndexesUp(s, qid, index);
-    indexMap.set(ruleKey, index);
+    indexMap.set(ruleKey, { index, text: cssText });
   } catch {
     // skip — rule not supported by runtime; indexMap stays clean
     console.warn(`[css] rule rejected by the platform and skipped: ${cssText}`);
@@ -372,8 +297,8 @@ export function removeRule(id: string, key: string, host?: ParentNode): void {
   if (existing === undefined) return;
 
   try {
-    s.deleteRule(existing);
-    rebaseIndexes(s, qid, existing);
+    s.deleteRule(existing.index);
+    rebaseIndexes(s, qid, existing.index);
   } catch {
     // Index already invalidated; the remove caller already handles cleanup.
   }
@@ -395,15 +320,30 @@ export function resetSheet(id: string): void {
         while (i--) s.deleteRule(i);
       }
     }
+
+    // Hosted sheets: clear every live one bottom-up; a dead ref (host
+    // discarded) is pruned. No try/catch — a lib-created hosted sheet holds
+    // only rules the lib inserted, same as the document branch above.
+    const refs = hostedSheets.get(id);
+    if (refs) {
+      refs.forEach((ref) => {
+        const hs = ref.deref();
+        if (!hs) {
+          refs.delete(ref);
+          return;
+        }
+        let i = hs.cssRules.length;
+        while (i--) hs.deleteRule(i);
+      });
+    }
   }
 
   sheets.delete(id);
   // Adopted claims need no cleanup: they are keyed by the sheet object this
   // deletion drops, so the WeakMap entry garbage-collects with it.
-  // Hosted sheets cannot be enumerated — abandon them (their <style> elements
-  // keep their rules), drop the id's host registry (lazily re-created on the
-  // next hosted call), and delete every qualified indexMap entry for this id.
-  hostSheets.delete(id);
+  // The hostSheets entry stays: hosted sheets were cleared in place, so the
+  // next hosted call reuses the host's <style>. Delete every qualified
+  // indexMap entry for this id.
   const docPrefix = `${id}:`;
   const hostedPrefix = `${id}#`;
   const keys = Array.from(indexMap.keys());

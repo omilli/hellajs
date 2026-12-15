@@ -2,6 +2,7 @@ import { describe, expect, test, beforeEach, vi } from "vite-plus/test";
 import { computed, flush, signal } from "@hellajs/core";
 import { resetTestState, getStylesheet } from "@utils/test-helpers.js";
 import { vars, resetVars, removeVars } from "@hellajs/css";
+import { getVarsSheet } from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -423,6 +424,19 @@ describe("vars", () => {
     const varsText = getStylesheet("hella-vars");
     // An empty vars object still upserts the (empty) :root scope rule.
     expect(varsText).toBe(":root{}");
+  });
+
+  test("repeat vars call with the same object leaves the sheet untouched", () => {
+    const theme = { color: "red" };
+    vars(theme);
+    const deleteRuleSpy = vi.spyOn(getVarsSheet(), "deleteRule");
+    try {
+      vars(theme);
+      expect(deleteRuleSpy).not.toHaveBeenCalled();
+      expect(getStylesheet("hella-vars")).toBe(":root{--color:red}");
+    } finally {
+      deleteRuleSpy.mockRestore();
+    }
   });
 
   describe("input validation", () => {

@@ -1,9 +1,46 @@
-import { process } from "../css";
-import { hash, stringify, wrapBlock } from "./shared";
+import { isObject } from "./core";
+import { process, wrapBlock } from "./emit";
 import type { StyleObject } from "../types";
 
 /**
  * @internal
+ * Stringifies an object for hashing.
+ */
+export function stringify(obj: unknown): string {
+  if (!isObject(obj)) return String(obj);
+
+  const keys = Object.keys(obj).sort();
+  const pairs = [];
+  let i = 0;
+  const len = keys.length;
+  while (i < len) {
+    pairs.push(`${keys[i]}:${stringify((obj as Record<string, unknown>)[keys[i] as string])}`);
+    i++;
+  }
+  return `{${pairs.join(",")}}`;
+}
+
+/**
+ * @internal
+ * Computes a DJB2 hash from a string, re-encoded as bijective base-26:
+ * the output is always one or more `[a-z]` letters — a valid CSS identifier
+ * on its own — and the encoding is injective on the unsigned 32-bit domain,
+ * so distinct hashes never collide on a class name.
+ */
+export function hash(str: string): string {
+  let h = 5381;
+  let i = str.length;
+  while (i) h = (h * 33) ^ str.charCodeAt(--i);
+  let n = h >>> 0;
+  let s = "";
+  do {
+    s = String.fromCharCode(97 + (n % 26)) + s;
+    n = Math.floor(n / 26);
+  } while (n);
+  return s;
+}
+
+/**
  * Derives the deterministic scoped class name for a style object:
  * `{label}-{hash}` with a label, a bare letter-only `{hash}` without. The hash covers the
  * object only — never the label or the emitted text — so the same object with
@@ -15,18 +52,17 @@ import type { StyleObject } from "../types";
  * @param label Optional label prefixed to the hash
  * @returns The scoped class name
  */
-export function scopedClassName(obj: StyleObject, label?: string): string {
+function scopedClassName(obj: StyleObject, label?: string): string {
   const sanitized = label ? label.replace(/[^a-zA-Z0-9-]/g, "-").replace(/^-+|-+$/g, "") : "";
   return `${sanitized}${sanitized ? "-" : ""}${hash(stringify(obj))}`;
 }
 
 /**
- * @internal
  * Derivation options accepted by `scopedRule`. `host` is part of the options object so
  * callers forward their full resolved options in one argument; it does not
  * participate in derivation — sheet placement happens at registration.
  */
-export interface ScopedRuleOptions {
+interface ScopedRuleOptions {
   /** Label prefixed to the hash. */
   label?: string;
   /** Media condition interpolated verbatim — wraps the whole rule text as `@media {q}{ … }`. */

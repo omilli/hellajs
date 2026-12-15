@@ -192,7 +192,7 @@ class MyCard extends HTMLElement {
 customElements.define('my-card', MyCard);
 ```
 
-Styles injected with a `host` never reach `document.head`. `removeCss` with the same `host` removes from that host's sheet, and [`resetCss`](/reference/css/resetcss) leaves hosted sheets as they are.
+Styles injected with a `host` never reach `document.head`. `removeCss` with the same `host` removes from that host's sheet, and [`resetCss`](/reference/css/resetcss) empties hosted sheets too.
 
 ## Important Considerations
 

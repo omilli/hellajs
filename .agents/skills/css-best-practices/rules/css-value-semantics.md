@@ -39,4 +39,4 @@ css({
 });
 ```
 
-Reference: `packages/css/lib/css.ts UNITLESS_PROPERTIES` and `packages/css/docs/api/css.mdx`
+Reference: `packages/css/lib/internal/emit.ts UNITLESS_PROPERTIES` and `packages/css/docs/api/css.mdx`

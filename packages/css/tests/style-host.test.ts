@@ -1,6 +1,15 @@
 import { describe, expect, test, beforeEach } from "vite-plus/test";
 import { resetTestState, getStylesheet, getHostStylesheet } from "@utils/test-helpers.js";
-import { css, removeCss, resetCss, vars } from "@hellajs/css";
+import {
+  css,
+  removeCss,
+  resetCss,
+  style,
+  removeStyle,
+  vars,
+  resetVars,
+  removeVars,
+} from "@hellajs/css";
 import { createShadowHost } from "./helpers";
 
 beforeEach(() => {
@@ -89,6 +98,46 @@ describe("css style host", () => {
     resetCss();
 
     expect(getStylesheet("hella-css")).toBe("");
+  });
+
+  test("resetCss clears hosted rules and reuses the host's style element", () => {
+    const shadowRoot = createShadowHost();
+    const styles = { body: { margin: "0" } };
+    css(styles, { host: shadowRoot });
+
+    resetCss();
+
+    expect(getHostStylesheet(shadowRoot)).toBe("");
+
+    css(styles, { host: shadowRoot });
+    expect(shadowRoot.querySelectorAll("style").length).toBe(1);
+    expect(getHostStylesheet(shadowRoot)).toBe("body{margin:0px}");
+  });
+
+  test("removeStyle with host drops the rule after a reset", () => {
+    const shadowRoot = createShadowHost();
+    const obj = { color: "red" };
+    style(obj, { host: shadowRoot });
+    resetCss();
+    style(obj, { host: shadowRoot });
+
+    removeStyle(obj, { host: shadowRoot });
+
+    expect(getHostStylesheet(shadowRoot)).toBe("");
+    expect(shadowRoot.querySelectorAll("style").length).toBe(1);
+  });
+
+  test("removeVars with host drops the declarations after resetVars", () => {
+    const shadowRoot = createShadowHost();
+    const theme = { color: "red" };
+    vars(theme, { host: shadowRoot });
+    resetVars();
+    vars(theme, { host: shadowRoot });
+
+    removeVars(theme, { host: shadowRoot });
+
+    expect(getHostStylesheet(shadowRoot)).toBe("");
+    expect(shadowRoot.querySelectorAll("style").length).toBe(1);
   });
 
   test("reactive vars object re-registered with a different host throws", () => {

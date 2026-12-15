@@ -7,7 +7,7 @@ tags: style, layer, cascade, precedence
 
 ## Cascade layers rank below unlayered CSS
 
-The `layer` option wraps the emitted rules in `@layer {name}` (outermost of `media` when both are set) without touching the class name: the same object with and without a layer derives the same class, only the text differs. That wrapper changes the cascade: layered rules rank below unlayered author CSS at any specificity, and among layers, later-declared names rank above earlier ones. Reach for layers deliberately, to rank resets and framework CSS below your component styles; never expect a layered rule to beat an unlayered one. A removal must mirror the same `layer` option (see the removeStyle rule).
+The `layer` option wraps the emitted rules in `@layer {name}` without touching the class name: the same object with and without a layer derives the same class, only the text differs. That wrapper changes the cascade: layered rules rank below unlayered author CSS at any specificity, and among layers, later-declared names rank above earlier ones. Reach for layers deliberately, to rank resets and framework CSS below your component styles; never expect a layered rule to beat an unlayered one. A removal must mirror the same `layer` option (see the removeStyle rule).
 
 **Incorrect (what is wrong):**
 

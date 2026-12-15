@@ -1,7 +1,6 @@
 import { cleanupVarsEffects } from "./internal/reactive";
-import { resetSheet } from "./internal/sheet";
+import { VARS_ID, resetSheet } from "./internal/sheet";
 import {
-  VARS_ID,
   scopedVarsRulesMap,
   cache,
   varsRegistryStatic,

@@ -2,7 +2,7 @@
 title: Pass --silent=false to vp test to print passing-test console output
 description: "Under agent shells (std-env isAgent), Vitest 5 auto-selects MinimalReporter with silent=\"passed-only\", hiding passing-test console output; pass --silent=false (or --reporter=default) to ./node_modules/.bin/vp test <file> to print console.log/info/warn/error directly without scratch files or forced failures."
 tags: [vitest, testing, probe, console, vp, silent, reporter]
-confirmed: 2026-12-12
+confirmed: 2026-12-15
 ---
 # Why
 

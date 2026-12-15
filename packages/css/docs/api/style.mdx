@@ -53,7 +53,7 @@ function style(objs: readonly StyleObject[], options?: StyleOptions): string;
 - `objs`: One or more style objects merged left to right (later entries win, nested plain objects merge, arrays and scalars replace; class strings are rejected, compose existing classes with [`cx`](/reference/css/cx))
 - `options`: Optional configuration
   - `label`: Segment embedded in the class name (`{label}-{hash}`), sanitized to `[a-zA-Z0-9-]`; a label empty after sanitization is treated as absent
-  - `layer`: Cascade layer name the emitted rules wrap in (`@layer <name>`). Unlayered author CSS beats layered rules, so consumer overrides win by construction; composes outermost of `@media` when both apply
+  - `layer`: Cascade layer name the emitted rules wrap in (`@layer <name>`). Unlayered author CSS beats layered rules, so consumer overrides win by construction
   - `host`: Node the `<style>` element is created in, e.g. a `ShadowRoot` for web components. Defaults to `document.head`
 - **Returns**: The class name (`{label}-{hash}`, a bare letter-only hash without a label) for `class` attributes
 

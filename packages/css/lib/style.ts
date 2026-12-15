@@ -4,11 +4,10 @@ import { scopedRule } from "./internal/identity";
 import type { StyleObject, StyleOptions } from "./types";
 
 /**
- * @internal
  * Resolution shared by `style()` and `removeStyle()`: the full class list, the
  * emitted rule text (the registration identity), and the resolved host.
  */
-export interface ResolvedStyle {
+interface ResolvedStyle {
   /** Class list for a `class` attribute — the derived (possibly labeled) class. */
   classList: string;
   /** Emitted rule text — the injectedMap identity. */

@@ -33,7 +33,7 @@ export type CSSObject = {
 export interface StyleOptions {
   /** Label embedded in the generated class name (`{label}-{hash}`). Sanitized to [a-zA-Z0-9-]; a label empty after sanitization is treated as absent. */
   label?: string;
-  /** Name of the cascade layer the emitted rules wrap in (`@layer <name>`). Layered rules lose to unlayered author CSS by construction; composes outermost of `media`. Interpolated verbatim. */
+  /** Name of the cascade layer the emitted rules wrap in (`@layer <name>`). Layered rules lose to unlayered author CSS by construction. Interpolated verbatim. */
   layer?: string;
   /** Node the `<style>` element is created in — e.g. a `ShadowRoot` for web components. Defaults to `document.head`. */
   host?: ParentNode;

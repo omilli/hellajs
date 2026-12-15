@@ -47,4 +47,4 @@ css({
 });
 ```
 
-Reference: `packages/css/lib/css.ts CONDITIONAL_AT_RULES` and `packages/css/docs/api/css.mdx`
+Reference: `packages/css/lib/internal/emit.ts CONDITIONAL_AT_RULES` and `packages/css/docs/api/css.mdx`

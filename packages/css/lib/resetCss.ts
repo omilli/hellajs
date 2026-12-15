@@ -1,5 +1,5 @@
-import { resetSheet } from "./internal/sheet";
-import { STYLE_ID, injectedMap } from "./internal/injection";
+import { STYLE_ID, resetSheet } from "./internal/sheet";
+import { injectedMap } from "./internal/injection";
 
 /**
  * Clears all CSS rules and resets the CSS system to initial state.

@@ -1,5 +1,5 @@
 import type { CSSVars, CSSVarInputObject, VarsOptions } from "./types";
-import { hash, stringify } from "./internal/shared";
+import { hash, stringify } from "./internal/identity";
 import { createVarsEffect } from "./internal/reactive";
 import { hasDocument, isFunction, isPlainObject } from "./internal/core";
 import { hostQualifier } from "./internal/sheet";

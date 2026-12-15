@@ -39,4 +39,4 @@ css({
 
 The same rejections fire in `removeCss()` on the same object shape: the removal re-runs the identical derivation.
 
-Reference: `packages/css/lib/css.ts process` and `packages/css/docs/api/css.mdx`
+Reference: `packages/css/lib/internal/emit.ts process` and `packages/css/docs/api/css.mdx`

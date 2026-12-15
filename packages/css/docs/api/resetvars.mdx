@@ -37,7 +37,7 @@ function resetVars(): void
 
 ### What the Reset Covers
 
-`resetVars()` disposes every reactive effect [`vars`](/reference/css/vars) created, clears the registries and the static cache, and empties the `hella-vars` style element. Rules stay. [`resetCss`](/reference/css/resetcss) clears those.
+`resetVars()` disposes every reactive effect [`vars`](/reference/css/vars) created, clears the registries and the static cache, and empties the `hella-vars` style element and every sheet created with a `host` option. Rules stay. [`resetCss`](/reference/css/resetcss) clears those.
 
 ```jsx
 import { resetVars, vars } from '@hellajs/css';

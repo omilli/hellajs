@@ -50,7 +50,7 @@ resetCss();
 // Nothing css-side remains; the hella-css element stays, emptied
 ```
 
-Sheets created with a `host` option are abandoned rather than cleared, and their `<style>` elements keep their rules. The sheet reset needs a browser. The registration state clears on both platforms.
+Sheets created with a `host` option are emptied too, and their `<style>` elements stay in the host for the next call. The sheet reset needs a browser. The registration state clears on both platforms.
 
 ## Important Considerations
 

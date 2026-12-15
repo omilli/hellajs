@@ -1,6 +1,6 @@
 import { isPlainObject } from "./internal/core";
+import { process } from "./internal/emit";
 import { deregisterText } from "./internal/injection";
-import { process } from "./css";
 import type { CSSObject, CSSOptions } from "./types";
 
 /**

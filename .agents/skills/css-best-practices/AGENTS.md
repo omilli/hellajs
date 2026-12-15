@@ -132,13 +132,13 @@ const button = style("theme-btn", {
 });
 ```
 
-Reference: `packages/css/lib/css.ts process` and `packages/css/docs/concepts/styling.mdx`
+Reference: `packages/css/lib/internal/emit.ts process` and `packages/css/docs/concepts/styling.mdx`
 
 ### 1.3 Cascade layers rank below unlayered CSS
 
 **Impact: HIGH** - the layer option wraps rules in @layer, and layered rules lose to unlayered author CSS by construction, so a layered style silently loses to any unlayered rule regardless of specificity
 
-The `layer` option wraps the emitted rules in `@layer {name}` (outermost of `media` when both are set) without touching the class name: the same object with and without a layer derives the same class, only the text differs. That wrapper changes the cascade: layered rules rank below unlayered author CSS at any specificity, and among layers, later-declared names rank above earlier ones. Reach for layers deliberately, to rank resets and framework CSS below your component styles; never expect a layered rule to beat an unlayered one. A removal must mirror the same `layer` option (see the removeStyle rule).
+The `layer` option wraps the emitted rules in `@layer {name}` without touching the class name: the same object with and without a layer derives the same class, only the text differs. That wrapper changes the cascade: layered rules rank below unlayered author CSS at any specificity, and among layers, later-declared names rank above earlier ones. Reach for layers deliberately, to rank resets and framework CSS below your component styles; never expect a layered rule to beat an unlayered one. A removal must mirror the same `layer` option (see the removeStyle rule).
 
 **Incorrect (what is wrong):**
 
@@ -374,7 +374,7 @@ css({
 });
 ```
 
-Reference: `packages/css/lib/css.ts CONDITIONAL_AT_RULES` and `packages/css/docs/api/css.mdx`
+Reference: `packages/css/lib/internal/emit.ts CONDITIONAL_AT_RULES` and `packages/css/docs/api/css.mdx`
 
 ### 2.2 Nest global declarations under a selector or at-rule
 
@@ -412,7 +412,7 @@ css({
 
 The same rejections fire in `removeCss()` on the same object shape: the removal re-runs the identical derivation.
 
-Reference: `packages/css/lib/css.ts process` and `packages/css/docs/api/css.mdx`
+Reference: `packages/css/lib/internal/emit.ts process` and `packages/css/docs/api/css.mdx`
 
 ### 2.3 Mirror css options exactly in removeCss
 
@@ -587,7 +587,7 @@ css({
 });
 ```
 
-Reference: `packages/css/lib/css.ts UNITLESS_PROPERTIES` and `packages/css/docs/api/css.mdx`
+Reference: `packages/css/lib/internal/emit.ts UNITLESS_PROPERTIES` and `packages/css/docs/api/css.mdx`
 
 
 ## 3. Styling object authoring
@@ -1256,7 +1256,7 @@ const varsTag = `<style id="hella-vars">${cssText.vars()}</style>`;
 
 A single `<style id="hella-css">${cssText()}</style>` embed carries both halves in one tag; the split members exist for two-tag delivery where each sheet keeps its own element.
 
-Reference: `packages/css/lib/internal/sheet.ts adoptElementRules` and `packages/css/docs/concepts/styling.mdx`
+Reference: `packages/css/lib/internal/adoption.ts adoptElementRules` and `packages/css/docs/concepts/styling.mdx`
 
 ### 7.2 Embed cssText in every server response
 
