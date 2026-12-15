@@ -925,7 +925,7 @@ Reference: `packages/css/lib/keyframes.ts keyframesRule` and `packages/css/lib/r
 
 **Impact: HIGH** - the rule registers under a generated kf-hash name, so referencing a hand-assumed name leaves the animation pointing at nothing and it never runs
 
-`keyframes()` registers the `@keyframes` rule under a content-hashed name and returns it: `kf-{hash}`, identical on client and server, collision-free by construction. That returned string is the only correct `animation`/`animation-name` value: hard-coding an assumed name matches no registered rule and the animation silently never runs. Hand-naming `@keyframes` through `css()` works but forfeits the hashed identity and the refcounted `removeKeyframes()` lifecycle.
+`keyframes()` registers the `@keyframes` rule under a content-hashed name and returns it: `kf-{hash}`, identical on client and server, derived from the step definitions. That returned string is the only correct `animation`/`animation-name` value: hard-coding an assumed name matches no registered rule and the animation silently never runs. Hand-naming `@keyframes` through `css()` works but forfeits the hashed identity and the refcounted `removeKeyframes()` lifecycle.
 
 **Incorrect (what is wrong):**
 

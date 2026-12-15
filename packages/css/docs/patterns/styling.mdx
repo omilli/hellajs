@@ -68,7 +68,7 @@ const isHighlighted = true;
 
 ### Variant Recipes
 
-Drive conditional classes from typed variant props with [`cva`](/reference/css/cva): defaults, compounds, and one class per selection.
+Drive conditional classes from typed variant props with [`cva`](/reference/css/cva): compounds and one class per selection.
 
 ```jsx
 import { cva } from '@hellajs/css';
@@ -76,9 +76,7 @@ import { cva } from '@hellajs/css';
 const button = cva({
   variants: {
     size: {
-      sm: {
-        padding: '0.25rem 0.5rem',
-      },
+      //...
       lg: {
         padding: '0.75rem 1.5rem',
       },
@@ -89,9 +87,6 @@ const button = cva({
         background: '#dc2626',
       },
     },
-  },
-  defaultVariants: {
-    size: 'sm',
   },
   compoundVariants: [
     {
@@ -183,7 +178,7 @@ const box = style('box', {
 
 Register light and dark token sets under different scopes and let the cascade pick the winner. One attribute write re-themes every consumer.
 
-```jsx
+```typescript
 import { effect, signal } from '@hellajs/core';
 import { vars } from '@hellajs/css';
 
@@ -213,7 +208,7 @@ effect(() => {
 
 For a theme that follows the system setting, pass `media` to `vars`. The declarations sit under a media condition, and the browser picks the winner.
 
-```jsx
+```typescript
 import { vars } from '@hellajs/css';
 
 // Light values by default
@@ -235,7 +230,7 @@ vars({
 
 Use `@media` inside `style`. The condition inherits the generated class.
 
-```jsx
+```typescript
 import { style } from '@hellajs/css';
 
 const grid = style('grid', {
@@ -257,9 +252,9 @@ const grid = style('grid', {
 
 ### Keyframe Animations
 
-Use [`keyframes`](/reference/css/keyframes) for animation definitions. The returned name cannot collide with another animation's.
+Use [`keyframes`](/reference/css/keyframes) for animation definitions. The name comes from the definition, so it never clashes with a hand-picked name.
 
-```jsx
+```typescript
 import { keyframes, style } from '@hellajs/css';
 
 const spin = keyframes({
@@ -286,7 +281,7 @@ const spinner = style('spinner', {
 
 Use `undefined` to omit a property from the output. Style objects are static, so resolve conditions before the call.
 
-```jsx
+```typescript
 import { style } from '@hellajs/css';
 
 const isActive = true;
@@ -305,7 +300,7 @@ For classes that change at runtime, resolve a `cva` recipe at the call site. For
 
 Use [`removeStyle`](/reference/css/removestyle) with the same arguments to drop styles tied to a component's lifetime. Removing the DOM node does not remove the rules, so call it yourself.
 
-```jsx
+```typescript
 import { removeStyle, style } from '@hellajs/css';
 
 const styles = {
@@ -321,7 +316,7 @@ removeStyle('error', styles); // Zero references: the rule leaves the sheet
 
 Use [`removeVars`](/reference/css/removevars) to dispose a `vars` registration. Reactive entries dispose their effect at zero references.
 
-```jsx
+```typescript
 import { signal } from '@hellajs/core';
 import { removeVars, vars } from '@hellajs/css';
 

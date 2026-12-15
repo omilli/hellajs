@@ -6,7 +6,7 @@ Clear every CSS variable registration, cache, and reactive effect at once.
 
 Call `resetVars()` when every vars registration should go at once.
 
-```jsx
+```typescript
 import { resetVars, vars } from '@hellajs/css';
 
 const theme = vars({
@@ -39,7 +39,7 @@ function resetVars(): void
 
 `resetVars()` disposes every reactive effect [`vars`](/reference/css/vars) created, clears the registries and the static cache, and empties the `hella-vars` style element and every sheet created with a `host` option. Rules stay. [`resetCss`](/reference/css/resetcss) clears those.
 
-```jsx
+```typescript
 import { resetVars, vars } from '@hellajs/css';
 
 const theme = vars({
@@ -56,7 +56,7 @@ resetVars();
 
 Disposing the effects stops the style sheet updates. The signals keep their values and every other reader:
 
-```jsx
+```typescript
 import { signal } from '@hellajs/core';
 import { resetVars, vars } from '@hellajs/css';
 
@@ -80,7 +80,7 @@ isDark(true); // No CSS update after reset
 
 Use `resetVars()` between test runs, or when tearing down an app instance that owned its theme. The next test starts from an empty vars side:
 
-```jsx
+```typescript
 import { cssText, resetVars, vars } from '@hellajs/css';
 
 vars({

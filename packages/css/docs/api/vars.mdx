@@ -6,7 +6,7 @@ Define theme tokens as CSS custom properties and get `var()` references back.
 
 Pass an object of tokens. The result has the same shape with every value replaced by its `var()` reference, and nested objects flatten into hyphenated names.
 
-```jsx
+```typescript
 import { style, vars } from '@hellajs/css';
 
 const tokens = vars({
@@ -109,7 +109,7 @@ Writes made together reach the style sheet in one update, after the current sync
 
 Without the function wrapper the expression runs once, and the token freezes at that value. A signal passed bare still tracks, because a signal is a function. Any composed expression needs the wrapper:
 
-```jsx
+```typescript
 import { signal } from '@hellajs/core';
 import { vars } from '@hellajs/css';
 
@@ -137,7 +137,7 @@ vars({
 
 Keys convert when the name is written. Dots become hyphens, camelCase and letter-digit boundaries gain a hyphen, and the name lowercases. The result keeps the keys as you wrote them.
 
-```jsx
+```typescript
 import { cssText, vars } from '@hellajs/css';
 
 const tokens = vars({
@@ -162,7 +162,7 @@ An object with no function values is static, so equal objects share one registra
 
 A reactive object registered again with different `scoped`, `prefix`, `media`, `layer`, or `host` options throws. Use a separate object per scope so each gets its own effect:
 
-```jsx
+```typescript
 import { signal } from '@hellajs/core';
 import { vars } from '@hellajs/css';
 
@@ -189,7 +189,7 @@ vars({
 
 `scoped` limits where the variables apply, and `prefix` namespaces their names. The two combine.
 
-```jsx
+```typescript
 import { vars } from '@hellajs/css';
 
 const themeVars = vars({
@@ -215,7 +215,7 @@ Outside `.theme-container` the variables fall back to whatever else defines thos
 
 `media` places the declarations under a media condition, so the variables follow the environment instead of app state. System dark mode needs no reactivity:
 
-```jsx
+```typescript
 import { vars } from '@hellajs/css';
 
 // Default (light) values
@@ -307,7 +307,7 @@ Serialize what the CSS needs and keep objects such as `Date` instances out.
 
 Several `vars()` calls writing the same scope merge their keys instead of replacing each other. `removeVars` removes only the keys of the call it matches, so other calls' contributions survive.
 
-```jsx
+```typescript
 import { removeVars, vars } from '@hellajs/css';
 
 vars({

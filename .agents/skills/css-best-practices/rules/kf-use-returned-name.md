@@ -7,7 +7,7 @@ tags: keyframes, animation, hashing
 
 ## Use the keyframes return value in animation properties
 
-`keyframes()` registers the `@keyframes` rule under a content-hashed name and returns it: `kf-{hash}`, identical on client and server, collision-free by construction. That returned string is the only correct `animation`/`animation-name` value: hard-coding an assumed name matches no registered rule and the animation silently never runs. Hand-naming `@keyframes` through `css()` works but forfeits the hashed identity and the refcounted `removeKeyframes()` lifecycle.
+`keyframes()` registers the `@keyframes` rule under a content-hashed name and returns it: `kf-{hash}`, identical on client and server, derived from the step definitions. That returned string is the only correct `animation`/`animation-name` value: hard-coding an assumed name matches no registered rule and the animation silently never runs. Hand-naming `@keyframes` through `css()` works but forfeits the hashed identity and the refcounted `removeKeyframes()` lifecycle.
 
 **Incorrect (what is wrong):**
 

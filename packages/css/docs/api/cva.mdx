@@ -65,7 +65,7 @@ function cva<V extends CVAVariants, M extends CVAMedia>(config: {
 
 The class string lists `base` first, then each selected variant in config order, then every matching compound. Each selection owns its own class, so variants stack on one element instead of competing in one rule.
 
-```jsx
+```typescript
 import { cva } from '@hellajs/css';
 
 const badge = cva({
@@ -100,7 +100,7 @@ badge({
 
 A compound adds its `css` only when every selection it states matches the props. A partial match adds nothing, and a compound key missing from `variants` fails at compile time.
 
-```jsx
+```typescript
 import { cva } from '@hellajs/css';
 
 const button = cva({
@@ -141,7 +141,7 @@ A prop can be an object. Its `initial` key is the base selection, and breakpoint
 
 The `media` map names the breakpoints, so a typo in a breakpoint key fails at compile time. Share one breakpoint const across recipes:
 
-```jsx
+```typescript
 import { cva } from '@hellajs/css';
 
 // App-wide breakpoint consts; one source of truth, shared by every recipe
@@ -178,7 +178,7 @@ layout({
 
 Compounds match breakpoint selections with the same object shape:
 
-```jsx
+```typescript
 import { cva } from '@hellajs/css';
 
 const MEDIA = {
@@ -220,7 +220,7 @@ grid({
 
 Creating a recipe registers nothing. Each value, breakpoint selection, and compound gets its class the first time a render resolves it, so [`cssText`](/reference/css/csstext) collects only the styles a render used.
 
-```jsx
+```typescript
 import { cssText, cva } from '@hellajs/css';
 
 const button = cva({
@@ -255,7 +255,7 @@ Config mistakes surface in two places. A bad config shape throws when `cva()` ru
 
 A string in `base`, a variant value, or a compound's `css` joins the result as is, and no rule is generated. Use it to mix in classes from elsewhere, such as utility frameworks:
 
-```jsx
+```typescript
 import { cva } from '@hellajs/css';
 
 const input = cva({

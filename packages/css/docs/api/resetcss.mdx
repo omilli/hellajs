@@ -6,7 +6,7 @@ Clear every rule registered by [`css`](/reference/css/css), [`style`](/reference
 
 Call `resetCss()` when every css-side registration should go at once.
 
-```jsx
+```typescript
 import { resetCss, style } from '@hellajs/css';
 
 const button = style('btn', {
@@ -33,7 +33,7 @@ function resetCss(): void
 
 The rules, the keyframes, and their reference counts all go. `vars` registrations and the `hella-vars` sheet stay. Call [`resetVars`](/reference/css/resetvars) for those.
 
-```jsx
+```typescript
 import { css, resetCss, style } from '@hellajs/css';
 
 const buttonClass = style('btn', {
@@ -58,7 +58,7 @@ Sheets created with a `host` option are emptied too, and their `<style>` element
 
 Use `resetCss()` between test runs, during hot-module replacement, or when tearing down an app instance that owned its styles. The next test starts from an empty css side:
 
-```jsx
+```typescript
 import { cssText, resetCss, style } from '@hellajs/css';
 
 const button = style('btn', {

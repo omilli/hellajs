@@ -6,7 +6,7 @@ Remove the rules a [`css`](/reference/css/css) call registered once nothing uses
 
 Pass the same object and options the `css()` call used.
 
-```jsx
+```typescript
 import { css, removeCss } from '@hellajs/css';
 
 const styles = {
@@ -39,7 +39,7 @@ function removeCss(obj: CSSObject, options?: CSSOptions): void
 
 Every `css()` call that produces the same rules adds one reference, and every `removeCss` takes one away. The rules leave the style sheet at zero.
 
-```jsx
+```typescript
 import { css, removeCss } from '@hellajs/css';
 
 const sharedStyle = {
@@ -62,7 +62,7 @@ Removing a DOM node that used the rules changes nothing. Call `removeCss` yourse
 
 The rules are derived from the object again, so an equal object in any key order finds the registration and nothing needs to be stored. The server runs the same check, and only the sheet write needs a browser.
 
-```jsx
+```typescript
 import { css, cssText, removeCss } from '@hellajs/css';
 
 const base = {
@@ -86,7 +86,7 @@ console.log(cssText()); // "": the rules are gone
 
 Rules registered with a `host` option leave that host only when the same `host` is passed:
 
-```jsx
+```typescript
 import { css, removeCss } from '@hellajs/css';
 
 const el = document.createElement('my-card');
@@ -119,7 +119,7 @@ removeCss({
 
 A call that derives different rules finds nothing and does nothing. It never throws, and every option, `host` included, must match the creating call.
 
-```jsx
+```typescript
 import { css, cssText, removeCss } from '@hellajs/css';
 
 const base = {
@@ -143,7 +143,7 @@ console.log(cssText()); // "a {\n  color: inherit;\n}": the registration is inta
 
 The same check as in `css()` runs here, so a function property value throws with the same error. Build reactive values with [`vars`](/reference/css/vars).
 
-```jsx
+```typescript
 // ❌ Throws; the same rejection css() makes
 removeCss({
   a: {

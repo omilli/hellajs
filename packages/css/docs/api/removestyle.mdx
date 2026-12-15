@@ -6,7 +6,7 @@ Remove a class registered by [`style`](/reference/css/style) once nothing uses i
 
 Pass the same arguments the `style()` call used.
 
-```jsx
+```typescript
 import { removeStyle, style } from '@hellajs/css';
 
 const buttonStyle = {
@@ -48,7 +48,7 @@ function removeStyle(objs: readonly StyleObject[], options?: StyleOptions): void
 
 Every `style()` call whose arguments derive the same rules adds one reference, and every matching `removeStyle` takes one away. The rule stays until the last reference drops.
 
-```jsx
+```typescript
 import { removeStyle, style } from '@hellajs/css';
 
 const sharedStyle = {
@@ -73,7 +73,7 @@ The class and rules are derived from the arguments again, so an equal object in 
 
 A call that derives different rules finds nothing and does nothing. It never throws. The `label` and every option, `host` included, must match the creating call.
 
-```jsx
+```typescript
 // ✅ Matches; an equal object derives the same rules
 removeStyle('x', {
   color: 'red',
@@ -89,7 +89,7 @@ removeStyle('x', {
 
 The same check as in `style()` runs here, so a function property value throws with the same error. Build reactive values with [`vars`](/reference/css/vars).
 
-```jsx
+```typescript
 // ❌ Throws; the same rejection style() makes
 removeStyle({
   padding: () => '1rem',

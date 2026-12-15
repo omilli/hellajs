@@ -6,7 +6,7 @@ Write a component's styles as one object and get back a class name for the eleme
 
 Pass the declarations and put the returned class on the element. The optional leading string is a label that keeps the class readable in DevTools.
 
-```jsx
+```tsx
 import { style } from '@hellajs/css';
 
 const card = style('card', {
@@ -24,7 +24,7 @@ const Card = ({ title }: { title: string }) => (
 
 The same call takes an options object instead of the leading string:
 
-```jsx
+```typescript
 import { style } from '@hellajs/css';
 
 const card = style({
@@ -63,7 +63,7 @@ function style(objs: readonly StyleObject[], options?: StyleOptions): string;
 
 The class name comes from the object's content, so the same object always gets the same class on the server and the client, whatever the key order. Two components writing the same style share one rule.
 
-```jsx
+```typescript
 import { style } from '@hellajs/css';
 
 const primary = style('text', {
@@ -81,7 +81,7 @@ The label sits in front of the hash for readability. It does not change which ru
 
 Nested keys compose against the class. `&` is the class itself, a plain key is a descendant, and conditional at-rules such as `@media` inherit the class. `@keyframes`, `@font-face`, and `@layer` blocks stay global.
 
-```jsx
+```typescript
 import { style } from '@hellajs/css';
 
 const article = style('article', {
@@ -171,7 +171,7 @@ const head = `<style id="hella-css">${cssText()}</style>`;
 
 A function passed as a property value throws, at any nesting depth, on both platforms. Resolve the condition before the call and pick between classes at the attribute:
 
-```jsx
+```typescript
 // ❌ Throws; functions are not CSS values
 try {
   style({
@@ -192,7 +192,7 @@ For values that follow signals, use [`vars`](/reference/css/vars).
 
 The label does not change the rule. The same object under two labels gives two classes with identical rules, so use one label per distinct style.
 
-```jsx
+```typescript
 import { style } from '@hellajs/css';
 
 const primary = style('primary', {
@@ -208,7 +208,7 @@ const info = style('info', {
 
 Every registration holds a reference count. [`removeStyle`](/reference/css/removestyle) with the same arguments drops one and removes the rule at zero, and [`resetCss`](/reference/css/resetcss) clears every rule at once.
 
-```jsx
+```typescript
 import { removeStyle, style } from '@hellajs/css';
 
 const primary = style('primary', {

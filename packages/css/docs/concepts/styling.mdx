@@ -10,7 +10,7 @@ Write styles as JavaScript objects and get real CSS rules back. Every tool retur
 
 `style` takes CSS declarations and returns a class name. The optional leading string is a label that keeps the class readable in DevTools, as in `card-{hash}`.
 
-```jsx
+```tsx
 import { style } from '@hellajs/css';
 
 const card = style('card', {
@@ -67,7 +67,7 @@ const errorField = cx(field, fieldError);
 
 Falsy arguments drop, so a conditional class is just `condition && 'name'`.
 
-```jsx
+```typescript
 import { cx } from '@hellajs/css';
 
 const isComplete = true;
@@ -247,7 +247,7 @@ The compound contributes its own class only when every stated variant matches. E
 
 `css` covers what belongs to no component: element defaults, `@font-face`, page-wide rules. Top-level keys are raw selectors, and the call returns an empty string.
 
-```jsx
+```typescript
 import { css, reset } from '@hellajs/css';
 
 // The shipped preflight: margins, borders, typography, form controls
@@ -266,7 +266,7 @@ css({
 });
 ```
 
-Declarations must sit under a selector, or the call throws. Conditional at-rules keep the scope they are nested in, and definitional ones stay global. Full nesting and value rules live in the [css reference](/reference/css/css).
+Declarations must sit under a selector, or the call throws. Conditional at-rules keep the scope they are nested in, and definitional ones stay global. Full nesting and value rules live in the `css` reference.
 
 ## Variant Recipes
 
@@ -375,7 +375,7 @@ Static values are plain. Function values re-run when their signals change, so on
 
 Themes can also ride the cascade with no JavaScript state. Register two sets and let the browser pick the winner.
 
-```jsx
+```typescript
 import { vars } from '@hellajs/css';
 
 // Light values by default
@@ -397,9 +397,9 @@ vars({
 
 ## Keyframe Animations
 
-`keyframes` registers a `@keyframes` rule and returns its name. Two different animations never collide, and the same definition reuses one rule.
+`keyframes` registers a `@keyframes` rule and returns its name. Independently authored animations never share a hand-picked name, and the same definition reuses one rule.
 
-```jsx
+```typescript
 import { keyframes, style } from '@hellajs/css';
 
 const spin = keyframes({
@@ -456,7 +456,7 @@ Emit the tag with the `hella-css` id so the client reuses the delivered rules in
 
 The `class` attribute also accepts a function or an array. Both re-resolve when signals change, and falsy entries drop.
 
-```jsx
+```tsx
 type Todo = {
   done: boolean;
   text: string;
@@ -512,7 +512,7 @@ Each host owns its sheets, so component instances never share. Hosted styles nev
 
 Custom elements the HellaJS way are [`element`](/reference/dom/element) from the dom package. Light DOM is the default, so every `style()` and `vars()` registration applies with no `host` needed:
 
-```jsx
+```tsx
 import { element } from '@hellajs/dom';
 import { style } from '@hellajs/css';
 

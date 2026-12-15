@@ -6,7 +6,7 @@ Remove CSS variables registered by [`vars`](/reference/css/vars) once nothing us
 
 Pass the object the `vars()` call used. An equal object matches when the original has no function values.
 
-```jsx
+```typescript
 import { removeVars, vars } from '@hellajs/css';
 
 vars({
@@ -31,17 +31,17 @@ removeVars({
 ```typescript
 function removeVars<T extends CSSVarInputObject>(vars: T, options?: VarsOptions): void
 ```
-- `vars`: Object containing CSS variable definitions. For reactive vars, must be the same reference passed to `vars`; for static vars, a structurally equal object matches by hash
-- `options`: Optional configuration. Reactive entries are matched by reference and use the options recorded at the first `vars` call; `options` is consulted only to locate the static entry by hash
+- `vars`: Object containing CSS variable definitions. For reactive vars, must be the same reference passed to `vars`; for static vars, a structurally equal object with equal options matches
+- `options`: Optional configuration. A reactive entry is matched by reference and keeps the options of its first `vars` call; a static entry matches only when `options` equal the creating call's
 - **Returns**: `void`
 
 ## Key Concepts
 
 ### Static Objects Match by Content
 
-An object with no function values registers by its content and options, so an equal object removes it. The options must match the creating call. The `scoped`, `prefix`, and `host` options all count:
+An object with no function values registers by its content and options, so an equal object removes it. The options must match the creating call. The `scoped`, `prefix`, `media`, `layer`, and `host` options all count:
 
-```jsx
+```typescript
 import { removeVars, vars } from '@hellajs/css';
 
 vars({
@@ -67,7 +67,7 @@ removeVars({
 
 An object with any function value registers by reference. Pass the same object to remove it. An equal copy finds nothing.
 
-```jsx
+```typescript
 import { signal } from '@hellajs/core';
 import { removeVars, vars } from '@hellajs/css';
 
@@ -89,7 +89,7 @@ Disposal stops the style sheet updates. The signals keep their values and every 
 
 Several `vars()` calls can write the same scope. `removeVars` removes only the keys of the registration it matches:
 
-```jsx
+```typescript
 import { removeVars, vars } from '@hellajs/css';
 
 vars({
@@ -117,7 +117,7 @@ removeVars({
 
 `removeVars` is a no-op for input that no `vars()` call registered. Nothing throws and the style sheet does not change.
 
-```jsx
+```typescript
 import { removeVars } from '@hellajs/css';
 
 // Nothing registered these tokens: no throw, no style sheet change

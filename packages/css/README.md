@@ -8,7 +8,7 @@ A type-safe CSS-in-JS package with a tiny runtime footprint. Content-hashed scop
 - Scoped styles via `style()`: content-hashed classes (`{label}-{hash}`, letter-only when unlabeled), identical on client and server
 - Explicit globals via `css()`; typed variant recipes via `cva()`; class joining via `cx()`
 - Reactive CSS custom properties via `vars()` and signals
-- Collision-free `@keyframes` definitions via `keyframes()`
+- Content-hashed `@keyframes` names via `keyframes()`, so no hand-picked animation name clashes
 - Automatic memory management: reference-counted `remove*` / `reset*` pairs
 - Server-side critical CSS: the `cssText()` collector reads everything registered, and `cssText.css()` / `cssText.vars()` split it into per-sheet tags the client adopts at hydration
 
@@ -57,7 +57,7 @@ const buttonStyle = style('btn', {
   cursor: 'pointer',
   '&:hover': { opacity: 0.8 }
 });
-// "btn-kkkudgs"; the same class on client and server
+// "btn-cutgryd"; the same class on client and server
 
 <button class={buttonStyle}>
   Styled Button

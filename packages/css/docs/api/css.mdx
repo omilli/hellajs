@@ -6,7 +6,7 @@ Write global CSS rules from a JavaScript object and add them to the page.
 
 Pass an object whose top-level keys are selectors. The call registers the rules and returns an empty string.
 
-```jsx
+```typescript
 import { css } from '@hellajs/css';
 
 css({
@@ -41,7 +41,7 @@ function css(obj: CSSObject, options?: CSSOptions): string
 
 Nested keys compose against their parent selector. `&` is the parent, a plain key is a descendant, and a conditional at-rule inherits the parent.
 
-```jsx
+```typescript
 import { css } from '@hellajs/css';
 
 css({
@@ -71,7 +71,7 @@ css({
 
 Every `@` rule works as a key. A conditional one such as `@media` keeps the selector it is nested under, and a definitional one such as `@font-face` stays global.
 
-```jsx
+```typescript
 import { css } from '@hellajs/css';
 
 css({
@@ -100,9 +100,9 @@ At the top level a conditional at-rule must hold selectors, not bare declaration
 
 ### Value Rules
 
-Numbers append `px` unless the property takes no unit, such as `zIndex` or `opacity`, or the key is a `--` custom property. Typos in property names fail at compile time.
+Numbers append `px` unless the property takes no unit, such as `zIndex` or `opacity`, or the key is a `--` custom property. A misspelled property name is not a type error, because any key can be a selector. The browser drops the unknown declaration.
 
-```jsx
+```typescript
 import { css } from '@hellajs/css';
 
 css({
@@ -137,7 +137,7 @@ Arrays join with commas, so font stacks and transition lists are one value. `con
 
 Calling `css()` again with an object that produces the same rules adds a reference instead of a second copy. Three such calls need three [`removeCss`](/reference/css/removecss) calls before the rules leave the style sheet.
 
-```jsx
+```typescript
 import { css, cssText, removeCss } from '@hellajs/css';
 
 const link = {
@@ -164,7 +164,7 @@ An equal object in any key order matches the same registration.
 
 Pass `host` to create the `<style>` element inside a shadow root instead of `document.head`. Each host owns its own sheet and its own reference counts.
 
-```jsx
+```typescript
 import { css } from '@hellajs/css';
 
 class MyCard extends HTMLElement {
@@ -200,7 +200,7 @@ Styles injected with a `host` never reach `document.head`. `removeCss` with the 
 
 A declaration with no selector in scope would be dropped by the browser, so `css()` throws instead. The same object throws in `removeCss` and on the server.
 
-```jsx
+```typescript
 // ❌ Throws: top-level declarations have no selector
 css({
   color: 'red',
@@ -233,7 +233,7 @@ One more check runs when a rule reaches the style sheet. A rule the browser cann
 
 Each part of a comma-separated nested key composes on its own. A part with `&` substitutes the parent at every `&`, and a part without one becomes a descendant.
 
-```jsx
+```typescript
 import { css } from '@hellajs/css';
 
 // ✅ Both parts scoped; no & repetition
