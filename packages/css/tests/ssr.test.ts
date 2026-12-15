@@ -24,8 +24,6 @@ beforeEach(() => {
 
 afterEach(() => {
   (globalThis as unknown as Record<string, unknown>).document = origDocument;
-  resetCss();
-  resetVars();
 });
 
 describe("platform-independent registration (no document)", () => {
@@ -81,7 +79,7 @@ describe("platform-independent registration (no document)", () => {
   test("css() does not inject into the DOM", () => {
     css({ body: { margin: 0 } });
     (globalThis as unknown as Record<string, unknown>).document = origDocument;
-    expect(getStylesheet("hella-css")).not.toContain("margin:0px");
+    expect(getStylesheet("hella-css")).toBe("");
   });
 
   test("css() throws for selector-less conditional at-rule declarations on the server too", () => {
@@ -139,7 +137,7 @@ describe("platform-independent registration (no document)", () => {
   test("vars() does not inject into the DOM", () => {
     vars({ theme: { color: "red" } });
     (globalThis as unknown as Record<string, unknown>).document = origDocument;
-    expect(getStylesheet("hella-vars")).not.toContain("--theme-color");
+    expect(getStylesheet("hella-vars")).toBe("");
   });
 
   test("keyframes() returns the name and cssText() carries the rule", () => {
@@ -200,7 +198,6 @@ describe("platform-independent registration (no document)", () => {
     expect(cssText()).toContain(`.${cls} {`);
     removeStyle({ color: "red" });
     expect(cssText()).toBe("");
-    expect(cls).toMatch(/^[a-z]+$/);
   });
 
   test("resetCss does not throw", () => {

@@ -1,19 +1,14 @@
-import { describe, expect, test, beforeEach, afterEach } from "vite-plus/test";
-import { resetTestState, suppressConsole } from "@utils/test-helpers.js";
+import { describe, expect, test, beforeEach } from "vite-plus/test";
+import { resetTestState, suppressConsoleEachTest } from "@utils/test-helpers.js";
 import { style, removeStyle, cssText } from "@hellajs/css";
-
-let sup: ReturnType<typeof suppressConsole>;
 
 beforeEach(() => {
   resetTestState();
-  // happy-dom rejects @layer insertRule, so every registration here triggers
-  // the skip-with-warning path — capture instead of print.
-  sup = suppressConsole();
 });
 
-afterEach(() => {
-  sup.restore();
-});
+// happy-dom rejects @layer insertRule, so every registration here triggers
+// the skip-with-warning path — capture instead of print.
+suppressConsoleEachTest();
 
 describe("style layer", () => {
   test("layer wraps the class rule text without changing the class name", () => {

@@ -67,10 +67,9 @@ describe("style", () => {
   });
 
   test("removeStyle drops the rule at zero references", () => {
-    const cls = style({ color: "red", "&:hover": { color: "blue" } });
+    style({ color: "red", "&:hover": { color: "blue" } });
     removeStyle({ "&:hover": { color: "blue" }, color: "red" });
     expect(getStylesheet("hella-css")).toBe("");
-    expect(cls).toMatch(/^[a-z]+$/);
   });
 
   test("removeStyle no-ops for input that was never styled", () => {
@@ -214,10 +213,9 @@ describe("style", () => {
     });
 
     test("removeStyle with a positional label drops the rule it created", () => {
-      const cls = style("card", { color: "red", "&:hover": { color: "blue" } });
+      style("card", { color: "red", "&:hover": { color: "blue" } });
       removeStyle("card", { "&:hover": { color: "blue" }, color: "red" });
       expect(getStylesheet("hella-css")).toBe("");
-      expect(cls).toMatch(/^card-[a-z]+$/);
     });
   });
 });

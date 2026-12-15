@@ -1,4 +1,5 @@
 import { describe, expect, test, beforeEach } from "vite-plus/test";
+import { flush } from "@hellajs/core";
 import { resetTestState, getStylesheet, getHostStylesheet } from "@utils/test-helpers.js";
 import {
   css,
@@ -16,7 +17,7 @@ beforeEach(() => {
   resetTestState();
 });
 
-describe("css style host", () => {
+describe("host option", () => {
   test("css with host creates the style element inside the host, not the document head", () => {
     const shadowRoot = createShadowHost();
 
@@ -72,14 +73,16 @@ describe("css style host", () => {
     expect(getHostStylesheet(shadowRoot)).toBe("");
   });
 
-  test("vars with host writes into the host sheet and composes with :host scope", () => {
-    const defaultScoped = createShadowHost();
-    vars({ a: 1 }, { host: defaultScoped });
-    expect(getHostStylesheet(defaultScoped)).toBe(":root{--a:1}");
+  test("vars with host writes into the host style element under the default :root scope", () => {
+    const host = createShadowHost();
+    vars({ a: 1 }, { host });
+    expect(getHostStylesheet(host)).toBe(":root{--a:1}");
+  });
 
-    const hostScoped = createShadowHost();
-    vars({ a: 1 }, { host: hostScoped, scoped: ":host" });
-    expect(getHostStylesheet(hostScoped)).toBe(":host{--a:1}");
+  test("vars with host and a :host scope writes the :host rule", () => {
+    const host = createShadowHost();
+    vars({ a: 1 }, { host, scoped: ":host" });
+    expect(getHostStylesheet(host)).toBe(":host{--a:1}");
   });
 
   test("default path without host lands in the document head unchanged", () => {
@@ -150,5 +153,8 @@ describe("css style host", () => {
     expect(() => vars(varsObj, { host: second })).toThrow(
       "[css] vars: reactive vars object already registered with different options",
     );
+    flush();
+    expect(getHostStylesheet(first)).toBe(":root{--color:red}");
+    expect(getHostStylesheet(second)).toBe("");
   });
 });

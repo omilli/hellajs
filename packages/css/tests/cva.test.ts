@@ -1,6 +1,7 @@
 import { describe, test, expect, beforeEach } from "vite-plus/test";
 import { resetTestState, getStylesheet } from "@utils/test-helpers.js";
 import { cva, cssText, removeStyle } from "@hellajs/css";
+import { withoutDocument } from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -150,20 +151,13 @@ describe("cva", () => {
   });
 
   test("returns the same classes on the server and cssText carries the called styles", () => {
-    const doc = globalThis.document;
-    (globalThis as unknown as Record<string, unknown>).document = undefined;
-    let serverClasses: string;
-    let serverText: string;
-    try {
+    const [serverClasses, serverText] = withoutDocument((): [string, string] => {
       const serverButton = cva({
         base: { padding: "1rem" },
         variants: { size: { sm: { fontSize: 12 } } },
       });
-      serverClasses = serverButton({ size: "sm" });
-      serverText = cssText();
-    } finally {
-      (globalThis as unknown as Record<string, unknown>).document = doc;
-    }
+      return [serverButton({ size: "sm" }), cssText()];
+    });
     const clientButton = cva({
       base: { padding: "1rem" },
       variants: { size: { sm: { fontSize: 12 } } },

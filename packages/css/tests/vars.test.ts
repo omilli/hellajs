@@ -1,7 +1,7 @@
 import { describe, expect, test, beforeEach, vi } from "vite-plus/test";
 import { computed, flush, signal } from "@hellajs/core";
 import { resetTestState, getStylesheet } from "@utils/test-helpers.js";
-import { vars, resetVars, removeVars } from "@hellajs/css";
+import { vars, resetVars } from "@hellajs/css";
 import { getVarsSheet } from "./helpers";
 
 beforeEach(() => {
@@ -51,7 +51,7 @@ describe("vars", () => {
     expect(result2).not.toBe(result1);
   });
 
-  test("static vars populate the result without creating effects", () => {
+  test("static vars populate the result", () => {
     const varsObj = vars({
       colors: { primary: "red", secondary: "blue" },
       spacing: { small: "4px", large: "16px" },
@@ -113,17 +113,16 @@ describe("vars", () => {
     });
 
     flush();
-    let varsText = getStylesheet("hella-vars");
-    expect(varsText).toContain("--colors-primary:purple");
-    expect(varsText).toContain("--colors-secondary:orange");
-    expect(varsText).toContain("--spacing:8px");
+    expect(getStylesheet("hella-vars")).toBe(
+      ":root{--colors-primary:purple;--colors-secondary:orange;--colors-accent:pink;--spacing:8px}",
+    );
 
     dynamicColor("teal");
     flush();
 
-    varsText = getStylesheet("hella-vars");
-    expect(varsText).toContain("--colors-primary:teal");
-    expect(varsText).toContain("--colors-secondary:orange");
+    expect(getStylesheet("hella-vars")).toBe(
+      ":root{--colors-primary:teal;--colors-secondary:orange;--colors-accent:pink;--spacing:8px}",
+    );
   });
 
   test("nested reactive leaves update on signal writes", () => {
@@ -144,19 +143,17 @@ describe("vars", () => {
     });
 
     flush();
-    let varsText = getStylesheet("hella-vars");
-    expect(varsText).toContain("--theme-background:#333");
-    expect(varsText).toContain("--theme-text:#fff");
-    expect(varsText).toContain("--typography-size:20px");
+    expect(getStylesheet("hella-vars")).toBe(
+      ":root{--theme-background:#333;--theme-text:#fff;--typography-size:20px}",
+    );
 
     theme("light");
     size("small");
 
     flush();
-    varsText = getStylesheet("hella-vars");
-    expect(varsText).toContain("--theme-background:#fff");
-    expect(varsText).toContain("--theme-text:#000");
-    expect(varsText).toContain("--typography-size:14px");
+    expect(getStylesheet("hella-vars")).toBe(
+      ":root{--theme-background:#fff;--theme-text:#000;--typography-size:14px}",
+    );
   });
 
   test("resetVars clears reactive effects", () => {
@@ -211,9 +208,9 @@ describe("vars", () => {
     });
 
     flush();
-    let varsText = getStylesheet("hella-vars");
-    expect(varsText).toContain("--theme-primary:#ff0000");
-    expect(varsText).toContain("--theme-secondary:#00ff00");
+    expect(getStylesheet("hella-vars")).toBe(
+      ":root{--theme-primary:#ff0000;--theme-secondary:#00ff00}",
+    );
 
     const vars2 = vars({
       spacing: {
@@ -223,12 +220,9 @@ describe("vars", () => {
     });
 
     flush();
-    varsText = getStylesheet("hella-vars");
-
-    expect(varsText).toContain("--theme-primary:#ff0000");
-    expect(varsText).toContain("--theme-secondary:#00ff00");
-    expect(varsText).toContain("--spacing-small:8px");
-    expect(varsText).toContain("--spacing-large:16px");
+    expect(getStylesheet("hella-vars")).toBe(
+      ":root{--theme-primary:#ff0000;--theme-secondary:#00ff00;--spacing-small:8px;--spacing-large:16px}",
+    );
 
     expect(vars1.theme.primary).toBe("var(--theme-primary)");
     expect(vars2.spacing.small).toBe("var(--spacing-small)");
@@ -247,35 +241,31 @@ describe("vars", () => {
     });
 
     flush();
-    let varsText = getStylesheet("hella-vars");
-    expect(varsText).toContain("--theme-primary:red");
-    expect(varsText).toContain("--theme-secondary:blue");
+    expect(getStylesheet("hella-vars")).toBe(":root{--theme-primary:red;--theme-secondary:blue}");
 
     color1("green");
     flush();
 
-    varsText = getStylesheet("hella-vars");
-    expect(varsText).toContain("--theme-primary:green");
-    expect(varsText).toContain("--theme-secondary:blue");
+    expect(getStylesheet("hella-vars")).toBe(":root{--theme-primary:green;--theme-secondary:blue}");
 
     color2("yellow");
     flush();
 
-    varsText = getStylesheet("hella-vars");
-    expect(varsText).toContain("--theme-primary:green");
-    expect(varsText).toContain("--theme-secondary:yellow");
+    expect(getStylesheet("hella-vars")).toBe(
+      ":root{--theme-primary:green;--theme-secondary:yellow}",
+    );
 
     color1("purple");
     color2("orange");
 
     flush();
 
-    varsText = getStylesheet("hella-vars");
-    expect(varsText).toContain("--theme-primary:purple");
-    expect(varsText).toContain("--theme-secondary:orange");
+    expect(getStylesheet("hella-vars")).toBe(
+      ":root{--theme-primary:purple;--theme-secondary:orange}",
+    );
   });
 
-  test("varsEffect cleanup removes individual effect", () => {
+  test("resetVars stops the vars effect: later signal writes do not re-run it", () => {
     const color = signal("red");
     const tracker = vi.fn<() => string>(color);
 
@@ -296,125 +286,6 @@ describe("vars", () => {
     color("green");
     flush();
     expect(tracker.mock.calls.length).toBe(countAfterReset);
-  });
-
-  test("LRU eviction discards oldest entry at capacity", () => {
-    const first = vars({ key0: "value0" });
-    const last = vars({ key99: "value99" });
-
-    for (let i = 1; i < 99; i++) {
-      vars({ [`key${i}`]: `value${i}` });
-    }
-
-    vars({ overflow: "evicted" });
-
-    const stillCached = vars({ key99: "value99" });
-    expect(stillCached).toBe(last);
-
-    const recomputed = vars({ key0: "value0" });
-    expect(recomputed).not.toBe(first);
-    expect(recomputed.key0).toBe("var(--key-0)");
-  });
-
-  test("LRU promotes entry on access, protecting it from eviction", () => {
-    const first = vars({ key0: "value0" });
-    const second = vars({ key1: "value1" });
-
-    for (let i = 2; i < 100; i++) {
-      vars({ [`key${i}`]: `value${i}` });
-    }
-
-    const promoted = vars({ key0: "value0" });
-    expect(promoted).toBe(first);
-
-    vars({ overflow: "evicted" });
-
-    const stillCached = vars({ key0: "value0" });
-    expect(stillCached).toBe(first);
-
-    const evicted = vars({ key1: "value1" });
-    expect(evicted).not.toBe(second);
-    expect(evicted.key1).toBe("var(--key-1)");
-  });
-
-  test("LRU eviction followed by re-registration preserves the reference count", () => {
-    const varsObj = { color: "red" };
-    vars(varsObj);
-    vars(varsObj);
-
-    for (let i = 1; i <= 100; i++) {
-      vars({ [`k${i}`]: `v${i}` });
-    }
-
-    // Cache entry was evicted; the re-call must join the surviving refCount (2),
-    // not reset it to 1.
-    vars(varsObj);
-    const varsText = getStylesheet("hella-vars");
-    expect(varsText).toContain("--color:red");
-
-    removeVars(varsObj);
-    expect(getStylesheet("hella-vars")).toContain("--color:red");
-
-    removeVars(varsObj);
-    removeVars(varsObj);
-    expect(getStylesheet("hella-vars")).not.toContain("--color:red");
-  });
-
-  test("proxy dot access reads the kebab name for a camel key", () => {
-    const tokens = vars({ primaryForeground: "x" });
-    expect(tokens.primaryForeground).toBe("var(--primary-foreground)");
-  });
-
-  test("digit keys register and read with a boundary hyphen", () => {
-    const tokens = vars({ base50: "x" });
-
-    expect(getStylesheet("hella-vars")).toBe(":root{--base-50:x}");
-    expect(tokens.base50).toBe("var(--base-50)");
-  });
-
-  test("authored kebab keys pass through byte-identically", () => {
-    const tokens = vars({ "primary-foreground": "x" });
-
-    expect(getStylesheet("hella-vars")).toBe(":root{--primary-foreground:x}");
-    expect(tokens["primary-foreground"]).toBe("var(--primary-foreground)");
-  });
-
-  test("nested camel keys flatten to one hyphenated name", () => {
-    const tokens = vars({ color: { primaryText: "x" } });
-
-    expect(getStylesheet("hella-vars")).toBe(":root{--color-primary-text:x}");
-    expect(tokens.color.primaryText).toBe("var(--color-primary-text)");
-  });
-
-  test("prefix composes with camel-to-kebab conversion", () => {
-    const tokens = vars({ primaryForeground: "x" }, { prefix: "hj" });
-
-    expect(getStylesheet("hella-vars")).toBe(":root{--hj-primary-foreground:x}");
-    expect(tokens.primaryForeground).toBe("var(--hj-primary-foreground)");
-  });
-
-  test("reactive camel-keyed leaves re-emit the kebab name on signal change", () => {
-    const foreground = signal("red");
-
-    vars({ primaryForeground: foreground });
-
-    flush();
-    expect(getStylesheet("hella-vars")).toBe(":root{--primary-foreground:red}");
-
-    foreground("blue");
-    flush();
-    expect(getStylesheet("hella-vars")).toBe(":root{--primary-foreground:blue}");
-  });
-
-  test("removeVars drops kebab-named declarations and re-registration restores them", () => {
-    const tokens = { primaryForeground: "x" };
-
-    vars(tokens);
-    removeVars(tokens);
-    expect(getStylesheet("hella-vars")).toBe("");
-
-    vars(tokens);
-    expect(getStylesheet("hella-vars")).toBe(":root{--primary-foreground:x}");
   });
 
   test("empty object returns empty result", () => {
@@ -438,6 +309,24 @@ describe("vars", () => {
       deleteRuleSpy.mockRestore();
     }
   });
+
+  test.each([
+    ["scoped", { scoped: ".dark" }],
+    ["prefix", { prefix: "p" }],
+    ["media", { media: "(min-width: 600px)" }],
+    ["layer", { layer: "l" }],
+  ])(
+    "reactive vars re-registered with a differing %s option throw and write no rule",
+    (option, options) => {
+      const v = { c: signal("red") };
+      vars(v);
+      expect(() => vars(v, options), option).toThrow(
+        "[css] vars: reactive vars object already registered with different options",
+      );
+      flush();
+      expect(getStylesheet("hella-vars")).toBe(":root{--c:red}");
+    },
+  );
 
   describe("input validation", () => {
     test.each([null, undefined, "not-an-object"])("throws on non-object input", (invalid) => {

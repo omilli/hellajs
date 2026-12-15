@@ -105,5 +105,13 @@ describe("keyframes", () => {
         "[css] function values are not supported",
       );
     });
+
+    test.each([null, undefined, "not-an-object"])(
+      "removeKeyframes throws on non-object input",
+      (invalid) => {
+        // @ts-expect-error - testing invalid input
+        expect(() => removeKeyframes(invalid)).toThrow("[css] removeKeyframes:");
+      },
+    );
   });
 });

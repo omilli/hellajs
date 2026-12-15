@@ -1,7 +1,7 @@
 import { describe, expect, test, beforeEach } from "vite-plus/test";
 import { resetTestState, getStylesheet } from "@utils/test-helpers.js";
 import { css, cssText, style, resetCss, removeCss } from "@hellajs/css";
-import { getCssSheet } from "./helpers";
+import { getCssSheet, withoutDocument } from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -13,15 +13,12 @@ describe("css", () => {
     expect(result).toBe("");
   });
 
-  test("global with selector keys", () => {
+  test("injects each selector-keyed rule in authoring order", () => {
     css({
       ".card": { padding: "1rem" },
       ".card-title": { fontSize: "1.25rem" },
     });
-    const content = getStylesheet("hella-css");
-    expect(content).toContain(".card{padding:1rem}");
-    expect(content).toContain(".card-title{font-size:1.25rem}");
-    expect(content).toBe(".card{padding:1rem}.card-title{font-size:1.25rem}");
+    expect(getStylesheet("hella-css")).toBe(".card{padding:1rem}.card-title{font-size:1.25rem}");
   });
 
   test("global nesting composes descendant selectors", () => {
@@ -58,9 +55,7 @@ describe("css", () => {
   test("multiple global styles accumulate", () => {
     css({ body: { margin: "0" } });
     css({ "*": { boxSizing: "border-box" } });
-    const content = getStylesheet("hella-css");
-    expect(content).toContain("body{margin:0px}");
-    expect(content).toContain("*{box-sizing:border-box}");
+    expect(getStylesheet("hella-css")).toBe("body{margin:0px}*{box-sizing:border-box}");
   });
 
   test("kebab-case unitless property emits without px", () => {
@@ -101,21 +96,16 @@ describe("css", () => {
     // happy-dom rejects statement inserts (a warn), so refcounting is asserted
     // via the server registration — cssText() reads the same map on both
     // platforms.
-    const savedDocument = globalThis.document;
-    let afterOne: string;
-    let afterTwo: string;
-    (globalThis as unknown as Record<string, unknown>).document = undefined;
-    try {
+    const [afterOne, afterTwo] = withoutDocument((): [string, string] => {
       const statement = { "@import": 'url("x.css")' };
       css(statement);
       css(statement);
       removeCss(statement);
-      afterOne = cssText();
+      const afterOne = cssText();
       removeCss(statement);
-      afterTwo = cssText();
-    } finally {
-      (globalThis as unknown as Record<string, unknown>).document = savedDocument;
-    }
+      const afterTwo = cssText();
+      return [afterOne, afterTwo];
+    });
     expect(afterOne).toBe('@import url("x.css");');
     expect(afterTwo).toBe("");
   });

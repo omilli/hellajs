@@ -50,4 +50,4 @@ css({
 });
 ```
 
-Reference: `packages/css/lib/internal/sheet.ts getSheet` and `packages/css/tests/style-host.test.ts` and `packages/css/docs/concepts/styling.mdx`
+Reference: `packages/css/lib/internal/sheet.ts getSheet` and `packages/css/tests/host.test.ts` and `packages/css/docs/concepts/styling.mdx`

@@ -70,24 +70,22 @@ describe("removeVars", () => {
     vars({ typography: { size: "16px" } });
     flush();
 
-    let varsText = getStylesheet("hella-vars");
-    expect(varsText).toContain("--theme-primary:red");
-    expect(varsText).toContain("--spacing-small:8px");
-    expect(varsText).toContain("--typography-size:16px");
+    expect(getStylesheet("hella-vars")).toBe(
+      ":root{--theme-primary:red;--spacing-small:8px;--typography-size:16px}",
+    );
 
     removeVars({ theme: { primary: "red" }, spacing: { small: "8px" } });
     flush();
 
-    varsText = getStylesheet("hella-vars");
-    expect(varsText).not.toContain("--theme-primary:red");
-    expect(varsText).not.toContain("--spacing-small:8px");
-    expect(varsText).toContain("--typography-size:16px");
+    expect(getStylesheet("hella-vars")).toBe(":root{--typography-size:16px}");
   });
 
   test("unknown input is a no-op", () => {
-    expect(() => {
-      removeVars({ nonexistent: "value" });
-    }).not.toThrow();
+    vars({ a: 1 });
+    flush();
+    removeVars({ nonexistent: "value" });
+    flush();
+    expect(getStylesheet("hella-vars")).toBe(":root{--a:1}");
   });
 
   test("scoped removeVars removes from correct scope", () => {
@@ -125,16 +123,12 @@ describe("removeVars", () => {
     vars({ secondary: "blue" }, { scoped: ".comp2" });
     flush();
 
-    let varsText = getStylesheet("hella-vars");
-    expect(varsText).toContain(".comp1");
-    expect(varsText).toContain(".comp2");
+    expect(getStylesheet("hella-vars")).toBe(".comp1{--primary:red}.comp2{--secondary:blue}");
 
     removeVars({ primary: "red" }, { scoped: ".comp1" });
     flush();
 
-    varsText = getStylesheet("hella-vars");
-    expect(varsText).not.toContain(".comp1");
-    expect(varsText).toContain(".comp2");
+    expect(getStylesheet("hella-vars")).toBe(".comp2{--secondary:blue}");
   });
 
   test("removing an earlier scoped bucket leaves later buckets exactly removable", () => {
@@ -151,20 +145,19 @@ describe("removeVars", () => {
     expect(getStylesheet("hella-vars")).toBe("");
   });
 
-  test("removeVars at zero refs removes from cache and registry", () => {
-    vars({ key: "value" });
-
+  test("removeVars at zero refs evicts the cache entry: a re-registration builds a new result", () => {
     const result1 = vars({ key: "value" });
-    expect(result1.key).toBe("var(--key)");
+    expect(vars({ key: "value" })).toBe(result1);
 
     removeVars({ key: "value" });
     removeVars({ key: "value" });
 
-    const result2 = vars({ key: "value" });
-    expect(result2.key).toBe("var(--key)");
+    expect(vars({ key: "value" })).not.toBe(result1);
+    flush();
+    expect(getStylesheet("hella-vars")).toBe(":root{--key:value}");
   });
 
-  test("reactive refCount: two calls, one remove leaves effect active", () => {
+  test("reactive removal keeps the effect active until the last reference is removed", () => {
     const color = signal("red");
     const varsObj = { primary: color };
 
@@ -183,7 +176,7 @@ describe("removeVars", () => {
 
     removeVars(varsObj);
     flush();
-    expect(getStylesheet("hella-vars") ?? "").toBe("");
+    expect(getStylesheet("hella-vars")).toBe("");
   });
 
   describe("input validation", () => {

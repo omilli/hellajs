@@ -94,6 +94,8 @@ describe("cva responsive", () => {
     expect(() =>
       // @ts-expect-error - xxl is not a configured breakpoint
       button({ size: { xxl: "lg" } }),
-    ).toThrow();
+    ).toThrow(
+      '[css] cva: unknown breakpoint "xxl" for variant "size" — add it to the media config',
+    );
   });
 });

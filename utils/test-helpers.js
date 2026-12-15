@@ -1,3 +1,4 @@
+import { afterEach, beforeEach } from "vite-plus/test";
 import { resetDom } from "@hellajs/dom";
 import { resetHeadless } from "@hellajs/headless";
 import { resetCss, resetVars } from "@hellajs/css";
@@ -149,4 +150,20 @@ export function resetTestState(html = '<div id="app"></div>') {
   const styles = document.querySelectorAll("style");
   let i = styles.length;
   while (i--) styles[i]?.remove();
+}
+
+/**
+ * Patches console.error/warn for every test in the calling file — call once at
+ * file scope, after the imports. Returns a getter for the live handle
+ * (`errors`, `warns`, `restore`), read inside a test.
+ */
+export function suppressConsoleEachTest() {
+  let current;
+  beforeEach(() => {
+    current = suppressConsole();
+  });
+  afterEach(() => {
+    current?.restore();
+  });
+  return () => current;
 }

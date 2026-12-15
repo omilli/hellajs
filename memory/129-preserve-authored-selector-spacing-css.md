@@ -7,8 +7,11 @@ confirmed: 2026-12-15
 
 # Why
 
-`packages/css/tests/reset.test.ts` ("emits the exact preflight text") asserts the
-server `cssText()` of `css(reset)` verbatim, including authored `", "` spacing in
+`packages/css/tests/reset.test.ts` ("emits the preflight as 36 top-level rules with exact
+text") asserts the
+server `cssText()` of `css(reset)` as 36 top-level rules with three pinned
+byte-exact (`rules[0]` the universal block, `rules[5]` the `a` block, `rules[24]`
+the `@supports` block), including authored `", "` spacing in
 top-level group keys like `"*, ::after, ::before, ::backdrop, ::file-selector-button"`
 (`packages/css/lib/reset.ts`). Any emission change that trims parts or normalizes the
 comma join (bare `,`) rewrites that text and fails the suite even though the CSS
@@ -21,11 +24,12 @@ prefix supplies its own boundary).
 
 `composeNestedSelector` in `packages/css/lib/internal/emit.ts` keeps raw slices for `&`-substituted
 and top-level (no-parent) parts and trims only descendant-composed parts before
-`composed.join(",")`. `packages/css/tests/reset.test.ts` ("emits the exact preflight text")
+`composed.join(",")`. `packages/css/tests/reset.test.ts` ("emits the preflight as 36 top-level rules with exact text")
 pins the authored `", "` spacing of `packages/css/lib/reset.ts`'s leading selector block,
 and `packages/css/tests/ssr.test.ts` pins both preserved `", "` on `&`-substituted parts
 ("commas inside quoted attribute values never split in cssText()") and trimmed bare `","`
 on descendant parts ("comma groups compose per part and parenthesized commas never split
 in cssText()"). A bare-`,` canonicalizing variant failed `node ./scripts/coverage.ts css`
-on reset.test.ts "emits the exact preflight text" (281 passed, 1 failed; 2026-11-10);
-`node ./scripts/coverage.ts css` passes 289/289 across 23 test files (2026-12-13).
+on reset.test.ts's leading-block assert (then titled "emits the exact preflight text";
+281 passed, 1 failed; 2026-11-10); `vp run coverage css` passes 294/294 across 25 test
+files (2026-12-15).

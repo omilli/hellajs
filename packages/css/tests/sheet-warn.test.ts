@@ -47,7 +47,7 @@ describe("css platform-rejected rules", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  test("phantom indexMap entry is not created when insertRule throws", () => {
+  test("a rejected insert leaves no stale slot: the next rule lands at its exact index", () => {
     // happy-dom rejects @layer, so insertRule will throw.
     // The phantom entry bug would cause a subsequent supported rule to
     // be injected at a stale index, corrupting the sheet.
@@ -63,7 +63,7 @@ describe("css platform-rejected rules", () => {
     expect(content).toContain("body");
   });
 
-  test("statement insert rejection warns and leaves no stale index", () => {
+  test("a rejected statement insert leaves no stale slot: the next rule lands at its exact index", () => {
     // happy-dom rejects every block-less statement form, so the @import insert
     // fails; the phantom indexMap entry would push a later rule to a stale
     // index — the same corruption shape pinned for @layer above.

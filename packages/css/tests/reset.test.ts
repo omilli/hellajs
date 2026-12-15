@@ -1,19 +1,15 @@
-import { describe, expect, test, beforeEach, afterEach } from "vite-plus/test";
-import { resetTestState, getStylesheet, suppressConsole } from "@utils/test-helpers.js";
+import { describe, expect, test, beforeEach } from "vite-plus/test";
+import { resetTestState, getStylesheet, suppressConsoleEachTest } from "@utils/test-helpers.js";
 import { css, cssText, removeCss, reset } from "@hellajs/css";
-
-let sup: ReturnType<typeof suppressConsole>;
+import { getCssSheet, withoutDocument } from "./helpers";
 
 beforeEach(() => {
   resetTestState();
-  // happy-dom may reject vendor-prefixed preflight selectors at insertRule,
-  // which warns per rejection — capture instead of print.
-  sup = suppressConsole();
 });
 
-afterEach(() => {
-  sup.restore();
-});
+// happy-dom may reject vendor-prefixed preflight selectors at insertRule,
+// which warns per rejection — capture instead of print.
+suppressConsoleEachTest();
 
 describe("reset", () => {
   test("registers the preflight rules as globals", () => {
@@ -23,29 +19,28 @@ describe("reset", () => {
     expect(sheet).toContain("box-sizing:border-box");
     expect(sheet).toContain("line-height:1.5");
     expect(sheet).toContain("list-style:none");
+    expect(getCssSheet().cssRules.length).toBe(36);
   });
 
-  test("emits the exact preflight text", () => {
+  test("emits the preflight as 36 top-level rules with exact text", () => {
     css(reset);
-
-    const text = cssText();
-    expect(
-      text.startsWith(
-        `*, ::after, ::before, ::backdrop, ::file-selector-button {
+    const rules = cssText()
+      .split("\n}\n")
+      .map((rule, i, all) => (i < all.length - 1 ? `${rule}\n}` : rule));
+    expect(rules).toHaveLength(36);
+    expect(rules[0]).toBe(`*, ::after, ::before, ::backdrop, ::file-selector-button {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
   border: 0 solid;
-}`,
-      ),
-    ).toBe(true);
-    expect(text).toContain(`a {
+}`);
+    expect(rules[5]).toBe(`a {
   color: inherit;
   -webkit-text-decoration: inherit;
   text-decoration: inherit;
 }`);
-    expect(text)
-      .toContain(`@supports (not (-webkit-appearance: -apple-pay-button)) or (contain-intrinsic-size: 1px) {
+    expect(rules[24])
+      .toBe(`@supports (not (-webkit-appearance: -apple-pay-button)) or (contain-intrinsic-size: 1px) {
   ::placeholder {
     color: color-mix(in oklab, currentcolor 50%, transparent);
   }
@@ -53,11 +48,7 @@ describe("reset", () => {
   });
 
   test("registers server-side and returns an empty string", () => {
-    const origDocument = globalThis.document;
-    (globalThis as unknown as Record<string, unknown>).document = undefined;
-    const returned = css(reset);
-    const text = cssText();
-    (globalThis as unknown as Record<string, unknown>).document = origDocument;
+    const [returned, text] = withoutDocument((): [string, string] => [css(reset), cssText()]);
 
     expect(returned).toBe("");
     expect(text).toContain("box-sizing: border-box");

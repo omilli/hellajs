@@ -107,14 +107,9 @@ describe("vars scoped", () => {
     );
 
     flush();
-    const varsText = getStylesheet("hella-vars");
-    const content = varsText;
-
-    expect(content).toContain(".header{");
-    expect(content).toContain(".footer{");
-    expect(content).toContain("--theme-primary:red");
-    expect(content).toContain("--layout-padding:10px");
-    expect(content).toContain("--theme-secondary:blue");
+    expect(getStylesheet("hella-vars")).toBe(
+      ".header{--theme-primary:red;--layout-padding:10px}.footer{--theme-secondary:blue}",
+    );
   });
 
   test("reactive leaves rewrite the scoped rule on signal writes", () => {
@@ -130,15 +125,17 @@ describe("vars scoped", () => {
     );
 
     flush();
-    let varsText = getStylesheet("hella-vars");
-    expect(varsText).toContain(".dynamic{--dyn-theme-color:green;--dyn-font-size:18px}");
+    expect(getStylesheet("hella-vars")).toBe(
+      ".dynamic{--dyn-theme-color:green;--dyn-font-size:18px}",
+    );
 
     color("purple");
     size("22px");
 
     flush();
-    varsText = getStylesheet("hella-vars");
-    expect(varsText).toContain(".dynamic{--dyn-theme-color:purple;--dyn-font-size:22px}");
+    expect(getStylesheet("hella-vars")).toBe(
+      ".dynamic{--dyn-theme-color:purple;--dyn-font-size:22px}",
+    );
   });
 
   test("resetVars clears all scoped variables", () => {
@@ -180,24 +177,5 @@ describe("vars scoped", () => {
     flush();
     const varsText = getStylesheet("hella-vars");
     expect(varsText).toContain(".a{--c:red}");
-  });
-
-  test("reactive same-ref repeat call with differing scoped throws and writes no stray scope", () => {
-    const v = { c: signal("red") };
-    vars(v);
-    expect(() => vars(v, { scoped: ".dark" })).toThrow("[css] vars:");
-    flush();
-    const varsText = getStylesheet("hella-vars");
-    expect(varsText).not.toContain(".dark");
-    expect(varsText).toContain(":root{--c:red}");
-  });
-
-  test("reactive same-ref repeat call with differing prefix throws", () => {
-    const v = { c: signal("red") };
-    vars(v);
-    expect(() => vars(v, { prefix: "p" })).toThrow("[css] vars:");
-    flush();
-    const varsText = getStylesheet("hella-vars");
-    expect(varsText).not.toContain("--p-");
   });
 });

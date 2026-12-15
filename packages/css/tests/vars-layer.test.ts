@@ -1,20 +1,15 @@
-import { describe, expect, test, beforeEach, afterEach } from "vite-plus/test";
+import { describe, expect, test, beforeEach } from "vite-plus/test";
 import { flush, signal } from "@hellajs/core";
-import { resetTestState, suppressConsole } from "@utils/test-helpers.js";
+import { resetTestState, suppressConsoleEachTest } from "@utils/test-helpers.js";
 import { vars, removeVars, cssText } from "@hellajs/css";
-
-let sup: ReturnType<typeof suppressConsole>;
 
 beforeEach(() => {
   resetTestState();
-  // happy-dom rejects @layer insertRule, so every registration here triggers
-  // the skip-with-warning path — capture instead of print.
-  sup = suppressConsole();
 });
 
-afterEach(() => {
-  sup.restore();
-});
+// happy-dom rejects @layer insertRule, so every registration here triggers
+// the skip-with-warning path — capture instead of print.
+suppressConsoleEachTest();
 
 describe("vars layer", () => {
   test("layer wraps the scope declarations in the at-rule", () => {
