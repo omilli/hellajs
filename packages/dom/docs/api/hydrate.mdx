@@ -44,13 +44,13 @@ function hydrate(
 ```
 - `node`: The same component the server rendered: its JSX element, a function returning one, or an async function resolving to one. Hand-built tree objects throw.
 - `target`: A CSS selector string or DOM Element whose existing children are the server output. Defaults to `"#app"`.
-- **Returns**: A [`MountHandle`](/reference/dom/mount#mounthandle) with `flush()` and `unmount()` methods. `unmount()` removes every adopted root.
+- **Returns**: A [`MountHandle`](/reference/dom/mount#mounthandle) with `flush()` and `unmount()` methods. `unmount()` removes every root, exactly as `mount`'s handle does.
 
 ## Key Concepts
 
 ### Adopt, Don't Re-Render
 
-`hydrate` keeps the server's elements instead of rebuilding them. The button the server rendered is the exact node the client binds `on:click` to. Static markup stays as it is; handlers, hooks, effects, and reactive children attach to it.
+`hydrate` keeps the server's elements instead of rebuilding them: handlers, hooks, effects, and reactive children attach to them, and static markup stays as it is.
 
 ```jsx
 import { hydrate } from "@hellajs/dom";
@@ -74,14 +74,9 @@ const items = signal([
   {
     id: 1,
     label: "a",
-  },
-  {
-    id: 2,
-    label: "b",
-  },
+  }, //...
 ]);
 
-// The server rendered <ul><li>a</li><li>b</li></ul> inside #app
 hydrate(
   <ul>
     <ForEach

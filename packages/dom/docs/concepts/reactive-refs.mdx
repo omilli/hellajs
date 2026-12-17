@@ -2,8 +2,6 @@
 
 Make existing DOM elements reactive without mounting a component. [`$ref`](/reference/dom/$ref) binds one element and [`$collection`](/reference/dom/$collection) binds every match and keeps watching for new ones.
 
-Both chain the same methods: `.text()` for content, `.attr()` for attributes, `.on()` and `.e()` for events, and `.hooks()` for lifecycle.
-
 ## One Element
 
 Select one element and chain bindings on it.
@@ -52,7 +50,7 @@ import { $ref } from "@hellajs/dom";
 const theme = signal("light");
 
 $ref(".hero").attr({ style: () => ({ color: theme() === "dark" ? "#fff" : "#000" }) });
-// The element's style is "color: #000"; theme("dark") changes it to "color: #fff"
+// The element's style attribute is "color:#000"; theme("dark") changes it to "color:#fff"
 ```
 
 ## Several Elements

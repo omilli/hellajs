@@ -22,7 +22,7 @@ Inline plan / no frontmatter / no deps → skip this gate (single-unit plan).
 
 ### Fork gate (before any work)
 
-Parse the scope block. **Surface: yes** → Code + Tests + Docs tasks must all exist. One exception: a Docs view concluding "no change needed" that cites doc files already stating the target contract — verify the citations against the files (verified citations satisfy the gate; the coverage exists). Missing task without that exception, or citations that don't verify → structurally invalid: leave every box `[ ]`, note *"Surface: yes but missing [Tests|Docs] task — invalid plan, return to `plan`"*, stop. **Surface: no** → Tests-view and Docs-view must carry cited reasoning; either absent → same rejection. Fork violation → back to `plan`, never forward.
+Parse the scope block. **Surface: yes** → Code + Tests + Docs tasks must all exist. One exception: a view concluding "no change" that cites files already stating the target contract — a Docs view cites doc files, a Code view cites source files; verify the citations against the files (verified citations satisfy the gate; the coverage exists). Missing task without that exception, or citations that don't verify → structurally invalid: leave every box `[ ]`, note *"Surface: yes but missing [Code|Tests|Docs] task — invalid plan, return to `plan`"*, stop. **Surface: no** → Tests-view and Docs-view must carry cited reasoning; either absent → same rejection. Fork violation → back to `plan`, never forward.
 
 ### Verify the task is needed
 

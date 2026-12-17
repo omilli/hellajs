@@ -32,7 +32,7 @@ mount(Counter, "#app");
 
 ## Lists
 
-Use [`ForEach`](/reference/dom/foreach) for a list that changes over time. Use an array method such as `.map()` for a list rendered once.
+Use [`ForEach`](/reference/dom/foreach) for a list that changes over time: it moves and reuses nodes. Use an array method such as `.map()` for a list that never changes: it rebuilds every node on each write.
 
 ```tsx
 import { mount, ForEach } from "@hellajs/dom";
@@ -45,41 +45,39 @@ type Todo = {
   done: Signal<boolean>;
 };
 
-const TodoList = () => {
-  const todos = signal<Todo[]>([
-    {
-      id: 1,
-      text: "Learn HellaJS",
-      done: signal(false),
-    },
-    {
-      id: 2,
-      text: "Build an app",
-      done: signal(false),
-    },
-  ]);
+const todos = signal<Todo[]>([
+  {
+    id: 1,
+    text: "Learn HellaJS",
+    done: signal(false),
+  },
+  //...
+]);
+```
 
-  return (
-    <ul>
-      <ForEach each={todos} use={(todo: Todo) => (
-        <li key={todo.id} class={todo.done() ? "done" : ""}>
-          <input
-            type="checkbox"
-            checked={todo.done}
-            on:change={(e) => todo.done((e.target as HTMLInputElement).checked)}
-          />
-          {todo.text}
-        </li>
-      )} />
-    </ul>
-  );
-};
+The list reads the signal through `ForEach`:
+
+```tsx
+const TodoList = () => (
+  <ul>
+    <ForEach each={todos} use={(todo: Todo) => (
+      <li key={todo.id} class={todo.done() ? "done" : ""}>
+        <input
+          type="checkbox"
+          checked={todo.done}
+          on:change={(e) => todo.done((e.target as HTMLInputElement).checked)}
+        />
+        {todo.text}
+      </li>
+    )} />
+  </ul>
+);
 
 mount(TodoList, "#app");
 // Ticking the first box adds class "done" to its li
 ```
 
-A bare `{todos().map(...)}` also updates when the signal changes. For a one-time snapshot, read the signal outside the template (`const items = todos()`) or wrap the read in [`untracked`](/reference/core/untracked).
+A bare `{todos().map(...)}` updates too, rebuilding every node. For a one-time snapshot, read the signal outside the template (`const items = todos()`) or wrap the read in [`untracked`](/reference/core/untracked).
 
 `ForEach` tracks items by key: an explicit `key` attribute, the item's `id`, then the array index as a fallback. The same key always reuses its DOM node, even when the item is a new object. A reused item skips the renderer, so changing content lives in signals inside the item.
 

@@ -82,8 +82,6 @@ Spread `{...rest}` last, so a caller's `disabled` or `on:click` overrides the co
 Pass a signal to a child component and read it in the child's template. The binding stays reactive.
 
 ```jsx
-import { mount } from "@hellajs/dom";
-import { signal } from "@hellajs/core";
 import type { Signal } from "@hellajs/core";
 
 type Todo = {
@@ -101,6 +99,13 @@ const TodoCard = ({ todo }: TodoCardProps) => (
     </span>
   </div>
 );
+```
+
+`TodoApp` passes the signal to the card and swaps it on click:
+
+```jsx
+import { mount } from "@hellajs/dom";
+import { signal } from "@hellajs/core";
 
 const TodoApp = () => {
   const selectedTodo = signal({

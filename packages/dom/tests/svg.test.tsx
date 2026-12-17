@@ -5,7 +5,7 @@ import { mount, hydrate, ForEach, Lazy, Suspense } from "@hellajs/dom";
 import { component } from "@hellajs/dom/runtime";
 import type { TemplateBuildFn } from "@hellajs/dom";
 
-import { suppressWarn, twoTargetContainer } from "./helpers";
+import { fallbackHandler, suppressWarn, twoTargetContainer } from "./helpers";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const MATHML_NS = "http://www.w3.org/1998/Math/MathML";
@@ -102,6 +102,22 @@ describe("dom", () => {
       flush();
       expect(document.getElementById("label")).toBe(text);
       expect(text.textContent).toBe("b");
+    });
+
+    test("creates an error:fallback inside an SVG in the SVG namespace", () => {
+      fallbackHandler();
+
+      mount(
+        <svg>
+          <g error:fallback={(e: Error) => <text>{e.message}</text>}>
+            {() => {
+              throw new Error("boom");
+            }}
+          </g>
+        </svg>,
+        "#app",
+      );
+      expect(document.querySelector("#app text")?.namespaceURI).toBe(SVG_NS);
     });
 
     test("sets a reactive class prop as an attribute on an svg path element", () => {

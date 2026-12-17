@@ -53,8 +53,10 @@ const ImportantSection = () => <div>Important</div>;
 <div error:category="critical">
   <ImportantSection />
 </div>
-// context.config.category is "critical" for every error inside
+// An error in an event handler inside gives context.config.category "critical"
 ```
+
+A reactive child that throws carries the nearest boundary's config to the handler, not this element's category. The category does reach the handler from an event handler, a `beforeUpdate` or `afterUpdate` hook, or an async child under [`Suspense`](/reference/dom/suspense).
 
 ### error:boundary
 
@@ -75,7 +77,7 @@ An element with `error:fallback` is a boundary already. Use `error:boundary` alo
 
 ### Nearest Boundary Wins
 
-The handler uses the config of the element closest to the error that has `boundary` or `fallback`. A child's config never merges with a parent's. An element with only `error:category` is passed over: its category reaches the handler, and the error keeps moving up to the next boundary.
+The handler uses the config of the element closest to the error that has `boundary` or `fallback`. A child's config never merges with a parent's. An element with only `error:category` is not a boundary: the error keeps moving up to the next boundary.
 
 ```jsx
 import { mount, onError } from "@hellajs/dom";
@@ -101,8 +103,8 @@ Only some errors can show fallback UI:
 | Error Source | Fallback UI Rendered |
 |---|---|
 | Reactive child functions | Yes |
-| Function-ref prop callbacks | Yes |
-| `on:` and `e:` event handlers | Yes |
+| Reactive attribute callbacks (a signal or function attribute value) | Yes |
+| [`on:`](/reference/dom/on) and [`e:`](/reference/dom/e) event handlers | Yes |
 | `hook:beforeMount` | No (logged only) |
 | `hook:beforeUpdate` / `hook:afterUpdate` | No (caught, no fallback UI) |
 

@@ -85,23 +85,11 @@ $collection(".label").text("Hello"); // Static text on every match
 $collection(".status").text(status); // Updates on every match when status changes
 ```
 
-`.attr()` takes an object of attributes. A function value updates the attribute when its signals change.
-
-```js
-const isLoading = signal(false);
-
-$collection(".btn").attr({
-  disabled: isLoading, // Removed when false, set when true
-  class: ["btn", "primary"], // Joined with spaces
-  "data-count": count,
-});
-```
-
-`false`, `null`, and `undefined` remove the attribute. `true` sets it to an empty string. Arrays drop falsy entries and join with spaces.
+`.attr()` works exactly as on `$ref`: a function value updates the attribute when its signals change.
 
 ### Event Handlers
 
-`.on()` attaches a delegated handler to every match, with `this` bound to the element that was clicked. `.e()` attaches a direct handler on each element. Its spec form forwards native listener options (`once`, `passive`, `capture`) to `addEventListener`.
+`.on()` attaches a delegated handler to every match, with `this` bound to the element that received the event. `.e()` attaches a direct handler on each element. Its spec form forwards native listener options (`once`, `passive`, `capture`) to `addEventListener`.
 
 ```js
 $collection(".btn").on("click", function (event) {
@@ -154,7 +142,7 @@ items.dispose(); // Later matches get nothing
 
 ### Bracket Access Is a Snapshot
 
-`ref[0]` returns the wrapper that existed at creation. Elements the watcher picked up later are reachable through `forEach` and the callable form.
+`items[0]` returns the wrapper that existed at creation. Elements the watcher picked up later are reachable through `forEach` and the callable form.
 
 ```js
 const items = $collection(".item");

@@ -10,9 +10,11 @@ Point `to` at a selector and the children render there instead of in place. The 
 import { mount, Portal } from "@hellajs/dom";
 
 const App = () => (
-  <Portal to="#modal-root">
-    <div class="modal">Hello from elsewhere</div>
-  </Portal>
+  <div>
+    <Portal to="#modal-root">
+      <div class="modal">Hello from elsewhere</div>
+    </Portal>
+  </div>
 );
 
 mount(App, "#app"); // The modal div renders inside #modal-root, not #app
@@ -53,13 +55,19 @@ Content stays reactive inside the target:
 
 ```jsx
 import { signal } from "@hellajs/core";
-import { Portal } from "@hellajs/dom";
+import { mount, Portal } from "@hellajs/dom";
 
 const message = signal("Initial");
 
-<Portal to="#notifications">
-  <div class="toast">{message}</div>
-</Portal>
+const App = () => (
+  <div>
+    <Portal to="#notifications">
+      <div class="toast">{message}</div>
+    </Portal>
+  </div>
+);
+
+mount(App, "#app"); // The toast in #notifications reads "Initial"
 
 message("Updated!"); // The toast in #notifications now reads "Updated!"
 ```
@@ -81,7 +89,7 @@ type PortalInsertType = "append" | "prepend" | "replace" | "before" | "after";
 - `to`: CSS selector for the target element, resolved with `querySelector` when the portal mounts.
 - `type`: How content is inserted relative to the target. Defaults to `"append"`. Any other value throws at construction.
 - `children`: The content to portal; a single child or an array.
-- **Returns**: A dynamic render function the renderer dispatches into its parent.
+- **Returns**: A JSX element that renders its children at the target.
 
 ## Key Concepts
 
@@ -119,7 +127,7 @@ Portal children keep their hooks and reactive bindings:
     Content with hooks
   </div>
 </Portal>
-// Logs "Mounted in portal target" once the div is in #external
+// Once mounted, logs "Mounted in portal target" when the div lands in #external
 ```
 
 ### Dialog
@@ -194,7 +202,7 @@ const Toast = ({ message, kind }: ToastProps) => (
 `to` is resolved when the portal renders. A missing target throws `[dom] Portal: target "#modal-root" not found in document`. Put the target in the page HTML, create it before mounting, or gate the portal on its presence.
 
 ```jsx
-// ❌ #modals is not in the document yet: the render throws
+// ❌ Once mounted, throws: #modals is not in the document yet
 <Portal to="#modals">
   <div class="modal">Dialog</div>
 </Portal>

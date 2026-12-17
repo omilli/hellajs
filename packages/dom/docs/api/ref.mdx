@@ -116,7 +116,7 @@ $ref(".slider").e("pointerdown", {
 });
 ```
 
-Use `.on()` for most events. Use `.e()` for native listener options or a cancelable gesture: browsers treat body-level touch and wheel listeners as passive, so `preventDefault()` does nothing in `on:` handlers. A second `.e()` for the same event type replaces the first.
+Use `.on()` for most events. Use `.e()` for native listener options or a cancelable gesture: browsers treat body-level touch and wheel listeners as passive, so `preventDefault()` does nothing in [`on:`](/reference/dom/on) handlers. A second `.e()` for the same event type replaces the first.
 
 ### Hooks
 

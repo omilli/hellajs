@@ -47,7 +47,7 @@ function onError(fn: ErrorFn | null): () => void
 
 ### What the Handler Receives
 
-The second argument describes where the error happened: the phase, the element when one exists, and the event for event errors. It also carries the element's `error:` config when one applies.
+The second argument describes where the error happened: the phase, the element when one exists, and the event for event errors. It also carries the element's [`error:`](/reference/dom/error) config when one applies.
 
 ```typescript
 interface ErrorContext {
@@ -71,10 +71,10 @@ What the handler returns decides what changes on screen:
 
 | Return | Behavior |
 |--------|----------|
-| Node | Renders the returned node as fallback UI (errors from reactive children, bindings, and event handlers) |
+| `Node` | Renders the returned node as fallback UI (errors from reactive children, bindings, and event handlers) |
 | `null` or `void` | Logs the error, no UI change |
 
-Fallback UI only renders for errors from reactive children, function-ref bindings, and event handlers. Render-phase and `hook:beforeMount` errors are logged but cannot render fallback UI.
+Fallback UI only renders for errors from reactive children, reactive attributes (a signal or function passed as an attribute value), and event handlers. Render-phase and `hook:beforeMount` errors are logged but cannot render fallback UI.
 
 ### Error Phases
 
@@ -86,7 +86,7 @@ Each phase names where the error was thrown:
 | `mount` | Error during initial mount | Yes | Yes (reactive children), No (`beforeMount`) |
 | `update` | Error in reactive update | Yes | Yes (bindings), No (`beforeUpdate`/`afterUpdate`) |
 | `event` | Error in event handler | Yes | Yes |
-| `flush` | A scheduled effect drain threw (a reconciler or effect error outside a manual flush) | No | No |
+| `flush` | A scheduled effect drain threw (an effect error outside a manual flush) | No | No |
 
 The `flush` phase is reporting only. No element is attached, so no fallback renders. Core's scheduled drain reports through its [`setFlushErrorHandler`](/reference/core/flush) registration.
 
@@ -109,14 +109,16 @@ onError((error, context) => {
 const Sidebar = () => <div>Sidebar</div>;
 
 mount(
-  <div error:category="critical">
+  <div error:category="critical" error:boundary={true}>
     <Sidebar />
     {() => {
       throw new Error("boom");
     }}
   </div>
-); // "boom" is reported to the service, and the div shows "Critical error occurred"
+); // "boom" is reported to the service, and the region shows "Critical error occurred"
 ```
+
+A category alone does not make the element a boundary. A reactive child that throws carries the nearest boundary's config to the handler, not the element's own category. See `error:` for which errors carry the element's own category.
 
 ### Element Fallbacks Come First
 

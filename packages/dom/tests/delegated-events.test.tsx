@@ -38,6 +38,16 @@ describe("dom", () => {
       expect(delegatedHandler).toHaveBeenCalledTimes(1);
     });
 
+    test("fires a delegated on: handler for a non-bubbling focus event", () => {
+      const focusHandler = vi.fn();
+
+      mount(<input id="focus-input" on:focus={focusHandler} />, "#app");
+      const input = document.getElementById("focus-input")!;
+
+      input.dispatchEvent(new FocusEvent("focus"));
+      expect(focusHandler).toHaveBeenCalledTimes(1);
+    });
+
     test("multiple delegated event types on same element", () => {
       const clickHandler = vi.fn(() => {});
       const hoverHandler = vi.fn(() => {});

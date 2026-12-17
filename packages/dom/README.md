@@ -38,7 +38,7 @@ function App() {
     {
       id: 3,
       label: 'Item 3',
-    }
+    },
   ]);
 
   return (

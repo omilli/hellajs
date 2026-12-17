@@ -45,15 +45,15 @@ function element<T extends object = ComponentProps & Partial<ComponentSlots>>(
   options?: ElementOptions
 ): void
 
-type ComponentRenderFn<T> = (props: T) => HellaNode | (() => HellaNode);
+type ComponentReturn = HellaNode | TemplateBuildFn;
 
-interface ComponentProps {
-  [key: string]: () => string | null;
-}
+type ComponentProps = Record<string, HellaPrimitive>;
+
+type ComponentRenderFn<T> = (props: T) => ComponentReturn;
 
 interface ComponentSlots {
-  children?: Node[];
-  slots?: Record<string, Node[]>;
+  children: Node[];
+  slots: Record<string, Node[]>;
 }
 
 interface ElementOptions {
@@ -139,7 +139,7 @@ element("my-widget", (props: { children?: Node[] }) => (
 
 Pass a `ShadowRootInit` object instead to reach `attachShadow` as written, so `mode: "closed"` works too. Children still arrive through `props.children` and `props.slots`; native `<slot>` projection is not available under `shadow: true`. See [Custom Elements](/learn/concepts/custom-elements).
 
-### Full Components
+### Signals and Lists
 
 Signals, [`ForEach`](/reference/dom/foreach), events, and slots all work inside the render function:
 

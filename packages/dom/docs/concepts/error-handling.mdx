@@ -46,7 +46,7 @@ const App = () => (
 mount(App, "#app"); // The div shows "Failed: boom" and a Reload button
 ```
 
-`error:` has three attributes:
+[`error:`](/reference/dom/error) has three attributes:
 
 - `error:fallback`: a function that receives the error and returns fallback UI
 - `error:category`: a string for grouping errors
@@ -54,10 +54,10 @@ mount(App, "#app"); // The div shows "Failed: boom" and a Reload button
 
 The context carries `phase`, `element`, `event`, `config`, and `reset`. On an `error:` element written in JSX, `reset()` renders the original content again.
 
-Reactive children, function-ref prop callbacks, `on:` and `e:` handlers, and `beforeMount` hooks report errors to the handler. `beforeUpdate` and `afterUpdate` errors reach the handler too, but no fallback UI renders for them.
+Reactive children, reactive attribute callbacks (a signal or function attribute value), [`on:`](/reference/dom/on) and [`e:`](/reference/dom/e) handlers, and `beforeMount` hooks report errors to the handler. `beforeUpdate` and `afterUpdate` errors reach the handler too, but no fallback UI renders for them.
 
-`phase` says where the error happened: `'render'` for a component function, `'mount'` for the first mount or a reactive child, `'update'` for a reactive binding, or `'event'` for a handler.
+`phase` says where the error happened: `'render'` for a component function, `'mount'` for the first mount or a reactive child, `'update'` for a reactive binding, or `'event'` for a handler. The phase is `'flush'` for an error in the scheduled effect drain.
 
 An error thrown inside a handler is logged, and a boundary never handles the same error twice.
 
-See `onError` and [`error:`](/reference/dom/error) for full details.
+See `onError` and `error:` for full details.

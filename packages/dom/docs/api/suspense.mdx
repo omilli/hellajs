@@ -12,9 +12,11 @@ import { mount, Suspense } from "@hellajs/dom";
 const user = (id: number) => fetch(`/api/users/${id}`).then((r) => r.text());
 
 const App = () => (
-  <Suspense fallback={<p>Loading...</p>}>
-    {() => user(1).then((name) => <p>{name}</p>)}
-  </Suspense>
+  <div>
+    <Suspense fallback={<p>Loading...</p>}>
+      {() => user(1).then((name) => <p>{name}</p>)}
+    </Suspense>
+  </div>
 );
 
 mount(App, "#app"); // #app holds "Loading...", then the user's name once the fetch resolves
@@ -50,6 +52,11 @@ hydrate(<App />, "#app"); // Each boundary's content swaps in as it arrives and 
 
 ```typescript
 function Suspense(props: SuspenseProps): JSX.Element
+
+interface SuspenseProps {
+  fallback?: HellaChild;
+  children?: HellaChild | HellaChild[];
+}
 ```
 
 - `props.fallback`: Content rendered while children are pending: during `ssr.stream` streaming and on a client mount. Dropped under `ssr`/`ssr.async` (no streaming, children fully rendered).
@@ -59,7 +66,9 @@ function Suspense(props: SuspenseProps): JSX.Element
 
 ### Out-of-Order Streaming
 
-A Promise outside a `<Suspense>` is awaited in order by `ssr.stream`, so a slow value delays everything after it. A `<Suspense>` does not wait: its `fallback` flushes inline, the rest of the page keeps streaming, and the resolved content follows when it is ready.
+A Promise outside a `<Suspense>` is awaited in order by `ssr.stream`, so a slow value delays everything after it.
+
+A `<Suspense>` does not wait. Its `fallback` flushes inline and the rest of the page keeps streaming. The resolved content follows when it is ready.
 
 ```jsx
 import { Suspense } from "@hellajs/dom";
@@ -84,20 +93,21 @@ const stream = ssr.stream(<App />); // Both fallbacks ship first; "fast" arrives
 
 Top-level boundaries stream independently. A `<Suspense>` inside another boundary's children arrives with its parent's content, already resolved.
 
-If the stream ends before a boundary's content arrived, [`hydrate`](/reference/dom/hydrate) renders that region on the client. The fallback stays on screen while the child runs again, and the content swaps in when it settles. A rejection goes to the nearest [`onError`](/reference/dom/onerror) handler or [`error:`](/reference/dom/error) boundary.
+If the stream ends before a boundary's content arrived, [`hydrate`](/reference/dom/hydrate) renders that region on the client (see [Hydration](/learn/concepts/hydration)). A rejection goes to the nearest [`onError`](/reference/dom/onerror) handler or [`error:`](/reference/dom/error) boundary.
 
 Only `ssr.stream` changes behavior. Under `ssr` and `ssr.async` the children are already rendered, so `<Suspense>` renders them directly and drops the fallback. The same tree works in every renderer.
 
 ### Re-Fetching Needs resource
 
-`<Suspense>` resolves a Promise child once, at mount. To load again when an input changes, pair [`resource`](/reference/resource/resource) with a reactive child that branches on its getters:
+`<Suspense>` resolves a Promise child once, at mount. To load again when an input changes, pair [`resource`](/reference/resource/resource) with a reactive child that branches on `user.isLoading()` and `user.data()`:
 
-```jsx
+```tsx
 import { resource } from "@hellajs/resource";
 
-const user = resource("/api/users/1");
+const user = resource<{ name: string }>("/api/users/1");
+user.fetch(); // A new resource fetches nothing until this call
 
 const profile = () => (
-  <div>{user.isLoading() ? <p>Loading...</p> : <p>{user.data()}</p>}</div>
-); // Shows "Loading..." until the fetch settles, then the user's name
+  <div>{user.isLoading() ? <p>Loading...</p> : <p>{user.data()?.name}</p>}</div>
+); // Once mounted: shows "Loading..." until the fetch settles, then the user's name
 ```

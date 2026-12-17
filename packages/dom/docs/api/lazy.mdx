@@ -7,7 +7,7 @@ Load a component only when it renders, with a placeholder while it loads and a f
 Pass a loader that imports the component. `loading` shows until the import resolves.
 
 ```jsx
-import { Lazy } from "@hellajs/dom";
+import { mount, Lazy } from "@hellajs/dom";
 
 const App = () => (
   <div>
@@ -18,6 +18,7 @@ const App = () => (
   </div>
 );
 
+mount(App, "#app");
 // Shows "Loading..." until ./HeavyComponent resolves, then its markup
 ```
 
@@ -42,7 +43,7 @@ interface LazyProps {
 - `loading`: Content shown while the loader Promise is pending. Empty space when omitted.
 - `fallback`: Content shown when the loader rejects.
 - `props`: Forwarded to the loaded component as its argument.
-- **Returns**: A dynamic render function that mounts into a parent element.
+- **Returns**: A JSX element that renders the loaded component, the loading content, or the fallback.
 
 ## Key Concepts
 
@@ -66,7 +67,7 @@ const loadProfile = async (): Promise<ComponentFn> => {
   }}
   loading={<div>Loading profile...</div>}
 />
-// Shows "Loading profile..." until the import resolves, then <div class="profile profile-dark">Loading profile for user: 123</div>
+// Once mounted: shows "Loading profile..." until the import resolves, then <div class="profile profile-dark">Loading profile for user: 123</div>
 ```
 
 The loaded component receives the props:
@@ -98,7 +99,7 @@ When the parent element is removed during loading, the load is cancelled. The op
   loading={<div>Loading...</div>}
   fallback={<div>Failed to load</div>}
 />
-// Shows "Loading...", then the fetched text; if the parent unmounts first, the fetch aborts and nothing renders
+// Once mounted: shows "Loading...", then the fetched text; if the parent unmounts first, the fetch aborts and nothing renders
 ```
 
 Loaders that ignore the options argument keep working unchanged.
@@ -115,7 +116,7 @@ const faultyLoader = async () => {
 <Lazy
   loader={faultyLoader}
   fallback={<div>Something went wrong</div>}
-/> // Renders "Something went wrong"
+/> // Once mounted: renders "Something went wrong"
 ```
 
 ## Important Considerations

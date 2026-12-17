@@ -1,6 +1,6 @@
 # Attribute Prefixes
 
-Give an attribute behavior instead of a value by adding a prefix to its name. `on:` and `e:` handle events, `hook:` covers lifecycle, and `error:` configures error handling.
+Give an attribute behavior instead of a value by adding a prefix to its name. [`on:`](/reference/dom/on) and [`e:`](/reference/dom/e) handle events, [`hook:`](/reference/dom/hook) covers lifecycle, and [`error:`](/reference/dom/error) configures error handling.
 
 ## Delegated Events: on:
 
@@ -19,11 +19,11 @@ mount(App, "#app");
 
 Handlers fire innermost first, and `stopPropagation()` works as usual.
 
-Delegated `touchstart`, `touchmove`, and `wheel` handlers are passive, so `event.preventDefault()` does nothing. Use `e:` with `{ passive: false }` for a cancelable gesture. See [`on:`](/reference/dom/on).
+Delegated `touchstart`, `touchmove`, and `wheel` handlers are passive, so `event.preventDefault()` does nothing. Use `e:` with `{ passive: false }` for a cancelable gesture. See `on:`.
 
 ## Direct Events: e:
 
-A real listener on the element itself, in the bubble phase. Use it for events that do not bubble (`focus`, `blur`), cancelable gestures, or third-party code that expects direct listeners.
+A real listener on the element itself, in the bubble phase. Use it for a cancelable gesture, for native listener options, or for third-party code that expects listeners on the element.
 
 ```jsx
 import { mount } from "@hellajs/dom";
@@ -39,7 +39,7 @@ mount(App, "#app");
 // Clicking the button logs "Direct click"
 ```
 
-The value may also be a `{ handler, options }` object that forwards native listener options (`once`, `passive`, `capture`) to `addEventListener`. See [`e:`](/reference/dom/e).
+The value may also be a `{ handler, options }` object that forwards native listener options (`once`, `passive`, `capture`) to `addEventListener`. The `e:` page lists the listener options.
 
 ## Reactive Attributes
 
@@ -75,7 +75,7 @@ mount(
     fontSize: "12px",
   }}>hi</div>,
   "#app"
-); // The div's style is "color: #000; font-size: 12px"
+); // The div's style attribute is "color:#000; font-size:12px"
 ```
 
 A style object built from signals updates when they change.
@@ -100,7 +100,7 @@ mount(App, "#app");
 // Logs "Element is in DOM"
 ```
 
-The full timing table (`beforeMount` through `afterDestroy`) lives in [`hook:`](/reference/dom/hook).
+The full timing table (`beforeMount` through `afterDestroy`) lives in `hook:`.
 
 ## Errors: error:
 
@@ -123,7 +123,7 @@ mount(App, "#app");
 // The div shows "Error: boom"
 ```
 
-See [`error:`](/reference/dom/error) for the full contract.
+See `error:` for the full contract.
 
 ## Prefixes Pass Through Components
 

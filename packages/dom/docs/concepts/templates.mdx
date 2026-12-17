@@ -48,12 +48,10 @@ To read a signal once with no updates, read it outside the template or wrap the 
 ```jsx
 import { untracked } from "@hellajs/core";
 
-// Hoist: read once into a plain value
 const total = count();
 <h1>{total}</h1>
 // Stays at the value count had at that moment
 
-// untracked: read once inside the template
 <h1>{untracked(count)}</h1>
 // No update on later writes
 ```
@@ -80,7 +78,9 @@ const isActive = signal(true);
 
 ## SVG and MathML
 
-SVG and MathML elements are created in the right namespace on their own: an `<svg>` root is an SVG element and so are its descendants, and `<math>` works the same way. No wrapper or config is needed.
+SVG and MathML elements are created in the right namespace on their own. An `<svg>` root is an SVG element, and so are its descendants. `<math>` works the same way.
+
+No wrapper or config is needed.
 
 ```jsx
 import { mount } from "@hellajs/dom";
@@ -108,4 +108,4 @@ Inside `<foreignObject>`, children are regular HTML elements. Open a new `<svg>`
 // The div is an HTML element, not an SVG one
 ```
 
-One edge: fallback UI from [`error:fallback`](/reference/dom/error) is always HTML, even inside an SVG. Keep fallback markup HTML-only.
+A fallback from [`error:fallback`](/reference/dom/error) takes its parent's namespace. Inside an SVG, write it with SVG elements such as `<text>`.

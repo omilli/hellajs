@@ -36,7 +36,7 @@ function ForEach<T>(props: {
 ```
 - `each`: An array, a [`signal`](/reference/core/signal) containing an array, or a function returning an array.
 - `use`: Called per item; returns the item's rendered node.
-- `key`: Optional key extractor, taking precedence over the rendered element's `key` prop, the item's `id`, and the array index. Keys decide which DOM node an item reuses; SSR ignores them.
+- `key`: Optional key extractor, taking precedence over the rendered element's `key` prop, the item's `id`, and the array index. Keys decide which DOM node an item reuses; the server render ignores them.
 
 ## Key Concepts
 
@@ -87,9 +87,15 @@ The same keys let [`hydrate`](/reference/dom/hydrate) keep the items the server 
 
 Each item renders exactly one root node. A `use` that returns a fragment or several roots throws `[dom] ForEach: use must return a single element`, so wrap the markup in one element.
 
-```jsx
+```tsx
 import { signal } from "@hellajs/core";
 import { ForEach } from "@hellajs/dom";
+
+type Row = {
+  id: number;
+  title: string;
+  note: string;
+};
 
 const rows = signal([
   {
@@ -97,36 +103,28 @@ const rows = signal([
     title: "Alpha",
     note: "first",
   },
-  {
-    id: 2,
-    title: "Beta",
-    note: "second",
-  },
+  //...
 ]);
+```
 
-// ❌ Throws: two roots (dt and dd)
+```tsx
+// ❌ Once mounted, throws: two roots (dt and dd)
 <ForEach
   each={rows}
-  use={(row: {
-    id: number;
-    title: string;
-    note: string;
-  }) => (
+  use={(row: Row) => (
     <>
       <dt>{row.title}</dt>
       <dd>{row.note}</dd>
     </>
   )}
 />
+```
 
+```tsx
 // ✅ One root: the row's markup wrapped in a single element
 <ForEach
   each={rows}
-  use={(row: {
-    id: number;
-    title: string;
-    note: string;
-  }) => (
+  use={(row: Row) => (
     <div class="row">
       <dt>{row.title}</dt>
       <dd>{row.note}</dd>
@@ -184,10 +182,10 @@ import { ForEach } from "@hellajs/dom";
 
 const fruits = signal(["Apple", "Banana"]);
 
-// ❌ Renders once; pushing "Cherry" later never reaches the DOM
+// ❌ Once mounted, renders once; pushing "Cherry" later never reaches the DOM
 <ForEach each={fruits()} use={(item: string) => <li>{item}</li>} />
 
-// ✅ The signal: every write updates the list in place
+// ✅ Once mounted, every write updates the list in place
 <ForEach each={fruits} use={(item: string) => <li>{item}</li>} />
 ```
 

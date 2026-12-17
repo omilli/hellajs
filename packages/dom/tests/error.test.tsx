@@ -1,7 +1,7 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
 import { flush, signal } from "@hellajs/core";
-import { resetTestState, setupContainer, suppressConsole } from "@utils/test-helpers.js";
-import { mount, onError } from "@hellajs/dom";
+import { delay, resetTestState, setupContainer, suppressConsole } from "@utils/test-helpers.js";
+import { mount, onError, Suspense } from "@hellajs/dom";
 import type { ErrorContext, TemplateBuildFn } from "@hellajs/dom";
 import { fallbackHandler } from "./helpers";
 
@@ -99,6 +99,66 @@ describe("dom", () => {
 
       container.querySelector("button")?.click();
       expect(receivedCategory).toBe("sidebar");
+    });
+
+    test("a reactive child inside a category-only element reaches the handler with no config", () => {
+      const handler = vi.fn<(error: Error, context: ErrorContext) => null>(() => null);
+      onError(handler);
+
+      const container = setupContainer();
+      mount(
+        <div error:category="sidebar">
+          {() => {
+            throw new Error("boom");
+          }}
+        </div>,
+        container,
+      );
+
+      expect(handler).toHaveBeenCalledTimes(1);
+      expect(handler.mock.calls[0]![1].config).toBeUndefined();
+    });
+
+    test("a beforeUpdate hook on a category-only element reaches the handler with its category", () => {
+      const handler = vi.fn<(error: Error, context: ErrorContext) => null>(() => null);
+      onError(handler);
+
+      const value = signal("a");
+      const container = setupContainer();
+      const app = mount(
+        <div
+          error:category="sidebar"
+          data-value={value}
+          hook:beforeUpdate={() => {
+            throw new Error("bu");
+          }}
+        ></div>,
+        container,
+      );
+      app.flush();
+
+      value("b");
+      flush();
+
+      expect(handler).toHaveBeenCalledTimes(1);
+      expect(handler.mock.calls[0]![1].config?.category).toBe("sidebar");
+    });
+
+    test("a rejected async child under Suspense inside a category-only element reaches the handler with its category", async () => {
+      const handler = vi.fn<(error: Error, context: ErrorContext) => null>(() => null);
+      onError(handler);
+
+      const container = setupContainer();
+      mount(
+        <div error:category="sidebar">
+          <Suspense fallback={<p>Loading</p>}>{() => Promise.reject(new Error("async"))}</Suspense>
+        </div>,
+        container,
+      );
+      await delay(0);
+
+      expect(handler).toHaveBeenCalledTimes(1);
+      expect(handler.mock.calls[0]![1].config?.category).toBe("sidebar");
     });
 
     test("catches errors in shallow reactive child", () => {

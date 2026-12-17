@@ -92,16 +92,20 @@ registry.addHook(node, "beforeDestroy", (element) => {
 });
 ```
 
-A direct `addHook` call needs the hooks feature loaded. Any `hook:` prop or `$ref` call loads it. The hook timings:
+A direct `addHook` call needs the hooks feature loaded. Any `hook:` prop or `$ref` call loads it.
 
-| Hook | Timing | Receives Element |
-|------|--------|------------------|
-| `beforeMount` | Before element added to DOM | No |
-| `afterMount` | After element added to DOM: at mount time, or immediately when registered on an already-mounted element | Yes |
-| `beforeUpdate` | Before reactive effect runs | Yes |
-| `afterUpdate` | After reactive effect runs | Yes |
-| `beforeDestroy` | Before cleanup begins | Yes |
-| `afterDestroy` | After cleanup completes | No |
+The timings are in the `hook:` prefix table. Whether each hook receives the element:
+
+| Hook | Receives the element |
+|------|----------------------|
+| `beforeMount` | No |
+| `afterMount` | Yes |
+| `beforeUpdate` | Yes |
+| `afterUpdate` | Yes |
+| `beforeDestroy` | Yes |
+| `afterDestroy` | No |
+
+An `afterMount` hook registered on an element already in the page fires at once.
 
 ## Key Concepts
 

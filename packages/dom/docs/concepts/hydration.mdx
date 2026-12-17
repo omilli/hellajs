@@ -60,38 +60,7 @@ Do not run a full-tree `mount` over the server container: `mount` replaces the c
 
 ## Server-Rendered Lists
 
-Items that [`ForEach`](/reference/dom/foreach) rendered on the server are kept as they are. After `hydrate`, pushing, removing, and reordering items works normally. Keep keys stable between server and client.
-
-```jsx
-import { signal } from "@hellajs/core";
-import { ForEach } from "@hellajs/dom";
-
-const items = signal([
-  {
-    id: 1,
-    label: "First",
-  },
-  {
-    id: 2,
-    label: "Second",
-  },
-]);
-
-const ItemList = () => (
-  <ul>
-    <ForEach
-      each={items}
-      use={(item: {
-        id: number;
-        label: string;
-      }) => <li key={item.id}>{item.label}</li>}
-    />
-  </ul>
-);
-
-// The server emits the two <li>s; after hydrate, list updates work normally
-hydrate(<ItemList />, "#app");
-```
+Items that [`ForEach`](/reference/dom/foreach) rendered on the server are kept as they are, and list updates work normally after `hydrate`. The [hydrate reference page](/reference/dom/hydrate) shows the pattern with a keyed list.
 
 ## Hydrating a Streaming Page
 

@@ -4,7 +4,7 @@ Animate content in and out with an `enter` class on show and a `leave` class bef
 
 ## Basic Usage
 
-Pass a boolean or a signal getter to `show`, and name the classes to play.
+Pass a boolean, a signal, or a function returning a boolean to `show`, and name the classes to play.
 
 ```jsx
 import { signal } from "@hellajs/core";
@@ -45,7 +45,7 @@ interface TransitionProps {
 - `leave`: CSS class added when content begins leaving. Triggers deferred removal.
 - `duration`: Animation length in ms. Must match the CSS animation. Default: `300`.
 - `appear`: Opt-in first-mount animation. `true` reuses the `enter` class; a string uses a custom class.
-- **Returns**: A dynamic render function that mounts into a parent element.
+- **Returns**: A JSX element that renders its children with the enter and leave classes.
 
 ## Key Concepts
 

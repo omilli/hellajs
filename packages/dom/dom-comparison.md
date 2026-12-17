@@ -11,7 +11,7 @@ A ground-up comparison based on the actual source code of `@hellajs/dom` v2. Eve
 | Reactive model | Fine-grained signals (`@hellajs/core`) | Fine-grained signals | Runes (signals) | VDOM + hooks | Proxies (`ref`/`reactive`) | Signals, zoneless change detection |
 | Rendering | Direct DOM, surgical | Direct DOM, surgical | Compiled direct DOM | VDOM diff & reconcile | VDOM diff & reconcile | Change detection + template instructions |
 | Virtual DOM | None | None | None | Yes | Yes | Yes (view tree) |
-| Compile step | Mandatory (hellajs-compiler; JSX → HellaNode at build) | Mandatory for JSX | Mandatory (SFC → JS) | JSX → JS | SFC/template → render fn | Decorators + HTML templates |
+| Compile step | Mandatory (hellajs-compiler; JSX → imperative DOM calls on the client, HellaNode on the server) | Mandatory for JSX | Mandatory (SFC → JS) | JSX → JS | SFC/template → render fn | Decorators + HTML templates |
 | Runtime deps | 0 (+ core peer) | 3 | 16 | 0 | 5 | 1 |
 | Templating | JSX | JSX / tagged templates | Svelte SFC | JSX | `<template>` / JSX | HTML templates + TS |
 | Error boundaries | Global `onError` + per-element `error:` config | `ErrorBoundary` component | `<svelte:boundary>` | Class boundaries + root callbacks | `errorCaptured` hook | `ErrorHandler` + zone-less capture |
@@ -49,7 +49,7 @@ React and Vue both diff a virtual tree and patch the DOM. React 19 layers Action
 
 Angular runs hierarchical change detection over a component tree and updates bindings through compiled template instructions. Since v21 zoneless change detection is the default: signal updates, template listeners, and `markForCheck` schedule checks on the affected views, with Zone.js available as an opt-in peer for legacy apps (per Angular's zoneless guide, researched at v22). It is the most platform-shaped of the group (DI, router, forms, and SSR are first-party modules) and the heaviest conceptual surface.
 
-**Verdict:** HellaJS, Solid, and Svelte form the no-VDOM, surgical camp; React and Vue reconcile virtual trees; Angular schedules per-view change detection. HellaJS's compiler emits a plain data structure by default (with an opt-in imperative target), and it ships in-place hydration and streaming-Suspense adoption in the same package rather than as framework infrastructure.
+**Verdict:** HellaJS, Solid, and Svelte form the no-VDOM, surgical camp; React and Vue reconcile virtual trees; Angular schedules per-view change detection. HellaJS's compiler emits imperative DOM construction by default and the plain-object HellaNode AST for the server pipeline, and it ships in-place hydration and streaming-Suspense adoption in the same package rather than as framework infrastructure.
 
 ---
 
@@ -113,7 +113,7 @@ HellaJS uses global event delegation by default through the `on:` prefix:
 
 - One `document.body.addEventListener(type, handler, true)` listener per event type, in the capture phase; a `globalListeners` Set short-circuits types with no handlers (`lib/internal/events.ts`).
 - Dispatch walks `event.composedPath()` and looks up `peekState(element)?.handlers[type]` on each path element: one WeakMap peek per ancestor, no DOM walking (`lib/internal/events.ts`).
-- The `e:` prefix attaches direct, bubble-phase listeners per element for cases delegation handles poorly (focus/blur semantics, opt-out of shared dispatch) or for native listener options (`once`/`passive`/`capture` via a `{ handler, options }` spec, `DirectListenerSpec` in `lib/types/nodes.d.ts`), wrapped in the same error-boundary handling (`lib/features/direct-events.ts`).
+- The `e:` prefix attaches direct, bubble-phase listeners per element for cases delegation handles poorly (a handler that must run at the element in the bubble phase, opt-out of shared dispatch) or for native listener options (`once`/`passive`/`capture` via a `{ handler, options }` spec, `DirectListenerSpec` in `lib/types/nodes.d.ts`), wrapped in the same error-boundary handling (`lib/features/direct-events.ts`).
 
 | Framework | Strategy |
 |---|---|
@@ -181,11 +181,11 @@ HellaJS is the only one here that auto-disposes effects when a node is removed b
 
 A hybrid global + element-level system:
 
-- Global `onError(fn)` handlers live in a `Set`; they run in insertion order and the first non-null HellaNode wins; `onError(null)` clears all (`lib/features/errors.ts`, re-exported by `lib/error.ts`).
+- Global `onError(fn)` handlers live in a `Set`; they run in insertion order and the first non-null fallback wins; `onError(null)` clears all (`lib/features/errors.ts`, re-exported by `lib/error.ts`).
 - Element-level config rides the `error:` prefix: `error:fallback` (render function), `error:category` (routing tag), `error:boundary` (explicit boundary) (`lib/internal/render.ts`).
 - `findBoundary` walks `parentElement` from the error origin and memoizes on `state.cachedBoundary` with revalidation; a `category`-only config is not a boundary (`lib/features/errors.ts`).
 - A `handlingBoundaries` WeakSet detects a boundary erroring while handling and breaks the loop with a console error (`lib/features/errors.ts`).
-- `context.reset()` re-renders the boundary's `originalNode`, recovery without remounting the app (`lib/internal/dispatch.ts`).
+- `context.reset()` re-renders the boundary's `originalBuild`, recovery without remounting the app (`lib/internal/dispatch.ts`).
 - Fallback rendering is site-appropriate: reactive-child errors insert the fallback at the anchor preserving siblings; prop/event errors replace the boundary's content (`lib/internal/render.ts`, `lib/internal/events.ts`).
 
 | Framework | Boundary model |
@@ -221,7 +221,7 @@ HellaJS's DOM-tree-walking boundary lookup is unique: errors find their boundary
 
 ### Headless utils
 
-The headless wiring layer ships as its own package, `@hellajs/headless`, fifteen utils under `@hellajs/headless/utils` (plus the root barrel): `trapFocus`, `onEscape`, `onOutside`, `rovingTabIndex`, `anchorPosition`, `computeAnchorPosition`, `hoverIntent`, `menuTypeahead`, `onDrag`, `onSwipe`, `onPinch`, `onLongPress`, `onDoubleTap`, `layerDismissal`, and `modal` (each at `packages/headless/lib/utils/utils/<name>.ts`). Nothing wiring-shaped remains in `@hellajs/dom`: its renderer exports are the template/mount/hydrate surface above. The React-ecosystem headless libraries keep the same utils internal to their components:
+The headless wiring layer ships as its own package, `@hellajs/headless`, fifteen utils under `@hellajs/headless/utils` (plus the root barrel): `trapFocus`, `onEscape`, `onOutside`, `rovingTabIndex`, `anchorPosition`, `computeAnchorPosition`, `hoverIntent`, `menuTypeahead`, `onDrag`, `onSwipe`, `onPinch`, `onLongPress`, `onDoubleTap`, `layerDismissal`, and `modal` (each at `packages/headless/lib/utils/<name>.ts`). Nothing wiring-shaped remains in `@hellajs/dom`: its renderer exports are the template/mount/hydrate surface above. The React-ecosystem headless libraries keep the same utils internal to their components:
 
 | Util | HellaJS headless | Radix Primitives | Base UI | Zag |
 |---|---|---|---|---|
@@ -230,7 +230,7 @@ The headless wiring layer ships as its own package, `@hellajs/headless`, fifteen
 | Standalone roving tabindex | Yes (`packages/headless/lib/utils/rovingTabIndex.ts`) | No public surface | No public surface | No public surface |
 | Focus restore on close | Yes, default on (`packages/headless/lib/utils/trapFocus.ts`) | Yes, `onCloseAutoFocus` customizable | Yes, in components | Yes, `returnFocusOnDeactivate` |
 | Dynamic content re-query | Per keypress / per press (`packages/headless/lib/utils/trapFocus.ts`, `packages/headless/lib/utils/onOutside.ts`) | Via layer composition | Via parts | Via machine events |
-| Orientation / loop control | Both options (`packages/headless/lib/utils/types/utils.d.ts`) | Via RovingFocusGroup internals | Per component | Per machine |
+| Orientation / loop control | Both options (`packages/headless/lib/types/utils.d.ts`) | Via RovingFocusGroup internals | Per component | Per machine |
 | Home / End jumps | Yes (`packages/headless/lib/utils/rovingTabIndex.ts`) | Yes (in components) | Yes (in components) | Yes (in machines) |
 | Nested traps | No | Yes (FocusScope stacking) | Yes (in components) | Yes (focus-trap utility) |
 | Shadow DOM traversal | No | Yes | Yes | Yes |
@@ -273,7 +273,7 @@ Spreads: JSX scatters `{...rest}` onto the element, merging at the spread's sour
 
 The `on:`/`e:`/`hook:`/`error:` convention is closer to Svelte's directive style than React's `onClick` or Vue's `@click`, and it makes the delegated-vs-direct listener choice a prefix rather than a different API. Function-ref props separate reactive from static attributes syntactically, a clarity win over libraries where every attribute behaves the same way until you learn which ones track.
 
-Single-syntax JSX keeps the authoring surface small: one way to write a component, the same output on every site. Where Solid layers a second tagged-template entry and Svelte has no non-SFC option, HellaJS matches React, Vue, and Angular's one-syntax model while compiling to a plain-object AST any package (dom, ssr, a test harness) can consume.
+Single-syntax JSX keeps the authoring surface small: one way to write a component, the same output on every site. Where Solid layers a second tagged-template entry and Svelte has no non-SFC option, HellaJS matches React, Vue, and Angular's one-syntax model while compiling to imperative DOM calls on the client and to a plain-object AST only `@hellajs/ssr` consumes.
 
 ---
 
