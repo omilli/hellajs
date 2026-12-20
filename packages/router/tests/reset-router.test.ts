@@ -1,5 +1,4 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
-import { flush } from "@hellajs/core";
 import { router, route, navigate, resetRouter } from "@hellajs/router";
 import { setupRouterEnv } from "./helpers";
 
@@ -34,16 +33,20 @@ describe("resetRouter", () => {
     router({
       routes: { "/": handler },
     });
-    flush();
+    handler.mockClear();
 
     resetRouter();
     expect(route().handler).toBeNull();
+    history.pushState(null, "", "/gone");
+    window.dispatchEvent(new Event("popstate"));
+    expect(route().path).toBe("/");
 
     router({
       routes: { "/": handler },
     });
     handler.mockClear();
-    navigate("/");
+    history.pushState(null, "", "/");
+    window.dispatchEvent(new Event("popstate"));
     expect(handler).toHaveBeenCalledTimes(1);
   });
 

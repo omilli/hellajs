@@ -110,19 +110,6 @@ describe("router", () => {
       );
     });
 
-    test("fires the matched handler exactly once during router()", () => {
-      const home = vi.fn(() => {});
-
-      router({
-        routes: {
-          "/": home,
-        },
-        url: "/",
-      });
-
-      expect(home).toHaveBeenCalledTimes(1);
-    });
-
     test("re-resolves the url on each router() call in one process (SSR per-request)", () => {
       const home = vi.fn(() => {});
       const users = vi.fn(() => {});

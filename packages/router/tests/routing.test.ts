@@ -297,9 +297,24 @@ describe("router", () => {
 
     test("returns RouteInfo with path property", () => {
       const initial = router({ routes: { "/": () => render("home") } });
-      expect(typeof initial.path).toBe("string");
-      navigate("/");
-      expect(container.textContent).toBe("home");
+      expect(initial.path).toBe("/");
+    });
+
+    test("passes the query to a nested route handler when the path carries a query string", () => {
+      router({
+        routes: {
+          "/admin": {
+            children: {
+              "/users/:id": (params, query) => render(`${params["id"]}-${query["tab"]}`),
+            },
+          },
+        },
+      });
+
+      navigate("/admin/users/7?tab=posts");
+
+      expect(container.textContent).toBe("7-posts");
+      expect(route().query["tab"]).toBe("posts");
     });
   });
 });

@@ -5,12 +5,15 @@ import { setupRouterEnv } from "./helpers";
 
 describe("router", () => {
   describe("atomicity", () => {
+    const usersHandler = vi.fn(() => {});
+    const aboutHandler = vi.fn(() => {});
+
     beforeEach(() => {
       setupRouterEnv();
       router({
         routes: {
-          "/users/:id": () => {},
-          "/about": () => {},
+          "/users/:id": usersHandler,
+          "/about": aboutHandler,
         },
       });
     });
@@ -31,21 +34,17 @@ describe("router", () => {
       effect(() => {
         snapshots.push({ path: route().path, handler: route().handler });
       });
-      navigate("/users/123");
-      navigate("/about");
 
-      let i = 0;
-      const len = snapshots.length;
-      while (i < len) {
-        const s = snapshots[i]!;
-        if (s.path === "/users/123") {
-          expect(s.handler).not.toBeNull();
-        }
-        if (s.path === "/about") {
-          expect(s.handler).not.toBeNull();
-        }
-        i++;
-      }
+      navigate("/users/123");
+      flush();
+      navigate("/about");
+      flush();
+
+      expect(snapshots).toEqual([
+        { path: "/", handler: null },
+        { path: "/users/123", handler: usersHandler },
+        { path: "/about", handler: aboutHandler },
+      ]);
     });
 
     test("popstate fires route subscribers exactly once per navigation", () => {

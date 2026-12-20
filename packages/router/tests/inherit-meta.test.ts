@@ -224,5 +224,22 @@ describe("router", () => {
       navigate("/admin/users");
       expect(route().meta).toEqual({ title: "Users" });
     });
+
+    test("child without meta keeps the parent's meta when inheriting", () => {
+      router({
+        inheritMeta: true,
+        routes: {
+          "/admin": {
+            meta: { section: "admin" },
+            children: { "/users": { handler: () => render("users") } },
+          },
+        },
+      });
+
+      navigate("/admin/users");
+
+      expect(container.textContent).toBe("users");
+      expect(route().meta).toEqual({ section: "admin" });
+    });
   });
 });

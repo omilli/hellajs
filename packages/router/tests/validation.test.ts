@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach } from "vite-plus/test";
-import { router, navigate, route } from "@hellajs/router";
+import { router, navigate, route, href } from "@hellajs/router";
 import { setupRouterEnv } from "./helpers";
 
 describe("router", () => {
@@ -8,53 +8,27 @@ describe("router", () => {
       setupRouterEnv();
     });
 
-    test("throws when config is null", () => {
+    test.each([
+      [null, "[router] router: config must be an object"],
+      [undefined, "[router] router: config must be an object, received undefined"],
+      ["routes", "[router] router: config must be an object"],
+      [[], "[router] router: config must be an object, received object"],
+    ] as const)("throws when config is %j", (config, message) => {
       expect(() =>
-        // @ts-expect-error - intentionally invalid: null config
-        router(null),
-      ).toThrow("[router] router: config must be an object");
+        // @ts-expect-error - intentionally invalid config
+        router(config),
+      ).toThrow(message);
     });
 
-    test("throws when config is undefined", () => {
+    test.each([
+      [null, "[router] navigate: path must be a string"],
+      [undefined, "[router] navigate: path must be a string, received undefined"],
+      [42, "[router] navigate: path must be a string, received number"],
+    ] as const)("throws when navigate path is %s", (path, message) => {
       expect(() =>
-        // @ts-expect-error - intentionally invalid: undefined config
-        router(undefined),
-      ).toThrow("[router] router: config must be an object, received undefined");
-    });
-
-    test("throws when config is a non-object string", () => {
-      expect(() =>
-        // @ts-expect-error - intentionally invalid: string config
-        router("routes"),
-      ).toThrow("[router] router: config must be an object");
-    });
-
-    test("throws when config is an array", () => {
-      expect(() =>
-        // @ts-expect-error - intentionally invalid: array config
-        router([]),
-      ).toThrow("[router] router: config must be an object");
-    });
-
-    test("throws when navigate path is null", () => {
-      expect(() =>
-        // @ts-expect-error - intentionally invalid: null path
-        navigate(null),
-      ).toThrow("[router] navigate: path must be a string");
-    });
-
-    test("throws when navigate path is undefined", () => {
-      expect(() =>
-        // @ts-expect-error - intentionally invalid: undefined path
-        navigate(undefined),
-      ).toThrow("[router] navigate: path must be a string, received undefined");
-    });
-
-    test("throws when navigate path is a non-string number", () => {
-      expect(() =>
-        // @ts-expect-error - intentionally invalid: number path
-        navigate(42),
-      ).toThrow("[router] navigate: path must be a string, received number");
+        // @ts-expect-error - intentionally invalid path
+        navigate(path),
+      ).toThrow(message);
     });
 
     test("accepts a valid minimal config without throwing", () => {
@@ -67,6 +41,16 @@ describe("router", () => {
       router({ routes: { "/path": () => {} } });
       expect(() => navigate("/path")).not.toThrow();
       expect(route().path).toBe("/path");
+    });
+
+    test.each([
+      [undefined, "undefined"],
+      [42, "number"],
+    ] as const)("throws when href path is %s", (path, kind) => {
+      expect(() =>
+        // @ts-expect-error - intentionally invalid: non-string path
+        href(path),
+      ).toThrow(`[router] href: path must be a string, received ${kind}`);
     });
   });
 });

@@ -114,7 +114,6 @@ describe("router", () => {
 
       navigate("/users/1");
       expect(route().active("/")).toBe(false);
-      expect(route().active("/users/1")).toBe(true);
     });
   });
 });

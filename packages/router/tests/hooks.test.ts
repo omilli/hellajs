@@ -221,7 +221,7 @@ describe("router", () => {
       expect(log).toEqual(["sync-before", "mixed"]);
       expect(done).toHaveBeenCalledTimes(0);
 
-      await delay(10);
+      await delay(0);
       expect(done).toHaveBeenCalled();
     });
 

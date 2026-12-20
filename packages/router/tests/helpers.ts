@@ -32,3 +32,18 @@ export const expectLoggedError = (
     ),
   ).toBe(true);
 };
+
+export const clickAnchor = (
+  href: string,
+  options: { target?: string; download?: boolean; event?: MouseEventInit } = {},
+): MouseEvent => {
+  const el = document.createElement("a");
+  el.href = href;
+  if (options.target !== undefined) el.target = options.target;
+  if (options.download) el.setAttribute("download", "");
+  el.textContent = "Link";
+  document.body.appendChild(el);
+  const event = new MouseEvent("click", options.event ?? { bubbles: true, cancelable: true });
+  el.dispatchEvent(event);
+  return event;
+};

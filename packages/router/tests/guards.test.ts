@@ -169,14 +169,9 @@ describe("router", () => {
 
     test("global before returning a string redirects over per-route before", () => {
       const routeBefore = vi.fn(() => {});
-      let redirected = false;
       router({
         hooks: {
-          before: () => {
-            if (redirected) return;
-            redirected = true;
-            return "/login";
-          },
+          before: (to) => (to === "/x" ? "/login" : undefined),
         },
         routes: {
           "/x": { before: routeBefore, handler: () => {} },

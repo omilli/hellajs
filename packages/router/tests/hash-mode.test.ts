@@ -88,8 +88,7 @@ describe("router", () => {
         mode: "hash",
         notFound: notFoundSpy,
       });
-      // Init fires notFound for the env's unmatched start path (HappyDOM quirk) —
-      // isolate the dispatched hashchange from it.
+      // Init resolves "/" (empty hash) and fires notFound — "/" is not a registered route; isolate the dispatched hashchange from it.
       notFoundSpy.mockClear();
 
       const pathBefore = route().path;

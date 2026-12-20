@@ -13,7 +13,7 @@ describe("router", () => {
   });
 
   describe("route specificity", () => {
-    test("prioritizes specific over generic routes", () => {
+    test("matches a specific flat pattern listed before a generic one", () => {
       router({
         routes: {
           "/users/admin": () => render("admin-user"),
@@ -26,6 +26,19 @@ describe("router", () => {
 
       navigate("/users/123");
       expect(container.textContent).toBe("user-123");
+    });
+
+    test("matches the first-listed flat route even when a generic pattern precedes a specific one", () => {
+      router({
+        routes: {
+          "/users/:id": ({ id }) => render(`user-${id}`),
+          "/users/admin": () => render("admin-user"),
+        },
+      });
+
+      navigate("/users/admin");
+
+      expect(container.textContent).toBe("user-admin");
     });
 
     test("prioritizes nested routes by specificity", () => {

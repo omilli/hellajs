@@ -5,11 +5,13 @@ import { setupRouterEnv } from "./helpers";
 describe("router", () => {
   let container: HTMLDivElement;
   let render: (content: string) => void;
+  let testHandler: ReturnType<typeof vi.fn<() => void>>;
 
   beforeEach(() => {
     const env = setupRouterEnv();
     container = env.container;
     render = env.render;
+    testHandler = vi.fn(() => render("test-page"));
   });
 
   describe("history integration", () => {
@@ -17,33 +19,31 @@ describe("router", () => {
       const originalWindow = global.window;
       const mockAddEventListener = vi.fn(() => {});
       const mockRemoveEventListener = vi.fn(() => {});
-
+      const mockLocation = { pathname: "/", search: "" };
       global.window = {
         addEventListener: mockAddEventListener,
         removeEventListener: mockRemoveEventListener,
-        location: {
-          pathname: "/test",
-          search: "?q=hello",
-        },
+        location: mockLocation,
       } as unknown as typeof global.window;
 
       try {
         router({
           routes: {
-            "/test": () => render("test-page"),
+            "/test": testHandler,
           },
         });
 
+        expect(route().path).toBe("/");
         expect(mockAddEventListener).toHaveBeenCalledWith("popstate", expect.any(Function));
 
-        const calls = mockAddEventListener.mock.calls as unknown as [
-          string,
-          (...args: unknown[]) => void,
-        ][];
-        const popstateHandler = calls[0]?.[1];
-        popstateHandler?.();
+        const calls = mockAddEventListener.mock.calls as unknown as [string, () => void][];
+        mockLocation.pathname = "/test";
+        mockLocation.search = "?q=hello";
+        calls[0]![1]();
 
         expect(route().path).toBe("/test?q=hello");
+        expect(route().handler).toBe(testHandler);
+        expect(testHandler).toHaveBeenCalledTimes(1);
       } finally {
         global.window = originalWindow;
       }
@@ -84,18 +84,20 @@ describe("router", () => {
 
       expect(window.history.length).toBe(initialLength + 1);
     });
-  });
 
-  test("defaults to history mode when not specified", () => {
-    router({
-      routes: {
-        "/": () => render("home"),
-        "/test": () => render("test-page"),
-      },
+    test("defaults to history mode when not specified", () => {
+      router({
+        routes: {
+          "/": () => render("home"),
+          "/test": () => render("test-page"),
+        },
+      });
+
+      navigate("/test");
+      expect(route().path).toBe("/test");
+      expect(container.textContent).toBe("test-page");
+      expect(window.location.pathname).toBe("/test");
+      expect(window.location.hash).toBe("");
     });
-
-    navigate("/test");
-    expect(route().path).toBe("/test");
-    expect(container.textContent).toBe("test-page");
   });
 });

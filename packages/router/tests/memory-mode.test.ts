@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
 
-import { router, navigate, route, resetRouter } from "@hellajs/router";
+import { router, navigate, route } from "@hellajs/router";
 import { setupRouterEnv } from "./helpers";
 
 describe("router", () => {
@@ -15,7 +15,6 @@ describe("router", () => {
     });
 
     test("resolves the initial route at / when no url is given", () => {
-      resetRouter();
       router({
         routes: {
           "/": () => render("home"),

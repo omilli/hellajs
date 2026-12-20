@@ -1,7 +1,7 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
 import { suppressConsole } from "@utils/test-helpers.js";
 import { router, route } from "@hellajs/router";
-import { setupRouterEnv, expectLoggedError } from "./helpers";
+import { setupRouterEnv, expectLoggedError, clickAnchor } from "./helpers";
 
 describe("router", () => {
   describe("anchor interception", () => {
@@ -22,13 +22,7 @@ describe("router", () => {
         },
       });
 
-      const el = document.createElement("a");
-      el.href = "/about";
-      el.textContent = "About";
-      document.body.appendChild(el);
-
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-      el.dispatchEvent(event);
+      const event = clickAnchor("/about");
 
       expect(event.defaultPrevented).toBe(true);
       expect(route().path).toBe("/about");
@@ -40,14 +34,8 @@ describe("router", () => {
         routes: { "/": () => render("home") },
       });
 
-      const el = document.createElement("a");
-      el.href = "https://external.example.com/path";
-      el.textContent = "External";
-      document.body.appendChild(el);
-
       const pathBefore = route().path;
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-      el.dispatchEvent(event);
+      const event = clickAnchor("https://external.example.com/path");
 
       expect(event.defaultPrevented).toBe(false);
       expect(route().path).toBe(pathBefore);
@@ -58,14 +46,8 @@ describe("router", () => {
         routes: { "/": () => render("home") },
       });
 
-      const el = document.createElement("a");
-      el.href = "mailto:test@example.com";
-      el.textContent = "Email";
-      document.body.appendChild(el);
-
       const pathBefore = route().path;
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-      el.dispatchEvent(event);
+      const event = clickAnchor("mailto:test@example.com");
 
       expect(event.defaultPrevented).toBe(false);
       expect(route().path).toBe(pathBefore);
@@ -76,14 +58,8 @@ describe("router", () => {
         routes: { "/": () => render("home") },
       });
 
-      const el = document.createElement("a");
-      el.href = "tel:+1234567890";
-      el.textContent = "Call";
-      document.body.appendChild(el);
-
       const pathBefore = route().path;
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-      el.dispatchEvent(event);
+      const event = clickAnchor("tel:+1234567890");
 
       expect(event.defaultPrevented).toBe(false);
       expect(route().path).toBe(pathBefore);
@@ -96,17 +72,9 @@ describe("router", () => {
           routes: { "/": () => render("home") },
         });
 
-        const el = document.createElement("a");
-        el.href = "/about";
-        el.textContent = "About";
-        document.body.appendChild(el);
-
-        const event = new MouseEvent("click", {
-          bubbles: true,
-          cancelable: true,
-          [modifier]: true,
+        const event = clickAnchor("/about", {
+          event: { bubbles: true, cancelable: true, [modifier]: true },
         });
-        el.dispatchEvent(event);
 
         expect(event.defaultPrevented).toBe(false);
       },
@@ -117,14 +85,7 @@ describe("router", () => {
         routes: { "/": () => render("home") },
       });
 
-      const el = document.createElement("a");
-      el.href = "/about";
-      el.target = "_blank";
-      el.textContent = "About";
-      document.body.appendChild(el);
-
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-      el.dispatchEvent(event);
+      const event = clickAnchor("/about", { target: "_blank" });
 
       expect(event.defaultPrevented).toBe(false);
     });
@@ -134,14 +95,7 @@ describe("router", () => {
         routes: { "/": () => render("home") },
       });
 
-      const el = document.createElement("a");
-      el.href = "/about";
-      el.target = "_parent";
-      el.textContent = "About";
-      document.body.appendChild(el);
-
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-      el.dispatchEvent(event);
+      const event = clickAnchor("/about", { target: "_parent" });
 
       expect(event.defaultPrevented).toBe(false);
     });
@@ -151,14 +105,7 @@ describe("router", () => {
         routes: { "/": () => render("home") },
       });
 
-      const el = document.createElement("a");
-      el.href = "/file.pdf";
-      el.setAttribute("download", "");
-      el.textContent = "Download";
-      document.body.appendChild(el);
-
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-      el.dispatchEvent(event);
+      const event = clickAnchor("/file.pdf", { download: true });
 
       expect(event.defaultPrevented).toBe(false);
     });
@@ -169,14 +116,8 @@ describe("router", () => {
         intercept: false,
       });
 
-      const el = document.createElement("a");
-      el.href = "/about";
-      el.textContent = "About";
-      document.body.appendChild(el);
-
       const pathBefore = route().path;
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-      el.dispatchEvent(event);
+      const event = clickAnchor("/about");
 
       expect(event.defaultPrevented).toBe(false);
       expect(route().path).toBe(pathBefore);
@@ -191,13 +132,7 @@ describe("router", () => {
         routes: { "/": () => render("home"), "/about": () => render("about") },
       });
 
-      const el = document.createElement("a");
-      el.href = "/about";
-      el.textContent = "About";
-      document.body.appendChild(el);
-
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-      el.dispatchEvent(event);
+      const event = clickAnchor("/about");
 
       expect(event.defaultPrevented).toBe(true);
       expect(route().path).toBe("/about");
@@ -238,14 +173,8 @@ describe("router", () => {
         routes: { "/docs": () => render("docs") },
       });
 
-      const el = document.createElement("a");
-      el.href = "#faq";
-      el.textContent = "FAQ";
-      document.body.appendChild(el);
-
       const pathBefore = route().path;
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-      el.dispatchEvent(event);
+      const event = clickAnchor("#faq");
 
       expect(event.defaultPrevented).toBe(false);
       expect(route().path).toBe(pathBefore);
@@ -257,14 +186,8 @@ describe("router", () => {
         routes: { "/docs": () => render("docs") },
       });
 
-      const el = document.createElement("a");
-      el.href = "http://localhost/docs#faq";
-      el.textContent = "FAQ";
-      document.body.appendChild(el);
-
       const pathBefore = route().path;
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-      el.dispatchEvent(event);
+      const event = clickAnchor("http://localhost/docs#faq");
 
       expect(event.defaultPrevented).toBe(false);
       expect(route().path).toBe(pathBefore);
@@ -275,14 +198,8 @@ describe("router", () => {
         routes: { "/": () => render("home") },
       });
 
-      const el = document.createElement("a");
-      el.href = "#/about";
-      el.textContent = "About";
-      document.body.appendChild(el);
-
       const pathBefore = route().path;
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-      el.dispatchEvent(event);
+      const event = clickAnchor("#/about");
 
       expect(event.defaultPrevented).toBe(false);
       expect(route().path).toBe(pathBefore);
@@ -297,13 +214,7 @@ describe("router", () => {
         mode: "hash",
       });
 
-      const el = document.createElement("a");
-      el.href = "#/about";
-      el.textContent = "About";
-      document.body.appendChild(el);
-
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-      el.dispatchEvent(event);
+      const event = clickAnchor("#/about");
 
       expect(event.defaultPrevented).toBe(true);
       expect(route().path).toBe("/about");
@@ -349,14 +260,8 @@ describe("router", () => {
           routes: { "/": () => render("home") },
         });
 
-        const el = document.createElement("a");
-        el.href = "http://[";
-        el.textContent = "Broken";
-        document.body.appendChild(el);
-
         const pathBefore = route().path;
-        const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-        el.dispatchEvent(event);
+        const event = clickAnchor("http://[");
 
         expect(event.defaultPrevented).toBe(false);
         expect(route().path).toBe(pathBefore);
@@ -364,6 +269,32 @@ describe("router", () => {
       } finally {
         sup.restore();
       }
+    });
+
+    test("treats hash-only hrefs as anchors in hash mode", () => {
+      router({
+        mode: "hash",
+        routes: { "/": () => render("home"), "/about": () => render("about") },
+      });
+
+      const pathBefore = route().path;
+      const event = clickAnchor("#faq");
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(route().path).toBe(pathBefore);
+    });
+
+    test("ignores clicks whose target is not an Element", () => {
+      router({
+        routes: { "/": () => render("home"), "/about": () => render("about") },
+      });
+
+      const pathBefore = route().path;
+      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+      document.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(route().path).toBe(pathBefore);
     });
   });
 });

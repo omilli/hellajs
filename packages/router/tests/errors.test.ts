@@ -63,7 +63,7 @@ describe("router", () => {
       expect(handler).not.toHaveBeenCalled();
       expect(route().pending).toBe(true);
 
-      await delay(10);
+      await delay(0);
       expectLoggedError(sup, "[router] Global before:", "Async global before error");
       expect(handler).not.toHaveBeenCalled();
       expect(container.textContent).toBe("");
@@ -87,7 +87,7 @@ describe("router", () => {
       expect(handler).toHaveBeenCalledTimes(1);
       expect(container.textContent).toBe("test");
 
-      await delay(10);
+      await delay(0);
       expectLoggedError(sup, "[router] Global after:", "Async global after error");
       expect(container.textContent).toBe("test");
     });
@@ -178,7 +178,7 @@ describe("router", () => {
       expect(handler).toHaveBeenCalledTimes(1);
       expect(container.textContent).toBe("test");
 
-      await delay(10);
+      await delay(0);
       expectLoggedError(sup, "[router] hook:");
     });
 
@@ -292,7 +292,7 @@ describe("router", () => {
     });
 
     test("notFound handler throwing during init is caught and logged", () => {
-      // HappyDOM's location stays about:blank, so the attempted path is pinned via `url`.
+      // `url` pins the attempted path for the init resolution.
       router({
         routes: {},
         url: "/",

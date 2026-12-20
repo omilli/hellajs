@@ -1,8 +1,12 @@
-import { describe, test, expect } from "vite-plus/test";
+import { describe, test, expect, beforeEach } from "vite-plus/test";
 import { router, navigate, route, href } from "@hellajs/router";
 import { setupRouterEnv } from "./helpers";
 
 describe("href", () => {
+  beforeEach(() => {
+    setupRouterEnv();
+  });
+
   test("returns the path unchanged when no options are given", () => {
     expect(href("/users")).toBe("/users");
   });
@@ -48,10 +52,9 @@ describe("href", () => {
   });
 
   test("produces navigate-parity URLs for params and query combined", () => {
-    const env = setupRouterEnv();
     router({
       routes: {
-        "/users/:id": () => env.render("user"),
+        "/users/:id": () => {},
       },
     });
 

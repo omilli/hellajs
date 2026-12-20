@@ -16,7 +16,7 @@ describe("router", () => {
     test.each([
       ["hello world", "hello%20world", "hello world"],
       ["a&b=c", "a%26b%3Dc", "a&b=c"],
-    ])("URL-encodes parameter %p", (input, encodedPath, decoded) => {
+    ])("URL-encodes parameter %s", (input, encodedPath, decoded) => {
       router({
         routes: {
           "/search/:term": ({ term }) => render(`term-${term}`),

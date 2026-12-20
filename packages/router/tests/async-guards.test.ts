@@ -294,5 +294,30 @@ describe("router", () => {
       expect(history.length).toBe(len);
       expect(route().pending).toBe(false);
     });
+
+    test("hashchange into a deferring guard restores the previous hash after cancellation", async () => {
+      const held = hold();
+      router({
+        mode: "hash",
+        routes: {
+          "/": () => {},
+          "/secret": { before: () => held.promise, handler: () => {} },
+        },
+      });
+
+      navigate("/");
+      window.location.hash = "#/secret";
+      window.dispatchEvent(new Event("hashchange"));
+
+      expect(route().pending).toBe(true);
+      expect(window.location.hash).toBe("#/secret");
+
+      held.release(false);
+      await delay(0);
+
+      expect(window.location.hash).toBe("#/");
+      expect(route().path).toBe("/");
+      expect(route().pending).toBe(false);
+    });
   });
 });

@@ -1,8 +1,9 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from "vite-plus/test";
 import { router, navigate } from "@hellajs/router";
+import type { ScrollBehavior } from "@hellajs/router";
 import { setupRouterEnv } from "./helpers";
 
-type ScrollCall = [to: string, from: string, savedPosition: { top: number; left: number } | null];
+type ScrollFn = Extract<ScrollBehavior, (...args: never[]) => unknown>;
 
 describe("router", () => {
   describe("scroll", () => {
@@ -61,7 +62,7 @@ describe("router", () => {
     });
 
     test("custom scroll function receives to and from paths", () => {
-      const customScroll = vi.fn(() => ({ top: 100, left: 50 }));
+      const customScroll = vi.fn<ScrollFn>(() => ({ top: 100, left: 50 }));
 
       router({
         routes: {
@@ -73,14 +74,14 @@ describe("router", () => {
 
       navigate("/about");
 
-      const [toPath, fromPath] = customScroll.mock.calls[0] as unknown as ScrollCall;
+      const [toPath, fromPath] = customScroll.mock.calls[0]!;
       expect(toPath).toBe("/about");
-      expect(fromPath).not.toBe("/about");
+      expect(fromPath).toBe("/");
       expect(scrollSpy).toHaveBeenCalledWith({ top: 100, left: 50 });
     });
 
     test("custom scroll function returning null skips scrollTo", () => {
-      const customScroll = vi.fn(() => null);
+      const customScroll = vi.fn<ScrollFn>(() => null);
 
       router({
         routes: {
@@ -113,7 +114,7 @@ describe("router", () => {
     });
 
     test("scroll receives correct from path on subsequent navigations", () => {
-      const customScroll = vi.fn(() => ({ top: 0 }));
+      const customScroll = vi.fn<ScrollFn>(() => ({ top: 0 }));
 
       router({
         routes: {
@@ -127,15 +128,15 @@ describe("router", () => {
       navigate("/about");
 
       navigate("/contact");
-      const [secondTo, secondFrom] = customScroll.mock.calls[1]! as unknown as ScrollCall;
+      const [secondTo, secondFrom] = customScroll.mock.calls[1]!;
 
       expect(secondTo).toBe("/contact");
       expect(secondFrom).toBe("/about");
     });
 
     test("route-level scroll overrides global setting", () => {
-      const globalScroll = vi.fn(() => ({ top: 0 }));
-      const routeScroll = vi.fn(() => ({ top: 100 }));
+      const globalScroll = vi.fn<ScrollFn>(() => ({ top: 0 }));
+      const routeScroll = vi.fn<ScrollFn>(() => ({ top: 100 }));
 
       router({
         routes: {
@@ -198,7 +199,7 @@ describe("router", () => {
     });
 
     test("custom scroll fn receives null on push and the saved position on back", () => {
-      const customScroll = vi.fn(() => ({ top: 0 }));
+      const customScroll = vi.fn<ScrollFn>(() => ({ top: 0 }));
       router({
         routes: {
           "/": () => render("home"),
@@ -210,20 +211,20 @@ describe("router", () => {
       origScrollTo(30, 500);
       navigate("/about");
 
-      const [pushTo, , pushSaved] = customScroll.mock.calls[0] as unknown as ScrollCall;
+      const [pushTo, , pushSaved] = customScroll.mock.calls[0]!;
       expect(pushTo).toBe("/about");
       expect(pushSaved).toBe(null);
 
       history.pushState(null, "", "/");
       window.dispatchEvent(new Event("popstate"));
 
-      const [backTo, , backSaved] = customScroll.mock.calls[1] as unknown as ScrollCall;
+      const [backTo, , backSaved] = customScroll.mock.calls[1]!;
       expect(backTo).toBe("/");
       expect(backSaved).toEqual({ top: 500, left: 30 });
     });
 
     test("push → back → push again restores the second visit's saved position", () => {
-      const customScroll = vi.fn(() => ({ top: 0 }));
+      const customScroll = vi.fn<ScrollFn>(() => ({ top: 0 }));
       router({
         routes: {
           "/": () => render("home"),
@@ -242,7 +243,7 @@ describe("router", () => {
       history.pushState(null, "", "/");
       window.dispatchEvent(new Event("popstate"));
 
-      const calls = customScroll.mock.calls as unknown as ScrollCall[];
+      const calls = customScroll.mock.calls;
       expect(calls[2]![2]).toBe(null);
       expect(calls[3]![2]).toEqual({ top: 700, left: 0 });
     });
@@ -266,7 +267,7 @@ describe("router", () => {
     });
 
     test("hash-mode pop passes the saved position", () => {
-      const customScroll = vi.fn(() => ({ top: 0 }));
+      const customScroll = vi.fn<ScrollFn>(() => ({ top: 0 }));
       router({
         mode: "hash",
         routes: {
@@ -282,13 +283,13 @@ describe("router", () => {
       window.location.hash = "#/";
       window.dispatchEvent(new Event("hashchange"));
 
-      const [popTo, , popSaved] = customScroll.mock.calls[1] as unknown as ScrollCall;
+      const [popTo, , popSaved] = customScroll.mock.calls[1]!;
       expect(popTo).toBe("/");
       expect(popSaved).toEqual({ top: 250, left: 0 });
     });
 
     test("init navigation skips scroll", () => {
-      const customScroll = vi.fn(() => ({ top: 0 }));
+      const customScroll = vi.fn<ScrollFn>(() => ({ top: 0 }));
       router({
         routes: {
           "/": () => render("home"),
@@ -299,6 +300,22 @@ describe("router", () => {
 
       expect(customScroll).not.toHaveBeenCalled();
       expect(scrollSpy).not.toHaveBeenCalled();
+    });
+
+    test("custom scroll fn receives null on a pop with an empty saved-position stack", () => {
+      const customScroll = vi.fn<ScrollFn>(() => ({ top: 0 }));
+      router({
+        routes: {
+          "/": () => render("home"),
+          "/about": () => render("about"),
+        },
+        scrollBehavior: customScroll,
+      });
+
+      history.pushState(null, "", "/about");
+      window.dispatchEvent(new Event("popstate"));
+
+      expect(customScroll.mock.calls[0]).toEqual(["/about", "/", null]);
     });
   });
 });

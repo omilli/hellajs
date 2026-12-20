@@ -1,12 +1,11 @@
 import { describe, test, expect, beforeEach } from "vite-plus/test";
-import { router, navigate, route, resetRouter } from "@hellajs/router";
-import { setupRouterEnv } from "./helpers";
+import { router, navigate, route } from "@hellajs/router";
+import { setupRouterEnv, clickAnchor } from "./helpers";
 
 describe("router", () => {
   describe("base path", () => {
     beforeEach(() => {
       setupRouterEnv("http://localhost/app/users/7");
-      resetRouter();
     });
 
     test("strips the base from the initial URL", () => {
@@ -37,12 +36,7 @@ describe("router", () => {
         routes: { "/users/:id": () => {} },
       });
 
-      const el = document.createElement("a");
-      el.href = "/app/users/8";
-      document.body.appendChild(el);
-
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-      el.dispatchEvent(event);
+      const event = clickAnchor("/app/users/8");
 
       expect(event.defaultPrevented).toBe(true);
       expect(route().path).toBe("/users/8");

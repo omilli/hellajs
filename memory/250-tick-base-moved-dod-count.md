@@ -1,8 +1,8 @@
 ---
 title: Tick a base-moved DoD count against its stated invariant, not the authored constant
-description: "A task contract's DoD that quotes an absolute suite count (`Tests 167 passed (167)`) fits no implementation once commits land on the base between authoring and execution; read the count off the pre-edit baseline run, attribute the shift with `git log --since=<authoring date> -- <test dir>` plus a per-commit `test(` count, and when the DoD states the invariant (`no test added or removed`) tick against it with both numbers cited, routing the stale constant back as a factual fix"
-tags: [worker, dod, baseline, test-count, base-drift, tick, vitest, git, coverage]
-confirmed: 2026-12-20
+description: "A task contract's DoD that quotes an absolute suite count (`Tests 167 passed (167)`) fits no implementation once commits land on the base between authoring and execution; read the count off the pre-edit baseline run, attribute the shift with `git log --since=<authoring date> -- <test dir>` plus a per-commit `test(` count, and when the DoD states the invariant (`no test added or removed`) tick against it with both numbers cited, routing the stale constant back as a factual fix; a coverage-table constant has the same shape one level down — the invariant is the named ARM closing, read from the istanbul JSON (`branchMap` + `b`), never the text cell, which stays listed when a second zero arm shares the line"
+tags: [worker, dod, baseline, test-count, base-drift, tick, vitest, git, coverage, co-located-arm, istanbul-json, uncovered-column]
+confirmed: 2026-12-21
 ---
 
 # Why
@@ -23,8 +23,16 @@ test body names the token twice (the write and the expected order). Count the ma
 single transcribed block before judging: when every match sits in that one block, the invariant
 (the scenario lands exactly once, baseline none) holds and the authored count is the defect. A
 coverage-table constant drifts the same way with every lib edit between authoring and execution
-(dist line numbers shift, an arm can vanish outright), so tick the stated invariant (the cell
-blank for each named file) against the baseline and post-edit readings, not the quoted numbers.
+(dist line numbers shift, an arm can vanish outright), so tick the stated invariant against the
+baseline and post-edit readings, not the quoted numbers. Where the invariant itself is phrased as
+a line-level reading (`the cell blank for each named file`, `the list two entries shorter`),
+restate it at arm level before judging: the text `Uncovered Line #s` column lists branch-gap
+LINES, so a second zero arm co-located on the same line keeps the line listed after the named
+arm closes, and a one-line `if (x) y = a ?? b` holds two independent gaps. Read `branchMap` and
+`b` from the istanbul JSON of the same suite: every arm the contract names off zero, the branch
+total moved by the contracted count, and still-listed lines holding only arms that were already
+zero at baseline means the named behavior is pinned and the line-level constant is the defect —
+tick with both readings disclosed, and route the constant and the residual arms back.
 
 A drifted count can also widen the move set. When a delta enumerates N items to relocate and
 the base added an (N+1)th after authoring, the set-clearing invariant (`rg 'X|Y' <source>`
@@ -104,3 +112,20 @@ probe syntax reads as a plausible baseline: `rg -n 'restoreVisibility\(originalV
 two call sites, and `if \([^)]*\) break;` cannot span a call-bearing condition
 (`r.status() === "success"`), so a loop probe printed 5 and 2 where
 `rg -c 'for \(let (i|__i) = 0'` printed 11 and 4.
+
+Re-verified 2026-12-21 in a whole-set carrier, a tests-only delta of seven tests closing five named dist
+arms. Authored coverage DoD: the `Uncovered Line #s` cell blank for `dist/internal/scroll.js`
+(baseline `35-37`), blank for `dist/internal/match.js` (`108`) and `dist/href.js` (`7`), and
+`dist/internal/resolve.js` losing two entries (baseline `38,48,93,197,257`). Post-edit table:
+`match.js` and `href.js` rows gone, `scroll.js` `35`, `resolve.js` `48,93,197,257` (one entry
+lost); branches 414/426 to 419/426 (+5, the arithmetic the contract states for the seven
+scenarios). The istanbul JSON of the same suite (`vp test packages/router/tests --coverage
+--coverage.reporter=json --coverage.reportsDirectory=.cache/<dir>` with the gate's include flags)
+read the arms: `scroll.js` L37 `savedPosition ?? null` `[5,1]`, `match.js` L108 `[1,61]`,
+`href.js` L7 `[1,2]`, `resolve.js` L38 `[1,1]` and L257 `if (segmentMeta)` `[7,1]` — every named
+arm off zero. The two still-listed lines held other zero arms, zero at baseline too:
+`scroll.js` L35 `if` `[16,0]` (the `else if (isFunction(behavior))` false arm, unreachable through
+the typed `ScrollBehavior` union) and `resolve.js` L257 `binary-expr` `[7,0]` (`routeMeta ?? {}`
+on `if (segmentMeta) routeMeta = { ...routeMeta ?? {}, ...segmentMeta }`). Ticked against the arm
+invariant with the cell readings disclosed in the note; the line-level constants and the two
+residual arms routed back for a factual fix.
