@@ -64,7 +64,7 @@ No cache and no deduplication. `useFetch` is a reactive wrapper around `window.f
 | Runtime deps | 0 | 1 (`@tanstack/query-core`) | 2 (`dequal`, `use-sync-external-store`) | 5 (immer, redux, reselect, redux-thunk, `@standard-schema/*`) | 3 (`csstype`, `seroval`, `seroval-plugins`) | 3 (`@vueuse/shared`, `@vueuse/metadata`, `@types/web-bluetooth`) |
 | Peer deps | 1 (`@hellajs/core`) | 1 (`react`) | 1 (`react`) | 2 (`react`, `react-redux`) | 0 | 1 (`vue`) |
 
-- `@hellajs/resource` declares zero runtime dependencies and one peer dependency, `@hellajs/core` (`package.json`). The package publishes a pre-bundled `dist/bundle.js` plus per-module builds (`resource.js`, `cache.js`, `internal/*`) reachable through its `exports` map, so consumers can tree-shake rather than take the bundle (`package.json`).
+- `@hellajs/resource` declares zero runtime dependencies and one peer dependency, `@hellajs/core` (`package.json`). The package publishes a pre-bundled `dist/bundle.js` plus per-module builds (`resource.js`, `resourceCache.js`, `internal/*`) reachable through its `exports` map, so consumers can tree-shake rather than take the bundle (`package.json`).
 - `@tanstack/query-core` itself has zero dependencies; each adapter (`@tanstack/react-query`, `@tanstack/solid-query`, `@tanstack/vue-query`, …) pins the core and adds the framework as a peer (npm metadata at 5.102.7). Solid users can therefore use TanStack Query without React, but always through a per-framework adapter package.
 - RTK Query ships inside `@reduxjs/toolkit`, whose dependency tree includes Immer and Redux (npm metadata at 2.12.0); the realistic floor is the whole RTK stack, not an incremental add-on.
 - HellaJS is the only entry that treats reactivity as a peer concern: bring `@hellajs/core` signals, or wire the reactive getters into any other framework's rendering layer manually.
@@ -247,7 +247,7 @@ Offline pausing is opt-in: `pauseWhenOffline: true` defers reads at `run()` entr
 | Prefetch without a resource | `resourceCache.prefetch(...)` (`lib/resourceCache.ts`) | `queryClient.fetchQuery`/`prefetchQuery` | `preload` | `initiate` | None | None |
 | Batch invalidation (prefix/pattern/predicate) | Yes (`lib/resourceCache.ts`) | `invalidateQueries({ predicate })` | No | `invalidateTags` | No | No |
 | Structured error category | Yes: `not_found`/`server`/`client`/`unknown` (`lib/internal/errors.ts`) | Error instance | Error instance | Error instance | Error instance | Error/statusCode refs |
-| SSR dehydration / hydration | No: resources no-op on the server (`lib/resource.ts`) | `dehydrate`/`hydrate` + `HydrationBoundary` | `fallback` data | `extractRehydrationInfo` rehydration | `ssrLoadFrom`/`storage` options | None |
+| SSR dehydration / hydration | No: reads no-op on the server and `mutate()` is not guarded (`lib/resource.ts`) | `dehydrate`/`hydrate` + `HydrationBoundary` | `fallback` data | `extractRehydrationInfo` rehydration | `ssrLoadFrom`/`storage` options | None |
 | Framework-agnostic reactive object | Yes | No (adapters) | React-only | Redux-bound | Solid-only | Vue-only |
 
 ### Notable HellaJS differentiators
@@ -271,13 +271,19 @@ Offline pausing is opt-in: `pauseWhenOffline: true` defers reads at `run()` entr
 import { signal, effect } from "@hellajs/core";
 import { resource, resourceCache } from "@hellajs/resource";
 
+type User = {
+  id: number;
+  name: string;
+  lastSeen?: number;
+};
+
 // URL overload: URL doubles as cache key
 const config = resource("/api/config", { cacheTime: 60_000 });
 
 // Fetcher overload: key may be a function (reactive) or value (static)
 const userId = signal(1);
 const user = resource(
-  (id: number) => fetch(`/api/users/${id}`).then(r => r.json()),
+  (id: number) => fetch(`/api/users/${id}`).then(r => r.json() as Promise<User>),
   {
     key: userId,
     refetchOnKeyChange: true,
@@ -301,7 +307,7 @@ user.invalidate();               // clear cache entry + refetch
 user.setData(old => ({
   ...old,
   lastSeen: Date.now(),
-}));
+}) as User);
 user.abort();                    // cancel + reset to initialData
 user.reset();                    // back to idle, reusable
 user.dispose();                  // one-way teardown
@@ -315,7 +321,8 @@ const writer = resource(
   {
     onMutate: async patch => ({ previous: user.data() }),
     onSettled: (_data, err, _vars, ctx) => {
-      if (err && ctx?.previous) user.setData(ctx.previous);
+      const previous = (ctx as { previous: User | undefined } | undefined)?.previous;
+      if (err && previous) user.setData(previous);
       user.invalidate();
     },
   }
@@ -347,4 +354,4 @@ What sets HellaJS apart (and no single competitor matches all of):
 6. **Structured error categories**: fetch errors carry a `category` (`not_found`/`server`/`client`/`unknown`) parsed from the error message, enabling retry predicates keyed on status class without re-parsing (`lib/internal/errors.ts`).
 7. **Cross-scope prefix/pattern invalidation**: `invalidateByPrefix`/`invalidateByPattern` sweep every fetcher scope in one call (`lib/resourceCache.ts`); TanStack Query offers `predicate` filters over a single namespace, RTK Query offers tags, SWR/Solid/VueUse offer nothing equivalent.
 
-Its gaps are the predictable ones: ecosystem size and adoption maturity (TanStack Query, SWR, and RTK Query each have orders of magnitude more users, integrations, and answered questions), DevTools (TanStack Query ships dedicated devtools; HellaJS has none), SSR dehydration (TanStack Query's `dehydrate`/`hydrate` and Solid's `ssrLoadFrom`/`storage` move server-fetched state to the client; HellaJS resources no-op on the server, so server data must be passed as `initialData` and prefetched manually via `resourceCache.prefetch`), structural sharing defaults (TanStack Query stabilizes references out of the box; HellaJS requires `structuralSharing: true` per resource), framework hooks (no `useQuery`/`useSWR`-style integrations, a hand-written adapter bridges into React or Vue), no Suspense integration (Solid and TanStack integrate natively; HellaJS exposes loading/error state only), and no OpenAPI/GraphQL codegen story comparable to RTK Query's endpoint generation.
+Its gaps are the predictable ones: ecosystem size and adoption maturity (TanStack Query, SWR, and RTK Query each have orders of magnitude more users, integrations, and answered questions), DevTools (TanStack Query ships dedicated devtools; HellaJS has none), SSR dehydration (TanStack Query's `dehydrate`/`hydrate` and Solid's `ssrLoadFrom`/`storage` move server-fetched state to the client; HellaJS reads no-op on the server, so server data must be passed as `initialData` and prefetched manually via `resourceCache.prefetch`), structural sharing defaults (TanStack Query stabilizes references out of the box; HellaJS requires `structuralSharing: true` per resource), framework hooks (no `useQuery`/`useSWR`-style integrations, a hand-written adapter bridges into React or Vue), no Suspense integration (Solid and TanStack integrate natively; HellaJS exposes loading/error state only), and no OpenAPI/GraphQL codegen story comparable to RTK Query's endpoint generation.

@@ -118,7 +118,11 @@ type Todo = {
 };
 
 const todos = resource<Todo[]>(() => fetch('/api/todos').then((r) => r.json()));
+```
 
+`addTodo` writes through the same API and pushes the new todo into the reader before the request:
+
+```typescript
 const addTodo = resource(
   (text) =>
     fetch('/api/todos', {
@@ -141,7 +145,6 @@ const addTodo = resource(
     onSettled: (data, err, vars, ctx) => {
       const temp = (ctx as { temp: Todo } | undefined)?.temp;
       if (err && temp) {
-        // Roll back on failure
         todos.setData(old => (old || []).filter(t => t.id !== temp.id));
       }
       todos.invalidate(); // Refetches the list from the server
@@ -204,7 +207,10 @@ const stats = resource<{
   completed: number;
 }, undefined, number>(
   () => fetch('/api/todos').then((r) => r.json()),
-  { transform: (data) => data.completed / data.total * 100 }
+  {
+    transform: (data) => data.completed / data.total * 100,
+    cacheTime: 60000,
+  }
 );
 
 stats.fetch({ force: true });
@@ -265,7 +271,7 @@ console.log(feed.isPaused()); // false
 
 ### Structural Sharing
 
-Keep the references of unchanged data across refetches, so a `computed` on that part keeps its value.
+Keep the references of unchanged data across refetches, so a [`computed`](/reference/core/computed) on that part keeps its value.
 
 ```typescript
 import { resource } from '@hellajs/resource';

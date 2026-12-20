@@ -326,7 +326,7 @@ Unlike `fetch()`, `mutate()` rejects. It rejects with the mutation error on fail
 
 Concurrent mutations run on their own: a second call never cancels the first, and both settle with their own variables and context. Only `abort()` cancels everything, the active fetch and every mutation. Guard a trigger that must not overlap with `isFetching()`, as in [Concurrent Mutations](/learn/concepts/resources#concurrent-mutations).
 
-### Lifecycle
+### Reset and Dispose
 
 ### `reset`
 
@@ -369,18 +369,7 @@ The URL form also fixes the key to the URL, so its options take no `key`. To use
 
 `staleTime` sets how long fetched data stays fresh. A `fetch()` on stale data returns the cached data at once and refreshes it in the background.
 
-```typescript
-const user = resource(() => fetch('/api/user').then((r) => r.json()), {
-  staleTime: 30000,
-  cacheTime: 300000,
-});
-
-await user.fetch(); // Network request
-// 31 seconds later
-await user.fetch(); // Resolves with the cached user; isFetching() is true until the background request settles
-```
-
-While the background request runs, `isLoading()` stays `false` and `data()` keeps the previous value. See [Stale-While-Revalidate (SWR)](/learn/concepts/resources#stale-while-revalidate-swr) for the timing table and the options.
+While the refresh runs, `isLoading()` stays `false` and `data()` keeps the previous value. See [Stale-While-Revalidate (SWR)](/learn/concepts/resources#stale-while-revalidate-swr) for the timing table and the options.
 
 ### Keep Previous Data
 
@@ -406,7 +395,7 @@ With `keepPreviousData: false`, `data()` is `undefined` and `status()` is `'load
 
 ### Structural Sharing
 
-With `structuralSharing: true`, parts of the data that did not change between two fetches keep their object references, so a `computed` on that part keeps its value and nothing reading it re-runs.
+With `structuralSharing: true`, parts of the data that did not change between two fetches keep their object references, so a [`computed`](/reference/core/computed) on that part keeps its value and nothing reading it re-runs.
 
 ```typescript
 import { computed } from '@hellajs/core';
@@ -427,19 +416,7 @@ See [Structural Sharing](/learn/concepts/resources#structural-sharing) for what 
 
 `invalidates` lists the cache entries to clear after a mutation succeeds: a string clears every key with that prefix, and a regular expression clears every match.
 
-```typescript
-import { resource, resourceCache } from '@hellajs/resource';
-
-resourceCache.set('user:1', { id: 1 }, 60000);
-resourceCache.set('posts:1', [{ id: 10 }], 60000);
-
-const saveUser = resource(async () => ({ ok: true }), { invalidates: ['user:', /^posts:\d+$/] });
-
-await saveUser.mutate({ action: 'save' });
-console.log(resourceCache.map.size); // 0: both entries were cleared on success
-```
-
-Nothing is cleared when the mutation fails or is aborted; see [Batch Invalidation](/learn/concepts/resources#batch-invalidation) for the mounted-resource caveat.
+Nothing is cleared when the mutation fails or is aborted. See [Batch Invalidation](/learn/concepts/resources#batch-invalidation) for the example and the mounted-resource caveat.
 
 ### Retry, Polling, and Focus Refetch
 
@@ -471,7 +448,7 @@ See [timeout and abort control](/learn/concepts/resources#timeout-and-abort-cont
 
 ## Important Considerations
 
-### Never Mutate data() In Place
+### Never Mutate `data()` In Place
 
 `data()` returns the stored value itself. Changing it in place keeps the same reference, so nothing updates.
 
@@ -512,7 +489,7 @@ manual.fetch(); // The only fetch
 const automatic = resource(() => fetch('/api/user').then((r) => r.json()), { refetchOnKeyChange: true }); // Fetches at once
 ```
 
-### enabled: Static vs Reactive
+### `enabled`: Static vs Reactive
 
 A static `enabled: false` blocks every fetch, manual ones included. A function is re-evaluated reactively: with `refetchOnKeyChange: true`, a change from `false` to `true` fetches at once, and a manual `fetch()` ignores it. See [Conditional Fetching](/learn/patterns/resource#conditional-fetching) for the toggling pattern.
 

@@ -8,10 +8,11 @@ Reactive async data fetching over `@hellajs/core`. Cache-first pipeline with fet
 | `lib/resource.ts` | `resource()` factory (URL + fetcher overloads), the `run()` fetch pipeline, abort/timeout/retry wiring, `mutate`, `setData`, `status`. |
 | `lib/resourceCache.ts` | Module-level `cacheMap`, `PUBLIC_SCOPE`, `flatView`, the `resourceCache` singleton; TTL predicates `isStale`/`isExpired`, scoped accessors `getCacheEntry`/`deleteCacheData`, `updateGlobal`; `isOnline`/`onOnlineChange` delegate to `lib/internal/online.ts`. |
 | `lib/index.ts` | Barrel: `export { resource, resourceCache, resetResource }` + type-only re-exports. |
+| `lib/resetResource.ts` | `resetResource()` — the factory reset: `resetCacheState()` (cache map, online callbacks, `lastCleanupTime`) + `resetDedupe()` (in-flight registrations). |
 | `lib/types/resource.d.ts` | `Resource`, `ResourceOptions`, `ResourceError`, `ResourceErrorCategory`, `Fetcher`, `ResourceStatus`, `FetchOptions`. |
-| `lib/types/cache.d.ts` | `CacheEntry`, `CacheConfig`, `CacheUpdate`, `CacheMapView`, `ResourceCache`. |
-| `lib/internal/core.ts` | Thin re-export from `@hellajs/core`: `signal/computed/effect/untracked/isFunction/isPlainObject/hasDocument/hasNavigator/hasWindow`. |
-| `lib/internal/dedupe.ts` | `ongoingRequestsMap` (`WeakMap<object, Map<key, OngoingRequest>>`) + `createOngoing` (per-request deferred + registration) + `getOngoing/setOngoing/deleteOngoingIf` (compare-and-delete — a superseded request's settle never deletes its replacement's registration). `OngoingRequest<T> = { promise, abortController }`. |
+| `lib/types/cache.d.ts` | `CacheEntry`, `CacheConfig`, `CacheUpdate`, `CacheMapView`, `PrefetchOptions`, `ResourceCache`. |
+| `lib/internal/core.ts` | Thin re-export from `@hellajs/core`: `signal/computed/effect/untracked/isFunction/isPlainObject/isString/isNumber/isBoolean/isObject/isNull/hasDocument/hasNavigator/hasWindow`. |
+| `lib/internal/dedupe.ts` | `ongoingRequestsMap` (`WeakMap<object, Map<key, OngoingRequest>>`) + `createOngoing` (per-request deferred + registration) + `getOngoing/setOngoing/deleteOngoingIf` (compare-and-delete — a superseded request's settle never deletes its replacement's registration) + `resetDedupe()` (reassigns a fresh `WeakMap` — no `clear()` on a `WeakMap`; the dedup half of `resetResource()`). `OngoingRequest<T> = { promise, abortController }`. |
 | `lib/internal/key.ts` | `stableKey(key)` — normalize-at-boundary helper: primitives unchanged; arrays/plain objects → `"\u0000"`-prefixed deterministic serialization (object keys sorted, array order kept, nested dates ISO, nested non-plain values abort hashing → reference fallback); every other top-level shape unchanged (reference identity). |
 | `lib/internal/retry.ts` | `resolveRetryConfig(retry, retryDelay)` → `{ maxRetries, shouldRetry, getDelay }`. Boolean→count, function→predicate. `fetchWithRetry(start, { signal, retryConfig })` — shared race-against-abort + retry loop (used by `run`, `mutate`, and `prefetch`). |
 | `lib/internal/abort.ts` | `wireRequestControls(controller, { timeout?, abortSignal? })` → release() clearing timer + external listener (shared by `run`/`mutate`/`prefetch`); `raceAbort(promise, signal)` — races live signals only (callers pre-check `aborted`). |
@@ -61,7 +62,7 @@ Key internal helpers: `applyState(err?, loading?, fetching?)` sets error/loading
 
 ### Retry (retry.ts)
 
-- `retry`: `number` = max attempts; `true`=1, `false`=0 (default); `(count, error)=>boolean` used directly as `shouldRetry`.
+- `retry`: `number` = max retries (N retries, up to N+1 attempts: `shouldRetry` is `count <= maxRetries` with `count` starting at 1); `true`=1 retry, `false`=0 (default); `(count, error)=>boolean` used directly as `shouldRetry`.
 - `retryDelay`: fixed ms (default 1000) or `(attempt, error)=>number`. Delay is abort-interruptible (listener clears timeout, post-delay check exits the loop). `retryCount` resets per request; resets to 0 on success.
 
 ### Polling / focus / reconnect (polling.ts, lifecycle.ts)
@@ -202,7 +203,7 @@ Opt-in (`structuralSharing`, default false). On fetch-success only: returns `pre
 - AbortError never sets `error()`; status falls back to data-derived (typically `idle`). Check `isIdle() && !isFetching()` rather than `error()` after abort/timeout. (resource.ts `handleSuccessError`)
 - A success-path `onSettled` throw rejects `mutate` with the callback's own error and fires `onSettled` exactly once: settlement lives outside the error-mapping catch, so `error()`/`isLoading`/`isFetching` stay untouched (resource stays `success`, committed data stands) and `invalidates` is skipped. (resource.ts `mutate`)
 - `onError` fires only when a truthy error reaches `applyState` — never on the state-clearing calls (fetch start, cache hit, dedup join, abort, reset).
-- `dispose()` does **not** abort in-flight requests and does **not** touch the cache; a resolving fetcher promise still updates `rawData` after dispose. It only clears polling/focus/reconnect + the key-change effect. One-way (resource is dead after). (resource.ts `dispose`, fetching.test.ts)
+- `dispose()` does **not** abort in-flight requests and does **not** touch the cache; a resolving fetcher promise still updates `rawData` after dispose. It clears polling/focus/reconnect, the offline-pause listener, and the key-change effect. One-way (resource is dead after). (resource.ts `dispose`, fetching.test.ts)
 - Dedup joiners adopt the shared `abortController`; aborting one joined resource aborts the shared controller and resets **all** joiners to their `initialData`. (resource.ts `run` dedup phase, tests/deduplication.test.ts `handles abort during deduplication`)
 - `onSettled` is skipped on mutation abort — even if `onMutate` already ran and produced a context for rollback. (resource.ts `mutate`, tests/mutation-abort.test.ts `onSettled is not called when mutation is aborted after onMutate ran`)
 - Concurrent `mutate()` calls are independent — per-call abort controller, per-call `onMutate` context threaded to that call's `onSettled` (no shared `mutationContext` closure); only `abort()`, `timeout`, or the external signal cancels a mutation. (resource.ts `mutate`)

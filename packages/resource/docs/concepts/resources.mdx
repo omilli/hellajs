@@ -64,7 +64,7 @@ posts.invalidate(); // Fetches the posts of user 2
 
 Set `refetchOnKeyChange: true` to fetch on every key change instead. The first fetch then runs at creation, and while the key is `null` or `undefined` the automatic fetch is skipped.
 
-By default the previous key's data stays visible while the next key loads: `data()` holds it, `isLoading()` is `false`, and `isFetching()` is `true`. With `keepPreviousData: false`, `data()` is `undefined` and `status()` is `'loading'` until the new data arrives, which suits pagination and search. The `initialData` option is not applied again, because a key change is a refetch.
+By default the previous key's data stays visible while the next key loads: `data()` holds it, `isLoading()` is `false`, and `isFetching()` is `true`. With `keepPreviousData: false` the old data clears instead. See [Keep Previous Data](/reference/resource/resource#keep-previous-data) for the loading window and the `initialData` rule.
 
 ### Structural Key Equality
 
@@ -105,12 +105,16 @@ type Todo = {
 };
 
 const todosResource = resource<Todo[]>(() => fetch('/api/todos').then((r) => r.json()));
+```
 
+`addTodo` writes through the same API and pushes the new todo into the reader before the request:
+
+```typescript
 const addTodo = resource(
   (todo: Omit<Todo, 'id'>) => fetch('/api/todos', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(todo),
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(todo),
   }).then((r) => r.json() as Promise<Todo>),
   {
     onMutate: (variables) => {
@@ -199,6 +203,7 @@ const user = resource(() => fetch('/api/user').then((r) => r.json()), {
   retry: 3,
   retryDelay: 1000,
 });
+user.fetch(); // Up to four attempts, one second apart
 
 // A function decides per failure: no retry for a missing resource, and a growing delay
 const resilient = resource(() => fetch('/api/data').then((r) => r.json()), {
@@ -319,7 +324,7 @@ Keep the fetcher returning the server's shape. Mapping inside the fetcher stores
 
 ### Structural Sharing
 
-With `structuralSharing: true`, parts of the data that did not change between two fetches keep their object references. A `computed` that returns such a part then keeps its value, so nothing reading it re-runs.
+With `structuralSharing: true`, parts of the data that did not change between two fetches keep their object references. A [`computed`](/reference/core/computed) that returns such a part then keeps its value, so nothing reading it re-runs.
 
 ```typescript
 const userResource = resource(() => fetch('/api/user').then((r) => r.json()), { structuralSharing: true });

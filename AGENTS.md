@@ -29,7 +29,7 @@
   | resource | Reactive async fetching: fetcher-scoped cache (LRU + TTL), dedup, SWR, abort control, optimistic mutations, polling/retry. |
   | router | Reactive routing: nested routes, parameter inheritance, lifecycle hooks, History API. Resolution: redirects → nested → flat → notFound. |
   | store | Deeply reactive state: plain objects auto-convert to granular signals/stores with TS inference; `$snapshot` / `$update` / `$cleanup` / `$subscribe`. |
-  | ssr | Pure HTML stringifier: HellaNode AST → HTML, zero runtime imports (mirrors dom's `renderProp` rules). `resource` no-ops on the server. |
+  | ssr | Pure HTML stringifier: HellaNode AST → HTML, zero runtime imports (mirrors dom's `renderProp` rules). `resource` reads no-op on the server. |
   | ui | Copy/paste component registry + CLI: `npx @hellajs/ui add <name>` copies one canonical `<name>.tsx` component file with the style module spliced in (css: unlayered `style()` maps; tailwind: class strings inlined into `cn(…)` at the element, keyed maps kept); split theme (`tokens.ts` / `theme.css`, with the `themeMode` config selecting the dark-default `tokens.dark.ts` sheet); compiles to `dist/registry` for tests + the docs-ui generator; no importable component surface. |
 
   ## Plugins

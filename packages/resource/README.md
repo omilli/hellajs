@@ -24,28 +24,24 @@ npm install @hellajs/core @hellajs/resource
 import { resource } from '@hellajs/resource';
 import { effect, signal } from '@hellajs/core';
 
-// Define a resource with a fetcher function
 const userId = signal(1);
 const userResource = resource(
   (id: number) => fetch(`https://api.example.com/users/${id}`).then(r => r.json()),
   { key: userId } // Reactive key function
 );
 
-// Or with a static key for simpler cases
 const staticResource = resource(
   () => fetch('https://api.example.com/config').then(r => r.json()),
   { key: 'config' } // Static key string
 );
 
-// React to its state
 effect(() => {
   if (userResource.data()) {
-    console.log('User:', userResource.data().name);
+    console.log('User:', userResource.data().name); // Logs: "User: <the user's name>" once loaded
   }
 });
 
-// Initiate the fetch
-userResource.fetch();
+userResource.fetch(); // isLoading() is true from here until the user arrives
 
 // Or force fresh data (bypasses cache and deduplication)
 // userResource.fetch({ force: true });

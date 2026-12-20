@@ -165,7 +165,7 @@ Stores data under a key for `cacheTime` milliseconds, with an optional `staleTim
 resourceCache.set('user:123', { name: 'John' }, 300000, 30000); // Fresh for 30s, kept for 5min
 resourceCache.set('config', { theme: 'dark' }, 60000); // staleTime defaults to 0: always stale on the next fetch
 
-const key = resourceCache.set('temp', { data: 'gone' }, 0); // A cacheTime of 0 stores nothing and still returns the key
+const key = resourceCache.set('temp', { data: 'gone' }, 0);
 console.log(key, resourceCache.get('temp')); // temp undefined
 ```
 
@@ -176,7 +176,7 @@ console.log(key, resourceCache.get('temp')); // temp undefined
 Replaces the data under a key with a new value or with the result of an updater function. Returns `true` when an entry changed and `false` when no live entry matched.
 
 ```typescript
-resourceCache.set('user:123', { name: 'John' }, 60000); // seed the entry
+resourceCache.set('user:123', { name: 'John' }, 60000);
 const updated = resourceCache.update<{
   name: string;
   lastSeen?: number;
@@ -218,7 +218,7 @@ resourceCache.updateMultiple<UserRecord>([
       ...user,
       online: false,
     }),
-  }
+  },
 ]);
 console.log(resourceCache.get<UserRecord>('user:1')?.online); // true
 console.log(resourceCache.get<UserRecord>('user:2')?.online); // false
@@ -229,13 +229,14 @@ console.log(resourceCache.get<UserRecord>('user:2')?.online); // false
 Runs the pass that removes expired entries, up to a hundred per pass. The pass runs at most once a minute, so a second call within a minute changes nothing.
 
 ```typescript
-// Periodic cleanup
 setInterval(() => resourceCache.cleanup(), 60000);
 ```
 
 ### `prefetch`
 
-Runs `fetcher(key)` and stores the result under that fetcher without creating a resource, then returns the data. It shares in-flight requests and retries like a resource fetch. Unlike a resource's `fetch()`, it rejects when the request fails, so add a `catch`.
+Runs `fetcher(key)` and returns the data. The result is cached under that fetcher only when `cacheTime` is set. Without it nothing is stored.
+
+It shares in-flight requests and retries like a resource fetch. Unlike a resource's `fetch()`, it rejects when the request fails, so add a `catch`.
 
 ```typescript
 import { resourceCache } from '@hellajs/resource';
@@ -246,11 +247,11 @@ const user = await resourceCache.prefetch({
   fetcher: fetchUser,
   key: 1,
   cacheTime: 60000,
-});
-console.log(user); // cached under fetchUser's scope
+}).catch(() => undefined); // undefined when the request failed
+console.log(user); // The user with id 1, now cached under fetchUser
 ```
 
-A later `resource()` call finds the entry only when it has the same fetcher function; see [Prefetching](#prefetching).
+A later [`resource`](/reference/resource/resource) call finds the entry only when it has the same fetcher function; see [Prefetching](#prefetching).
 
 ### Invalidation Methods
 
@@ -260,7 +261,7 @@ Removes one entry by key.
 
 ```typescript
 resourceCache.set('user:123', { name: 'John' }, 60000);
-resourceCache.invalidate('user:123'); // remove the entry
+resourceCache.invalidate('user:123');
 console.log(resourceCache.get('user:123')); // Logs: undefined; the entry is gone
 ```
 
@@ -281,7 +282,6 @@ console.log(resourceCache.map.size); // 0
 Removes every entry whose string key starts with the prefix, and returns how many. Object and array keys are stored in another form and never match.
 
 ```typescript
-// Set up some cached data
 resourceCache.set('user-profile', { name: 'John' }, 60000);
 resourceCache.set('user-settings', { theme: 'dark' }, 60000);
 resourceCache.set('session-token', { token: 'abc' }, 60000);
@@ -295,7 +295,6 @@ console.log(count); // 2 (user-profile, user-settings)
 Removes every entry whose string key matches the regular expression, and returns how many. Object and array keys never match.
 
 ```typescript
-// Set up some cached data
 resourceCache.set('todos-1', { text: 'First' }, 60000);
 resourceCache.set('todos-2', { text: 'Second' }, 60000);
 resourceCache.set('posts-1', { title: 'Post' }, 60000);
@@ -408,6 +407,16 @@ const clearUserData = (userId: number) => {
   ]);
 };
 
+resourceCache.set('user:1', { name: 'Alice' }, 60000);
+resourceCache.set('user:1:posts', [{ id: 10 }], 60000);
+resourceCache.set('post:1', { title: 'Hello' }, 60000);
+clearUserData(1);
+console.log(resourceCache.map.size); // 1: the user's entries are gone, every other entry stays
+```
+
+`updateUserStatuses` changes several entries in one call:
+
+```typescript
 const updateUserStatuses = (updates: Array<{
   id: number;
   online: boolean;
@@ -422,12 +431,6 @@ const updateUserStatuses = (updates: Array<{
     }))
   );
 };
-
-resourceCache.set('user:1', { name: 'Alice' }, 60000);
-resourceCache.set('user:1:posts', [{ id: 10 }], 60000);
-resourceCache.set('post:1', { title: 'Hello' }, 60000);
-clearUserData(1);
-console.log(resourceCache.map.size); // 1: the user's entries are gone, every other entry stays
 
 resourceCache.set('user:2', { name: 'Bob' }, 60000);
 updateUserStatuses([
