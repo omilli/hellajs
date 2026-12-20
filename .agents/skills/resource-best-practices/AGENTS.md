@@ -57,7 +57,7 @@ Best practices for @hellajs/resource, the reactive data fetching package: resour
 
 **Impact: MEDIUM** - the default keeps stale rows from the previous key on screen during a key-change refetch, which reads as wrong data in pagination and search UIs that need a loading state
 
-On a key change with `refetchOnKeyChange`, the default `keepPreviousData: true` keeps the previous key's data visible for the whole fetch window: `data()` returns the old value, `isLoading()` stays false, `isFetching()` turns true. Pagination and search UIs that must visually reset per key set `keepPreviousData: false`: the key change clears `rawData` to `undefined` (never back to `initialData` - a key change is a refetch, not the never-fetched state), `isLoading()` reads true and `status()` reads `"loading"` until the new key settles. The clear happens only on genuine key changes; enabled flips with an unchanged key never clear.
+On a key change with `refetchOnKeyChange`, the default `keepPreviousData: true` keeps the previous key's data visible for the whole fetch window: `data()` returns the old value, `isLoading()` stays false, `isFetching()` turns true. Pagination and search UIs that must visually reset per key set `keepPreviousData: false`: the key change clears `rawData` to `undefined` (never back to `initialData` - a key change is a refetch, not the never-fetched state), `isLoading()` reads true and `status()` reads `"loading"` until the new key settles. The clear happens only on genuine key changes, judged by the same structural key identity the cache uses (`stableKey`); enabled flips with an unchanged key never clear, and a rebuilt object key with the same values is unchanged.
 
 **Incorrect (what is wrong):**
 
@@ -173,7 +173,7 @@ await query.fetch({ force: true });
 console.log(query.error()?.message ?? "no error", query.isLoading(), query.isFetching(), query.status());
 ```
 
-Reference: `packages/resource/lib/resource.ts handleError` and `packages/resource/tests/errors.test.ts`
+Reference: `packages/resource/lib/resource.ts applyState` and `packages/resource/tests/errors.test.ts`
 
 ### 1.4 Share one named fetcher to share cache and dedup scope
 

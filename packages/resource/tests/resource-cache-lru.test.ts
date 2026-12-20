@@ -65,6 +65,32 @@ describe("resourceCache", () => {
       expect(resourceCache.get<string>("key4")).toBe("data4");
       expect(resourceCache.get<string>("key5")).toBe("data5");
     });
+
+    test("cleanup deletes at most 100 expired entries per pass within one scope", () => {
+      mockTime = 1000;
+      Date.now = () => mockTime;
+
+      for (let i = 0; i < 150; i++) resourceCache.set(`k${i}`, i, 10);
+      // Past every entry's cacheTime and the 60 s throttle armed by the first set()
+      mockTime += 60000;
+      resourceCache.cleanup();
+      expect(resourceCache.map.size).toBe(50);
+
+      mockTime += 60000;
+      resourceCache.cleanup();
+      expect(resourceCache.map.size).toBe(0);
+    });
+
+    test("deletes an entry exactly at its cacheTime", () => {
+      mockTime = 1000;
+      Date.now = () => mockTime;
+
+      resourceCache.set("key", "data", 60000);
+      // Exactly cacheTime later, when the 60 s throttle armed by set() has elapsed
+      mockTime += 60000;
+      resourceCache.cleanup();
+      expect(resourceCache.map.size).toBe(0);
+    });
   });
 
   test("config returns a copy — mutation cannot corrupt LRU", () => {

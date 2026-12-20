@@ -1,0 +1,13 @@
+---
+title: Expect SSR guard arms to keep a moved module in the coverage table
+description: "v8-to-istanbul counts a top-level conditional expression and an else-less top-level if as two arms each, the implicit else hit by (module evaluations minus consequent entries); a module whose only zero arms are hasNavigator/hasWindow guards reads 100% lines and 50% branches, so the agent text reporter lists it instead of omitting it, and a move-only pass criterion of 100% on every column or absence from the table is unsatisfiable without a new test."
+tags: [discovery, coverage, vitest, v8-to-istanbul, branches, text-reporter, move, verification]
+confirmed: 2026-12-20
+---
+# Why
+
+The v8 coverage mapper gives a top-level conditional expression and an else-less top-level `if` two arms each; the `if` carries an implicit-else arm (`locations[1]` is an empty `{"start":{},"end":{}}` location) whose hits are the module's evaluations minus the times the consequent ran. SSR guard arms (`hasNavigator() ? navigator.onLine : true`, `if (hasWindow()) { ... }`) therefore read as zero-hit branches under happy-dom, where `navigator` and `window` always exist. A module whose only zero arms are those guards sits at 100 % statements, functions, and lines but 50 % branches: the agent text reporter lists it (only files at 100 % on all four columns are omitted), with `Uncovered Line #s` spanning the guard lines. Before such a move the same zero arms were invisible in the source file's row, because a row below 100 % lines lists unexecuted statement lines only. Reading the new row as a regression, or pinning "100 % on every column" / "absent from the table" as a move-only pass criterion, is wrong: the arms are the same unreachable guards, and only a test that evaluates the module without `navigator` or `window` covers them.
+
+# Evidence
+
+2026-12-20, `vp run coverage resource` after moving the online-status registry from `packages/resource/lib/resourceCache.ts` into a new `packages/resource/lib/internal/online.ts` (same statements, same suite, 283 tests before and after): the table row read `online.js | 100 | 50 | 100 | 100 | 2-4`. JSON probe `NODE_OPTIONS=--expose-gc ./node_modules/.bin/vp test packages/resource/tests --coverage --coverage.include=packages/resource/dist/internal/online.js --coverage.reporter=json --coverage.reportOnFailure --coverage.reportsDirectory=coverage/<probe>` (exit 0): `branchMap` = `{0: cond-expr at line 2, 1: if at line 4}`, `b` = `{"0":[7,0],"1":[7,0]}`. The untouched `dist/internal/lifecycle.js` in the same report shows the implicit-else scheme on else-less `if`s: `b` = `{"0":[9,0],"1":[4,4],"2":[8,1],"3":[2,0]}` (line 12 `if (hasDocument())` entered 9 times, skipped 0; line 21 `if (hasWindow())` entered 8, skipped 1).

@@ -132,6 +132,21 @@ describe("resource", () => {
       expect(r.status()).toBe("success");
     });
 
+    test("rejects a key option on the URL overload at compile time", () => {
+      const r = resource("/api/user");
+      const cached = resource("/api/user", { cacheTime: 60_000 });
+      // @ts-expect-error the URL form derives key from the URL
+      resource("/api/user", { key: "ignored" });
+
+      expect(r.status()).toBe("idle");
+      expect(cached.status()).toBe("idle");
+    });
+
+    test("keeps the URL as the key when options carry no key", () => {
+      const r = resource("/api/x", { cacheTime: 60_000 });
+      expect(r.cacheKey()).toBe("/api/x");
+    });
+
     test("timeout does not interfere with fast response", async () => {
       const r = resource(() => delay("response", 10), {
         timeout: 1000,

@@ -2,7 +2,13 @@
  * Window-focus and network-reconnect refetch controllers.
  */
 import { hasDocument, hasWindow } from "./core";
-import { resourceCache } from "../resourceCache";
+import { onOnlineChange } from "./online";
+
+/** @internal A refetch controller with idempotent setup and clear. */
+export interface LifecycleController {
+  setup(): void;
+  clear(): void;
+}
 
 /**
  * @internal
@@ -10,10 +16,7 @@ import { resourceCache } from "../resourceCache";
  * @param run - Callback invoked on refetch (receives force flag)
  * @returns An object with setup and clear methods
  */
-export function createFocus(run: (force: boolean) => void): {
-  setup: () => void;
-  clear: () => void;
-} {
+export function createFocus(run: (force: boolean) => void): LifecycleController {
   const cleanups: (() => void)[] = [];
 
   /** Removes the visibilitychange and focus listeners and clears the cleanup list. */
@@ -51,14 +54,11 @@ export function createFocus(run: (force: boolean) => void): {
 
 /**
  * @internal
- * Creates a reconnect refetch controller. Subscribes to network reconnect events via resourceCache.onOnlineChange to trigger refetch. The caller gates setup on its own refetchOnReconnect flag.
+ * Creates a reconnect refetch controller. Subscribes to network reconnect events via `internal/online` `onOnlineChange` to trigger refetch. The caller gates setup on its own refetchOnReconnect flag.
  * @param run - Callback invoked on refetch (receives force flag)
  * @returns An object with setup and clear methods
  */
-export function createReconnect(run: (force: boolean) => void): {
-  setup: () => void;
-  clear: () => void;
-} {
+export function createReconnect(run: (force: boolean) => void): LifecycleController {
   let cleanup: (() => void) | undefined;
 
   /** Tears down the online/offline reconnect subscription and clears its cleanup function. */
@@ -67,11 +67,11 @@ export function createReconnect(run: (force: boolean) => void): {
     cleanup = undefined;
   };
 
-  /** Subscribes to network reconnect events via resourceCache.onOnlineChange. */
+  /** Subscribes to network reconnect events via `internal/online` `onOnlineChange`. */
   const setup = () => {
     clear();
 
-    cleanup = resourceCache.onOnlineChange((online) => {
+    cleanup = onOnlineChange((online) => {
       if (online) run(false);
     });
   };

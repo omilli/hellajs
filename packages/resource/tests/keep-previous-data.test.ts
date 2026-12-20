@@ -120,5 +120,121 @@ describe("resource", () => {
       expect(r.isLoading()).toBe(false);
       cleanup?.();
     });
+
+    test("keeps data on an enabled flip when an object key rebuilds with the same shape", async () => {
+      const id = signal(1);
+      const enabled = signal(true);
+      const fetcher = vi.fn((k: { id: number }) => delay({ id: k.id, name: `User ${k.id}` }, 30));
+      const r = resource(fetcher, {
+        key: () => ({ id: id() }), // a fresh object every evaluation, same shape
+        refetchOnKeyChange: true,
+        keepPreviousData: false,
+        enabled,
+      });
+
+      const cleanup = effect(() => {
+        r.status();
+      });
+
+      await delay(50);
+      expect(r.data()?.name).toBe("User 1");
+
+      enabled(false);
+      await delay(5);
+      enabled(true); // re-runs the effect, key structurally unchanged
+      await delay(5);
+      expect(r.data()?.name).toBe("User 1");
+      expect(r.isLoading()).toBe(false);
+      expect(r.isFetching()).toBe(true); // background refetch in flight
+      expect(r.status()).toBe("success");
+      cleanup?.();
+    });
+
+    test("clears data when an object key changes shape", async () => {
+      const id = signal(1);
+      const fetcher = vi.fn((k: { id: number }) => delay({ id: k.id, name: `User ${k.id}` }, 30));
+      const r = resource(fetcher, {
+        key: () => ({ id: id() }),
+        refetchOnKeyChange: true,
+        keepPreviousData: false,
+      });
+
+      const cleanup = effect(() => {
+        r.status();
+      });
+
+      await delay(50);
+      expect(r.data()?.name).toBe("User 1");
+
+      id(2); // a real key change
+      await delay(10); // mid-window: cleared while User 2 fetches
+      expect(r.data()).toBeUndefined();
+      expect(r.isLoading()).toBe(true);
+      expect(r.status()).toBe("loading");
+
+      await delay(50);
+      expect(r.data()?.name).toBe("User 2");
+      cleanup?.();
+    });
+
+    test("treats a rebuilt array key with the same elements as unchanged", async () => {
+      const a = signal(1);
+      const b = signal(2);
+      const enabled = signal(true);
+      const fetcher = vi.fn(([first]: number[]) => delay({ id: first, name: `User ${first}` }, 30));
+      const r = resource(fetcher, {
+        key: () => [a(), b()], // a fresh array every evaluation, same elements
+        refetchOnKeyChange: true,
+        keepPreviousData: false,
+        enabled,
+      });
+
+      const cleanup = effect(() => {
+        r.status();
+      });
+
+      await delay(50);
+      expect(r.data()?.name).toBe("User 1");
+
+      enabled(false);
+      await delay(5);
+      enabled(true);
+      await delay(5);
+      expect(r.data()?.name).toBe("User 1");
+      expect(fetcher).toHaveBeenCalledTimes(2); // background refetch happened
+      cleanup?.();
+    });
+
+    test("still clears for a reference-keyed key that rebuilds", async () => {
+      const enabled = signal(true);
+      const fetcher = vi.fn((k: Map<string, number>) => {
+        const id = k.get("id");
+        return delay({ id, name: `User ${id}` }, 30);
+      });
+      const r = resource(fetcher, {
+        key: () => new Map([["id", 1]]), // a fresh reference every evaluation
+        refetchOnKeyChange: true,
+        keepPreviousData: false,
+        enabled,
+      });
+
+      const cleanup = effect(() => {
+        r.status();
+      });
+
+      await delay(50);
+      expect(r.data()?.name).toBe("User 1");
+
+      enabled(false);
+      await delay(5);
+      enabled(true); // rebuilt reference: a key change
+      await delay(5);
+      expect(r.data()).toBeUndefined();
+      expect(r.isLoading()).toBe(true);
+
+      await delay(50);
+      expect(r.data()?.name).toBe("User 1");
+      cleanup?.();
+    });
   });
 });

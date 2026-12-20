@@ -1,0 +1,13 @@
+---
+title: Discriminate a compile-pin `@ts-expect-error` test with the scoped `vp check` on a pre-fix bundle, not `vp test`
+description: "A `@ts-expect-error` compile pin has no runtime signal, so its Discrimination run is the scoped type check `./node_modules/.bin/vp check packages/<pkg>/tests/<file>.test.ts` against a pre-fix `dist/` (exit 1, TS2578 Unused '@ts-expect-error' directive) and exit 0 after the fix plus a rebuild; `vp test` never type-checks, and `vp check` resolves the package through `package.json` `types` (`./dist/index.d.ts`), so the pre-fix bundle must exist before the pre-fix reading."
+tags: [tests, discrimination, ts-expect-error, TS2578, vp-check, dist-d-ts, worker, shared-carrier]
+confirmed: 2026-12-20
+---
+# Why
+
+The Discrimination rule asks for a failing run against the pre-fix code. A compile pin (`// @ts-expect-error` above a call the narrowed type must reject) encodes its bug in the type system, so the test runner cannot show it: `vp test` transpiles without type-checking and a type-only fix leaves the runtime path unchanged, so the scenario passes against both bundles. The pre-fix signal is the type checker's TS2578 "Unused '@ts-expect-error' directive": the directive is consumed only once the fix makes the call an error. `vp check <file>` is the scoped form of the lint type-check, and it resolves `@hellajs/<pkg>` through the package's `package.json` `types` field (`./dist/index.d.ts`, so `dist/*.d.ts`), never through `lib/`. A missing or stale `dist/` therefore makes the pin lie in either direction: build the pre-fix source before the pre-fix reading, and rebuild after the fix before the post-fix reading. Writing the test before the fix reaches the pre-fix state with no stash and no reverse-and-reapply cycle.
+
+# Evidence
+
+2026-12-20, component worktree holding sibling deltas. The baseline `vp run coverage resource` (exit 0) rebuilt `dist/` from the unfixed source. Two tests were appended to `packages/resource/tests/fetching.test.ts`, one carrying `// @ts-expect-error the URL form derives key from the URL` above `resource("/api/user", { key: "ignored" })` while the URL overload still admitted `key`. `./node_modules/.bin/vp check packages/resource/tests/fetching.test.ts` exited 1 with `typescript(TS2578): Unused '@ts-expect-error' directive.` After narrowing the overload to `options?: Omit<ResourceOptions<T, string, TTransformed>, "key">` and running `./node_modules/.bin/vp run bundle resource` (exit 0), the same `vp check` exited 0 (`pass: Found no warnings, lint errors, or type errors in 1 file`), and `./node_modules/.bin/vp run lint` exited 0. `packages/resource/package.json` carries `"types": "./dist/index.d.ts"`; the root `tsconfig.json` `paths` maps only `@utils/*`.

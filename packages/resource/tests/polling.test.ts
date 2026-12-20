@@ -305,5 +305,37 @@ describe("resource", () => {
 
       r.dispose();
     });
+
+    // Only the one pending tick may be cleared: a cleanup chained per tick calls
+    // clearTimeout once for every elapsed tick.
+    const clearedTimersOnDispose = (r: { dispose: () => void }) => {
+      const clearSpy = vi.spyOn(globalThis, "clearTimeout");
+      try {
+        r.dispose();
+        return clearSpy.mock.calls.length;
+      } finally {
+        clearSpy.mockRestore();
+      }
+    };
+
+    test("clears one pending timer after many ticks", async () => {
+      const fetcher = vi.fn(() => delay(5).then(() => `data-${fetcher.mock.calls.length}`));
+      const r = resource(fetcher, { refetchInterval: 5 });
+
+      await delay(70); // > 5 ticks at 5ms
+      expect(fetcher.mock.calls.length).toBeGreaterThan(5);
+      expect(clearedTimersOnDispose(r)).toBe(1);
+    });
+
+    test("re-arms after reset with a single pending timer", async () => {
+      const fetcher = vi.fn(() => delay(5).then(() => `data-${fetcher.mock.calls.length}`));
+      const r = resource(fetcher, { refetchInterval: 5 });
+
+      await delay(70); // > 5 ticks at 5ms
+      r.reset();
+      await delay(70); // > 5 ticks after the re-arm
+      expect(fetcher.mock.calls.length).toBeGreaterThan(5);
+      expect(clearedTimersOnDispose(r)).toBe(1);
+    });
   });
 });

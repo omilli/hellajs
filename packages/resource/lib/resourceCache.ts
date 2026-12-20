@@ -7,20 +7,12 @@ import type {
   PrefetchOptions,
 } from "./types/cache";
 import type { Resource } from "./types/resource";
-import {
-  hasNavigator,
-  hasWindow,
-  isFunction,
-  isString,
-  isNumber,
-  isBoolean,
-  isObject,
-} from "./internal/core";
+import { isFunction, isString, isNumber, isBoolean, isObject } from "./internal/core";
 import { resolveRetryConfig, fetchWithRetry } from "./internal/retry";
 import { wireRequestControls } from "./internal/abort";
-import { getOngoing, setOngoing, deleteOngoingIf } from "./internal/dedupe";
-import type { OngoingRequest } from "./internal/dedupe";
+import { createOngoing, getOngoing } from "./internal/dedupe";
 import { stableKey } from "./internal/key";
+import { isOnline, onOnlineChange, resetOnline } from "./internal/online";
 
 let cacheConfig: CacheConfig = {
   maxSize: 1000,
@@ -34,56 +26,35 @@ export const cacheMap = new Map<unknown, Map<unknown, CacheEntry<unknown>>>();
 
 let lastCleanupTime = 0;
 
-let onlineStatus = hasNavigator() ? navigator.onLine : true;
-const onlineCallbacks = new Set<(online: boolean) => void>();
-
-if (hasWindow()) {
-  /** Marks the connection online and notifies subscribers. */
-  const handleOnline = () => {
-    onlineStatus = true;
-    const cbs = Array.from(onlineCallbacks);
-    let i = 0;
-    const len = cbs.length;
-    while (i < len) cbs[i++]!(true);
-  };
-
-  /** Marks the connection offline and notifies subscribers. */
-  const handleOffline = () => {
-    onlineStatus = false;
-    const cbs = Array.from(onlineCallbacks);
-    let i = 0;
-    const len = cbs.length;
-    while (i < len) cbs[i++]!(false);
-  };
-
-  window.addEventListener("online", handleOnline);
-  window.addEventListener("offline", handleOffline);
-}
-
 /** Gets the inner cache Map for a scope, creating and registering it on first access. */
-const getScope = (scope: unknown): Map<unknown, CacheEntry<unknown>> => {
+function getScope(scope: unknown): Map<unknown, CacheEntry<unknown>> {
   let inner = cacheMap.get(scope);
   if (!inner) {
     inner = new Map();
     cacheMap.set(scope, inner);
   }
   return inner;
-};
+}
 
 /** Counts the total number of cache entries across all fetcher scopes. */
-const totalSize = (): number => {
+function totalSize(): number {
   let size = 0;
   const scopes = Array.from(cacheMap.values());
   let i = 0;
   const len = scopes.length;
   while (i < len) size += scopes[i++]!.size;
   return size;
-};
+}
 
 /** @internal Entry TTL check: true when now - timestamp > staleTime (Infinity = never stale). */
 export function isStale<T>(entry: CacheEntry<T>): boolean {
   if (entry.staleTime === Infinity) return false;
   return Date.now() - entry.timestamp > entry.staleTime;
+}
+
+/** @internal Entry TTL check: true when now - timestamp >= cacheTime (expired). */
+export function isExpired<T>(entry: CacheEntry<T>, now = Date.now()): boolean {
+  return now - entry.timestamp >= entry.cacheTime;
 }
 
 /** @internal Batch deletes TTL-expired entries and reaps emptied scopes; throttled to 60s, 100-entry cap. */
@@ -99,23 +70,18 @@ export function cleanupExpiredCache() {
   let si = 0;
   const sLen = scopes.length;
   while (si < sLen) {
-    if (cleanedCount >= 100) break;
-
     const [scope, inner] = scopes[si++]!;
-    const keysToDelete: unknown[] = [];
     const entries = Array.from(inner.entries());
     let i = 0;
     const len = entries.length;
     while (i < len) {
+      if (cleanedCount >= 100) break;
       const [key, entry] = entries[i++]!;
-      if (now - entry.timestamp > entry.cacheTime) {
-        keysToDelete.push(key);
+      if (isExpired(entry, now)) {
+        inner.delete(key);
         cleanedCount++;
       }
     }
-    let ki = 0;
-    const kLen = keysToDelete.length;
-    while (ki < kLen) inner.delete(keysToDelete[ki++]!);
     if (inner.size === 0) cacheMap.delete(scope);
   }
 }
@@ -142,30 +108,32 @@ export function setCacheData<T>(
   } as CacheEntry<T>);
 
   const maxSize = cacheConfig.maxSize;
-  if (maxSize && cacheConfig.enableLRU && totalSize() > maxSize) {
+  if (maxSize && cacheConfig.enableLRU) {
     const size = totalSize();
-    const entriesToEvict = size - maxSize;
+    if (size > maxSize) {
+      const entriesToEvict = size - maxSize;
 
-    const allEntries: Array<{ scope: unknown; key: unknown; lastAccess: number }> = [];
-    const scopeEntries = Array.from(cacheMap.entries());
-    let si = 0;
-    const sLen = scopeEntries.length;
-    while (si < sLen) {
-      const [scopeRef, inner] = scopeEntries[si++]!;
-      const innerEntries = Array.from(inner.entries());
-      let i = 0;
-      const len = innerEntries.length;
-      while (i < len) {
-        const [entryKey, entry] = innerEntries[i++]!;
-        allEntries.push({ scope: scopeRef, key: entryKey, lastAccess: entry.lastAccess });
+      const allEntries: Array<{ scope: unknown; key: unknown; lastAccess: number }> = [];
+      const scopeEntries = Array.from(cacheMap.entries());
+      let si = 0;
+      const sLen = scopeEntries.length;
+      while (si < sLen) {
+        const [scopeRef, inner] = scopeEntries[si++]!;
+        const innerEntries = Array.from(inner.entries());
+        let i = 0;
+        const len = innerEntries.length;
+        while (i < len) {
+          const [entryKey, entry] = innerEntries[i++]!;
+          allEntries.push({ scope: scopeRef, key: entryKey, lastAccess: entry.lastAccess });
+        }
       }
-    }
-    allEntries.sort((a, b) => a.lastAccess - b.lastAccess);
+      allEntries.sort((a, b) => a.lastAccess - b.lastAccess);
 
-    let i = 0;
-    while (i < entriesToEvict) {
-      const entry = allEntries[i++]!;
-      cacheMap.get(entry.scope)?.delete(entry.key);
+      let i = 0;
+      while (i < entriesToEvict) {
+        const entry = allEntries[i++]!;
+        cacheMap.get(entry.scope)?.delete(entry.key);
+      }
     }
   }
 }
@@ -178,7 +146,7 @@ export function getCacheData<T = unknown>(scope: unknown, key: unknown): T | und
   const entry = inner.get(key) as CacheEntry<T> | undefined;
   if (!entry) return undefined;
 
-  if (Date.now() - entry.timestamp >= entry.cacheTime) {
+  if (isExpired(entry)) {
     inner.delete(key);
     return undefined;
   }
@@ -199,7 +167,7 @@ export function updateCacheData<T>(
   const entry = inner.get(key) as CacheEntry<T> | undefined;
   if (!entry) return false;
 
-  if (Date.now() - entry.timestamp >= entry.cacheTime) {
+  if (isExpired(entry)) {
     inner.delete(key);
     return false;
   }
@@ -211,6 +179,19 @@ export function updateCacheData<T>(
   entry.data = newData;
   entry.lastAccess = Date.now();
   return true;
+}
+
+/** @internal TTL-valid scoped lookup; an expired entry is left in place for cleanupExpiredCache (run's cache phase does not delete on read). */
+export function getCacheEntry<T>(scope: unknown, key: unknown): CacheEntry<T> | undefined {
+  const entry = cacheMap.get(scope)?.get(key) as CacheEntry<T> | undefined;
+  if (!entry) return undefined;
+  if (isExpired(entry)) return undefined;
+  return entry;
+}
+
+/** @internal Deletes one key from one scope; no-op on a missing scope or key. */
+export function deleteCacheData(scope: unknown, key: unknown): void {
+  cacheMap.get(scope)?.delete(key);
 }
 
 const flatView: CacheMapView = {
@@ -225,21 +206,12 @@ const flatView: CacheMapView = {
     while (i < len) {
       const inner = scopes[i++]!;
       const entry = inner.get(normalized) as CacheEntry<unknown> | undefined;
-      if (entry && Date.now() - entry.timestamp < entry.cacheTime) return entry;
+      if (entry && !isExpired(entry)) return entry;
     }
     return undefined;
   },
   has(key: unknown) {
-    const normalized = stableKey(key);
-    const scopes = Array.from(cacheMap.values());
-    let i = 0;
-    const len = scopes.length;
-    while (i < len) {
-      const inner = scopes[i++]!;
-      const entry = inner.get(normalized);
-      if (entry && Date.now() - entry.timestamp < entry.cacheTime) return true;
-    }
-    return false;
+    return flatView.get(key) !== undefined;
   },
   clear() {
     cacheMap.clear();
@@ -252,18 +224,30 @@ const flatView: CacheMapView = {
  */
 export function resetCacheState() {
   cacheMap.clear();
-  onlineCallbacks.clear();
+  resetOnline();
   lastCleanupTime = 0;
 }
 
 /** Removes every entry matching a key from all fetcher scopes. */
-const invalidateGlobal = (key: unknown): void => {
+function invalidateGlobal(key: unknown): void {
   const normalized = stableKey(key);
   const scopes = Array.from(cacheMap.values());
   let i = 0;
   const len = scopes.length;
   while (i < len) scopes[i++]!.delete(normalized);
-};
+}
+
+/** Updates the first TTL-valid entry matching a key across every fetcher scope. */
+function updateGlobal(key: unknown, updater: unknown): boolean {
+  const scopes = Array.from(cacheMap.entries());
+  let i = 0;
+  const len = scopes.length;
+  while (i < len) {
+    const [scope] = scopes[i++]!;
+    if (updateCacheData(scope, key, updater)) return true;
+  }
+  return false;
+}
 
 /** Global cache singleton with cross-scope set/get/update/invalidate operations. */
 export const resourceCache: ResourceCache = {
@@ -292,10 +276,7 @@ export const resourceCache: ResourceCache = {
   set: <K, T>(key: K, data: T, cacheTime: number, staleTime = 0) => {
     if (cacheTime === undefined)
       throw new Error("[resource] set: cacheTime is required, received undefined");
-    if (
-      cacheTime !== undefined &&
-      (!isNumber(cacheTime) || Number.isNaN(cacheTime) || cacheTime < 0)
-    )
+    if (!isNumber(cacheTime) || Number.isNaN(cacheTime) || cacheTime < 0)
       throw new Error(
         "[resource] set: cacheTime must be a non-negative number, received " + cacheTime,
       );
@@ -318,7 +299,7 @@ export const resourceCache: ResourceCache = {
       const [, inner] = scopeEntries[i++]!;
       const entry = inner.get(normalized) as CacheEntry<T> | undefined;
       if (!entry) continue;
-      if (Date.now() - entry.timestamp >= entry.cacheTime) {
+      if (isExpired(entry)) {
         inner.delete(normalized);
         continue;
       }
@@ -330,15 +311,7 @@ export const resourceCache: ResourceCache = {
   update: <T>(key: unknown, updater: T | ((old: T | undefined) => T)): boolean => {
     if (updater === undefined)
       throw new Error("[resource] update: updater is required, received undefined");
-    const normalized = stableKey(key);
-    const scopeEntries = Array.from(cacheMap.entries());
-    let i = 0;
-    const len = scopeEntries.length;
-    while (i < len) {
-      const [scope] = scopeEntries[i++]!;
-      if (updateCacheData(scope, normalized, updater)) return true;
-    }
-    return false;
+    return updateGlobal(stableKey(key), updater);
   },
   cleanup: cleanupExpiredCache,
   updateMultiple: <T>(updates: Array<CacheUpdate<T>>) => {
@@ -352,14 +325,7 @@ export const resourceCache: ResourceCache = {
     const uLen = updates.length;
     while (ui < uLen) {
       const { key, updater } = updates[ui++]!;
-      const normalized = stableKey(key);
-      const scopeEntries = Array.from(cacheMap.entries());
-      let si = 0;
-      const sLen = scopeEntries.length;
-      while (si < sLen) {
-        const [scope] = scopeEntries[si++]!;
-        if (updateCacheData(scope, normalized, updater)) break;
-      }
+      updateGlobal(stableKey(key), updater);
     }
   },
   invalidate: invalidateGlobal,
@@ -407,7 +373,7 @@ export const resourceCache: ResourceCache = {
       const len = keys.length;
       while (i < len) {
         const key = keys[i++]!;
-        if (isString(key) && pattern.test(key)) {
+        if (isString(key) && key.search(pattern) !== -1) {
           keysToDelete.push(key);
         }
       }
@@ -430,11 +396,8 @@ export const resourceCache: ResourceCache = {
     const len = resources.length;
     while (i < len) resources[i++]!.invalidate();
   },
-  isOnline: () => onlineStatus,
-  onOnlineChange: (callback: (online: boolean) => void) => {
-    onlineCallbacks.add(callback);
-    return () => onlineCallbacks.delete(callback);
-  },
+  isOnline,
+  onOnlineChange,
   prefetch: async <T, K>(options: PrefetchOptions<T, K>): Promise<T> => {
     if (!isObject(options))
       throw new Error("[resource] prefetch: options must be an object, received " + typeof options);
@@ -460,43 +423,29 @@ export const resourceCache: ResourceCache = {
 
     // Dedup: join an in-flight same-fetcher+key request
     if (deduplicate) {
-      const ongoing = getOngoing(fetcher, normalizedKey);
-      if (ongoing) return ongoing.promise as Promise<T>;
+      const ongoing = getOngoing<T>(fetcher, normalizedKey);
+      if (ongoing) return ongoing.promise;
     }
 
     const abortController = new AbortController();
     const releaseControls = wireRequestControls(abortController, { timeout, abortSignal });
     const signal = abortController.signal;
 
-    let resolvePromise: (value: T) => void;
-    let rejectPromise: (error: unknown) => void;
-    const requestPromise = new Promise<T>((resolve, reject) => {
-      resolvePromise = resolve;
-      rejectPromise = reject;
-    });
-
-    const request: OngoingRequest = { promise: requestPromise, abortController };
-
-    if (deduplicate) {
-      setOngoing(fetcher, normalizedKey, request);
-      requestPromise.catch(() => {});
-    }
+    const request = createOngoing<T>(fetcher, normalizedKey, abortController, deduplicate);
 
     const retryConfig = resolveRetryConfig(retry, retryDelay);
 
     try {
       const result = await fetchWithRetry(() => fetcher(key), { signal, retryConfig });
       setCacheData(fetcher, normalizedKey, result, cacheTime, staleTime ?? Infinity);
-      resolvePromise!(result);
+      request.resolve(result);
       return result;
     } catch (err) {
-      rejectPromise!(err);
+      request.reject(err);
       throw err;
     } finally {
       releaseControls();
-      // Compare-and-delete: a force fetch superseding this prefetch keeps its
-      // own registration.
-      if (deduplicate) deleteOngoingIf(fetcher, normalizedKey, request);
+      request.release();
     }
   },
 };

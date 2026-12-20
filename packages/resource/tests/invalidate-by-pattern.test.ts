@@ -47,5 +47,31 @@ describe("resourceCache", () => {
       expect(count).toBe(0);
       expect(resourceCache.map.size).toBe(1);
     });
+
+    test("invalidates every matching key with a g-flagged pattern", () => {
+      resourceCache.set("posts/1", 1, 60000);
+      resourceCache.set("posts/2", 2, 60000);
+      resourceCache.set("posts/3", 3, 60000);
+
+      const count = resourceCache.invalidateByPattern(/^posts\//g);
+
+      expect(count).toBe(3);
+      expect(resourceCache.map.size).toBe(0);
+    });
+
+    test("repeats identically with the same g-flagged pattern", () => {
+      const pattern = /^posts\//g;
+      resourceCache.set("posts/1", 1, 60000);
+      resourceCache.set("posts/2", 2, 60000);
+      resourceCache.set("posts/3", 3, 60000);
+
+      const first = resourceCache.invalidateByPattern(pattern);
+      expect(first).toBe(3);
+      expect(pattern.lastIndex).toBe(0);
+
+      const second = resourceCache.invalidateByPattern(pattern);
+      expect(second).toBe(0);
+      expect(pattern.lastIndex).toBe(0);
+    });
   });
 });

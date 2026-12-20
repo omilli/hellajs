@@ -35,4 +35,4 @@ await query.fetch({ force: true });
 console.log(query.error()?.message ?? "no error", query.isLoading(), query.isFetching(), query.status());
 ```
 
-Reference: `packages/resource/lib/resource.ts handleError` and `packages/resource/tests/errors.test.ts`
+Reference: `packages/resource/lib/resource.ts applyState` and `packages/resource/tests/errors.test.ts`

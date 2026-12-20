@@ -30,7 +30,7 @@ A new resource fetches nothing until you call `fetch()`. Set `refetchOnKeyChange
 
 ```typescript
 // Overload for simple URL fetching
-function resource<T = unknown, TTransformed = T>(url: string, options?: ResourceOptions<T, string, TTransformed>): Resource<TTransformed, T>;
+function resource<T = unknown, TTransformed = T>(url: string, options?: Omit<ResourceOptions<T, string, TTransformed>, "key">): Resource<TTransformed, T>;
 
 // Overload for custom fetcher functions
 function resource<T, K = undefined, TTransformed = T>(fetcher: (key: K) => Promise<T>, options?: ResourceOptions<T, K, TTransformed>): Resource<TTransformed, T>;
@@ -262,6 +262,8 @@ userResource.abort();
 console.log(userResource.data()); // null - back to initialData
 ```
 
+It also stops polling and removes the focus, reconnect, and pause listeners for good. Create a new resource to use them again.
+
 ### Data and Mutations
 
 ### `setData`
@@ -338,6 +340,8 @@ console.log(userResource.status()); // 'idle'
 console.log(userResource.data()); // null (initialData)
 ```
 
+Focus and reconnect listeners and the pause listener are cleared and not re-armed. Only polling restarts.
+
 Only `abort()` cancels a request, and it stops polling for good: create a new resource to poll again.
 
 ### `dispose`
@@ -358,6 +362,8 @@ pollResource.dispose(); // Stops polling, cleans up timers and effects
 ### Cache Scope Is per Fetcher
 
 Cache entries belong to the fetcher function that fetched them, so two resources share entries only when they hold the same function. Each `resource('/api/users')` call builds its own fetcher and never shares; see [Data Transformation](/learn/concepts/resources#data-transformation) for sharing one.
+
+The URL form also fixes the key to the URL, so its options take no `key`. To use a different `key`, pass a fetcher.
 
 ### Stale-While-Revalidate (SWR)
 
@@ -396,7 +402,7 @@ flush();
 console.log(user.data(), user.isLoading()); // undefined true, until user 2 arrives
 ```
 
-With `keepPreviousData: false`, `data()` is `undefined` and `status()` is `'loading'` until the new key's data arrives, which suits pagination and search. The `initialData` option is not applied again, because a key change is a refetch.
+With `keepPreviousData: false`, `data()` is `undefined` and `status()` is `'loading'` until the new key's data arrives, which suits pagination and search. The `initialData` option is not applied again, because a key change is a refetch. A key change means a structurally different key: a rebuilt object key with the same values, like `key: () => ({ id: id() })`, keeps the data and refetches in the background.
 
 ### Structural Sharing
 

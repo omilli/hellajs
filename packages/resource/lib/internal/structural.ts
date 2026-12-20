@@ -1,7 +1,7 @@
 /**
  * Reference-preserving deep comparison for structural sharing of fetch results.
  */
-import { isPlainObject, isObject, isNull } from "./core";
+import { isPlainObject, isObject } from "./core";
 
 /**
  * @internal
@@ -21,7 +21,6 @@ export function structuralShare<T>(prev: T | undefined, next: T): T {
   if (prev === undefined) return next;
   if (Object.is(prev, next)) return prev;
 
-  if (isNull(prev) || isNull(next)) return next;
   if (!isObject(prev) || !isObject(next)) return next;
 
   if (Array.isArray(prev)) {

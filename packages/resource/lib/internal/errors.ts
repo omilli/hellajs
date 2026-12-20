@@ -19,11 +19,7 @@ export function isAbortError(err: unknown): err is DOMException {
  * @returns Categorized error with message, category, and optional status code
  */
 export function categorizeError(error: unknown): ResourceError {
-  const message = isAbortError(error)
-    ? "Request was aborted"
-    : error instanceof Error
-      ? error.message
-      : String(error);
+  const message = error instanceof Error ? error.message : String(error);
 
   const statusMatch = error instanceof Error ? error.message.match(/^HTTP (\d+):/) : null;
   const statusCode = statusMatch ? parseInt(statusMatch[1]!, 10) : undefined;

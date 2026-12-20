@@ -1,6 +1,7 @@
 /**
  * Interval polling controller for periodic resource refetch.
  */
+import type { LifecycleController } from "./lifecycle";
 import { untracked, hasDocument, isFunction } from "./core";
 
 /** Configuration for creating a polling controller. */
@@ -26,11 +27,16 @@ interface PollingConfig<TTransformed> {
  * @param config - Polling configuration
  * @returns An object with setup and clear methods
  */
-export function createPolling<TTransformed>(config: PollingConfig<TTransformed>): {
-  setup: () => void;
-  clear: () => void;
-} {
+export function createPolling<TTransformed>(
+  config: PollingConfig<TTransformed>,
+): LifecycleController {
   const { refetchInterval, refetchIntervalInBackground, data, run } = config;
+
+  /** Resolves the fixed or dynamic interval for the initial arm and every tick. */
+  const getInterval = (): number | false | undefined =>
+    isFunction(refetchInterval)
+      ? (refetchInterval as (data: TTransformed | undefined) => number | false)(untracked(data))
+      : (refetchInterval as number);
 
   let cleanup: (() => void) | undefined;
 
@@ -47,7 +53,6 @@ export function createPolling<TTransformed>(config: PollingConfig<TTransformed>)
     let stopped = false;
 
     const executePoll = () => {
-      // Skip if tab hidden and background polling disabled
       if (!refetchIntervalInBackground && hasDocument() && document.visibilityState === "hidden")
         return;
       run(false);
@@ -58,28 +63,21 @@ export function createPolling<TTransformed>(config: PollingConfig<TTransformed>)
 
       const timeoutId = setTimeout(() => {
         executePoll();
-        // Get next interval (dynamic or fixed)
-        const nextInterval = isFunction(refetchInterval)
-          ? (refetchInterval as (data: TTransformed | undefined) => number | false)(untracked(data))
-          : (refetchInterval as number);
+        const nextInterval = getInterval();
         if (nextInterval && nextInterval > 0) {
           scheduleNext(nextInterval);
         }
       }, interval);
 
-      // Store cleanup that also clears the pending timeout
-      const prevCleanup = cleanup;
+      // The replaced cleanup belonged to an already-fired timeout (scheduleNext
+      // re-enters only from inside it) and shares `stopped`, so nothing is lost.
       cleanup = () => {
         stopped = true;
         clearTimeout(timeoutId);
-        prevCleanup?.();
       };
     };
 
-    // Get initial interval
-    const initialInterval = isFunction(refetchInterval)
-      ? (refetchInterval as (data: TTransformed | undefined) => number | false)(untracked(data))
-      : (refetchInterval as number);
+    const initialInterval = getInterval();
 
     if (initialInterval && initialInterval > 0) {
       scheduleNext(initialInterval);

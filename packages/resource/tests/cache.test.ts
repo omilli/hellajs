@@ -49,6 +49,45 @@ describe("resource", () => {
       expect(fetcher).toHaveBeenCalledTimes(1);
     });
 
+    test("invalidate deletes only this fetcher's entry", async () => {
+      const fetcherA = vi.fn(() => delay("a", 30));
+      const fetcherB = vi.fn(() => delay("b", 5));
+      const a = resource(fetcherA, { key: () => "shared", cacheTime: 60000 });
+      const b = resource(fetcherB, { key: () => "shared", cacheTime: 60000 });
+      await a.fetch({ force: true });
+      await b.fetch({ force: true });
+      expect(resourceCache.map.size).toBe(2);
+
+      a.invalidate();
+      // Asserted before a's slow refetch settles and re-caches its entry
+      expect(resourceCache.map.size).toBe(1);
+
+      await delay(50);
+      expect(resourceCache.map.size).toBe(2);
+      expect(fetcherA).toHaveBeenCalledTimes(2);
+      expect(fetcherB).toHaveBeenCalledTimes(1);
+    });
+
+    test("invalidate refetches a resource with no cache entry", async () => {
+      const fetcherC = vi.fn(() => delay("c", 5));
+      const c = resource(fetcherC, { cacheTime: 0 });
+      c.invalidate();
+      await delay(20);
+      expect(fetcherC).toHaveBeenCalledTimes(1);
+    });
+
+    test("refetches once the cached entry has expired", async () => {
+      const fetcher = vi.fn(() => delay(`Call ${fetcher.mock.calls.length}`, 5));
+      const r = resource(fetcher, { cacheTime: 30 });
+      await r.fetch();
+      expect(fetcher).toHaveBeenCalledTimes(1);
+
+      await delay(60);
+      await r.fetch();
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(r.data()).toBe("Call 2");
+    });
+
     test("cleans up expired cache entries", async () => {
       resourceCache.map.clear();
 

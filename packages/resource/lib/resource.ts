@@ -16,13 +16,13 @@ import type {
   Fetcher,
   FetchOptions,
 } from "./types/resource";
-import type { CacheEntry } from "./types/cache";
 import {
-  cacheMap,
   cleanupExpiredCache,
   setCacheData,
   getCacheData,
   isStale,
+  getCacheEntry,
+  deleteCacheData,
   resourceCache,
 } from "./resourceCache";
 import { isAbortError, categorizeError } from "./internal/errors";
@@ -30,8 +30,7 @@ import { resolveRetryConfig, fetchWithRetry } from "./internal/retry";
 import { wireRequestControls } from "./internal/abort";
 import { createPolling } from "./internal/polling";
 import { createFocus, createReconnect } from "./internal/lifecycle";
-import { getOngoing, setOngoing, deleteOngoingIf } from "./internal/dedupe";
-import type { OngoingRequest } from "./internal/dedupe";
+import { createOngoing, getOngoing } from "./internal/dedupe";
 import { stableKey } from "./internal/key";
 import { structuralShare } from "./internal/structural";
 
@@ -47,7 +46,7 @@ import { structuralShare } from "./internal/structural";
  */
 export function resource<T = unknown, TTransformed = T>(
   url: string,
-  options?: ResourceOptions<T, string, TTransformed>,
+  options?: Omit<ResourceOptions<T, string, TTransformed>, "key">,
 ): Resource<TTransformed, T>;
 
 /**
@@ -152,9 +151,9 @@ export function resource<T, K = undefined, TTransformed = T>(
   const isEnabled = () => (enabledIsFn ? (enabled as () => boolean)() : enabled);
 
   /**
-   * Handles error state updates with optional loading/fetching state
+   * Writes error/loading/fetching state; fires onError only for a truthy error
    */
-  const handleError = (err?: unknown, loading?: boolean, fetching?: boolean) => {
+  const applyState = (err?: unknown, loading?: boolean, fetching?: boolean) => {
     error(err ? categorizeError(err) : undefined);
     isLoading(loading ?? false);
     isFetching(fetching ?? false);
@@ -169,7 +168,7 @@ export function resource<T, K = undefined, TTransformed = T>(
       isLoading(false);
       isFetching(false);
     } else {
-      handleError(err);
+      applyState(err);
     }
   };
 
@@ -195,20 +194,11 @@ export function resource<T, K = undefined, TTransformed = T>(
   };
 
   /** Settles the deferred promise and cleans up this request's dedup registration. */
-  const settleRun = <R>(
-    settle: (value: R) => void,
-    value: R,
-    cacheKey: unknown,
-    request: OngoingRequest,
-  ) => {
+  const settleRun = <R>(settle: (value: R) => void, value: R, request: { release: () => void }) => {
     settle(value);
-    // Compare-and-delete: a force fetch that superseded this request must keep
-    // its own registration.
-    deduplicate && deleteOngoingIf(fetcherFn, cacheKey, request);
+    request.release();
   };
 
-  // oxlint-disable-next-line prefer-const
-  let cleanupEffect: (() => void) | undefined;
   let currentAbortController: AbortController | undefined;
   /** Live mutation controllers — one per in-flight `mutate()`, self-removed on settle. */
   let mutationControllers: Set<AbortController> | undefined;
@@ -248,22 +238,20 @@ export function resource<T, K = undefined, TTransformed = T>(
     const rawKey = untracked(resolveKey);
     // Structural key: cache and dedup compare plain objects/arrays by shape,
     // while the fetcher receives the raw key unchanged
-    const cacheKey = stableKey(rawKey);
+    const normalizedKey = stableKey(rawKey);
 
-    // Cache check phase - skip if force refresh requested
     if (!force) {
       if (cacheTime) {
         cleanupExpiredCache();
-        const entry = cacheMap.get(fetcherFn)?.get(cacheKey) as CacheEntry<T> | undefined;
+        const entry = getCacheEntry<T>(fetcherFn, normalizedKey);
 
-        if (entry && Date.now() - entry.timestamp < entry.cacheTime) {
+        if (entry) {
           entry.lastAccess = Date.now();
           rawData(entry.data);
-          handleError();
+          applyState();
 
           // SWR: Only when staleTime is explicitly configured and triggers background refetch
           if (staleTime !== undefined && isStale(entry) && revalidateOnStale) {
-            // Mark fetching before background fetch
             isFetching(true);
             // Don't await - background fetch
             run(true);
@@ -273,26 +261,24 @@ export function resource<T, K = undefined, TTransformed = T>(
         }
       }
 
-      // Deduplication phase - reuse ongoing requests for same fetcher + key
       if (deduplicate) {
-        const ongoing = getOngoing(fetcherFn, cacheKey) as
-          | {
-              promise: Promise<T>;
-              abortController: AbortController;
-            }
-          | undefined;
+        const ongoing = getOngoing<T>(fetcherFn, normalizedKey);
 
         if (ongoing) {
           const { promise, abortController } = ongoing;
-          // Switch to the ongoing request's abort controller
           currentAbortController = cleanAbort(abortController);
           // isLoading only true if no data at all, isFetching always true
           const hasData = untracked(rawData) !== undefined;
-          handleError(undefined, !hasData, true);
+          applyState(undefined, !hasData, true);
           try {
-            // Wait for shared promise only if not already aborted
             if (!abortController.signal.aborted) {
               const shared = await promise;
+              // The owner settles before this continuation runs; an abort in between must win.
+              if (abortController.signal.aborted) {
+                isLoading(false);
+                isFetching(false);
+                return;
+              }
               handleSuccess(shared);
               return shared;
             }
@@ -309,36 +295,17 @@ export function resource<T, K = undefined, TTransformed = T>(
       }
     }
 
-    // Request initiation phase - setup abort controls and timeouts
     currentAbortController = cleanAbort();
     const releaseControls = wireRequestControls(currentAbortController, { timeout, abortSignal });
 
     const currentSignal = currentAbortController.signal;
     // isLoading only true if no data at all, isFetching always true
     const hasData = untracked(rawData) !== undefined;
-    handleError(undefined, !hasData, true);
+    applyState(undefined, !hasData, true);
 
     const retryConfig = resolveRetryConfig(retry, retryDelay);
 
-    // Register this request for deduplication before starting
-    let resolvePromise: (value: T) => void;
-    let rejectPromise: (error: unknown) => void;
-    const requestPromise = new Promise<T>((resolve, reject) => {
-      resolvePromise = resolve;
-      rejectPromise = reject;
-    });
-
-    const request: OngoingRequest = {
-      promise: requestPromise,
-      abortController: currentAbortController,
-    };
-
-    if (deduplicate) {
-      setOngoing(fetcherFn, cacheKey, request);
-      // Silently handle rejection when no one is awaiting
-      // This prevents unhandled promise rejection errors
-      requestPromise.catch(() => {});
-    }
+    const request = createOngoing<T>(fetcherFn, normalizedKey, currentAbortController, deduplicate);
 
     // Request loop shared with prefetch; post-processing order preserved.
     try {
@@ -350,46 +317,26 @@ export function resource<T, K = undefined, TTransformed = T>(
       const shared = structuralSharing
         ? structuralShare<T>(untracked<T | undefined>(rawData), result)
         : result;
-      setCacheData(fetcherFn, cacheKey, shared, cacheTime, staleTime ?? Infinity);
+      setCacheData(fetcherFn, normalizedKey, shared, cacheTime, staleTime ?? Infinity);
       !currentSignal.aborted && handleSuccess(shared);
-      settleRun(resolvePromise!, shared, cacheKey, request);
+      settleRun(request.resolve, shared, request);
       // Superseded-by-abort fetches never applied the data — resolve without it
       return currentSignal.aborted ? undefined : shared;
     } catch (err) {
       handleSuccessError(err);
-      settleRun(rejectPromise!, err, cacheKey, request);
+      settleRun(request.reject, err, request);
     } finally {
       releaseControls();
     }
   }
 
   /**
-   * Aborts current request and resets resource to initial state.
-   * Polling stops permanently — unlike reset(), it does not re-arm;
-   * recreate the resource to resume polling.
-   */
-  function abort() {
-    polling.clear();
-    focus.clear();
-    reconnect.clear();
-    clearOfflinePause?.();
-    paused(false);
-    if (currentAbortController) {
-      currentAbortController.abort();
-      currentAbortController = undefined;
-    }
-    mutationControllers?.forEach((controller) => controller.abort());
-    rawData(options.initialData);
-    handleError();
-  }
-
-  /**
    * Clears cache entry and triggers fresh request
    */
-  function invalidate() {
-    cacheMap.get(fetcherFn)?.delete(stableKey(untracked(resolveKey)));
+  const invalidate = () => {
+    deleteCacheData(fetcherFn, stableKey(untracked(resolveKey)));
     run(true);
-  }
+  };
 
   // Initialize effect system with optional key-change refetching
   // When user provides an explicit key, skip fetches while it's null/undefined
@@ -403,7 +350,7 @@ export function resource<T, K = undefined, TTransformed = T>(
   // Key-change tracking for keepPreviousData:false — updated on every key
   // evaluation inside the effect; enabled flips re-run with an unchanged key.
   let hasPrevKey = false;
-  let prevKey: K | undefined;
+  let prevKey: unknown;
 
   /** Arms the polling timer once, keyed on refetchInterval and enabled alone. */
   const armPolling = () => {
@@ -413,13 +360,16 @@ export function resource<T, K = undefined, TTransformed = T>(
     }
   };
 
-  cleanupEffect = effect(() => {
+  const cleanupEffect = effect(() => {
     if (isEnabled()) {
       armPolling();
       if (refetchOnKeyChange) {
         const keyVal = resolveKey(); // Track key reactively
-        const keyChanged = hasPrevKey && keyVal !== prevKey;
-        prevKey = keyVal;
+        // Same identity the cache and dedup use: a rebuilt object key with the same
+        // shape is not a change; reference-keyed shapes keep reference semantics.
+        const normalized = stableKey(keyVal);
+        const keyChanged = hasPrevKey && normalized !== prevKey;
+        prevKey = normalized;
         hasPrevKey = true;
         if (!hasExplicitKey || keyVal != null) {
           // A key change with keepPreviousData:false is a fresh load — the old
@@ -456,6 +406,31 @@ export function resource<T, K = undefined, TTransformed = T>(
       })
     : undefined;
 
+  /** Clears polling, focus, reconnect, and offline-pause listeners and the paused flag. */
+  const clearListeners = () => {
+    polling.clear();
+    focus.clear();
+    reconnect.clear();
+    clearOfflinePause?.();
+    paused(false);
+  };
+
+  /**
+   * Aborts current request and resets resource to initial state.
+   * Polling stops permanently — unlike reset(), it does not re-arm;
+   * recreate the resource to resume polling.
+   */
+  const abort = () => {
+    clearListeners();
+    if (currentAbortController) {
+      currentAbortController.abort();
+      currentAbortController = undefined;
+    }
+    mutationControllers?.forEach((controller) => controller.abort());
+    rawData(options.initialData);
+    applyState();
+  };
+
   /**
    * Computed status based on current isLoading, error, and data states
    */
@@ -481,19 +456,19 @@ export function resource<T, K = undefined, TTransformed = T>(
     if (updater === undefined)
       throw new Error("[resource] setData: updater is required, received undefined");
     const key = stableKey(cacheKey());
+    let value: T;
 
     if (isFunction(updater)) {
       // Get old value from cache first, fallback to current rawData
       const cachedOld = cacheTime ? (getCacheData(fetcherFn, key) as T | undefined) : undefined;
       const oldValue = cachedOld !== undefined ? cachedOld : rawData();
-      const newData = (updater as (old: T | undefined) => T)(oldValue);
-      rawData(newData);
-      cacheTime && setCacheData(fetcherFn, key, newData, cacheTime, staleTime ?? Infinity);
+      value = (updater as (old: T | undefined) => T)(oldValue);
     } else {
-      const next = updater as T;
-      rawData(next);
-      cacheTime && setCacheData(fetcherFn, key, next, cacheTime, staleTime ?? Infinity);
+      value = updater as T;
     }
+
+    rawData(value);
+    setCacheData(fetcherFn, key, value, cacheTime, staleTime ?? Infinity);
   };
 
   /**
@@ -511,14 +486,14 @@ export function resource<T, K = undefined, TTransformed = T>(
     const controller = new AbortController();
     (mutationControllers ??= new Set()).add(controller);
     const releaseControls = wireRequestControls(controller, { timeout, abortSignal });
-    const signal = controller.signal;
+    const requestSignal = controller.signal;
     const retryConfig = resolveRetryConfig(retry, retryDelay);
     // Per-call rollback context: concurrent mutations never see each other's snapshots
     let ctx: unknown;
 
     try {
       const hasData = untracked(rawData) !== undefined;
-      handleError(undefined, !hasData, true);
+      applyState(undefined, !hasData, true);
 
       // Fetch-only region: failures here map to resource error state and the
       // error-flavor onSettled. The settlement below must never route back in —
@@ -528,10 +503,10 @@ export function resource<T, K = undefined, TTransformed = T>(
         ctx = options.onMutate ? await options.onMutate(variables) : undefined;
         result = await fetchWithRetry(
           () => (fetcherFn as unknown as (vars: TVariables) => Promise<T>)(variables),
-          { signal, retryConfig },
+          { signal: requestSignal, retryConfig },
         );
       } catch (err) {
-        if (!signal.aborted) {
+        if (!requestSignal.aborted) {
           handleSuccessError(err);
           await options.onSettled?.(undefined, err, variables, ctx);
         }
@@ -539,7 +514,7 @@ export function resource<T, K = undefined, TTransformed = T>(
         throw err;
       }
 
-      if (signal.aborted) throw new DOMException("Mutation was aborted", "AbortError");
+      if (requestSignal.aborted) throw new DOMException("Mutation was aborted", "AbortError");
 
       handleSuccess(result);
       await options.onSettled?.(result, undefined, variables, ctx);
@@ -557,9 +532,10 @@ export function resource<T, K = undefined, TTransformed = T>(
       }
       return result;
     } finally {
-      // Abort path never reaches handleSuccessError (the catch guards on !signal.aborted),
-      // so clear both activity flags here; error stays unset for AbortError.
-      if (signal.aborted) {
+      // Abort path never reaches handleSuccessError (the catch guards on
+      // !requestSignal.aborted), so clear both activity flags here; error stays
+      // unset for AbortError.
+      if (requestSignal.aborted) {
         isLoading(false);
         isFetching(false);
       }
@@ -574,15 +550,11 @@ export function resource<T, K = undefined, TTransformed = T>(
    * Polling restarts at its interval (abort() stops it permanently; recreate to resume).
    */
   const reset = () => {
-    polling.clear();
-    focus.clear();
-    reconnect.clear();
-    clearOfflinePause?.();
-    paused(false);
+    clearListeners();
     pollingArmed = false;
     armPolling();
     rawData(options.initialData);
-    handleError();
+    applyState();
   };
 
   /** Returns true when the resource status is idle (never fetched or reset to initial state). */
@@ -594,12 +566,8 @@ export function resource<T, K = undefined, TTransformed = T>(
    * Use reset() to return to initial state while keeping the resource usable.
    */
   const dispose = () => {
-    polling.clear();
-    focus.clear();
-    reconnect.clear();
-    clearOfflinePause?.();
-    paused(false);
-    cleanupEffect?.();
+    clearListeners();
+    cleanupEffect();
   };
 
   return {
@@ -610,7 +578,7 @@ export function resource<T, K = undefined, TTransformed = T>(
     isIdle,
     isPaused: paused,
     status,
-    fetch: (options?: FetchOptions) => run(options?.force ?? false, true),
+    fetch: (opts?: FetchOptions) => run(opts?.force ?? false, true),
     abort,
     invalidate,
     setData,

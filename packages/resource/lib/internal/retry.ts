@@ -24,7 +24,9 @@ export function resolveRetryConfig(
   retry: number | boolean | ((failureCount: number, error: ResourceError) => boolean),
   retryDelay: number | ((attempt: number, error: ResourceError) => number),
 ): RetryConfig {
-  const maxRetries = isBoolean(retry) ? (retry ? 1 : 0) : isNumber(retry) ? retry : 0;
+  let maxRetries = 0;
+  if (isBoolean(retry)) maxRetries = retry ? 1 : 0;
+  else if (isNumber(retry)) maxRetries = retry;
   return {
     maxRetries,
     shouldRetry: isFunction(retry)

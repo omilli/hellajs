@@ -1,7 +1,7 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from "vite-plus/test";
 import { delay, resetTestState } from "@utils/test-helpers.js";
 import { resource, resourceCache } from "@hellajs/resource";
-import { expectAbortError, expectErrorMessage } from "./helpers";
+import { expectAbortError, expectErrorMessage, expectNoUnhandledRejection } from "./helpers";
 
 describe("resourceCache", () => {
   describe("prefetch", () => {
@@ -124,6 +124,19 @@ describe("resourceCache", () => {
         resourceCache.prefetch({ fetcher, key: 1, retry: 1, retryDelay: 1 }),
         "always fails",
       );
+    });
+
+    test("rejects a failing prefetch to its caller without an unhandled rejection when deduplicate is false", async () => {
+      await expectNoUnhandledRejection(async () => {
+        const prefetch = resourceCache.prefetch({
+          fetcher: () => Promise.reject(new Error("boom")),
+          key: "k",
+          deduplicate: false,
+        });
+
+        await expect(prefetch).rejects.toThrow("boom");
+        await delay(20);
+      });
     });
 
     test("aborts during a retry delay", async () => {

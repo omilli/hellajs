@@ -1,6 +1,8 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
+import { effect } from "@hellajs/core";
 import { delay, resetTestState } from "@utils/test-helpers.js";
 import { resource, resourceCache } from "@hellajs/resource";
+import { expectNoUnhandledRejection } from "./helpers";
 
 describe("resource", () => {
   describe("deduplication", () => {
@@ -144,6 +146,62 @@ describe("resource", () => {
 
       expect(r1.data()).toBe("initial-1");
       expect(r2.data()).toBe("initial-2");
+    });
+
+    // A joiner sharing the owner's deduplicated request. The owner's onSuccess
+    // aborts the joiner after the shared request settled but before the
+    // joiner's continuation runs
+    const ownerAbortingJoiner = (onSuccess?: (data: string) => void) => {
+      const fetcher = vi.fn(() => delay("late", 20));
+      const joiner = resource(fetcher, { deduplicate: true, initialData: "init", onSuccess });
+      const owner = resource(fetcher, {
+        deduplicate: true,
+        onSuccess: () => joiner.abort(),
+      });
+      return { joiner, owner };
+    };
+
+    test("ignores a shared success that lands after the joiner aborted", async () => {
+      const onSuccess = vi.fn();
+      const { joiner, owner } = ownerAbortingJoiner(onSuccess);
+
+      owner.fetch();
+      await joiner.fetch();
+
+      expect(joiner.data()).toBe("init");
+      expect(joiner.status()).toBe("idle");
+      expect(onSuccess).not.toHaveBeenCalled();
+      expect(owner.data()).toBe("late");
+    });
+
+    test("resolves undefined from a joined fetch aborted before the shared success", async () => {
+      const { joiner, owner } = ownerAbortingJoiner();
+
+      owner.fetch();
+      const pending = joiner.fetch();
+
+      expect(await pending).toBeUndefined();
+    });
+
+    test("ignores a shared success when an effect aborts the joiner on the owner's data", async () => {
+      const fetcher = vi.fn(() => delay("late", 20));
+      const onSuccess = vi.fn();
+      const joiner = resource(fetcher, { deduplicate: true, initialData: "init", onSuccess });
+      const owner = resource(fetcher, { deduplicate: true });
+      // The owner's rawData write schedules this effect's flush ahead of the
+      // joiner's continuation, so the abort lands before the joiner resumes
+      const stop = effect(() => {
+        if (owner.data() !== undefined) joiner.abort();
+      });
+
+      owner.fetch();
+      await joiner.fetch();
+
+      expect(joiner.data()).toBe("init");
+      expect(joiner.status()).toBe("idle");
+      expect(onSuccess).not.toHaveBeenCalled();
+      expect(owner.data()).toBe("late");
+      stop();
     });
 
     test("deduplicates each new in-flight round sequentially", async () => {
@@ -342,6 +400,43 @@ describe("resource", () => {
       await delay(150);
 
       expect(fetcher).toHaveBeenCalledTimes(2);
+    });
+
+    test("still joins a concurrent fetch after the registration moved into createOngoing", async () => {
+      let resolvePromise: (value: string) => void = () => {};
+      const promise = new Promise<string>((resolve) => {
+        resolvePromise = resolve;
+      });
+      const fetcher = vi.fn(() => promise);
+
+      const r1 = resource(fetcher, { key: () => "user-1", deduplicate: true });
+      const r2 = resource(fetcher, { key: () => "user-1", deduplicate: true });
+
+      r1.fetch();
+      r2.fetch();
+      await delay(10);
+
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      expect(r1.isFetching()).toBe(true);
+      expect(r2.isFetching()).toBe(true);
+
+      resolvePromise("shared");
+      await delay(10);
+
+      expect(r1.data()).toBe("shared");
+      expect(r2.data()).toBe("shared");
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    });
+
+    test("settles a failing fetch without an unhandled rejection when deduplicate is false", async () => {
+      const r = resource(() => Promise.reject(new Error("boom")), { deduplicate: false });
+
+      await expectNoUnhandledRejection(async () => {
+        expect(await r.fetch()).toBeUndefined();
+        await delay(20);
+      });
+
+      expect(r.error()?.message).toBe("boom");
     });
   });
 });

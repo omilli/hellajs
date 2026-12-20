@@ -34,6 +34,7 @@ export interface CacheConfig {
 export interface CacheUpdate<T> {
   /** Cache entry key — plain objects and arrays compare structurally; other objects by reference */
   key: unknown;
+  /** New value or function that receives the old cached value and returns the new one */
   updater: T | ((old: T | undefined) => T);
 }
 
@@ -104,7 +105,7 @@ export interface ResourceCache {
    * @template T - The data type to cache
    * @param key - Unique cache key for the data — plain objects and arrays compare structurally; other objects by reference
    * @param data - Data to store in cache
-   * @param cacheTime - Optional TTL in milliseconds (0 = no caching)
+   * @param cacheTime - Required TTL in milliseconds (0 = no caching); omitting it throws
    * @param staleTime - Optional stale time in milliseconds (0 = always stale)
    * @returns Typed cache key for type safety
    * @throws {Error} When cacheTime or staleTime is not a non-negative number.
