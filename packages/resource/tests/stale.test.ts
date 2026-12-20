@@ -38,10 +38,10 @@ describe("resource", () => {
       // Wait for data to become stale (> 1ms)
       await delay(50);
 
-      // get() should return stale data immediately and trigger background fetch
+      // fetch() should return stale data immediately and trigger background fetch
       r.fetch();
 
-      // Immediately after get(): has stale data, isFetching should be true
+      // Immediately after fetch(): has stale data, isFetching should be true
       expect(r.data()).toBe("data-1"); // Stale data returned immediately
       expect(r.isFetching()).toBe(true); // Background fetch in progress
       expect(r.isLoading()).toBe(false); // Not loading since we have data
@@ -51,32 +51,6 @@ describe("resource", () => {
 
       expect(fetcher).toHaveBeenCalledTimes(2); // Background fetch happened
       expect(r.data()).toBe("data-2"); // Updated from background
-      expect(r.isFetching()).toBe(false);
-    });
-
-    test("isFetching is true during background refetch", async () => {
-      const r = resource(() => delay("data", 10), {
-        staleTime: 1,
-        cacheTime: 1000,
-        key: () => "test-key",
-      });
-
-      r.fetch({ force: true });
-      await delay(20);
-
-      expect(r.data()).toBe("data");
-      expect(r.isFetching()).toBe(false);
-
-      // Wait for stale
-      await delay(50);
-
-      r.fetch();
-
-      // Background fetch started
-      expect(r.isFetching()).toBe(true);
-      expect(r.isLoading()).toBe(false); // Has data, not initial load
-
-      await delay(30);
       expect(r.isFetching()).toBe(false);
     });
 
@@ -102,7 +76,7 @@ describe("resource", () => {
       expect(r.isFetching()).toBe(false);
     });
 
-    test("staleTime Infinity never refetches on get", async () => {
+    test("staleTime Infinity never refetches on fetch", async () => {
       const fetcher = vi.fn(() => delay(`data-${fetcher.mock.calls.length}`, 10));
       const r = resource(fetcher, { staleTime: Infinity, cacheTime: 1000, key: () => "test-key" });
 
@@ -118,7 +92,7 @@ describe("resource", () => {
       expect(r.isFetching()).toBe(false);
     });
 
-    test("staleTime 0 always triggers background fetch on get", async () => {
+    test("staleTime 0 always triggers background fetch on fetch", async () => {
       const fetcher = vi.fn(() => delay(`data-${fetcher.mock.calls.length}`, 10));
       const r = resource(fetcher, { staleTime: 0, cacheTime: 1000, key: () => "test-key" });
 
@@ -144,42 +118,29 @@ describe("resource", () => {
       expect(r.data()).toBe("data-2");
     });
 
-    test("cache entry stores staleTime", async () => {
+    test.each([
+      [500, 500],
+      [undefined, Infinity],
+      [0, 0],
+    ])("stores a staleTime of %s on the cache entry as %s", async (given, stored) => {
       const r = resource(() => delay("data"), {
-        staleTime: 500,
         cacheTime: 1000,
         key: () => "test-key",
+        staleTime: given,
       });
 
       r.fetch({ force: true });
       await delay(20);
 
-      const entry = resourceCache.map.get("test-key");
-      expect(entry?.staleTime).toBe(500);
+      expect(resourceCache.map.get("test-key")?.staleTime).toBe(stored);
     });
 
-    test("uses Infinity as default staleTime when not specified", async () => {
-      const r = resource(() => delay("data"), { cacheTime: 1000, key: () => "test-key" });
-
-      r.fetch({ force: true });
-      await delay(20);
-
-      const entry = resourceCache.map.get("test-key");
-      expect(entry?.staleTime).toBe(Infinity);
-    });
-
-    test("staleTime 0 marks data as always stale in cache", async () => {
-      const r = resource(() => delay("data"), {
-        staleTime: 0,
-        cacheTime: 1000,
-        key: () => "test-key",
-      });
-
-      r.fetch({ force: true });
-      await delay(20);
-
-      const entry = resourceCache.map.get("test-key");
-      expect(entry?.staleTime).toBe(0);
+    test.each([
+      [500, 500],
+      [undefined, 0],
+    ])("resourceCache.set stores a staleTime of %s as %s", (given, stored) => {
+      resourceCache.set("manual", "data", 1000, given);
+      expect(resourceCache.map.get("manual")?.staleTime).toBe(stored);
     });
   });
 });

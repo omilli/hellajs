@@ -365,6 +365,14 @@ function commandList() {
       continue;
     }
     const slug = basename(path);
+    if (!existsSync(path)) {
+      // A registration whose directory is gone (`prunable` in `git worktree list`):
+      // list it without metadata — aborting here hides every later-registered worktree.
+      // `git worktree prune` clears it (`clean <slug>` refuses a missing directory).
+      console.log(`${slug}  branch=(missing)  baseline=?  plans=?`);
+      found.push(slug);
+      continue;
+    }
     const branch = git(["-C", path, "branch", "--show-current"]);
     console.log(`${slug}  branch=${branch}  baseline=${readBaseline(slug) ?? "none"}  plans=${readPlans(slug) ?? "none"}`);
     found.push(slug);

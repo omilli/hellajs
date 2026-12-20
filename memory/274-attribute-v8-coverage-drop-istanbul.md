@@ -1,8 +1,8 @@
 ---
 title: Attribute a v8 coverage drop from istanbul statement counts, not the Uncovered column
-description: "The v8 text table's `Uncovered Line #s` column is not a zero-statement list: it listed lines 7-13 of `packages/dom/dist/internal/selectors.js` while the istanbul JSON showed lines 7-9 each executing 15 times and a single zero statement (a `return;`). Attribute a below-baseline drop from `--coverage.reporter=json` `statementMap`/`s`, `branchMap`/`b` and `fnMap`/`f` counts; that `return;` is `ensureRefObserver`'s already-created guard, reached only by a SECOND lazy registration inside one test."
-tags: [discovery, coverage, v8, istanbul, json, uncovered-lines, selectors, ensureRefObserver, registerMultiOp, dom, tests, split]
-confirmed: 2026-12-16
+description: "The v8 text table's `Uncovered Line #s` column is not a zero-statement list: it listed lines 7-13 of `packages/dom/dist/internal/selectors.js` while the istanbul JSON showed lines 7-9 each executing 15 times and a single zero statement (a `return;`). Attribute a below-baseline drop from `--coverage.reporter=json` `statementMap`/`s`, `branchMap`/`b` and `fnMap`/`f` counts; that `return;` is `ensureRefObserver`'s already-created guard, reached only by a SECOND lazy registration inside one test. The column switches source at 100 % Lines (`nodeMissing`, `@vitest/istanbul-lib-report` `reports/text`): below it lists zero-hit statement lines, at it the lines holding a partially covered branch, and a range runs to the next listed line — so covering a file's last uncovered statements makes the cell longer (a mode switch, not a regression)."
+tags: [discovery, coverage, v8, istanbul, json, uncovered-lines, nodeMissing, branch-lines, selectors, ensureRefObserver, registerMultiOp, dom, tests, split]
+confirmed: 2026-12-20
 ---
 
 # Why
@@ -13,6 +13,14 @@ totals without touching `lib/`. The gate prints only the v8 text table, and that
 reading it as "these statements never ran" sends the worker hunting for executions that were
 never lost, or the opposite: a single real zero hides inside a long listed range. The unit of
 attribution is the istanbul statement count, read from the JSON reporter in the same run.
+
+The column also switches source when a file reaches 100 % Lines: below that it lists zero-hit
+statement lines (`getLineCoverage`), at 100 % it lists every line holding a partially covered
+branch (`getBranchCoverageByLine`), and a range runs from one listed line to the next even
+across unlisted lines between them. Covering a file's last uncovered statements therefore makes
+its cell longer, not shorter — the new numbers are branch-partial lines, none a zero-hit
+statement — and a zero-hit statement that shares its line with an executed one (an un-taken
+`if (…) throw …;` consequent) never shows below 100 % Lines either.
 
 The concrete zero matters on its own: `ensureRefObserver()` starts with
 `if (refObserver || !hasDocument()) return;`, and `refObserver` is nulled by every
@@ -46,6 +54,20 @@ starting at line 7 col 2, line 8 col 4 and line 9 col 4 each with `s` = 15; line
   (`$ref(".late-a").text("A"); $ref(".late-b").text("B"); expect(multiSelectors.size).toBe(2);`, both elements appended,
   `checkMultiSelectors(); await delay(10);`, both texts asserted): the `return;` = 1, branch `[1,8]`;
   the full gate returned to 1894/919 with every per-file row equal to the baseline.
+- 2026-12-20, `vp run coverage resource` before and after five tests reaching guard throws (no
+  `lib/` change): `dist/resourceCache.js` read `97.65 / 88.79 / 100 / 98.9`, cell `224,250,267`
+  (its three zero-hit statement lines); after, `98.66 / 91.37 / 100 / 100`, cell
+  `21-23,70,130,140-142,279,375,389,405`. The same suite with `--coverage
+  --coverage.include='packages/resource/dist/resourceCache.js' --coverage.reporter=json
+  --coverage.reportsDirectory=coverage/<probe>` held 295/299 statements (zero-hit statement
+  lines 70, 130, 140, 142), 106/116 branches, 273/273 lines, partially covered branch lines 21,
+  23, 70, 130, 140, 142, 279, 375, 389, 405; the printed ranges `21-23` and `140-142` absorb
+  lines 22 and 141, which hold no branch. Source: `nodeMissing` in
+  `node_modules/@vitest/istanbul-lib-report/dist/reports/text/index.mjs` — `if (lines.pct === 100)`
+  the entries come from `getFileCoverage().getBranchCoverageByLine()` (a line is listed when
+  its branch coverage is below 100), otherwise from `getLineCoverage()` (listed when the
+  line's statement count is 0); the reduce opens a range at a listed line, extends it to the
+  next listed line, and resets only on a listed line that is covered.
 
 Report files belong under a gitignored directory (`.cache/` or `coverage/<probe>`), never a
 root-level `.cache-<name>` file, and are deleted after reading.

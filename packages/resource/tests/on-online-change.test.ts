@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach, afterEach, vi } from "vite-plus/test";
+import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
 import { resetTestState } from "@utils/test-helpers.js";
 import { resourceCache } from "@hellajs/resource";
 
@@ -8,11 +8,6 @@ describe("resourceCache", () => {
   });
 
   describe("onOnlineChange", () => {
-    // onlineStatus is module state resetTestState() does not cover — always leave the world online
-    afterEach(() => {
-      window.dispatchEvent(new Event("online"));
-    });
-
     test("subscribes to online status changes", () => {
       const callback = vi.fn(() => {});
       const unsubscribe = resourceCache.onOnlineChange(callback);

@@ -1,8 +1,8 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from "vite-plus/test";
-import { effect, signal } from "@hellajs/core";
-import { delay, resetTestState } from "@utils/test-helpers.js";
+import { signal } from "@hellajs/core";
+import { deferred, delay, resetTestState } from "@utils/test-helpers.js";
 import { resource } from "@hellajs/resource";
-import { mockUser, mockPosts } from "./helpers";
+import { countingSignal, mockUser, mockPosts, trackStatus } from "./helpers";
 
 describe("resource", () => {
   describe("fetching", () => {
@@ -33,6 +33,13 @@ describe("resource", () => {
     test("throws when staleTime is negative", () => {
       expect(() => resource(async () => mockUser, { staleTime: -1 })).toThrow(
         "[resource] resource: staleTime must be a non-negative number, received -1",
+      );
+    });
+
+    test("throws when fetcher is neither a string nor a function", () => {
+      // @ts-expect-error — intentionally invalid fetcher
+      expect(() => resource(42)).toThrow(
+        "[resource] resource: fetcher must be a string URL or function, received number",
       );
     });
 
@@ -67,7 +74,7 @@ describe("resource", () => {
       expect(r.data()).toBe("Page 2");
     });
 
-    test("invalidates on key change", async () => {
+    test("invalidate refetches with the current key", async () => {
       const userId = signal(1);
       const r = resource((id) => delay({ id, name: `User ${id}` }), { key: userId });
       r.fetch({ force: true });
@@ -111,7 +118,7 @@ describe("resource", () => {
       expect(r.data()).toEqual([]);
     });
 
-    test("transitions status correctly", async () => {
+    test("reports loading until the fetch settles, then success", async () => {
       const r = resource(() => delay("ok"));
       r.fetch({ force: true });
       expect(r.status()).toBe("loading");
@@ -160,14 +167,11 @@ describe("resource", () => {
       expect(r.status()).toBe("success");
     });
 
-    test("handles external AbortSignal", async () => {
+    test("keeps initialData when the external signal aborts mid-flight", async () => {
       const controller = new AbortController();
-      let resolvePromise: (value: string) => void = () => {};
-      const slowPromise = new Promise<string>((resolve) => {
-        resolvePromise = resolve;
-      });
+      const { promise, resolve } = deferred<string>();
 
-      const r = resource(() => slowPromise, {
+      const r = resource(() => promise, {
         abortSignal: controller.signal,
         initialData: "initial",
       });
@@ -184,7 +188,7 @@ describe("resource", () => {
       expect(r.isLoading()).toBe(false);
       expect(r.status()).toBe("idle");
 
-      resolvePromise("late response");
+      resolve("late response");
       await delay(10);
       expect(r.data()).toBe("initial");
     });
@@ -211,9 +215,7 @@ describe("resource", () => {
         key: userId,
       });
 
-      const cleanup = effect(() => {
-        r.data();
-      });
+      const cleanup = trackStatus(r);
       await delay(20);
 
       expect(fetcher).toHaveBeenCalledTimes(0);
@@ -230,9 +232,7 @@ describe("resource", () => {
         refetchOnKeyChange: true,
       });
 
-      const cleanup = effect(() => {
-        r.status();
-      });
+      const cleanup = trackStatus(r);
 
       // Initial auto-fetch
       await delay(20);
@@ -258,9 +258,7 @@ describe("resource", () => {
         enabled: false,
       });
 
-      const cleanup = effect(() => {
-        r.status();
-      });
+      const cleanup = trackStatus(r);
       await delay(20);
 
       expect(fetcher).toHaveBeenCalledTimes(0);
@@ -270,7 +268,7 @@ describe("resource", () => {
 
     test("accepts static key value", async () => {
       const r = resource((key) => delay({ key, data: `Data for ${key}` }), {
-        key: () => "static-key",
+        key: "static-key",
         cacheTime: 100,
       });
 
@@ -290,9 +288,7 @@ describe("resource", () => {
         refetchOnKeyChange: true,
       });
 
-      const cleanup = effect(() => {
-        r.status();
-      });
+      const cleanup = trackStatus(r);
       await delay(20);
 
       // No fetch with undefined key
@@ -315,10 +311,7 @@ describe("resource", () => {
     });
 
     test("dispose during ongoing request", async () => {
-      let resolvePromise: (value: string) => void = () => {};
-      const promise = new Promise<string>((resolve) => {
-        resolvePromise = resolve;
-      });
+      const { promise, resolve } = deferred<string>();
 
       const r = resource(() => promise, {
         initialData: "initial",
@@ -326,9 +319,7 @@ describe("resource", () => {
         refetchInterval: 20,
       });
 
-      effect(() => {
-        r.status();
-      });
+      trackStatus(r);
 
       r.fetch({ force: true });
       expect(r.isFetching()).toBe(true);
@@ -337,7 +328,7 @@ describe("resource", () => {
       r.dispose();
 
       // Resolve the promise: signal still updates since dispose doesn't cancel
-      resolvePromise("resolved");
+      resolve("resolved");
       await delay(20);
 
       expect(r.data()).toBe("resolved");
@@ -345,25 +336,16 @@ describe("resource", () => {
     });
 
     test("external-signal listeners are released when a fetch settles", async () => {
-      const listenerCounts = { added: 0, removed: 0 };
-      const fakeSignal = {
-        aborted: false,
-        addEventListener: () => {
-          listenerCounts.added++;
-        },
-        removeEventListener: () => {
-          listenerCounts.removed++;
-        },
-      } as unknown as AbortSignal;
+      const { signal: externalSignal, counts } = countingSignal();
 
-      const r = resource(() => delay("data", 5), { abortSignal: fakeSignal });
+      const r = resource(() => delay("data", 5), { abortSignal: externalSignal });
 
       await r.fetch({ force: true });
       await r.fetch({ force: true });
       await r.fetch({ force: true });
 
-      expect(listenerCounts.added).toBe(3);
-      expect(listenerCounts.removed).toBe(3);
+      expect(counts.added).toBe(3);
+      expect(counts.removed).toBe(3);
     });
 
     test("resolves with fetched data", async () => {

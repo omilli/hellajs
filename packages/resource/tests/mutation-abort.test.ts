@@ -9,35 +9,42 @@ describe("resource", () => {
   });
 
   describe("mutation abort", () => {
-    test("handles timeout", async () => {
-      const r = resource(() => delay("response", 50), { timeout: 10 });
+    test.each([
+      [
+        "a timeout",
+        () => resource(() => new Promise<string>(() => {}), { timeout: 30 }),
+        undefined,
+      ],
+      [
+        "an external signal",
+        () => {
+          const controller = new AbortController();
+          setTimeout(() => controller.abort(), 10);
+          return resource(() => new Promise<string>(() => {}), { abortSignal: controller.signal });
+        },
+        undefined,
+      ],
+      [
+        "abort()",
+        () => resource(() => new Promise<string>(() => {})),
+        (r: { abort: () => void }) => r.abort(),
+      ],
+    ])(
+      "clears the flags and stays idle when a mutation is aborted by %s",
+      async (_, create, abort) => {
+        const r = create();
 
-      await expectAbortError(r.mutate("input"));
-    });
+        const mutation = r.mutate("input");
+        await delay(1);
+        abort?.(r);
 
-    test("handles external AbortSignal", async () => {
-      const controller = new AbortController();
-      const r = resource(() => delay("response", 50), { abortSignal: controller.signal });
-
-      setTimeout(() => controller.abort(), 10);
-
-      await expectAbortError(r.mutate("input"));
-    });
-
-    test("handles abort during execution", async () => {
-      const promise = new Promise<string>(() => {});
-
-      const r = resource(() => promise);
-
-      const mutationPromise = r.mutate("test");
-      await delay(1);
-
-      r.abort();
-
-      await expectAbortError(mutationPromise);
-
-      expect(r.isLoading()).toBe(false);
-    });
+        await expectAbortError(mutation);
+        expect(r.isFetching()).toBe(false);
+        expect(r.isLoading()).toBe(false);
+        expect(r.error()).toBeUndefined();
+        expect(r.status()).toBe("idle");
+      },
+    );
 
     test("onSettled is not called when mutation is aborted after onMutate ran", async () => {
       const promise = new Promise<string>(() => {});
@@ -57,54 +64,13 @@ describe("resource", () => {
       expect(onSettled).toHaveBeenCalledTimes(0);
     });
 
-    test("handles already aborted external signal", async () => {
+    test("rejects with AbortError when the external signal is already aborted", async () => {
       const controller = new AbortController();
       controller.abort();
 
       const r = resource(() => delay("response", 10), { abortSignal: controller.signal });
 
       await expectAbortError(r.mutate("test"));
-    });
-
-    test("clears isFetching when mutation is aborted by timeout", async () => {
-      const r = resource(() => new Promise(() => {}), { timeout: 30 });
-
-      await expectAbortError(r.mutate("input"));
-
-      expect(r.isFetching()).toBe(false);
-      expect(r.isLoading()).toBe(false);
-      expect(r.error()).toBeUndefined();
-      expect(r.status()).toBe("idle");
-    });
-
-    test("clears isFetching when mutation is aborted by external signal", async () => {
-      const controller = new AbortController();
-      const r = resource(() => new Promise(() => {}), { abortSignal: controller.signal });
-
-      setTimeout(() => controller.abort(), 10);
-
-      await expectAbortError(r.mutate("input"));
-
-      expect(r.isFetching()).toBe(false);
-      expect(r.isLoading()).toBe(false);
-      expect(r.error()).toBeUndefined();
-      expect(r.status()).toBe("idle");
-    });
-
-    test("clears isFetching when mutation is aborted via abort()", async () => {
-      const r = resource(() => new Promise(() => {}));
-
-      const mutationPromise = r.mutate("input");
-      await delay(1);
-
-      r.abort();
-
-      await expectAbortError(mutationPromise);
-
-      expect(r.isFetching()).toBe(false);
-      expect(r.isLoading()).toBe(false);
-      expect(r.error()).toBeUndefined();
-      expect(r.status()).toBe("idle");
     });
 
     test("aborts during a mutation retry delay without settling", async () => {

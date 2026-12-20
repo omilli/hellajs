@@ -67,4 +67,4 @@ console.log(resourceCache.get<Todo[]>("todos")?.length); // 3: the entry changed
 console.log(todos.data()?.length); // 2: the resource's own data() did not
 ```
 
-Reference: `packages/resource/lib/resource.ts setData` and `packages/resource/tests/resource-cache-update.test.ts`
+Reference: `packages/resource/lib/resource.ts setData`, `packages/resource/tests/set-data.test.ts` and `packages/resource/tests/resource-cache-update.test.ts`

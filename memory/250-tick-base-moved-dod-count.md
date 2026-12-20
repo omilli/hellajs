@@ -2,7 +2,7 @@
 title: Tick a base-moved DoD count against its stated invariant, not the authored constant
 description: "A task contract's DoD that quotes an absolute suite count (`Tests 167 passed (167)`) fits no implementation once commits land on the base between authoring and execution; read the count off the pre-edit baseline run, attribute the shift with `git log --since=<authoring date> -- <test dir>` plus a per-commit `test(` count, and when the DoD states the invariant (`no test added or removed`) tick against it with both numbers cited, routing the stale constant back as a factual fix"
 tags: [worker, dod, baseline, test-count, base-drift, tick, vitest, git, coverage]
-confirmed: 2026-12-15
+confirmed: 2026-12-20
 ---
 
 # Why
@@ -83,3 +83,24 @@ the invariant held post-edit: `hydrate-foreach` 11 tests and zero `Lazy|Portal` 
 `hydrate-lazy` 5, each moved name matching exactly once under `packages/dom/tests`,
 `vp run coverage dom` exit 0 (53 files, 526 tests).
 
+Re-verified 2026-12-20 in `packages/resource/tests` (a shared-helper extraction over 14 test
+files, executed on a carrier re-cut onto a base two commits newer than the contract): run every
+pinned probe for its baseline before editing, because three probe defects then read as data.
+(a) A removal probe whose pattern survives inside the contract's own mandated helper body:
+`rg -c -U 'effect\(\(\) => \{\n\s+r\.(status|data)\(\);\n\s+\}\);' packages/resource/tests`
+printed `helpers.ts:1` after the edit (the `trackStatus` body is that exact call), and the
+cache-priming probe `cacheTime: 60000 \}\);\n\s+\w+\.fetch\(\{ force: true \}\);\n\s+await delay\(20\);`
+over `collision.test.ts` printed the `cached` factory's own three lines plus the one copy the
+test `LRU eviction is global across fetcher scopes` keeps: judge scoped to everything but the
+helper bodies and cite both readings. (b) A count taken from a probe looser than the prose's
+shape: `\w+\.fetch` matched a second resource's creation line followed by the first resource's
+fetch, so the authored 11 sat above the 3 literal same-resource preambles and below the 16
+same-shape ones (`fetch({ force: true }); await delay(20);` pairs minus the reserved copies);
+converting only the probe's match set left every two-resource test half-refactored, so convert
+the census the prose names, bind the resource only where a later line reads it (an unused
+`const rA` is a new `no-unused-vars` finding), and route the constants back. (c) Defective
+probe syntax reads as a plausible baseline: `rg -n 'restoreVisibility\(originalVisibility\)'`
+(regex mode, bare parentheses are groups) printed nothing in every state where `-F` prints the
+two call sites, and `if \([^)]*\) break;` cannot span a call-bearing condition
+(`r.status() === "success"`), so a loop probe printed 5 and 2 where
+`rg -c 'for \(let (i|__i) = 0'` printed 11 and 4.

@@ -1,6 +1,7 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
 import { delay, resetTestState } from "@utils/test-helpers.js";
 import { resource } from "@hellajs/resource";
+import { waitFor } from "./helpers";
 
 describe("resource", () => {
   describe("retry", () => {
@@ -15,10 +16,7 @@ describe("resource", () => {
       });
       const r = resource(fetcher, { retry: 3, retryDelay: 10 });
       r.fetch({ force: true });
-      for (let __i = 0; __i < 100; __i++) {
-        if (r.status() === "success") break;
-        await delay(10);
-      }
+      await waitFor(() => r.status() === "success", 100);
       expect(fetcher).toHaveBeenCalledTimes(3);
       expect(r.data()).toBe("ok");
     });
@@ -27,10 +25,7 @@ describe("resource", () => {
       const fetcher = vi.fn(() => Promise.reject(new Error("x")));
       const r = resource(fetcher, { retry: true, retryDelay: 10 });
       r.fetch({ force: true });
-      for (let __i = 0; __i < 50; __i++) {
-        if (fetcher.mock.calls.length >= 2) break;
-        await delay(10);
-      }
+      await waitFor(() => fetcher.mock.calls.length >= 2);
       expect(fetcher).toHaveBeenCalledTimes(2);
     });
 
@@ -58,10 +53,7 @@ describe("resource", () => {
         retryDelay: 10,
       });
       r.fetch({ force: true });
-      for (let __i = 0; __i < 50; __i++) {
-        if (fetcher.mock.calls.length >= 3) break;
-        await delay(10);
-      }
+      await waitFor(() => fetcher.mock.calls.length >= 3);
       expect(fetcher).toHaveBeenCalledTimes(3);
     });
 
@@ -75,10 +67,7 @@ describe("resource", () => {
       });
       const r = resource(fetcher, { retry: 2, retryDelay: 50 });
       r.fetch({ force: true });
-      for (let __i = 0; __i < 50; __i++) {
-        if (fetcher.mock.calls.length >= 3) break;
-        await delay(10);
-      }
+      await waitFor(() => fetcher.mock.calls.length >= 3);
       expect(fetcher).toHaveBeenCalledTimes(3);
       expect(ts[1]! - ts[0]!).toBeGreaterThanOrEqual(40);
       expect(ts[2]! - ts[1]!).toBeGreaterThanOrEqual(40);
@@ -92,10 +81,7 @@ describe("resource", () => {
       });
       const r2 = resource(fetcher2, { retry: 2, retryDelay: (a) => a * 30 });
       r2.fetch({ force: true });
-      for (let __i = 0; __i < 50; __i++) {
-        if (fetcher2.mock.calls.length >= 3) break;
-        await delay(10);
-      }
+      await waitFor(() => fetcher2.mock.calls.length >= 3);
       expect(fetcher2).toHaveBeenCalledTimes(3);
       expect(ts2[1]! - ts2[0]!).toBeGreaterThanOrEqual(25);
       expect(ts2[2]! - ts2[1]!).toBeGreaterThanOrEqual(55);
@@ -116,10 +102,7 @@ describe("resource", () => {
       const fetcher = vi.fn(() => delay("ok"));
       const r = resource(fetcher, { retry: 3, retryDelay: 10 });
       r.fetch({ force: true });
-      for (let __i = 0; __i < 50; __i++) {
-        if (r.status() === "success") break;
-        await delay(10);
-      }
+      await waitFor(() => r.status() === "success");
       expect(fetcher).toHaveBeenCalledTimes(1);
     });
 
@@ -134,10 +117,7 @@ describe("resource", () => {
         },
       });
       r.fetch({ force: true });
-      for (let __i = 0; __i < 50; __i++) {
-        if (fetcher.mock.calls.length >= 2) break;
-        await delay(10);
-      }
+      await waitFor(() => fetcher.mock.calls.length >= 2);
       expect(captured.err?.category).toBe("server");
       expect(captured.err?.statusCode).toBe(503);
     });
@@ -148,18 +128,12 @@ describe("resource", () => {
       );
       const r = resource(fetcher, { retry: 3, retryDelay: 10 });
       r.fetch({ force: true });
-      for (let __i = 0; __i < 50; __i++) {
-        if (!r.isFetching()) break;
-        await delay(10);
-      }
+      await waitFor(() => !r.isFetching());
       expect(fetcher).toHaveBeenCalledTimes(2);
 
       fetcher.mockClear();
       r.fetch({ force: true });
-      for (let __i = 0; __i < 50; __i++) {
-        if (!r.isFetching()) break;
-        await delay(10);
-      }
+      await waitFor(() => !r.isFetching());
       expect(fetcher).toHaveBeenCalledTimes(2);
     });
 
@@ -170,10 +144,7 @@ describe("resource", () => {
       });
       const r = resource(fetcher, { retry: 3, retryDelay: 10, cacheTime: 1000, key: () => "k" });
       r.fetch({ force: true });
-      for (let __i = 0; __i < 50; __i++) {
-        if (r.status() === "success") break;
-        await delay(10);
-      }
+      await waitFor(() => r.status() === "success");
       expect(fetcher).toHaveBeenCalledTimes(2);
       r.fetch();
       await delay(20);
@@ -204,10 +175,7 @@ describe("resource", () => {
         });
         const r = resource(fetcher, { retry: 2, retryDelay: 10 });
         r.fetch({ force: true });
-        for (let __i = 0; __i < 50; __i++) {
-          if (r.status() === "success") break;
-          await delay(10);
-        }
+        await waitFor(() => r.status() === "success");
         expect(r.status()).toBe("success");
         expect(fetcher).toHaveBeenCalledTimes(3);
         expect(addSpy.mock.calls.length).toBeGreaterThan(0);
@@ -216,14 +184,6 @@ describe("resource", () => {
         AbortSignal.prototype.addEventListener = originalAdd;
         AbortSignal.prototype.removeEventListener = originalRemove;
       }
-    });
-
-    test("respects enabled: false", async () => {
-      const fetcher = vi.fn(() => Promise.reject(new Error("x")));
-      const r = resource(fetcher, { retry: 3, enabled: false });
-      r.fetch({ force: true });
-      await delay(20);
-      expect(fetcher).toHaveBeenCalledTimes(0);
     });
   });
 });

@@ -5,9 +5,10 @@ import { mockUser } from "./helpers";
 
 describe("resource", () => {
   describe("cache", () => {
+    const keyedFetcher = () => vi.fn((key: number) => delay(`data-${key}`, 5));
+
     beforeEach(() => {
       resetTestState();
-      resourceCache.setConfig({ maxSize: 1000, enableLRU: true });
     });
 
     test("caches data", async () => {
@@ -88,9 +89,7 @@ describe("resource", () => {
       expect(r.data()).toBe("Call 2");
     });
 
-    test("cleans up expired cache entries", async () => {
-      resourceCache.map.clear();
-
+    test("refetches once the cache entry expires", async () => {
       const fetcher = vi.fn(() => delay(`Call ${fetcher.mock.calls.length}`, 5));
       const r = resource(fetcher, { cacheTime: 30 });
 
@@ -110,7 +109,7 @@ describe("resource", () => {
     test("respects cache size limits with LRU eviction", async () => {
       resourceCache.setConfig({ maxSize: 2, enableLRU: true });
 
-      const fetcher = vi.fn((key: number) => delay(`data-${key}`, 5));
+      const fetcher = keyedFetcher();
 
       const r1 = resource(fetcher, { key: () => 1, cacheTime: 60000 });
       const r2 = resource(fetcher, { key: () => 2, cacheTime: 60000 });
@@ -140,7 +139,7 @@ describe("resource", () => {
     test("does not evict when cache is under limit", async () => {
       resourceCache.setConfig({ maxSize: 10, enableLRU: true });
 
-      const fetcher = vi.fn((key: number) => delay(`data-${key}`, 5));
+      const fetcher = keyedFetcher();
 
       const resources = [];
       for (let i = 0; i < 5; i++) {
@@ -164,7 +163,7 @@ describe("resource", () => {
     test("disables LRU eviction when configured", async () => {
       resourceCache.setConfig({ maxSize: 2, enableLRU: false });
 
-      const fetcher = vi.fn((key: number) => delay(`data-${key}`, 5));
+      const fetcher = keyedFetcher();
 
       const r1 = resource(fetcher, { key: () => 1, cacheTime: 60000 });
       const r2 = resource(fetcher, { key: () => 2, cacheTime: 60000 });
@@ -189,7 +188,7 @@ describe("resource", () => {
     test("updates last access time on cache hits", async () => {
       resourceCache.setConfig({ maxSize: 2, enableLRU: true });
 
-      const fetcher = vi.fn((key: number) => delay(`data-${key}`, 5));
+      const fetcher = keyedFetcher();
 
       const r1 = resource(fetcher, { key: () => 1, cacheTime: 60000 });
       const r2 = resource(fetcher, { key: () => 2, cacheTime: 60000 });
@@ -236,6 +235,12 @@ describe("resource", () => {
     test("throws when cacheTime is null", () => {
       expect(() => resourceCache.set("k", 1, null as unknown as number)).toThrow(
         "[resource] set: cacheTime must be a non-negative number, received null",
+      );
+    });
+
+    test("throws when staleTime is negative", () => {
+      expect(() => resourceCache.set("k", 1, 1000, -1)).toThrow(
+        "[resource] set: staleTime must be a non-negative number, received -1",
       );
     });
   });

@@ -2,7 +2,7 @@ import { afterEach, beforeEach } from "vite-plus/test";
 import { resetDom } from "@hellajs/dom";
 import { resetHeadless } from "@hellajs/headless";
 import { resetCss, resetVars } from "@hellajs/css";
-import { resetResource } from "@hellajs/resource";
+import { resetResource, resourceCache } from "@hellajs/resource";
 import { resetRouter } from "@hellajs/router";
 
 export function delay(val, ms) {
@@ -162,6 +162,10 @@ export function resetTestState(html = '<div id="app"></div>') {
   resetVars();
   resetResource();
   resetRouter();
+  // resetResource() leaves the cache config and the online flag alone (its documented
+  // contract is four pieces) — restore both so no test file re-asserts them.
+  resourceCache.setConfig({ maxSize: 1000, enableLRU: true });
+  window.dispatchEvent(new Event("online"));
   const styles = document.querySelectorAll("style");
   let i = styles.length;
   while (i--) styles[i]?.remove();

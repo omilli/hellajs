@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeEach, afterEach } from "vite-plus/test";
 import { flush } from "@hellajs/core";
-import { delay, resetTestState } from "@utils/test-helpers.js";
+import { deferred, delay, resetTestState } from "@utils/test-helpers.js";
 import { resource } from "@hellajs/resource";
 
 describe("resource", () => {
@@ -27,7 +27,16 @@ describe("resource", () => {
       expect(r.isLoading()).toBe(false);
     });
 
-    test("handles HTTP errors from URL", async () => {
+    test("carries no status code from a string rejection", async () => {
+      const r = resource(() => Promise.reject("HTTP 404: Not Found"));
+      r.fetch({ force: true });
+      await delay(20);
+      expect(r.error()?.message).toBe("HTTP 404: Not Found");
+      expect(r.error()?.category).toBe("unknown");
+      expect(r.error()?.statusCode).toBeUndefined();
+    });
+
+    test("categorizes the HTTP error of a URL fetch by status", async () => {
       globalThis.fetch = (async () => ({
         ok: false,
         status: 404,
@@ -43,7 +52,7 @@ describe("resource", () => {
       expect(r.error()?.statusCode).toBe(404);
     });
 
-    test("handles AbortError from DOMException", async () => {
+    test("keeps initialData and idle status on an AbortError rejection", async () => {
       const r = resource(
         () => Promise.reject(new DOMException("Request was aborted", "AbortError")),
         {
@@ -57,39 +66,22 @@ describe("resource", () => {
       expect(r.isLoading()).toBe(false);
     });
 
-    test("handles HTTP client error (4xx)", async () => {
-      const r = resource(() => Promise.reject(new Error("HTTP 400: Bad Request")));
+    test.each([
+      ["HTTP 400: Bad Request", "client", 400],
+      ["HTTP 500: Internal Server Error", "server", 500],
+      ["HTTP 300: Multiple Choices", "unknown", 300],
+    ])("categorizes %s rejections as %s", async (message, category, statusCode) => {
+      const r = resource(() => Promise.reject(new Error(message)));
       r.fetch({ force: true });
       await delay(20);
       expect(r.status()).toBe("error");
-      expect(r.error()?.message).toBe("HTTP 400: Bad Request");
-      expect(r.error()?.category).toBe("client");
-      expect(r.error()?.statusCode).toBe(400);
+      expect(r.error()?.message).toBe(message);
+      expect(r.error()?.category).toBe(category);
+      expect(r.error()?.statusCode).toBe(statusCode);
       expect(r.error()?.originalError).toBeInstanceOf(Error);
     });
 
-    test("handles HTTP server error (5xx)", async () => {
-      const r = resource(() => Promise.reject(new Error("HTTP 500: Internal Server Error")));
-      r.fetch({ force: true });
-      await delay(20);
-      expect(r.status()).toBe("error");
-      expect(r.error()?.message).toBe("HTTP 500: Internal Server Error");
-      expect(r.error()?.category).toBe("server");
-      expect(r.error()?.statusCode).toBe(500);
-      expect(r.error()?.originalError).toBeInstanceOf(Error);
-    });
-
-    test("handles HTTP error with status but not classified (3xx)", async () => {
-      const r = resource(() => Promise.reject(new Error("HTTP 300: Multiple Choices")));
-      r.fetch({ force: true });
-      await delay(20);
-      expect(r.status()).toBe("error");
-      expect(r.error()?.message).toBe("HTTP 300: Multiple Choices");
-      expect(r.error()?.category).toBe("unknown");
-      expect(r.error()?.originalError).toBeInstanceOf(Error);
-    });
-
-    test("handles external AbortSignal already aborted", async () => {
+    test("keeps initialData when the external signal is already aborted", async () => {
       const controller = new AbortController();
       controller.abort();
 
@@ -106,7 +98,7 @@ describe("resource", () => {
       expect(r.status()).toBe("idle");
     });
 
-    test("handles timeout abort", async () => {
+    test("keeps initialData when the timeout aborts the fetch", async () => {
       const r = resource(() => delay("response", 50), {
         timeout: 10,
         initialData: "initial",
@@ -130,15 +122,12 @@ describe("resource", () => {
       expect(r.status()).toBe("idle");
     });
 
-    test("ignores late responses after abort", async () => {
-      let resolvePromise: (value: unknown) => void = () => {};
-      const promise = new Promise((resolve) => {
-        resolvePromise = resolve;
-      });
+    test("ignores late responses after abort", () => {
+      const { promise, resolve } = deferred<unknown>();
       const r = resource(() => promise, { initialData: "initial" });
       r.fetch({ force: true });
       r.abort();
-      resolvePromise("resolved");
+      resolve("resolved");
       flush();
       expect(r.data()).toBe("initial");
       expect(r.status()).toBe("idle");
@@ -156,7 +145,7 @@ describe("resource", () => {
       expect(r.status()).toBe("success");
     });
 
-    test("handles race condition with immediate abort after request", async () => {
+    test("ignores a fetch aborted in the same tick", async () => {
       const r = resource(() => delay("data", 10), { initialData: "initial" });
 
       r.fetch({ force: true });

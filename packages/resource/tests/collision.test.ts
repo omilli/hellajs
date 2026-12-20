@@ -4,23 +4,23 @@ import { resource, resourceCache } from "@hellajs/resource";
 
 describe("resource", () => {
   describe("cache isolation", () => {
+    const cached = async <T>(fetcher: (key: string) => Promise<T>, key: string) => {
+      const r = resource(fetcher, { key: () => key, cacheTime: 60000 });
+      r.fetch({ force: true });
+      await delay(20);
+      return r;
+    };
+
     beforeEach(() => {
       resetTestState();
-      resourceCache.setConfig({ maxSize: 1000, enableLRU: true });
     });
 
     test("different fetchers with same key do not collide", async () => {
       const userFetcher = (id: string) => delay({ type: "user", id }, 5);
       const postsFetcher = (id: string) => delay({ type: "posts", id }, 5);
 
-      const userResource = resource(userFetcher, { key: () => "1", cacheTime: 60000 });
-      const postsResource = resource(postsFetcher, { key: () => "1", cacheTime: 60000 });
-
-      userResource.fetch({ force: true });
-      await delay(20);
-
-      postsResource.fetch({ force: true });
-      await delay(20);
+      const userResource = await cached(userFetcher, "1");
+      const postsResource = await cached(postsFetcher, "1");
 
       expect(userResource.data()).toEqual({ type: "user", id: "1" });
       expect(postsResource.data()).toEqual({ type: "posts", id: "1" });
@@ -31,11 +31,8 @@ describe("resource", () => {
         delay({ key, count: sharedFetcher.mock.calls.length }, 5),
       );
 
-      const r1 = resource(sharedFetcher, { key: () => "shared", cacheTime: 60000 });
+      await cached(sharedFetcher, "shared");
       const r2 = resource(sharedFetcher, { key: () => "shared", cacheTime: 60000 });
-
-      r1.fetch({ force: true });
-      await delay(20);
 
       // Second resource hits cache because same fetcher + same key
       r2.fetch();
@@ -49,14 +46,8 @@ describe("resource", () => {
       const userFetcher = () => delay({ name: "John" }, 5);
       const postsFetcher = () => delay([{ title: "Hello" }], 5);
 
-      const userResource = resource(userFetcher, { key: () => "same-key", cacheTime: 60000 });
-      const postsResource = resource(postsFetcher, { key: () => "same-key", cacheTime: 60000 });
-
-      userResource.fetch({ force: true });
-      await delay(20);
-
-      postsResource.fetch({ force: true });
-      await delay(20);
+      const userResource = await cached(userFetcher, "same-key");
+      const postsResource = await cached(postsFetcher, "same-key");
 
       // User data is still intact, not overwritten by posts
       userResource.fetch();
@@ -69,10 +60,7 @@ describe("resource", () => {
 
     test("resourceCache.get finds entries across all scopes", async () => {
       const fetcher = () => delay("resource-data", 5);
-      const r = resource(fetcher, { key: () => "find-me", cacheTime: 60000 });
-
-      r.fetch({ force: true });
-      await delay(20);
+      await cached(fetcher, "find-me");
 
       expect(resourceCache.get<string>("find-me")).toBe("resource-data");
     });
@@ -81,13 +69,8 @@ describe("resource", () => {
       const fetcherA = () => delay("a", 5);
       const fetcherB = () => delay("b", 5);
 
-      const rA = resource(fetcherA, { key: () => "user:1:profile", cacheTime: 60000 });
-      const rB = resource(fetcherB, { key: () => "user:1:posts", cacheTime: 60000 });
-
-      rA.fetch({ force: true });
-      await delay(20);
-      rB.fetch({ force: true });
-      await delay(20);
+      await cached(fetcherA, "user:1:profile");
+      await cached(fetcherB, "user:1:posts");
 
       const count = resourceCache.invalidateByPrefix("user:1:");
       expect(count).toBe(2);
@@ -98,13 +81,8 @@ describe("resource", () => {
       const fetcherA = () => delay("a", 5);
       const fetcherB = () => delay("b", 5);
 
-      const rA = resource(fetcherA, { key: () => "key-a", cacheTime: 60000 });
-      const rB = resource(fetcherB, { key: () => "key-b", cacheTime: 60000 });
-
-      rA.fetch({ force: true });
-      await delay(20);
-      rB.fetch({ force: true });
-      await delay(20);
+      await cached(fetcherA, "key-a");
+      await cached(fetcherB, "key-b");
 
       const count = resourceCache.invalidateAll();
       expect(count).toBe(2);
@@ -115,46 +93,11 @@ describe("resource", () => {
       const fetcherA = () => delay("a", 5);
       const fetcherB = () => delay("b", 5);
 
-      const rA = resource(fetcherA, { key: () => "k1", cacheTime: 60000 });
-      const rB = resource(fetcherB, { key: () => "k2", cacheTime: 60000 });
-
-      rA.fetch({ force: true });
-      await delay(20);
+      await cached(fetcherA, "k1");
       expect(resourceCache.map.size).toBe(1);
 
-      rB.fetch({ force: true });
-      await delay(20);
+      await cached(fetcherB, "k2");
       expect(resourceCache.map.size).toBe(2);
-    });
-
-    test("LRU eviction is global across fetcher scopes", async () => {
-      resourceCache.setConfig({ maxSize: 2, enableLRU: true });
-
-      const fetcherA = (key: string) => delay(`a-${key}`, 5);
-      const fetcherB = (key: string) => delay(`b-${key}`, 5);
-
-      const rA = resource(fetcherA, { key: () => "1", cacheTime: 60000 });
-      const rB = resource(fetcherB, { key: () => "2", cacheTime: 60000 });
-      const rC = resource(fetcherA, { key: () => "3", cacheTime: 60000 });
-
-      rA.fetch({ force: true });
-      await delay(20);
-      rB.fetch({ force: true });
-      await delay(20);
-
-      // Cache is full (2/2), adding a third entry evicts the oldest (rA's entry)
-      rC.fetch({ force: true });
-      await delay(20);
-
-      expect(resourceCache.map.size).toBe(2);
-
-      // rA's entry was evicted, so it needs a fresh fetch
-      const aFetcher = vi.fn((key: string) => delay(`a-${key}-fresh`, 5));
-      const rA2 = resource(aFetcher, { key: () => "1", cacheTime: 60000 });
-
-      rA2.fetch();
-      await delay(20);
-      expect(aFetcher).toHaveBeenCalledTimes(1);
     });
 
     test("resourceCache.set writes to public scope separate from resource scopes", () => {
@@ -168,10 +111,7 @@ describe("resource", () => {
       resourceCache.set("shared", "manual-data", 60000);
 
       const fetcher = () => delay("resource-data", 5);
-      const r = resource(fetcher, { key: () => "shared", cacheTime: 60000 });
-
-      r.fetch({ force: true });
-      await delay(20);
+      const r = await cached(fetcher, "shared");
 
       // Resource data does not overwrite manual data
       expect(r.data()).toBe("resource-data");
@@ -184,13 +124,8 @@ describe("resource", () => {
       const fetcherA = () => delay("a", 5);
       const fetcherB = () => delay("b", 5);
 
-      const rA = resource(fetcherA, { key: () => "dup", cacheTime: 60000 });
-      const rB = resource(fetcherB, { key: () => "dup", cacheTime: 60000 });
-
-      rA.fetch({ force: true });
-      await delay(20);
-      rB.fetch({ force: true });
-      await delay(20);
+      await cached(fetcherA, "dup");
+      await cached(fetcherB, "dup");
 
       // Invalidate by key removes from all scopes
       resourceCache.invalidate("dup");
@@ -199,10 +134,7 @@ describe("resource", () => {
 
     test("map.get finds entries across all scopes", async () => {
       const fetcher = () => delay({ value: 42 }, 5);
-      const r = resource(fetcher, { key: () => "test-key", cacheTime: 60000 });
-
-      r.fetch({ force: true });
-      await delay(20);
+      await cached(fetcher, "test-key");
 
       const entry = resourceCache.map.get("test-key");
       expect(entry?.data).toEqual({ value: 42 });

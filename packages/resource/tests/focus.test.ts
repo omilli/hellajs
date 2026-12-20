@@ -1,7 +1,14 @@
-import { describe, test, expect, beforeEach, afterEach, vi } from "vite-plus/test";
-import { effect } from "@hellajs/core";
+import { describe, test, expect, beforeEach, afterEach } from "vite-plus/test";
 import { delay, resetTestState } from "@utils/test-helpers.js";
 import { resource } from "@hellajs/resource";
+import {
+  countingFetcher,
+  disposeTracked,
+  restoreVisibility,
+  setVisibility,
+  track,
+  trackStatus,
+} from "./helpers";
 
 describe("resource", () => {
   describe("focus", () => {
@@ -13,32 +20,20 @@ describe("resource", () => {
     });
 
     afterEach(() => {
-      Object.defineProperty(document, "visibilityState", {
-        value: originalVisibility,
-        writable: true,
-        configurable: true,
-      });
+      restoreVisibility(originalVisibility);
     });
-
-    const setVisibility = (state: "visible" | "hidden") => {
-      Object.defineProperty(document, "visibilityState", {
-        value: state,
-        writable: true,
-        configurable: true,
-      });
-      document.dispatchEvent(new Event("visibilitychange"));
-    };
+    afterEach(disposeTracked);
 
     test("refetches when tab becomes visible", async () => {
-      const fetcher = vi.fn(() => delay(5).then(() => `data-${fetcher.mock.calls.length}`));
-      const r = resource(fetcher, {
-        refetchOnWindowFocus: true,
-        refetchOnKeyChange: true,
-      });
+      const fetcher = countingFetcher();
+      const r = track(
+        resource(fetcher, {
+          refetchOnWindowFocus: true,
+          refetchOnKeyChange: true,
+        }),
+      );
 
-      effect(() => {
-        r.status();
-      });
+      trackStatus(r);
       await delay(20);
 
       expect(fetcher).toHaveBeenCalledTimes(1);
@@ -50,20 +45,18 @@ describe("resource", () => {
       await delay(20);
 
       expect(fetcher).toHaveBeenCalledTimes(2);
-
-      r.dispose();
     });
 
     test("refetches on window focus event", async () => {
-      const fetcher = vi.fn(() => delay(5).then(() => `data-${fetcher.mock.calls.length}`));
-      const r = resource(fetcher, {
-        refetchOnWindowFocus: true,
-        refetchOnKeyChange: true,
-      });
+      const fetcher = countingFetcher();
+      const r = track(
+        resource(fetcher, {
+          refetchOnWindowFocus: true,
+          refetchOnKeyChange: true,
+        }),
+      );
 
-      effect(() => {
-        r.status();
-      });
+      trackStatus(r);
       await delay(20);
 
       expect(fetcher).toHaveBeenCalledTimes(1);
@@ -73,20 +66,18 @@ describe("resource", () => {
       await delay(20);
 
       expect(fetcher).toHaveBeenCalledTimes(2);
-
-      r.dispose();
     });
 
     test("deduplicates back-to-back visibility and focus triggers", async () => {
-      const fetcher = vi.fn(() => delay(5).then(() => `data-${fetcher.mock.calls.length}`));
-      const r = resource(fetcher, {
-        refetchOnWindowFocus: true,
-        refetchOnKeyChange: true,
-      });
+      const fetcher = countingFetcher();
+      const r = track(
+        resource(fetcher, {
+          refetchOnWindowFocus: true,
+          refetchOnKeyChange: true,
+        }),
+      );
 
-      effect(() => {
-        r.status();
-      });
+      trackStatus(r);
       await delay(20);
 
       expect(fetcher).toHaveBeenCalledTimes(1);
@@ -98,20 +89,18 @@ describe("resource", () => {
       await delay(20);
 
       expect(fetcher).toHaveBeenCalledTimes(2);
-
-      r.dispose();
     });
 
     test("does not refetch when disabled", async () => {
-      const fetcher = vi.fn(() => delay(5).then(() => `data-${fetcher.mock.calls.length}`));
-      const r = resource(fetcher, {
-        refetchOnWindowFocus: false,
-        refetchOnKeyChange: true,
-      });
+      const fetcher = countingFetcher();
+      const r = track(
+        resource(fetcher, {
+          refetchOnWindowFocus: false,
+          refetchOnKeyChange: true,
+        }),
+      );
 
-      effect(() => {
-        r.status();
-      });
+      trackStatus(r);
       await delay(20);
 
       expect(fetcher).toHaveBeenCalledTimes(1);
@@ -122,20 +111,18 @@ describe("resource", () => {
       await delay(20);
 
       expect(fetcher).toHaveBeenCalledTimes(1);
-
-      r.dispose();
     });
 
     test("stops refetching on dispose", async () => {
-      const fetcher = vi.fn(() => delay(5).then(() => `data-${fetcher.mock.calls.length}`));
-      const r = resource(fetcher, {
-        refetchOnWindowFocus: true,
-        refetchOnKeyChange: true,
-      });
+      const fetcher = countingFetcher();
+      const r = track(
+        resource(fetcher, {
+          refetchOnWindowFocus: true,
+          refetchOnKeyChange: true,
+        }),
+      );
 
-      effect(() => {
-        r.status();
-      });
+      trackStatus(r);
       await delay(20);
 
       expect(fetcher).toHaveBeenCalledTimes(1);
@@ -151,15 +138,15 @@ describe("resource", () => {
     });
 
     test("does not refetch on focus after dispose", async () => {
-      const fetcher = vi.fn(() => delay(5).then(() => `data-${fetcher.mock.calls.length}`));
-      const r = resource(fetcher, {
-        refetchOnWindowFocus: true,
-        refetchOnKeyChange: true,
-      });
+      const fetcher = countingFetcher();
+      const r = track(
+        resource(fetcher, {
+          refetchOnWindowFocus: true,
+          refetchOnKeyChange: true,
+        }),
+      );
 
-      effect(() => {
-        r.status();
-      });
+      trackStatus(r);
       await delay(20);
 
       expect(fetcher).toHaveBeenCalledTimes(1);
@@ -173,16 +160,60 @@ describe("resource", () => {
       expect(fetcher).toHaveBeenCalledTimes(1);
     });
 
-    test("does not refetch when hidden (only on visible)", async () => {
-      const fetcher = vi.fn(() => delay(5).then(() => `data-${fetcher.mock.calls.length}`));
-      const r = resource(fetcher, {
-        refetchOnWindowFocus: true,
-        refetchOnKeyChange: true,
-      });
+    test("stops refetching on abort", async () => {
+      const fetcher = countingFetcher();
+      const r = track(
+        resource(fetcher, {
+          refetchOnWindowFocus: true,
+          refetchOnKeyChange: true,
+        }),
+      );
 
-      effect(() => {
-        r.status();
-      });
+      trackStatus(r);
+      await delay(20);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+
+      r.abort();
+
+      setVisibility("hidden");
+      setVisibility("visible");
+      await delay(20);
+
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    });
+
+    test("stops refetching on reset", async () => {
+      const fetcher = countingFetcher();
+      const r = track(
+        resource(fetcher, {
+          refetchOnWindowFocus: true,
+          refetchOnKeyChange: true,
+        }),
+      );
+
+      trackStatus(r);
+      await delay(20);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+
+      r.reset();
+
+      setVisibility("hidden");
+      setVisibility("visible");
+      await delay(20);
+
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    });
+
+    test("does not refetch when hidden (only on visible)", async () => {
+      const fetcher = countingFetcher();
+      const r = track(
+        resource(fetcher, {
+          refetchOnWindowFocus: true,
+          refetchOnKeyChange: true,
+        }),
+      );
+
+      trackStatus(r);
       await delay(20);
 
       expect(fetcher).toHaveBeenCalledTimes(1);
@@ -192,19 +223,17 @@ describe("resource", () => {
       await delay(20);
 
       expect(fetcher).toHaveBeenCalledTimes(1);
-
-      r.dispose();
     });
 
     test("refetchOnWindowFocus triggers even without auto-fetch enabled", async () => {
-      const fetcher = vi.fn(() => delay(5).then(() => `data-${fetcher.mock.calls.length}`));
-      const r = resource(fetcher, {
-        refetchOnWindowFocus: true,
-      });
+      const fetcher = countingFetcher();
+      const r = track(
+        resource(fetcher, {
+          refetchOnWindowFocus: true,
+        }),
+      );
 
-      effect(() => {
-        r.status();
-      });
+      trackStatus(r);
       await delay(20);
 
       // No auto, so no fetch yet
@@ -222,21 +251,19 @@ describe("resource", () => {
       await delay(20);
 
       expect(fetcher).toHaveBeenCalledTimes(2);
-
-      r.dispose();
     });
 
     test("respects enabled: false", async () => {
-      const fetcher = vi.fn(() => delay(5).then(() => `data-${fetcher.mock.calls.length}`));
-      const r = resource(fetcher, {
-        refetchOnWindowFocus: true,
-        refetchOnKeyChange: true,
-        enabled: false,
-      });
+      const fetcher = countingFetcher();
+      const r = track(
+        resource(fetcher, {
+          refetchOnWindowFocus: true,
+          refetchOnKeyChange: true,
+          enabled: false,
+        }),
+      );
 
-      effect(() => {
-        r.status();
-      });
+      trackStatus(r);
       await delay(20);
 
       expect(fetcher).toHaveBeenCalledTimes(0);
@@ -247,8 +274,6 @@ describe("resource", () => {
       await delay(20);
 
       expect(fetcher).toHaveBeenCalledTimes(0);
-
-      r.dispose();
     });
   });
 });

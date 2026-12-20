@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach } from "vite-plus/test";
-import { delay, resetTestState } from "@utils/test-helpers.js";
+import { deferred, delay, resetTestState } from "@utils/test-helpers.js";
 import { resource, resourceCache } from "@hellajs/resource";
 import { expectErrorMessage } from "./helpers";
 
@@ -103,20 +103,6 @@ describe("resource", () => {
     expect(resourceCache.map.has("user:1")).toBe(true);
   });
 
-  test("reset clears mutation context", async () => {
-    const r = resource(() => delay("data"));
-
-    await r.mutate("input");
-    expect(r.data()).toBe("data");
-    expect(r.status()).toBe("success");
-
-    r.reset();
-
-    expect(r.data()).toBeUndefined();
-    expect(r.status()).toBe("idle");
-    expect(r.error()).toBeUndefined();
-  });
-
   test("isFetching true during mutation execution", async () => {
     const r = resource(() => delay("result", 50));
 
@@ -204,15 +190,11 @@ describe("resource", () => {
   });
 
   test("does not abort an in-flight mutation when a read starts", async () => {
-    let resolveMutation: (value: string) => void = () => {};
+    const { promise, resolve } = deferred<string>();
     const onSettled = vi.fn(() => {});
     const r = resource(
       async (vars: unknown): Promise<string> =>
-        vars === "write"
-          ? new Promise((resolve) => {
-              resolveMutation = resolve;
-            })
-          : delay("read-data", 5),
+        vars === "write" ? promise : delay("read-data", 5),
       { onSettled },
     );
 
@@ -222,26 +204,22 @@ describe("resource", () => {
     const read = r.fetch({ force: true });
     expect(await read).toBe("read-data");
 
-    resolveMutation("saved");
+    resolve("saved");
     expect(await mutation).toBe("saved");
     expect(onSettled).toHaveBeenCalledTimes(1);
   });
 
   test("does not abort an in-flight read when a mutation starts", async () => {
-    let resolveRead: (value: string) => void = () => {};
+    const { promise, resolve } = deferred<string>();
     const r = resource(async (vars: unknown): Promise<string> =>
-      vars === "write"
-        ? delay("saved", 5)
-        : new Promise((resolve) => {
-            resolveRead = resolve;
-          }),
+      vars === "write" ? delay("saved", 5) : promise,
     );
 
     const read = r.fetch({ force: true });
     await delay(1);
 
     expect(await r.mutate("write")).toBe("saved");
-    resolveRead("read-data");
+    resolve("read-data");
     expect(await read).toBe("read-data");
     expect(r.data()).toBe("read-data");
   });

@@ -5,7 +5,6 @@ import { resourceCache } from "@hellajs/resource";
 describe("resourceCache", () => {
   beforeEach(() => {
     resetTestState();
-    resourceCache.setConfig({ maxSize: 1000, enableLRU: true });
   });
 
   describe("invalidateByPrefix", () => {

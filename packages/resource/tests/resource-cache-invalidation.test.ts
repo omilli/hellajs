@@ -5,7 +5,6 @@ import { resourceCache } from "@hellajs/resource";
 describe("resourceCache", () => {
   beforeEach(() => {
     resetTestState();
-    resourceCache.setConfig({ maxSize: 1000, enableLRU: true });
   });
 
   describe("invalidation", () => {
@@ -37,8 +36,8 @@ describe("resourceCache", () => {
 
       resourceCache.invalidateResources([{ invalidate: invalidate1 }, { invalidate: invalidate2 }]);
 
-      expect(invalidate1).toHaveBeenCalled();
-      expect(invalidate2).toHaveBeenCalled();
+      expect(invalidate1).toHaveBeenCalledTimes(1);
+      expect(invalidate2).toHaveBeenCalledTimes(1);
     });
   });
 });

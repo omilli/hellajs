@@ -5,11 +5,10 @@ import { resourceCache } from "@hellajs/resource";
 describe("resourceCache", () => {
   beforeEach(() => {
     resetTestState();
-    resourceCache.setConfig({ maxSize: 1000, enableLRU: true });
   });
 
   describe("combined invalidation", () => {
-    test("logout scenario - clear user-related caches", () => {
+    test("sequential prefix invalidation leaves only the public entry", () => {
       resourceCache.set("user-profile", { name: "John" }, 60000);
       resourceCache.set("user-settings", { theme: "dark" }, 60000);
       resourceCache.set("session-token", { token: "abc" }, 60000);
@@ -25,7 +24,7 @@ describe("resourceCache", () => {
       expect(resourceCache.get("public-config")).toBeDefined();
     });
 
-    test("clear all todos with pattern", () => {
+    test("pattern invalidation leaves the non-matching entry", () => {
       resourceCache.set("todos-page-1", [], 60000);
       resourceCache.set("todos-page-2", [], 60000);
       resourceCache.set("todos-detail-1", {}, 60000);

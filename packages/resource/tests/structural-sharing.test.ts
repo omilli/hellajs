@@ -104,6 +104,58 @@ describe("resource", () => {
       expect(r.data()).toEqual({ a: 1, c: 3 });
     });
 
+    test.each([
+      ["a longer array", [{ id: 1 }, { id: 2 }], [{ id: 1 }, { id: 2 }, { id: 3 }]],
+      ["a shorter object", { a: 1, b: 2 }, { a: 1 }],
+      ["an array where an object was", { a: 1 }, [1]],
+      ["an object where an array was", [1], { a: 1 }],
+      ["null on the second fetch", { a: 1 }, null],
+      ["null on the first fetch", null, { a: 1 }],
+    ])("returns the fresh value for %s", async (_, firstData, secondData) => {
+      let data = firstData;
+      const r = resource(() => delay(data), { structuralSharing: true });
+
+      r.fetch({ force: true });
+      await delay(10);
+      data = secondData;
+      r.fetch({ force: true });
+      await delay(10);
+
+      expect(r.data()).toBe(secondData);
+    });
+
+    class Point {
+      constructor(
+        public x: number,
+        public y: number,
+      ) {}
+    }
+
+    test.each([
+      ["a Map", () => new Map([["a", 1]])],
+      ["a Set", () => new Set([1])],
+      ["a Date", () => new Date(1_000)],
+      ["a class instance", () => new Point(1, 2)],
+    ])(
+      "compares %s by reference and never merges it, while sharing the plain sibling",
+      async (_, make) => {
+        const r = resource(() => delay({ payload: make() as unknown, profile: { name: "John" } }), {
+          structuralSharing: true,
+        });
+
+        r.fetch({ force: true });
+        await delay(10);
+        const first = r.data()!;
+        r.fetch({ force: true });
+        await delay(10);
+        const second = r.data()!;
+
+        expect(second.payload).not.toBe(first.payload);
+        expect(second.payload).toEqual(first.payload);
+        expect(second.profile).toBe(first.profile);
+      },
+    );
+
     test("applies transform after structural sharing", async () => {
       let version = 0;
       const r = resource(() => delay({ profile: { name: "John" }, version }), {

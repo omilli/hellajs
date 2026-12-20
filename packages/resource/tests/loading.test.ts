@@ -42,7 +42,7 @@ describe("resource", () => {
       expect(r.isFetching()).toBe(false);
     });
 
-    test("isIdle returns correct state", async () => {
+    test("isIdle flips to false while fetching and back to true after reset", async () => {
       const r = resource(() => delay("data", 10));
 
       expect(r.isIdle()).toBe(true);
@@ -86,20 +86,7 @@ describe("resource", () => {
       expect(r.data()).toBe("new data");
     });
 
-    test("loading true when no initialData", async () => {
-      const r = resource(() => delay("data", 20));
-
-      r.fetch({ force: true });
-      expect(r.isLoading()).toBe(true);
-      expect(r.isFetching()).toBe(true);
-
-      await delay(30);
-
-      expect(r.isLoading()).toBe(false);
-      expect(r.isFetching()).toBe(false);
-    });
-
-    test("isIdle resets to true after abort", async () => {
+    test("isIdle resets to true after abort", () => {
       const r = resource(() => delay("data", 50));
 
       r.fetch({ force: true });

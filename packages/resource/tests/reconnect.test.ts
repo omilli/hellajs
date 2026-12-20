@@ -1,6 +1,7 @@
-import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
+import { describe, test, expect, beforeEach, afterEach } from "vite-plus/test";
 import { delay, resetTestState } from "@utils/test-helpers.js";
 import { resource } from "@hellajs/resource";
+import { countingFetcher, disposeTracked, track } from "./helpers";
 
 describe("resource", () => {
   describe("refetchOnReconnect", () => {
@@ -8,12 +9,16 @@ describe("resource", () => {
       resetTestState();
     });
 
+    afterEach(disposeTracked);
+
     test("refetches when coming back online", async () => {
-      const fetcher = vi.fn(() => delay(`data-${fetcher.mock.calls.length}`));
-      const r = resource(fetcher, {
-        refetchOnReconnect: true,
-        refetchOnKeyChange: true,
-      });
+      const fetcher = countingFetcher(0);
+      const r = track(
+        resource(fetcher, {
+          refetchOnReconnect: true,
+          refetchOnKeyChange: true,
+        }),
+      );
 
       await delay(20);
 
@@ -27,16 +32,16 @@ describe("resource", () => {
 
       expect(fetcher).toHaveBeenCalledTimes(2);
       expect(r.data()).toBe("data-2");
-
-      r.dispose();
     });
 
     test("does not refetch when disabled", async () => {
-      const fetcher = vi.fn(() => delay(`data-${fetcher.mock.calls.length}`));
-      const r = resource(fetcher, {
-        refetchOnReconnect: false,
-        refetchOnKeyChange: true,
-      });
+      const fetcher = countingFetcher(0);
+      track(
+        resource(fetcher, {
+          refetchOnReconnect: false,
+          refetchOnKeyChange: true,
+        }),
+      );
 
       await delay(20);
 
@@ -49,16 +54,16 @@ describe("resource", () => {
 
       // Should not refetch
       expect(fetcher).toHaveBeenCalledTimes(1);
-
-      r.dispose();
     });
 
     test("dispose cleans up reconnect listener", async () => {
-      const fetcher = vi.fn(() => delay(`data-${fetcher.mock.calls.length}`));
-      const r = resource(fetcher, {
-        refetchOnReconnect: true,
-        refetchOnKeyChange: true,
-      });
+      const fetcher = countingFetcher(0);
+      const r = track(
+        resource(fetcher, {
+          refetchOnReconnect: true,
+          refetchOnKeyChange: true,
+        }),
+      );
 
       await delay(20);
       r.dispose();
@@ -72,11 +77,71 @@ describe("resource", () => {
       expect(fetcher).toHaveBeenCalledTimes(1);
     });
 
+    test("stops refetching on abort", async () => {
+      const fetcher = countingFetcher(0);
+      const r = track(
+        resource(fetcher, {
+          refetchOnReconnect: true,
+          refetchOnKeyChange: true,
+        }),
+      );
+
+      await delay(20);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+
+      r.abort();
+
+      window.dispatchEvent(new Event("online"));
+      await delay(20);
+
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    });
+
+    test("stops refetching on reset", async () => {
+      const fetcher = countingFetcher(0);
+      const r = track(
+        resource(fetcher, {
+          refetchOnReconnect: true,
+          refetchOnKeyChange: true,
+        }),
+      );
+
+      await delay(20);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+
+      r.reset();
+
+      window.dispatchEvent(new Event("online"));
+      await delay(20);
+
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    });
+
+    test("does not refetch on an offline event", async () => {
+      const fetcher = countingFetcher(0);
+      track(
+        resource(fetcher, {
+          refetchOnReconnect: true,
+          refetchOnKeyChange: true,
+        }),
+      );
+
+      await delay(20);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+
+      window.dispatchEvent(new Event("offline"));
+      await delay(20);
+
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    });
+
     test("works without refetchOnKeyChange (manual trigger + reconnect)", async () => {
-      const fetcher = vi.fn(() => delay(`data-${fetcher.mock.calls.length}`));
-      const r = resource(fetcher, {
-        refetchOnReconnect: true,
-      });
+      const fetcher = countingFetcher(0);
+      const r = track(
+        resource(fetcher, {
+          refetchOnReconnect: true,
+        }),
+      );
 
       // No auto-fetch, must trigger manually
       await delay(20);
@@ -94,8 +159,6 @@ describe("resource", () => {
 
       expect(fetcher).toHaveBeenCalledTimes(2);
       expect(r.data()).toBe("data-2");
-
-      r.dispose();
     });
   });
 });

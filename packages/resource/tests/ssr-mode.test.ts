@@ -28,7 +28,7 @@ describe("resource", () => {
       });
     });
 
-    test("registers no focus listener and does not throw when window is undefined", () => {
+    test("creates a focus-refetch resource without throwing when window is undefined", () => {
       withoutWindow(() => {
         const fetcher = vi.fn(async () => 1);
         const r = resource(fetcher, { refetchOnWindowFocus: true });
@@ -42,7 +42,7 @@ describe("resource", () => {
       const r = resource(fetcher);
       r.fetch();
       await delay();
-      expect(fetcher).toHaveBeenCalled();
+      expect(fetcher).toHaveBeenCalledTimes(1);
       r.dispose();
     });
   });

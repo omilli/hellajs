@@ -1,7 +1,12 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from "vite-plus/test";
 import { delay, resetTestState } from "@utils/test-helpers.js";
 import { resource, resourceCache } from "@hellajs/resource";
-import { expectAbortError, expectErrorMessage, expectNoUnhandledRejection } from "./helpers";
+import {
+  countingSignal,
+  expectAbortError,
+  expectErrorMessage,
+  expectNoUnhandledRejection,
+} from "./helpers";
 
 describe("resourceCache", () => {
   describe("prefetch", () => {
@@ -26,6 +31,15 @@ describe("resourceCache", () => {
 
       expect(r.data()).toEqual({ id: 1, name: "John" });
       expect(fetcher).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+      [undefined, Infinity],
+      [500, 500],
+    ])("prefetch stores a staleTime of %s as %s", async (given, stored) => {
+      const fetcher = vi.fn(async (id: number) => ({ id }));
+      await resourceCache.prefetch({ fetcher, key: 1, cacheTime: 60000, staleTime: given });
+      expect(resourceCache.map.get(1)?.staleTime).toBe(stored);
     });
 
     test("URL overload cannot share a prefetched entry", async () => {
@@ -91,10 +105,13 @@ describe("resourceCache", () => {
       await expectAbortError(hanging);
     });
 
-    test("rejects invalid options and non-function fetcher", async () => {
-      // prefetch is async: the validation throws a rejection, never a sync throw
+    // prefetch is async: the validation throws a rejection, never a sync throw
+    test("rejects non-object options", async () => {
       // @ts-expect-error intentionally invalid options
       await expect(resourceCache.prefetch(null)).rejects.toThrow("[resource] prefetch: options");
+    });
+
+    test("rejects a non-function fetcher", async () => {
       // @ts-expect-error fetcher must be a function
       await expect(resourceCache.prefetch({ fetcher: "nope", key: 1 })).rejects.toThrow(
         "[resource] prefetch: fetcher",
@@ -157,25 +174,16 @@ describe("resourceCache", () => {
     });
 
     test("external-signal listeners are released when prefetch settles", async () => {
-      const listenerCounts = { added: 0, removed: 0 };
-      const fakeSignal = {
-        aborted: false,
-        addEventListener: () => {
-          listenerCounts.added++;
-        },
-        removeEventListener: () => {
-          listenerCounts.removed++;
-        },
-      } as unknown as AbortSignal;
+      const { signal, counts } = countingSignal();
 
       const fetcher = async (key: number) => `user-${key}`;
 
-      await resourceCache.prefetch({ fetcher, key: 1, cacheTime: 60000, abortSignal: fakeSignal });
-      await resourceCache.prefetch({ fetcher, key: 2, cacheTime: 60000, abortSignal: fakeSignal });
-      await resourceCache.prefetch({ fetcher, key: 3, cacheTime: 60000, abortSignal: fakeSignal });
+      await resourceCache.prefetch({ fetcher, key: 1, cacheTime: 60000, abortSignal: signal });
+      await resourceCache.prefetch({ fetcher, key: 2, cacheTime: 60000, abortSignal: signal });
+      await resourceCache.prefetch({ fetcher, key: 3, cacheTime: 60000, abortSignal: signal });
 
-      expect(listenerCounts.added).toBe(3);
-      expect(listenerCounts.removed).toBe(3);
+      expect(counts.added).toBe(3);
+      expect(counts.removed).toBe(3);
     });
   });
 });

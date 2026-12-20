@@ -1,22 +1,23 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
-import { signal, effect } from "@hellajs/core";
+import { signal } from "@hellajs/core";
 import { delay, resetTestState } from "@utils/test-helpers.js";
 import { resource } from "@hellajs/resource";
+import { trackStatus } from "./helpers";
 
 describe("resource", () => {
   describe("keepPreviousData", () => {
+    const userFetcher = () => vi.fn((id: number) => delay({ id, name: `User ${id}` }, 30));
+
     beforeEach(() => {
       resetTestState();
     });
 
     test("keeps previous data visible during a key-change fetch window by default", async () => {
       const userId = signal(1);
-      const fetcher = vi.fn((id: number) => delay({ id, name: `User ${id}` }, 30));
+      const fetcher = userFetcher();
       const r = resource(fetcher, { key: userId, refetchOnKeyChange: true });
 
-      const cleanup = effect(() => {
-        r.status();
-      });
+      const cleanup = trackStatus(r);
 
       await delay(50);
       expect(r.data()?.name).toBe("User 1");
@@ -34,16 +35,14 @@ describe("resource", () => {
 
     test("clears data to a loading window on key change when false", async () => {
       const userId = signal(1);
-      const fetcher = vi.fn((id: number) => delay({ id, name: `User ${id}` }, 30));
+      const fetcher = userFetcher();
       const r = resource(fetcher, {
         key: userId,
         refetchOnKeyChange: true,
         keepPreviousData: false,
       });
 
-      const cleanup = effect(() => {
-        r.status();
-      });
+      const cleanup = trackStatus(r);
 
       await delay(50);
       expect(r.data()?.name).toBe("User 1");
@@ -63,7 +62,7 @@ describe("resource", () => {
     test("does not re-apply initialData when clearing on key change", async () => {
       const userId = signal(1);
       const initialUser = { id: 0, name: "Initial" };
-      const fetcher = vi.fn((id: number) => delay({ id, name: `User ${id}` }, 30));
+      const fetcher = userFetcher();
       const r = resource(fetcher, {
         key: userId,
         refetchOnKeyChange: true,
@@ -71,9 +70,7 @@ describe("resource", () => {
         initialData: initialUser,
       });
 
-      const cleanup = effect(() => {
-        r.status();
-      });
+      const cleanup = trackStatus(r);
 
       expect(r.data()).toBe(initialUser);
       await delay(50);
@@ -92,7 +89,7 @@ describe("resource", () => {
     test("does not clear data when enabled flips with an unchanged key", async () => {
       const userId = signal(1);
       const enabled = signal(false);
-      const fetcher = vi.fn((id: number) => delay({ id, name: `User ${id}` }, 30));
+      const fetcher = userFetcher();
       const r = resource(fetcher, {
         key: userId,
         refetchOnKeyChange: true,
@@ -100,9 +97,7 @@ describe("resource", () => {
         enabled,
       });
 
-      const cleanup = effect(() => {
-        r.status();
-      });
+      const cleanup = trackStatus(r);
 
       await delay(50);
       expect(fetcher).toHaveBeenCalledTimes(0);
@@ -132,9 +127,7 @@ describe("resource", () => {
         enabled,
       });
 
-      const cleanup = effect(() => {
-        r.status();
-      });
+      const cleanup = trackStatus(r);
 
       await delay(50);
       expect(r.data()?.name).toBe("User 1");
@@ -159,9 +152,7 @@ describe("resource", () => {
         keepPreviousData: false,
       });
 
-      const cleanup = effect(() => {
-        r.status();
-      });
+      const cleanup = trackStatus(r);
 
       await delay(50);
       expect(r.data()?.name).toBe("User 1");
@@ -189,9 +180,7 @@ describe("resource", () => {
         enabled,
       });
 
-      const cleanup = effect(() => {
-        r.status();
-      });
+      const cleanup = trackStatus(r);
 
       await delay(50);
       expect(r.data()?.name).toBe("User 1");
@@ -218,9 +207,7 @@ describe("resource", () => {
         enabled,
       });
 
-      const cleanup = effect(() => {
-        r.status();
-      });
+      const cleanup = trackStatus(r);
 
       await delay(50);
       expect(r.data()?.name).toBe("User 1");

@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach, afterEach } from "vite-plus/test";
+import { describe, test, expect, beforeEach } from "vite-plus/test";
 import { resetTestState } from "@utils/test-helpers.js";
 import { resourceCache } from "@hellajs/resource";
 
@@ -8,11 +8,6 @@ describe("resourceCache", () => {
   });
 
   describe("isOnline", () => {
-    // onlineStatus is module state resetTestState() does not cover — always leave the world online
-    afterEach(() => {
-      window.dispatchEvent(new Event("online"));
-    });
-
     test("returns navigator.onLine value", () => {
       expect(resourceCache.isOnline()).toBe(navigator.onLine);
     });

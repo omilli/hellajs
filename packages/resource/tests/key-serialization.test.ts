@@ -34,7 +34,7 @@ describe("resource", () => {
       expect(r2.data()).toEqual({ page: 1 });
     });
 
-    test("matches object keys by shape regardless of property order, and array order exactly", () => {
+    test("matches object keys by shape regardless of property order", () => {
       resourceCache.set(
         { a: 1, active: true, size: 2n, note: undefined, nil: null },
         "obj",
@@ -44,7 +44,9 @@ describe("resource", () => {
         resourceCache.get<string>({ nil: null, note: undefined, size: 2n, active: true, a: 1 }),
       ).toBe("obj");
       expect(resourceCache.get({ a: 1 })).toBeUndefined();
+    });
 
+    test("matches array keys by exact order", () => {
       resourceCache.set([1, 2], "arr", 60_000);
       expect(resourceCache.get<string>([1, 2])).toBe("arr");
       expect(resourceCache.get([2, 1])).toBeUndefined();
@@ -108,6 +110,19 @@ describe("resource", () => {
       resourceCache.set(nestedMapKey, "nested-map-entry", 60_000);
       expect(resourceCache.get({ filter: new Map([["team", 1]]) })).toBeUndefined();
       expect(resourceCache.get<string>(nestedMapKey)).toBe("nested-map-entry");
+    });
+
+    test.each([
+      [
+        "a symbol-keyed object",
+        { [Symbol("s")]: 1, a: 1 },
+        (): object => ({ [Symbol("s")]: 1, a: 1 }),
+      ],
+      ["an array holding a Map", [new Map([["team", 1]])], (): object => [new Map([["team", 1]])]],
+    ])("keeps %s reference-keyed", (_, key, equalCopy) => {
+      resourceCache.set(key, "entry", 60_000);
+      expect(resourceCache.get(equalCopy())).toBeUndefined();
+      expect(resourceCache.get<string>(key)).toBe("entry");
     });
   });
 });

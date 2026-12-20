@@ -2,7 +2,7 @@
 title: Enable coverage explicitly to emit json or lcov reports via vp test
 description: "vp test forwards --coverage.reporter=json/lcov and --coverage.reportsDirectory when coverage is enabled via a leading --coverage or --coverage.enabled; omitting both leaves coverage.enabled false and writes no report files."
 tags: [discovery, vp, vitest, coverage, reporter, debugging]
-confirmed: 2026-12-13
+confirmed: 2026-12-20
 ---
 # Why
 
@@ -38,3 +38,4 @@ A frequent dist function-coverage gap in compiled JSX components is rest-attribu
   - `--coverage --coverage.include='packages/headless/dist/avatar.js' --coverage.reporter=lcov --coverage.reportsDirectory=<dir>`: writes `<dir>/lcov.info` and `<dir>/lcov-report/`.
   - `--coverage.enabled` placed either before or after `--coverage.reporter=json --coverage.reportsDirectory=<dir>` (with `--coverage.include='packages/headless/dist/avatar.js'`): writes `<dir>/coverage-final.json`.
 - 2026-12-20, `./node_modules/.bin/vp test packages/resource/tests --coverage --coverage.include=packages/resource/dist/internal/online.js --coverage.reporter=json --coverage.reportsDirectory=coverage/08-probe` without `NODE_OPTIONS=--expose-gc`: exit 1 (`ReferenceError: gc is not defined` at `packages/resource/tests/cache-scope-gc.test.ts:55`) and `coverage/08-probe` never created; prefixed with `NODE_OPTIONS=--expose-gc` and with `--coverage.reportOnFailure`: exit 0 and `coverage-final.json` written.
+- Re-read 2026-12-20: at 100 % Lines the text cell lists the lines holding a partially covered branch, not zero-hit statements (`nodeMissing` in `node_modules/@vitest/istanbul-lib-report/dist/reports/text/index.mjs`, `lines.pct === 100` → `getBranchCoverageByLine()`), so a branch gap prints numbers there and a 0-hit function prints nothing; either way the JSON names the gap.

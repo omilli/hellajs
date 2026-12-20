@@ -1,21 +1,26 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
 import { effect } from "@hellajs/core";
-import { delay, resetTestState } from "@utils/test-helpers.js";
+import { deferred, delay, resetTestState } from "@utils/test-helpers.js";
 import { resource, resourceCache } from "@hellajs/resource";
 import { expectNoUnhandledRejection } from "./helpers";
 
 describe("resource", () => {
   describe("deduplication", () => {
-    beforeEach(() => {
-      resetTestState();
-    });
-
-    test("deduplicates concurrent requests with same key", async () => {
+    const slowFetcher = () => {
       const fetcher = vi.fn(async (key: string) => {
         const result = `data-${key}-${fetcher.mock.calls.length}`;
         await delay(20);
         return result;
       });
+      return fetcher;
+    };
+
+    beforeEach(() => {
+      resetTestState();
+    });
+
+    test("deduplicates concurrent requests with same key", async () => {
+      const fetcher = slowFetcher();
 
       const r1 = resource(fetcher, { key: () => "user-1", deduplicate: true });
       const r2 = resource(fetcher, { key: () => "user-1", deduplicate: true });
@@ -36,11 +41,7 @@ describe("resource", () => {
     });
 
     test("does not deduplicate requests with different keys", async () => {
-      const fetcher = vi.fn(async (key: string) => {
-        const result = `data-${key}-${fetcher.mock.calls.length}`;
-        await delay(20);
-        return result;
-      });
+      const fetcher = slowFetcher();
 
       const r1 = resource(fetcher, { key: () => "user-1", deduplicate: true });
       const r2 = resource(fetcher, { key: () => "user-2", deduplicate: true });
@@ -56,11 +57,7 @@ describe("resource", () => {
     });
 
     test("respects deduplicate option when disabled", async () => {
-      const fetcher = vi.fn(async (key: string) => {
-        const result = `data-${key}-${fetcher.mock.calls.length}`;
-        await delay(20);
-        return result;
-      });
+      const fetcher = slowFetcher();
 
       const r1 = resource(fetcher, { key: () => "user-1", deduplicate: false });
       const r2 = resource(fetcher, { key: () => "user-1", deduplicate: false });
@@ -91,7 +88,7 @@ describe("resource", () => {
       expect(fetcher).toHaveBeenCalledTimes(2);
     });
 
-    test("handles deduplication with errors", async () => {
+    test("propagates one error to both joiners", async () => {
       const fetcher = vi.fn((key: string) => {
         return Promise.reject(`error-${key}-${fetcher.mock.calls.length}`);
       });
@@ -111,11 +108,8 @@ describe("resource", () => {
       expect(r2.error()?.message).toBe("error-user-1-1");
     });
 
-    test("handles abort during deduplication", async () => {
-      let resolvePromise: (value: string) => void = () => {};
-      const promise = new Promise<string>((resolve) => {
-        resolvePromise = resolve;
-      });
+    test("resets every joiner to its initialData when one aborts", async () => {
+      const { promise, resolve } = deferred<string>();
       const fetcher = () => promise;
 
       const r1 = resource(fetcher, {
@@ -141,7 +135,7 @@ describe("resource", () => {
       expect(r1.status()).toBe("idle");
       expect(r2.status()).toBe("idle");
 
-      resolvePromise("resolved");
+      resolve("resolved");
       await delay(10);
 
       expect(r1.data()).toBe("initial-1");
@@ -205,11 +199,7 @@ describe("resource", () => {
     });
 
     test("deduplicates each new in-flight round sequentially", async () => {
-      const fetcher = vi.fn(async (key: string) => {
-        const result = `data-${key}-${fetcher.mock.calls.length}`;
-        await delay(20);
-        return result;
-      });
+      const fetcher = slowFetcher();
 
       const r1 = resource(fetcher, { key: () => "user-1", deduplicate: true });
       const r2 = resource(fetcher, { key: () => "user-1", deduplicate: true });
@@ -232,11 +222,7 @@ describe("resource", () => {
     });
 
     test("deduplication works with cache", async () => {
-      const fetcher = vi.fn(async (key: string) => {
-        const result = `data-${key}-${fetcher.mock.calls.length}`;
-        await delay(20);
-        return result;
-      });
+      const fetcher = slowFetcher();
 
       const r1 = resource(fetcher, {
         key: () => "user-1",
@@ -266,11 +252,7 @@ describe("resource", () => {
     });
 
     test("mix of deduplicated and non-deduplicated requests", async () => {
-      const fetcher = vi.fn(async (key: string) => {
-        const result = `data-${key}-${fetcher.mock.calls.length}`;
-        await delay(20);
-        return result;
-      });
+      const fetcher = slowFetcher();
 
       const r1 = resource(fetcher, { key: () => "user-1", deduplicate: true });
       const r2 = resource(fetcher, { key: () => "user-1", deduplicate: true });
@@ -403,10 +385,7 @@ describe("resource", () => {
     });
 
     test("still joins a concurrent fetch after the registration moved into createOngoing", async () => {
-      let resolvePromise: (value: string) => void = () => {};
-      const promise = new Promise<string>((resolve) => {
-        resolvePromise = resolve;
-      });
+      const { promise, resolve } = deferred<string>();
       const fetcher = vi.fn(() => promise);
 
       const r1 = resource(fetcher, { key: () => "user-1", deduplicate: true });
@@ -420,7 +399,7 @@ describe("resource", () => {
       expect(r1.isFetching()).toBe(true);
       expect(r2.isFetching()).toBe(true);
 
-      resolvePromise("shared");
+      resolve("shared");
       await delay(10);
 
       expect(r1.data()).toBe("shared");

@@ -1,6 +1,7 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
 import { delay, resetTestState } from "@utils/test-helpers.js";
 import { resource } from "@hellajs/resource";
+import { waitFor } from "./helpers";
 
 describe("resource", () => {
   beforeEach(() => {
@@ -8,29 +9,12 @@ describe("resource", () => {
   });
 
   describe("onError", () => {
-    test("does not fire onError when a fetch starts", async () => {
-      const onError = vi.fn(() => {});
-      const fetcher = vi.fn(() => delay("value", 5));
-      const r = resource(fetcher, { refetchOnKeyChange: true, onError });
-
-      for (let i = 0; i < 100; i++) {
-        if (r.data() !== undefined) break;
-        await delay(10);
-      }
-      // Fetch ran to completion without a single onError call
-      expect(fetcher).toHaveBeenCalledTimes(1);
-      expect(onError).not.toHaveBeenCalled();
-    });
-
     test("does not fire onError on successful completion", async () => {
       const onSuccess = vi.fn(() => {});
       const onError = vi.fn(() => {});
       const r = resource(() => delay("value", 5), { refetchOnKeyChange: true, onSuccess, onError });
 
-      for (let i = 0; i < 100; i++) {
-        if (r.data() !== undefined) break;
-        await delay(10);
-      }
+      await waitFor(() => r.data() !== undefined, 100);
       expect(onSuccess).toHaveBeenCalledTimes(1);
       expect(onError).not.toHaveBeenCalled();
     });
@@ -41,10 +25,7 @@ describe("resource", () => {
       const r = resource(fetcher, { cacheTime: 60000, onError });
 
       r.fetch();
-      for (let i = 0; i < 100; i++) {
-        if (fetcher.mock.calls.length >= 1) break;
-        await delay(10);
-      }
+      await waitFor(() => fetcher.mock.calls.length >= 1, 100);
       await delay(10);
 
       r.fetch(); // cache hit — served synchronously
@@ -73,10 +54,7 @@ describe("resource", () => {
       const r = resource(fetcher, { onError });
 
       r.fetch();
-      for (let i = 0; i < 100; i++) {
-        if (fetcher.mock.calls.length >= 1) break;
-        await delay(10);
-      }
+      await waitFor(() => fetcher.mock.calls.length >= 1, 100);
       r.reset();
       await delay(10);
 

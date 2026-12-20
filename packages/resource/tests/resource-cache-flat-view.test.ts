@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach, afterEach } from "vite-plus/test";
+import { describe, test, expect, beforeEach, afterEach, vi } from "vite-plus/test";
 import { delay, resetTestState } from "@utils/test-helpers.js";
 import { resource, resourceCache } from "@hellajs/resource";
 
@@ -8,7 +8,6 @@ describe("resourceCache", () => {
 
   beforeEach(() => {
     resetTestState();
-    resourceCache.setConfig({ maxSize: 1000, enableLRU: true });
     originalNow = Date.now;
   });
 
@@ -49,6 +48,25 @@ describe("resourceCache", () => {
 
     test("map.has returns false for a key no scope holds", () => {
       expect(resourceCache.map.has("no-such-key")).toBe(false);
+    });
+
+    test("clear empties every scope", async () => {
+      const fetcherA = vi.fn(async (k: string) => `a-${k}`);
+      const fetcherB = vi.fn(async (k: string) => `b-${k}`);
+      const rA = resource(fetcherA, { key: "k", cacheTime: 60000 });
+      const rB = resource(fetcherB, { key: "k", cacheTime: 60000 });
+      rA.fetch({ force: true });
+      rB.fetch({ force: true });
+      await delay(10);
+      expect(resourceCache.map.size).toBe(2);
+
+      resourceCache.map.clear();
+
+      expect(resourceCache.map.size).toBe(0);
+      await rA.fetch();
+      await rB.fetch();
+      expect(fetcherA).toHaveBeenCalledTimes(2);
+      expect(fetcherB).toHaveBeenCalledTimes(2);
     });
   });
 });

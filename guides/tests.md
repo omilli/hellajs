@@ -166,7 +166,7 @@ Fresh containers per test? Create in `beforeEach` after `resetTestState()`, remo
 
 ### `afterEach`
 
-Only when `resetTestState()` doesn't cover all shared mutable state. `resetTestState()` clears DOM body, CSS styles, DOM package state (queues, mount/cleanup scheduling, MutationObserver registrations, selector registry, event listeners, delegated handler counts), error handlers. `afterEach` is for state **not** in that list:
+Only when `resetTestState()` doesn't cover all shared mutable state. `resetTestState()` clears DOM body, CSS styles, DOM package state (queues, mount/cleanup scheduling, MutationObserver registrations, selector registry, event listeners, delegated handler counts), error handlers, the resource cache config and online flag. `afterEach` is for state **not** in that list:
 
 ```typescript
 afterEach(() => {

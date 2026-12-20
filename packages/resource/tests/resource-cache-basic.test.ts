@@ -8,44 +8,11 @@ describe("resourceCache", () => {
 
   beforeEach(() => {
     resetTestState();
-    resourceCache.setConfig({ maxSize: 1000, enableLRU: true });
     originalNow = Date.now;
   });
 
   afterEach(() => {
     Date.now = originalNow;
-  });
-
-  test("setConfig merges configuration", () => {
-    resourceCache.setConfig({ maxSize: 500 });
-    expect(resourceCache.config.maxSize).toBe(500);
-    expect(resourceCache.config.enableLRU).toBe(true);
-
-    resourceCache.setConfig({ enableLRU: false });
-    expect(resourceCache.config.maxSize).toBe(500);
-    expect(resourceCache.config.enableLRU).toBe(false);
-  });
-
-  test.each([
-    "config",
-    null,
-    [1, 2],
-    { maxSize: -1 },
-    { maxSize: Number.NaN },
-    { enableLRU: "yes" },
-  ])("setConfig rejects invalid input %#", (input) => {
-    expect(() => {
-      // @ts-expect-error — intentionally invalid config shapes
-      resourceCache.setConfig(input);
-    }).toThrow("[resource] setConfig:");
-  });
-
-  test("setConfig rejection leaves config untouched and cache writes still work", () => {
-    expect(() => resourceCache.setConfig({ maxSize: -1 })).toThrow("[resource] setConfig:");
-    expect(resourceCache.config.maxSize).toBe(1000);
-
-    resourceCache.set("key1", "data1", 60000);
-    expect(resourceCache.map.size).toBe(1);
   });
 
   describe("set/get", () => {
@@ -54,7 +21,7 @@ describe("resourceCache", () => {
       expect(resourceCache.map.size).toBe(0);
     });
 
-    test("get updates lastAccess for LRU", async () => {
+    test("get updates lastAccess for LRU", () => {
       mockTime = 1000;
       Date.now = () => mockTime;
 

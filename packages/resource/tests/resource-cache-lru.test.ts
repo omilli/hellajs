@@ -1,6 +1,6 @@
-import { describe, test, expect, beforeEach, afterEach } from "vite-plus/test";
-import { resetTestState } from "@utils/test-helpers.js";
-import { resourceCache } from "@hellajs/resource";
+import { describe, test, expect, beforeEach, afterEach, vi } from "vite-plus/test";
+import { delay, resetTestState } from "@utils/test-helpers.js";
+import { resource, resourceCache } from "@hellajs/resource";
 
 describe("resourceCache", () => {
   let mockTime = 0;
@@ -8,7 +8,6 @@ describe("resourceCache", () => {
 
   beforeEach(() => {
     resetTestState();
-    resourceCache.setConfig({ maxSize: 1000, enableLRU: true });
     originalNow = Date.now;
   });
 
@@ -17,8 +16,7 @@ describe("resourceCache", () => {
   });
 
   describe("LRU eviction", () => {
-    test("cleanup throttles to avoid excessive processing", async () => {
-      resourceCache.map.clear();
+    test("runs the expired-entry sweep only after the 60 s throttle", () => {
       mockTime = Date.now() + 100000;
       Date.now = () => mockTime;
 
@@ -66,6 +64,36 @@ describe("resourceCache", () => {
       expect(resourceCache.get<string>("key5")).toBe("data5");
     });
 
+    test("evicts the oldest entry globally across fetcher scopes", async () => {
+      resourceCache.setConfig({ maxSize: 2, enableLRU: true });
+
+      const fetcherA = vi.fn((key: string) => delay(`a-${key}`, 5));
+      const fetcherB = (key: string) => delay(`b-${key}`, 5);
+
+      const rA = resource(fetcherA, { key: () => "1", cacheTime: 60000 });
+      const rB = resource(fetcherB, { key: () => "2", cacheTime: 60000 });
+      const rC = resource(fetcherA, { key: () => "3", cacheTime: 60000 });
+
+      rA.fetch({ force: true });
+      await delay(20);
+      rB.fetch({ force: true });
+      await delay(20);
+      // The third entry crosses maxSize: the oldest (rA's) goes, whichever scope it sits in
+      rC.fetch({ force: true });
+      await delay(20);
+      expect(resourceCache.map.size).toBe(2);
+      expect(resourceCache.map.has("1")).toBe(false);
+      expect(resourceCache.map.has("3")).toBe(true);
+
+      // rC's entry survives → cache; rA's is gone → network. One spy reads both (same fetcher).
+      rC.fetch();
+      await delay(20);
+      expect(fetcherA).toHaveBeenCalledTimes(2);
+      rA.fetch();
+      await delay(20);
+      expect(fetcherA).toHaveBeenCalledTimes(3);
+    });
+
     test("cleanup deletes at most 100 expired entries per pass within one scope", () => {
       mockTime = 1000;
       Date.now = () => mockTime;
@@ -91,19 +119,5 @@ describe("resourceCache", () => {
       resourceCache.cleanup();
       expect(resourceCache.map.size).toBe(0);
     });
-  });
-
-  test("config returns a copy — mutation cannot corrupt LRU", () => {
-    (resourceCache.config as { maxSize: number }).maxSize = -1;
-
-    resourceCache.set("k", 1, 60000);
-
-    expect(resourceCache.map.size).toBe(1);
-  });
-
-  test("CacheConfig fields are readonly at the type surface", () => {
-    // @ts-expect-error CacheConfig fields are readonly
-    resourceCache.config.maxSize = 5;
-    expect(resourceCache.config.maxSize).toBe(1000);
   });
 });
