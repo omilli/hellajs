@@ -19,8 +19,11 @@ export const EMPTY_CRUMBS: ReadonlyArray<Crumb> = Object.freeze([]);
  * @param routeValue The route value to check.
  * @returns True if the route has children.
  */
-export const hasChildren = (routeValue: RouteValue): routeValue is RouteWithHooks =>
-  isPlainObject(routeValue) && !!(routeValue as RouteWithHooks).children;
+export function hasChildren(
+  routeValue: RouteValue,
+): routeValue is RouteWithHooks & { children: Routes } {
+  return isPlainObject(routeValue) && !!routeValue.children;
+}
 
 /**
  * Strips the base path prefix from a URL path, preserving the query string.
@@ -49,12 +52,11 @@ export function getHashPath(): string {
 
 /**
  * Sorts routes by specificity for proper matching precedence.
- * @internal
  * @param a First route entry.
  * @param b Second route entry.
  * @returns Sort comparison result.
  */
-export function sortRoutesBySpecificity(
+function sortRoutesBySpecificity(
   [patternA]: [string, unknown],
   [patternB]: [string, unknown],
 ): number {
@@ -78,17 +80,25 @@ export function sortRoutesBySpecificity(
  * child levels, where childless handler objects are legitimate candidates);
  * `raw` — unsorted entries in insertion order (string-redirect scan).
  */
-type RouteEntryCache = {
-  nested: [string, RouteValue | string][];
-  child: [string, RouteValue | string][];
+interface RouteEntryCache {
+  nested: [string, RouteValue][];
+  child: [string, RouteValue][];
   raw: [string, RouteValue | string][];
-};
+}
 
 /**
  * Route-entry lists keyed weakly by the route-map object itself — a `router()`
  * re-init passes a fresh map (fresh cache entry), abandoned maps GC.
  */
 const entryCache = new WeakMap<Routes, RouteEntryCache>();
+
+/**
+ * Checks if a route entry's value is a route (a handler or hooks object), not a redirect string.
+ * @param entry The route-map entry to check.
+ */
+function isRouteEntry(entry: [string, RouteValue | string]): entry is [string, RouteValue] {
+  return !isString(entry[1]);
+}
 
 /**
  * Returns a route map's cached entry lists, building every variant on first
@@ -104,9 +114,10 @@ export function getCachedRouteEntries(routeMap: Routes): RouteEntryCache {
     const raw = Object.entries(routeMap);
     cache = {
       nested: raw
-        .filter(([, value]) => !isString(value) && hasChildren(value))
+        .filter(isRouteEntry)
+        .filter(([, value]) => hasChildren(value))
         .sort(sortRoutesBySpecificity),
-      child: raw.filter(([, value]) => !isString(value)).sort(sortRoutesBySpecificity),
+      child: raw.filter(isRouteEntry).sort(sortRoutesBySpecificity),
       raw,
     };
     entryCache.set(routeMap, cache);

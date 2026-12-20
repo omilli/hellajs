@@ -1,12 +1,13 @@
-import { isFunction } from "./core";
-import type { RouteValue, Params, RouteWithHooks } from "../types";
+import { isFunction, isPlainObject } from "./core";
+import type { RouteValue, Params, Routes } from "../types";
 import { hasChildren, EMPTY_OBJECT, getCachedRouteEntries } from "./utils";
+import { splitPath } from "./path";
 
 /**
  * Internal route matching result with extracted parameters.
  * @internal
  */
-export type RouteMatch = {
+export interface RouteMatch {
   /** Route value that was matched */
   routeValue: RouteValue;
   /** Pattern string that matched at this nesting level */
@@ -17,7 +18,7 @@ export type RouteMatch = {
   query: Params;
   /** Remaining unmatched path segment for nested matching */
   remainingPath: string;
-};
+}
 
 /**
  * Decodes a percent-encoded URL component, keeping the raw value when the
@@ -53,8 +54,10 @@ function parseQuery(queryString?: string): Params {
     if (!part) {
       continue;
     }
-    const [k, v = ""] = part.split("=");
-    params[safeDecode(k!)] = safeDecode(v);
+    const eq = part.indexOf("=");
+    const key = eq === -1 ? part : part.slice(0, eq);
+    const value = eq === -1 ? "" : part.slice(eq + 1);
+    params[safeDecode(key)] = safeDecode(value);
   }
   return params;
 }
@@ -174,16 +177,17 @@ export function matchPattern(
  * Matches one route-map entry against a path and resolves its nested chain.
  * @internal
  * @param pattern The route pattern for this entry.
- * @param routeValue The route value for this entry.
+ * @param routeValue The route value for this entry — a handler or hooks object, never a
+ * redirect string (callers pass the cache's filtered entry lists).
  * @param path The full path to match including query string.
  * @returns Array of route matches with inherited parameters or null.
  */
 export function matchNestedEntry(
   pattern: string,
-  routeValue: RouteValue | string,
+  routeValue: RouteValue,
   path: string,
 ): RouteMatch[] | null {
-  const [pathWithoutQuery, queryString] = path.split("?") as [string, string | undefined];
+  const [pathWithoutQuery, queryString] = splitPath(path);
 
   const match = matchPattern(pattern, pathWithoutQuery, true);
   if (!match) {
@@ -191,17 +195,16 @@ export function matchNestedEntry(
   }
 
   const currentMatch: RouteMatch = {
-    routeValue: routeValue as RouteValue,
+    routeValue,
     pattern,
     params: match.params,
     query: parseQuery(queryString),
     remainingPath: match.remainingPath,
   };
 
-  const nonStringRouteValue = routeValue as RouteValue;
-  if (hasChildren(nonStringRouteValue) && match.remainingPath) {
+  if (hasChildren(routeValue) && match.remainingPath) {
     const childMatches = matchNestedRoute(
-      nonStringRouteValue.children as Record<string, RouteValue | string>,
+      routeValue.children,
       match.remainingPath + (queryString ? `?${queryString}` : ""),
     );
 
@@ -213,7 +216,8 @@ export function matchNestedEntry(
       return [currentMatch, ...updatedChildMatches];
     }
 
-    const hasHandler = isFunction(routeValue) || isFunction((routeValue as RouteWithHooks).handler);
+    const hasHandler =
+      isFunction(routeValue) || (isPlainObject(routeValue) && isFunction(routeValue.handler));
     return hasHandler ? [currentMatch] : null;
   }
 
@@ -227,10 +231,7 @@ export function matchNestedEntry(
  * @param path The full path to match including query string.
  * @returns Array of route matches with inherited parameters or null.
  */
-export function matchNestedRoute(
-  routeMap: Record<string, RouteValue | string>,
-  path: string,
-): RouteMatch[] | null {
+export function matchNestedRoute(routeMap: Routes, path: string): RouteMatch[] | null {
   const routeEntries = getCachedRouteEntries(routeMap).child;
 
   let i = 0;
@@ -259,7 +260,7 @@ export function matchRoute(
   routePattern: string,
   path: string,
 ): { params: Params; query: Params } | null {
-  const [pathWithoutQuery, queryString] = path.split("?") as [string, string | undefined];
+  const [pathWithoutQuery, queryString] = splitPath(path);
   const match = matchPattern(routePattern, pathWithoutQuery, false);
 
   return match

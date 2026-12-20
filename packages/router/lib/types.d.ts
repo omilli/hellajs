@@ -50,6 +50,17 @@ export type Handler = (params: Params, query: Params) => unknown;
 export type HistoryMode = "history" | "hash" | "memory";
 
 /**
+ * A captured scroll position — what the custom `scrollBehavior` function receives as
+ * `savedPosition` and what `scrollTo` restores.
+ */
+export interface ScrollPosition {
+  /** Vertical offset in pixels */
+  readonly top: number;
+  /** Horizontal offset in pixels */
+  readonly left: number;
+}
+
+/**
  * Scroll behavior configuration.
  * - "auto": Browser default (no intervention)
  * - "top": Always scroll to top on navigation
@@ -66,8 +77,11 @@ export type ScrollBehavior =
   | ((
       to: string,
       from: string,
-      savedPosition: { top: number; left: number } | null,
-    ) => { top: number; left?: number } | null);
+      savedPosition: ScrollPosition | null,
+    ) => {
+      top: number;
+      left?: number;
+    } | null);
 
 /**
  * Type-safe route map with string keys and route values.
@@ -222,7 +236,7 @@ export interface Redirect {
  * Current route state information.
  */
 export interface RouteInfo {
-  /** Matched route handler function, or null if no match */
+  /** Matched route handler; after an unmatched navigation, the configured notFound handler (it receives the attempted path, not params/query) or null when none is configured */
   handler: Handler | null;
   /** Parameters extracted from the URL path */
   params: Params;

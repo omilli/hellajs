@@ -1,13 +1,13 @@
 import { isFunction, hasWindow } from "./core";
 import { scrollBehavior, previousPath } from "./state";
-import type { ScrollBehavior } from "../types";
+import type { ScrollBehavior, ScrollPosition } from "../types";
 
 /**
  * Scroll positions saved at each committed push navigation (`go` pushState), popped on
  * popstate/hashchange restores — one entry per history push; replaces and init never push.
  * @internal
  */
-export const scrollStack: { top: number; left: number }[] = [];
+export const scrollStack: ScrollPosition[] = [];
 
 /**
  * Pops the saved scroll position for a pop navigation; null on pushes/replaces
@@ -15,7 +15,7 @@ export const scrollStack: { top: number; left: number }[] = [];
  * @param isPop Whether the navigation came from browser back/forward.
  * @internal
  */
-export function takeSavedScroll(isPop: boolean | undefined): { top: number; left: number } | null {
+export function takeSavedScroll(isPop: boolean | undefined): ScrollPosition | null {
   return isPop ? (scrollStack.pop() ?? null) : null;
 }
 
@@ -27,6 +27,11 @@ export function takeSavedScroll(isPop: boolean | undefined): { top: number; left
 export function resetScrollStack(): void {
   scrollStack.length = 0;
 }
+
+/**
+ * What a custom scroll behavior returns — the position to scroll to, or null to skip.
+ */
+type ScrollResult = ReturnType<Extract<ScrollBehavior, (...args: never[]) => unknown>>;
 
 /**
  * Handles scroll behavior after navigation.
@@ -43,7 +48,7 @@ export function handleScroll(
   inlineScroll?: ScrollBehavior | false,
   routeScroll?: ScrollBehavior | false,
   isPop?: boolean,
-  savedPosition?: { top: number; left: number } | null,
+  savedPosition?: ScrollPosition | null,
 ): void {
   const fromPath = previousPath();
 
@@ -72,7 +77,7 @@ export function handleScroll(
     return;
   }
 
-  let scrollPos: { top: number; left?: number } | null = null;
+  let scrollPos: ScrollResult = null;
 
   if (behavior === "top") {
     scrollPos = { top: 0, left: 0 };

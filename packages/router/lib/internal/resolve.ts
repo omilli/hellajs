@@ -3,22 +3,29 @@ import { routes, notFound, redirects, inheritMeta, mode, base } from "./state";
 import { route, activeFn } from "../route";
 import { matchRoute, matchNestedEntry } from "./match";
 import type { RouteMatch } from "./match";
-import { buildPath } from "./path";
+import { buildPath, stripQuery } from "./path";
 import {
   extractHandler,
   extractMeta,
   extractInheritMeta,
   extractScroll,
   executeRouteWithHooks,
-  runGuardsFlat,
-  runGuardsNested,
+  runGuards,
   setMatchedChain,
-  type GuardVerdict,
 } from "./matched";
-import { executeNotFound } from "./hooks";
+import type { GuardVerdict, GuardResolution } from "./matched";
 import { handleScroll, takeSavedScroll, scrollStack } from "./scroll";
 import { EMPTY_OBJECT, EMPTY_CRUMBS, getCachedRouteEntries, hasChildren } from "./utils";
-import type { RouteValue, Crumb, ScrollBehavior, Handler, Params, RouteInfo } from "../types";
+import type {
+  Crumb,
+  ScrollBehavior,
+  Handler,
+  Params,
+  RouteInfo,
+  Routes,
+  ScrollPosition,
+  NavigateOptions,
+} from "../types";
 
 /**
  * Resolution verdict propagated up from `tryMatchRoute`/`updateRoute` to `go` and the popstate
@@ -29,6 +36,45 @@ import type { RouteValue, Crumb, ScrollBehavior, Handler, Params, RouteInfo } fr
  * signal write, history, and the `pending` flag from here.
  */
 type RouteVerdict = "matched" | "cancelled" | "redirected" | "deferred";
+
+/**
+ * Navigation options threaded from `go` (inline navigate options) and the pop handlers
+ * through matching, guards, commit, and scroll.
+ */
+interface NavContext {
+  /** Inline navigate({ scroll }) — highest scroll priority; false disables */
+  scroll?: ScrollBehavior | false;
+  /** Inline navigate({ meta }), merged over the resolved route meta */
+  meta?: Record<string, unknown>;
+  /** True for popstate/hashchange entries — pops the saved-scroll stack */
+  isPop?: boolean;
+  /** navigate({ force: true }) — skips leave guards; incoming guards still run */
+  force?: boolean;
+}
+
+/**
+ * What a matching phase hands to the commit step: the root→leaf chain (a flat match is
+ * one element), the resolved path, the navigation context, and the log-prefix family.
+ */
+interface MatchCommit {
+  matches: RouteMatch[];
+  currentPath: string;
+  ctx?: NavContext;
+  /** Selects the log-prefix family the phases have always used (`Nested …` vs the flat `hook`/`handler`). */
+  nested: boolean;
+}
+
+/**
+ * Fields the commit writes and the hooks receive, derived from the chain's leaf and meta fold.
+ */
+interface ResolvedCommit {
+  handler: Handler | null;
+  params: Params;
+  query: Params;
+  meta: Record<string, unknown> | undefined;
+  crumbs: ReadonlyArray<Crumb>;
+  routeScroll: ScrollBehavior | false | undefined;
+}
 
 /** Caps synchronous re-entrant resolutions so cyclic redirect/guard configs cancel instead of overflowing the stack. */
 const MAX_REDIRECT_HOPS = 20;
@@ -82,44 +128,41 @@ function restorePopUrl(isPop: boolean | undefined, fromPath: string): void {
   if (!isPop || !hasWindow()) {
     return;
   }
-  window.history.replaceState(null, "", mode() === "hash" ? `#${fromPath}` : base() + fromPath);
+  window.history.replaceState(null, "", historyUrl(fromPath));
 }
 
 /**
  * Constructs RouteInfo with the shared active-link predicate attached.
- * @param base Route fields excluding active.
+ * @param fields Route fields excluding `pending` and `active`.
  * @returns Complete RouteInfo with the active predicate.
  */
-function buildRouteInfo(base: {
-  handler: Handler | null;
-  params: Params;
-  query: Params;
-  path: string;
-  meta?: Record<string, unknown>;
-  crumbs: ReadonlyArray<Crumb>;
-}): RouteInfo {
-  return { ...base, pending: false, active: activeFn };
+function buildRouteInfo(fields: Omit<RouteInfo, "pending" | "active">): RouteInfo {
+  return { ...fields, pending: false, active: activeFn };
+}
+
+/**
+ * Executes the notFound handler with error handling — a throw is caught and logged so it
+ * never escapes `router()` init, `navigate()`, or the click interceptor.
+ * @param handler The notFound handler function to execute.
+ * @param path The path that failed to match a route.
+ */
+function executeNotFound(handler: (path: string) => void, path: string): void {
+  try {
+    handler(path);
+  } catch (error) {
+    console.error("[router] notFound:", error);
+  }
 }
 
 /**
  * Resolves the current URL through redirects, route matching (running guards), and notFound.
  * @internal
  * @param nextPath Optional new path. When omitted, reads from route().path.
- * @param inlineScroll Optional inline scroll behavior from navigate()
- * @param inlineMeta Optional inline meta from navigate()
- * @param isPop True when triggered by browser back/forward (popstate/hashchange) — pops the
- * saved-position stack so custom scroll fns receive a `savedPosition`.
- * @param force True to skip leave guards (`navigate({ force: true })`) — incoming guards still run.
+ * @param ctx Navigation context (inline scroll/meta, pop origin, force).
  * @returns The resolution verdict: `"matched"`, `"cancelled"` (a guard blocked), `"redirected",
  * or `"deferred"` (an async guard holds the commit — the continuation owns the rest).
  */
-export function updateRoute(
-  nextPath?: string,
-  inlineScroll?: ScrollBehavior | false,
-  inlineMeta?: Record<string, unknown>,
-  isPop?: boolean,
-  force?: boolean,
-): RouteVerdict {
+export function updateRoute(nextPath?: string, ctx?: NavContext): RouteVerdict {
   navEpoch++;
   if (resolveDepth >= MAX_REDIRECT_HOPS) {
     console.error(
@@ -138,7 +181,7 @@ export function updateRoute(
       return "redirected";
     }
 
-    const matchVerdict = tryMatchRoute(currentPath, inlineScroll, inlineMeta, isPop, force);
+    const matchVerdict = tryMatchRoute(currentPath, ctx);
     if (matchVerdict !== "none") {
       return matchVerdict;
     }
@@ -157,18 +200,30 @@ export function updateRoute(
         params: EMPTY_OBJECT,
         query: EMPTY_OBJECT,
         path: currentPath,
-        meta: inlineMeta,
+        meta: ctx?.meta,
         crumbs: EMPTY_CRUMBS,
       }),
     );
 
     asyncHops = 0;
     notFoundValue && executeNotFound(notFoundValue, currentPath);
-    handleScroll(currentPath, inlineScroll, undefined, isPop, takeSavedScroll(isPop));
+    handleScroll(currentPath, ctx?.scroll, undefined, ctx?.isPop, takeSavedScroll(ctx?.isPop));
     return "matched";
   } finally {
     resolveDepth--;
   }
+}
+
+/**
+ * Maps a logical (base-free) route path onto the URL the History API takes —
+ * `#<path>` in hash mode, the base-prefixed path otherwise. The one mapping behind
+ * `go`'s commits, `restorePopUrl`, and the `router.ts` pop handlers' cancelled-pop restore.
+ * @internal
+ * @param path Logical route path (query included), never carrying the base or a hash.
+ * @returns The URL to hand to `pushState`/`replaceState`.
+ */
+export function historyUrl(path: string): string {
+  return mode() === "hash" ? `#${path}` : base() + path;
 }
 
 /**
@@ -179,25 +234,19 @@ export function updateRoute(
  * Memory mode performs no history commit.
  * @internal
  * @param to The URL to navigate to.
- * @param options Navigation options including replace, scroll, meta, and force.
+ * @param options Navigation options (`NavigateOptions` without `params`/`query`).
  */
-export function go(
-  to: string,
-  options: {
-    readonly replace?: boolean;
-    scroll?: ScrollBehavior | false;
-    meta?: Record<string, unknown>;
-    readonly force?: boolean;
-  } = {},
-): void {
+export function go(to: string, options: Omit<NavigateOptions, "params" | "query"> = {}): void {
   const { replace = false, scroll, meta, force } = options;
   const routerMode = mode();
-  const finalTo = routerMode === "hash" ? `#${to}` : base() + to;
+  const finalTo = historyUrl(to);
   const action = replace ? "replaceState" : "pushState";
 
   // Capture the position of the page being left before guards/handlers run — it becomes
   // the `savedPosition` a later pop restores.
-  const capturedScroll = hasWindow() ? { top: window.scrollY, left: window.scrollX } : null;
+  const capturedScroll: ScrollPosition | null = hasWindow()
+    ? { top: window.scrollY, left: window.scrollX }
+    : null;
 
   // The commit runs only on a "matched" verdict — synchronously below, or from the
   // deferred continuation (which captures this closure) after an async guard passes.
@@ -211,7 +260,7 @@ export function go(
   };
 
   pendingHistoryCommit = historyCommit;
-  const verdict = updateRoute(to, scroll, meta, undefined, force);
+  const verdict = updateRoute(to, { scroll, meta, force });
 
   if (verdict === "deferred") {
     return; // the deferral consumed the closure — its continuation owns history
@@ -223,54 +272,122 @@ export function go(
 }
 
 /**
- * Merges inline navigate() meta over the resolved route meta.
- * @param inlineMeta Inline meta from navigate(), or undefined.
- * @param routeMeta Meta resolved from the matched route chain, or undefined.
- * @returns The merged meta object or undefined.
+ * Derives the fields the commit writes and the hooks receive from the matched chain:
+ * the meta fold (root→leaf — the first level's meta, then each level's meta merged
+ * when its `inheritMeta` or the global default is on, replacing otherwise), the
+ * crumb chain (one per level, cumulative query-free paths), the inline `navigate({ meta })`
+ * merged over the folded meta, and the leaf's handler, params, query, and scroll.
+ * Pure reads of plain route values — evaluated only once a verdict passes.
+ * @param commit The matched chain, resolved path, and navigation context.
+ * @returns The leaf handler/params/query, merged meta, frozen crumbs, and route-level scroll.
  */
-function mergeRouteMeta(
-  inlineMeta: Record<string, unknown> | undefined,
-  routeMeta?: Record<string, unknown>,
-): Record<string, unknown> | undefined {
-  return inlineMeta !== undefined ? { ...routeMeta, ...inlineMeta } : routeMeta;
+function resolveCommit(commit: MatchCommit): ResolvedCommit {
+  const { matches, currentPath, ctx } = commit;
+  const leaf = matches[matches.length - 1]!;
+
+  let routeMeta: Record<string, unknown> | undefined;
+  let i = 0;
+  const len = matches.length;
+  while (i < len) {
+    const match = matches[i]!;
+    const segmentMeta = extractMeta(match.routeValue);
+    if (i === 0) {
+      routeMeta = segmentMeta;
+    } else if (extractInheritMeta(match.routeValue) ?? inheritMeta()) {
+      if (segmentMeta) routeMeta = { ...(routeMeta ?? {}), ...segmentMeta };
+    } else {
+      routeMeta = segmentMeta;
+    }
+    i++;
+  }
+
+  const pathWithoutQuery = stripQuery(currentPath);
+  const crumbs = new Array<Crumb>(len);
+  i = 0;
+  while (i < len) {
+    const match = matches[i]!;
+    crumbs[i] = {
+      segment: match.pattern,
+      path: pathWithoutQuery.slice(0, pathWithoutQuery.length - match.remainingPath.length),
+      params: match.params,
+    };
+    i++;
+  }
+
+  const ctxMeta = ctx?.meta;
+  return {
+    handler: extractHandler(leaf.routeValue),
+    params: leaf.params,
+    query: leaf.query,
+    meta: ctxMeta !== undefined ? { ...routeMeta, ...ctxMeta } : routeMeta,
+    crumbs: Object.freeze(crumbs),
+    routeScroll: extractScroll(leaf.routeValue),
+  };
+}
+
+/**
+ * The deferred continuation of `commitMatch`: interprets the awaited guard resolution
+ * captured at deferral time. A superseded continuation (epoch mismatch) abandons silently —
+ * the newer navigation owns the URL and the pending flag; `false` cancels (clearing `pending`
+ * and restoring the URL on a deferred pop); a string redirect chains via `go` under the
+ * async-hop cap (a loop logs, cancels, and restores like a `false`); a pass commits through
+ * `commitMatch` and then runs the captured history commit.
+ * @param resolved The awaited guard resolution.
+ * @param commit The matched chain, resolved path, and navigation context, captured at deferral time.
+ * @param historyCommit The `go` history closure captured at deferral time — runs only on the awaited pass.
+ * @param fromPath The pre-navigation path (query included), captured at deferral time.
+ * @param epoch The navigation epoch captured at deferral time — a mismatch means superseded.
+ */
+function settleDeferral(
+  resolved: GuardResolution,
+  commit: MatchCommit,
+  historyCommit: (() => void) | null,
+  fromPath: string,
+  epoch: number,
+): void {
+  if (epoch !== navEpoch) {
+    return; // superseded — a newer navigation owns the URL and the pending flag
+  }
+  if (resolved === "cancel") {
+    clearPending();
+    restorePopUrl(commit.ctx?.isPop, fromPath);
+    asyncHops = 0;
+    return;
+  }
+  if (resolved !== "pass") {
+    asyncHops++;
+    if (asyncHops > MAX_REDIRECT_HOPS) {
+      console.error(
+        "[router] async redirect loop detected:",
+        new Error(
+          `exceeded ${MAX_REDIRECT_HOPS} async redirect hops resolving ${commit.currentPath}`,
+        ),
+      );
+      clearPending();
+      restorePopUrl(commit.ctx?.isPop, fromPath);
+      asyncHops = 0;
+      return;
+    }
+    go(resolved.redirect, { replace: true });
+    return;
+  }
+  commitMatch("pass", commit);
+  historyCommit?.();
 }
 
 /**
  * Shared post-match pipeline for both matching phases: maps the guard verdict (cancel/redirect/
  * deferred) and, only on a pass, commits the match — route signal write, handler + after-hooks,
- * scroll. A deferred verdict attaches the continuation: it writes `pending: true` (the one
- * documented non-commit `route()` write — match fields preserved via spread), then interprets
- * the awaited resolution — `false` cancels (restoring the URL on a deferred pop), a string
- * redirect chains via `go` (hop-capped), a pass commits through this same function plus the
- * captured history commit. Both sync and deferred passes funnel through the commit below.
+ * scroll. A deferred verdict hands the continuation to `settleDeferral`: it writes `pending: true`
+ * (the one documented non-commit `route()` write — match fields preserved via spread), then
+ * interprets the awaited resolution — `false` cancels (restoring the URL on a deferred pop), a
+ * string redirect chains via `go` (hop-capped), a pass commits through this same function plus
+ * the captured history commit. Both sync and deferred passes funnel through the commit below.
  * @param guardVerdict Verdict from the phase's guard chain.
- * @param handler Extracted handler (or null).
- * @param params Matched parameters.
- * @param query Parsed query.
- * @param meta Final merged meta.
- * @param crumbs Frozen crumb chain.
- * @param currentPath The resolved URL path.
- * @param inlineScroll Inline scroll override from navigate().
- * @param routeScroll Route-level scroll override.
- * @param routeValue The matched route value (flat) or top-level candidate (nested), forwarded to hook execution.
- * @param nestedMatches Parent-to-leaf match chain for nested routes; absent for flat routes.
- * @param isPop True when the navigation came from browser back/forward — pops the saved-position stack.
+ * @param commit The matched chain, resolved path, and navigation context.
  * @returns The resolution verdict: `"matched"`, `"cancelled"`, or `"redirected"`.
  */
-function commitMatch(
-  guardVerdict: GuardVerdict,
-  handler: Handler | null,
-  params: Params,
-  query: Params,
-  meta: Record<string, unknown> | undefined,
-  crumbs: ReadonlyArray<Crumb>,
-  currentPath: string,
-  inlineScroll: ScrollBehavior | false | undefined,
-  routeScroll: ScrollBehavior | false | undefined,
-  routeValue: unknown,
-  nestedMatches?: RouteMatch[],
-  isPop?: boolean,
-): RouteVerdict {
+function commitMatch(guardVerdict: GuardVerdict, commit: MatchCommit): RouteVerdict {
   if (guardVerdict === "cancel") {
     clearPending();
     asyncHops = 0;
@@ -288,49 +405,9 @@ function commitMatch(
       if (!route().pending) {
         route({ ...route(), pending: true });
       }
-      guardVerdict.deferred.then((resolved) => {
-        if (epoch !== navEpoch) {
-          return; // superseded — a newer navigation owns the URL and the pending flag
-        }
-        if (resolved === "cancel") {
-          clearPending();
-          restorePopUrl(isPop, fromPath);
-          asyncHops = 0;
-          return;
-        }
-        if (resolved !== "pass") {
-          asyncHops++;
-          if (asyncHops > MAX_REDIRECT_HOPS) {
-            console.error(
-              "[router] async redirect loop detected:",
-              new Error(
-                `exceeded ${MAX_REDIRECT_HOPS} async redirect hops resolving ${currentPath}`,
-              ),
-            );
-            clearPending();
-            restorePopUrl(isPop, fromPath);
-            asyncHops = 0;
-            return;
-          }
-          go(resolved.redirect, { replace: true });
-          return;
-        }
-        commitMatch(
-          "pass",
-          handler,
-          params,
-          query,
-          meta,
-          crumbs,
-          currentPath,
-          inlineScroll,
-          routeScroll,
-          routeValue,
-          nestedMatches,
-          isPop,
-        );
-        historyCommit?.();
-      });
+      guardVerdict.deferred.then((resolved) =>
+        settleDeferral(resolved, commit, historyCommit, fromPath, epoch),
+      );
       return "deferred";
     }
     go(guardVerdict.redirect, { replace: true });
@@ -339,19 +416,26 @@ function commitMatch(
 
   asyncHops = 0;
   const fromPath = route().path;
+  const { handler, params, query, meta, crumbs, routeScroll } = resolveCommit(commit);
   route(
     buildRouteInfo({
       handler,
       params,
       query,
-      path: currentPath,
+      path: commit.currentPath,
       meta,
       crumbs,
     }),
   );
-  setMatchedChain(nestedMatches ? nestedMatches.map((match) => match.routeValue) : [routeValue]);
-  executeRouteWithHooks(handler, params, query, currentPath, fromPath, routeValue, nestedMatches);
-  handleScroll(currentPath, inlineScroll, routeScroll, isPop, takeSavedScroll(isPop));
+  setMatchedChain(commit.matches.map((match) => match.routeValue));
+  executeRouteWithHooks(commit.matches, commit.currentPath, fromPath, commit.nested);
+  handleScroll(
+    commit.currentPath,
+    commit.ctx?.scroll,
+    routeScroll,
+    commit.ctx?.isPop,
+    takeSavedScroll(commit.ctx?.isPop),
+  );
   return "matched";
 }
 
@@ -363,22 +447,19 @@ function commitMatch(
  */
 function tryRedirect(currentPath: string): boolean {
   const globalRedirects = redirects();
-
-  if (globalRedirects) {
-    let i = 0;
-    const len = globalRedirects.length;
-    while (i < len) {
-      const redirect = globalRedirects[i]!;
-      i++;
-      let j = 0;
-      const fromLen = redirect.from.length;
-      while (j < fromLen) {
-        const match = matchRoute(redirect.from[j]!, currentPath);
-        j++;
-        if (match) {
-          go(buildPath(redirect.to, match.params, EMPTY_OBJECT), { replace: true });
-          return true;
-        }
+  let i = 0;
+  const len = globalRedirects.length;
+  while (i < len) {
+    const redirect = globalRedirects[i]!;
+    i++;
+    let fi = 0;
+    const fLen = redirect.from.length;
+    while (fi < fLen) {
+      const match = matchRoute(redirect.from[fi]!, currentPath);
+      fi++;
+      if (match) {
+        go(buildPath(redirect.to, match.params, EMPTY_OBJECT), { replace: true });
+        return true;
       }
     }
   }
@@ -409,23 +490,15 @@ function tryRedirect(currentPath: string): boolean {
  * Attempts nested route matching, running guards before the route signal is written.
  * @param routeMap The route map to match against.
  * @param currentPath The current URL path.
- * @param inlineScroll Optional inline scroll behavior from navigate().
- * @param inlineMeta Optional inline meta from navigate().
- * @param isPop True when the navigation came from browser back/forward.
- * @param force True to skip leave guards (`navigate({ force: true })`).
+ * @param ctx Navigation context (inline scroll/meta, pop origin, force).
  * @returns `"matched"` (guards passed, signal written), `"cancelled"` (a guard blocked),
  * `"redirected"` (a guard redirected via a nested `go`), or `"none"` (no nested route matched).
  */
 function matchNestedPhase(
-  routeMap: Record<string, RouteValue | string>,
+  routeMap: Routes,
   currentPath: string,
-  inlineScroll: ScrollBehavior | false | undefined,
-  inlineMeta: Record<string, unknown> | undefined,
-  isPop?: boolean,
-  force?: boolean,
+  ctx?: NavContext,
 ): "none" | RouteVerdict {
-  const pathWithoutQuery = currentPath.split("?")[0]!;
-
   const routeEntries = getCachedRouteEntries(routeMap).nested;
 
   let i = 0;
@@ -434,59 +507,14 @@ function matchNestedPhase(
     const [pattern, routeValue] = routeEntries[i]!;
     i++;
 
-    const nestedMatches = matchNestedEntry(pattern, routeValue, currentPath);
-
-    if (nestedMatches && nestedMatches.length > 0) {
-      const lastMatch = nestedMatches[nestedMatches.length - 1]!;
-      const { params, query } = lastMatch;
-
-      const guardVerdict = runGuardsNested(nestedMatches, currentPath, force);
-
-      let routeMeta: Record<string, unknown> | undefined;
-      {
-        let j = 0;
-        const jLen = nestedMatches.length;
-        while (j < jLen) {
-          const match = nestedMatches[j]!;
-          const segmentMeta = extractMeta(match.routeValue);
-          if (j === 0) {
-            routeMeta = segmentMeta;
-          } else if (extractInheritMeta(match.routeValue) ?? inheritMeta()) {
-            if (segmentMeta) routeMeta = { ...(routeMeta ?? {}), ...segmentMeta };
-          } else {
-            routeMeta = segmentMeta;
-          }
-          j++;
-        }
-      }
-
-      const mLen = nestedMatches.length;
-      const crumbs = new Array<Crumb>(mLen);
-      let mi = 0;
-      while (mi < mLen) {
-        const match = nestedMatches[mi]!;
-        crumbs[mi] = {
-          segment: match.pattern,
-          path: pathWithoutQuery.slice(0, pathWithoutQuery.length - match.remainingPath.length),
-          params: match.params,
-        };
-        mi++;
-      }
-
-      return commitMatch(
-        guardVerdict,
-        extractHandler(lastMatch.routeValue),
-        params,
-        query,
-        mergeRouteMeta(inlineMeta, routeMeta),
-        Object.freeze(crumbs),
+    const matches = matchNestedEntry(pattern, routeValue, currentPath);
+    if (matches) {
+      return commitMatch(runGuards(matches, currentPath, ctx?.force, true), {
+        matches,
         currentPath,
-        inlineScroll,
-        extractScroll(lastMatch.routeValue),
-        routeValue,
-        nestedMatches,
-        isPop,
-      );
+        ctx,
+        nested: true,
+      });
     }
   }
 
@@ -497,53 +525,37 @@ function matchNestedPhase(
  * Attempts flat route matching, running guards before the route signal is written.
  * @param routeMap The route map to match against.
  * @param currentPath The current URL path.
- * @param inlineScroll Optional inline scroll behavior from navigate().
- * @param inlineMeta Optional inline meta from navigate().
- * @param isPop True when the navigation came from browser back/forward.
- * @param force True to skip leave guards (`navigate({ force: true })`).
+ * @param ctx Navigation context (inline scroll/meta, pop origin, force).
  * @returns `"matched"` (guards passed, signal written), `"cancelled"` (a guard blocked),
  * `"redirected"` (a guard redirected via a nested `go`), or `"none"` (no flat route matched).
  */
 function matchFlatPhase(
-  routeMap: Record<string, RouteValue | string>,
+  routeMap: Routes,
   currentPath: string,
-  inlineScroll: ScrollBehavior | false | undefined,
-  inlineMeta: Record<string, unknown> | undefined,
-  isPop?: boolean,
-  force?: boolean,
+  ctx?: NavContext,
 ): "none" | RouteVerdict {
-  const pathWithoutQuery = currentPath.split("?")[0]!;
-
-  const keys = Object.keys(routeMap);
+  const entries = getCachedRouteEntries(routeMap).raw;
   let i = 0;
-  const len = keys.length;
+  const len = entries.length;
   while (i < len) {
-    const pattern = keys[i]!;
+    const [pattern, routeValue] = entries[i]!;
     i++;
-    const routeValue = routeMap[pattern]!;
     if (isString(routeValue) || hasChildren(routeValue)) {
       continue;
     }
     const match = matchRoute(pattern, currentPath);
-    if (match) {
-      const { params, query } = match;
-      const guardVerdict = runGuardsFlat(routeValue, params, query, currentPath, force);
-
-      return commitMatch(
-        guardVerdict,
-        extractHandler(routeValue),
-        params,
-        query,
-        mergeRouteMeta(inlineMeta, extractMeta(routeValue)),
-        Object.freeze([{ segment: pattern, path: pathWithoutQuery, params }]),
-        currentPath,
-        inlineScroll,
-        extractScroll(routeValue),
-        routeValue,
-        undefined,
-        isPop,
-      );
+    if (!match) {
+      continue;
     }
+    const matches: RouteMatch[] = [
+      { routeValue, pattern, params: match.params, query: match.query, remainingPath: "" },
+    ];
+    return commitMatch(runGuards(matches, currentPath, ctx?.force, false), {
+      matches,
+      currentPath,
+      ctx,
+      nested: false,
+    });
   }
   return "none";
 }
@@ -551,36 +563,20 @@ function matchFlatPhase(
 /**
  * Attempts nested then flat route matching, running guards before the route signal is written.
  * @param currentPath The current URL path.
- * @param inlineScroll Optional inline scroll behavior from navigate().
- * @param inlineMeta Optional inline meta from navigate().
- * @param isPop True when the navigation came from browser back/forward.
- * @param force True to skip leave guards (`navigate({ force: true })`).
+ * @param ctx Navigation context (inline scroll/meta, pop origin, force).
  * @returns `"matched"` (guards passed, signal written), `"cancelled"` (a guard blocked),
  * `"redirected"` (a guard redirected via a nested `go`), or `"none"` (no route matched).
  */
-function tryMatchRoute(
-  currentPath: string,
-  inlineScroll: ScrollBehavior | false | undefined,
-  inlineMeta: Record<string, unknown> | undefined,
-  isPop?: boolean,
-  force?: boolean,
-): "none" | RouteVerdict {
+function tryMatchRoute(currentPath: string, ctx?: NavContext): "none" | RouteVerdict {
   const routeMap = routes();
   if (!routeMap) {
     return "none";
   }
 
-  const nestedVerdict = matchNestedPhase(
-    routeMap,
-    currentPath,
-    inlineScroll,
-    inlineMeta,
-    isPop,
-    force,
-  );
+  const nestedVerdict = matchNestedPhase(routeMap, currentPath, ctx);
   if (nestedVerdict !== "none") {
     return nestedVerdict;
   }
 
-  return matchFlatPhase(routeMap, currentPath, inlineScroll, inlineMeta, isPop, force);
+  return matchFlatPhase(routeMap, currentPath, ctx);
 }

@@ -1,5 +1,5 @@
-import { isFunction, isString, isObject, isNull, hasWindow } from "./internal/core";
-import type { RouterConfig, RouteValue, RouteInfo, HistoryMode } from "./types";
+import { isString, isObject, isNull, hasWindow } from "./internal/core";
+import type { RouterConfig, RouteInfo, HistoryMode } from "./types";
 import {
   hooks,
   routes,
@@ -12,7 +12,7 @@ import {
   inheritMeta,
 } from "./internal/state";
 import { route } from "./route";
-import { updateRoute } from "./internal/resolve";
+import { updateRoute, historyUrl } from "./internal/resolve";
 import { getHashPath, stripBase } from "./internal/utils";
 import { navigate } from "./navigate";
 
@@ -34,7 +34,10 @@ export function resetListeners() {
  * @throws {Error} When config is null, undefined, an array, or not an object.
  */
 export function router(config: RouterConfig): RouteInfo {
-  if (!isObject(config) || Array.isArray(config)) {
+  if (Array.isArray(config)) {
+    throw new Error("[router] router: config must be an object, received array");
+  }
+  if (!isObject(config)) {
     throw new Error(
       `[router] router: config must be an object, received ${isNull(config) ? "null" : typeof config}`,
     );
@@ -44,7 +47,7 @@ export function router(config: RouterConfig): RouteInfo {
       `[router] router: base must be a '/'-prefixed string, received ${JSON.stringify(config.base)}`,
     );
   }
-  routes(config.routes as Record<string, RouteValue | string>);
+  routes(config.routes);
   hooks(config.hooks || {});
   redirects(config.redirects || []);
   notFound(config.notFound || null);
@@ -104,7 +107,7 @@ function attachListeners(routerMode: HistoryMode, intercept: boolean): void {
   // Memory mode attaches no listeners: no popstate/hashchange and no click
   // interception — the route is driven by navigate() alone.
   if (hasWindow() && routerMode !== "memory") {
-    if (cleanupListener && isFunction(window.removeEventListener)) cleanupListener();
+    if (cleanupListener) cleanupListener();
 
     let eventType: string;
     let handler: () => void;
@@ -116,9 +119,9 @@ function attachListeners(routerMode: HistoryMode, intercept: boolean): void {
         // resolution so they don't churn notFound. Only #/… hashes are routes.
         const hashPath = getHashPath();
         if (!hashPath.startsWith("/")) return;
-        const verdict = updateRoute(hashPath, undefined, undefined, true);
+        const verdict = updateRoute(hashPath, { isPop: true });
         if (verdict === "cancelled") {
-          window.history.replaceState(null, "", `#${previousPath()}`);
+          window.history.replaceState(null, "", historyUrl(previousPath()));
         }
       };
     } else {
@@ -126,12 +129,10 @@ function attachListeners(routerMode: HistoryMode, intercept: boolean): void {
       handler = () => {
         const verdict = updateRoute(
           stripBase(window.location.pathname + window.location.search, base()),
-          undefined,
-          undefined,
-          true,
+          { isPop: true },
         );
         if (verdict === "cancelled") {
-          window.history.replaceState(null, "", base() + previousPath());
+          window.history.replaceState(null, "", historyUrl(previousPath()));
         }
       };
     }
@@ -139,59 +140,65 @@ function attachListeners(routerMode: HistoryMode, intercept: boolean): void {
     window.addEventListener(eventType, handler);
     cleanupListener = () => window.removeEventListener(eventType, handler);
 
-    if (intercept) {
-      const clickHandler = (event: MouseEvent) => {
-        if (event.defaultPrevented) return;
-
-        const anchor = event.target instanceof Element ? event.target.closest("a") : null;
-        if (!anchor) return;
-
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        if (anchor.target && anchor.target !== "_self") return;
-        if (anchor.hasAttribute("download")) return;
-
-        const href = anchor.getAttribute("href");
-        if (href === null || href === undefined) return;
-
-        let parsedURL: URL;
-        try {
-          parsedURL = new URL(anchor.href, window.location.href);
-        } catch (error) {
-          // Malformed href — skip interception
-          console.error("[router] intercept: malformed href, skipping", error);
-          return;
-        }
-
-        if (parsedURL.protocol !== "http:" && parsedURL.protocol !== "https:") return;
-        if (parsedURL.origin !== window.location.origin) return;
-
-        let resolvedPath: string;
-        if (routerMode === "hash") {
-          const hash = parsedURL.hash;
-          if (!hash || !hash.startsWith("#/")) return;
-          resolvedPath = hash.slice(1);
-        } else {
-          // Same URL differing only by hash (in-page anchor): leave the native
-          // jump alone instead of re-navigating the current path.
-          if (
-            parsedURL.hash &&
-            parsedURL.pathname === window.location.pathname &&
-            parsedURL.search === window.location.search
-          )
-            return;
-          resolvedPath = stripBase(parsedURL.pathname + parsedURL.search, base());
-        }
-
-        event.preventDefault();
-        navigate(resolvedPath);
-      };
-
-      document.addEventListener("click", clickHandler);
-      const prevCleanup = cleanupListener;
-      cleanupListener = () => {
-        prevCleanup?.();
-        document.removeEventListener("click", clickHandler);
-      };
-    }
+    if (intercept) attachClickInterceptor(routerMode);
   }
+}
+
+/**
+ * Attaches the same-origin `<a>` click interceptor and composes its removal into `cleanupListener`.
+ * @param routerMode Active history mode — hash mode routes `#/…` hashes, history mode base-stripped paths.
+ */
+function attachClickInterceptor(routerMode: HistoryMode): void {
+  const clickHandler = (event: MouseEvent) => {
+    if (event.defaultPrevented) return;
+
+    const anchor = event.target instanceof Element ? event.target.closest("a") : null;
+    if (!anchor) return;
+
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (anchor.target && anchor.target !== "_self") return;
+    if (anchor.hasAttribute("download")) return;
+
+    const href = anchor.getAttribute("href");
+    if (isNull(href)) return;
+
+    let parsedURL: URL;
+    try {
+      parsedURL = new URL(anchor.href, window.location.href);
+    } catch (error) {
+      // Malformed href — skip interception
+      console.error("[router] intercept: malformed href, skipping", error);
+      return;
+    }
+
+    if (parsedURL.protocol !== "http:" && parsedURL.protocol !== "https:") return;
+    if (parsedURL.origin !== window.location.origin) return;
+
+    let resolvedPath: string;
+    if (routerMode === "hash") {
+      const hash = parsedURL.hash;
+      if (!hash || !hash.startsWith("#/")) return;
+      resolvedPath = hash.slice(1);
+    } else {
+      // Same URL differing only by hash (in-page anchor): leave the native
+      // jump alone instead of re-navigating the current path.
+      if (
+        parsedURL.hash &&
+        parsedURL.pathname === window.location.pathname &&
+        parsedURL.search === window.location.search
+      )
+        return;
+      resolvedPath = stripBase(parsedURL.pathname + parsedURL.search, base());
+    }
+
+    event.preventDefault();
+    navigate(resolvedPath);
+  };
+
+  document.addEventListener("click", clickHandler);
+  const prevCleanup = cleanupListener;
+  cleanupListener = () => {
+    prevCleanup?.();
+    document.removeEventListener("click", clickHandler);
+  };
 }

@@ -204,7 +204,7 @@ router({
 });
 ```
 
-Reference: `packages/router/lib/internal/resolve.ts matchNestedPhase` and `packages/router/lib/types.d.ts RouterConfig` and `packages/router/tests/inherit-meta.test.ts`
+Reference: `packages/router/lib/internal/resolve.ts resolveCommit` and `packages/router/lib/types.d.ts RouterConfig` and `packages/router/tests/inherit-meta.test.ts`
 
 ### 1.4 Nest routes with children; params flow parent to leaf
 
@@ -483,7 +483,7 @@ const trail = route().crumbs.map((crumb) => ({
 const deepLink = href("/users/:userId", { params: { userId: route().params.userId ?? "0" } });
 ```
 
-Reference: `packages/router/lib/internal/resolve.ts matchNestedPhase` and `packages/router/lib/types.d.ts Crumb` and `packages/router/tests/crumbs.test.ts`
+Reference: `packages/router/lib/internal/resolve.ts resolveCommit` and `packages/router/lib/types.d.ts Crumb` and `packages/router/tests/crumbs.test.ts`
 
 ### 2.4 Pass params through options, never string interpolation
 
@@ -718,7 +718,7 @@ router({
 function trackPageView(_to: string, _from: string) {}
 ```
 
-Reference: `packages/router/lib/internal/matched.ts runGuardsNested` and `packages/router/lib/internal/matched.ts runGlobalBefore` and `packages/router/tests/hooks.test.ts`
+Reference: `packages/router/lib/internal/matched.ts runGuards` and `packages/router/lib/internal/matched.ts runGlobalBefore` and `packages/router/tests/hooks.test.ts`
 
 ### 3.4 Plan around the fixed hook order
 
@@ -778,7 +778,7 @@ router({
 });
 ```
 
-Reference: `packages/router/lib/internal/matched.ts runGuardsNested` and `packages/router/lib/internal/matched.ts executeRouteWithHooks` and `packages/router/docs/api/router.mdx`
+Reference: `packages/router/lib/internal/matched.ts runGuards` and `packages/router/lib/internal/matched.ts executeRouteWithHooks` and `packages/router/docs/api/router.mdx`
 
 ### 3.5 Return verdicts from guards, never navigate() inside them
 

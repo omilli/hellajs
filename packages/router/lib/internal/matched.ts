@@ -1,8 +1,9 @@
 import { isFunction, isString, isPlainObject, isNull, hasWindow } from "./core";
 import { hooks } from "./state";
-import { executeHook, executeGlobalHook } from "./hooks";
+import { callByArity, executeHook } from "./hooks";
+import { stripQuery } from "./path";
 import { route } from "../route";
-import type { Handler, Params, RouteWithHooks, ScrollBehavior } from "../types";
+import type { GlobalHooks, Handler, Params, RouteWithHooks, ScrollBehavior } from "../types";
 import type { RouteMatch } from "./match";
 
 /**
@@ -32,13 +33,11 @@ export function setMatchedChain(chain: unknown[] | null): void {
  */
 export function extractHandler(routeValue: unknown): Handler | null {
   if (isFunction(routeValue)) {
-    return routeValue as Handler;
+    return routeValue;
   }
 
   if (isPlainObject(routeValue)) {
-    return isFunction((routeValue as RouteWithHooks).handler)
-      ? ((routeValue as RouteWithHooks).handler as Handler)
-      : null;
+    return isFunction(routeValue.handler) ? routeValue.handler : null;
   }
 
   return null;
@@ -77,7 +76,7 @@ export function extractInheritMeta(routeValue: unknown): boolean | undefined {
  * @returns The scroll behavior or undefined.
  */
 export function extractScroll(routeValue: unknown): ScrollBehavior | false | undefined {
-  if (isPlainObject(routeValue) && Object.hasOwn(routeValue, "scroll")) {
+  if (isPlainObject(routeValue)) {
     return (routeValue as RouteWithHooks).scroll;
   }
   return undefined;
@@ -107,7 +106,7 @@ export function extractRouteHooks(routeValue: unknown): {
  * string redirects, anything else proceeds.
  * @internal
  */
-type GuardResolution = "pass" | "cancel" | { redirect: string };
+export type GuardResolution = "pass" | "cancel" | { redirect: string };
 
 /**
  * Result of evaluating a guard chain. On the client, a `Promise`-returning guard defers
@@ -161,8 +160,36 @@ function interpretSyncResult(result: unknown): GuardResolution {
 }
 
 /**
- * Invokes a route-level guard with arity dispatch (matching `executeHook`'s convention) and
- * interprets its result. A throw cancels and logs.
+ * Invokes a global hook as a guard — `hookFn(to, from)`; a throw cancels and logs, the
+ * return value is interpreted like every guard verdict (a Promise defers on the client).
+ * @param hookFn The global hook, or undefined/absent.
+ * @param to The path navigated to (query included).
+ * @param from The pre-commit path navigated from (query included).
+ * @param errorPrefix Prefix for error/rejection logging.
+ * @returns The verdict: `"pass"`, `"cancel"`, `{ redirect }`, or `{ deferred }`.
+ */
+function invokeGlobalGuard(
+  hookFn: GlobalHooks["before"],
+  to: string,
+  from: string,
+  errorPrefix: string,
+): GuardVerdict {
+  if (!isFunction(hookFn)) {
+    return "pass";
+  }
+  let result: unknown;
+  try {
+    result = hookFn(to, from);
+  } catch (error) {
+    console.error(`[router] ${errorPrefix}:`, error);
+    return "cancel";
+  }
+  return interpretGuardResult(result, errorPrefix);
+}
+
+/**
+ * Invokes a route-level guard with arity dispatch through `callByArity` and interprets its
+ * result. A throw cancels and logs.
  * @param guard The route-level before hook.
  * @param params Cumulative parameters at this nesting level.
  * @param query Query parameters.
@@ -174,16 +201,9 @@ function invokeRouteGuard(
   query: Params,
   errorPrefix: string,
 ): GuardVerdict {
-  const fn = guard as (a?: Params, b?: Params) => unknown;
   let result: unknown;
   try {
-    if (Object.keys(params).length > 0) {
-      result = fn(params, query);
-    } else if (guard.length >= 2) {
-      result = fn(undefined, query);
-    } else {
-      result = fn(query);
-    }
+    result = callByArity(guard, params, query);
   } catch (error) {
     console.error(`[router] ${errorPrefix}:`, error);
     return "cancel";
@@ -198,20 +218,7 @@ function invokeRouteGuard(
  * @returns The verdict: `"pass"`, `"cancel"`, or `{ redirect }`.
  */
 function runGlobalBefore(toPath: string): GuardVerdict {
-  const { before: globalBefore } = hooks();
-
-  if (!isFunction(globalBefore)) {
-    return "pass";
-  }
-
-  let result: unknown;
-  try {
-    result = (globalBefore as (to: string, from: string) => unknown)(toPath, route().path);
-  } catch (error) {
-    console.error("[router] Global before:", error);
-    return "cancel";
-  }
-  return interpretGuardResult(result, "Global before");
+  return invokeGlobalGuard(hooks().before, toPath, route().path, "Global before");
 }
 
 /**
@@ -236,23 +243,13 @@ function runLeaveGuards(toPath: string, force?: boolean): GuardVerdict {
   }
 
   const fromRoute = route();
-  if (toPath.split("?")[0] === fromRoute.path.split("?")[0]) {
+  if (stripQuery(toPath) === stripQuery(fromRoute.path)) {
     return "pass";
   }
 
-  const { leave: globalLeave } = hooks();
-  if (isFunction(globalLeave)) {
-    let result: unknown;
-    try {
-      result = (globalLeave as (to: string, from: string) => unknown)(toPath, fromRoute.path);
-    } catch (error) {
-      console.error("[router] Global leave:", error);
-      return "cancel";
-    }
-    const globalVerdict = interpretGuardResult(result, "Global leave");
-    if (globalVerdict !== "pass") {
-      return globalVerdict;
-    }
+  const globalVerdict = invokeGlobalGuard(hooks().leave, toPath, fromRoute.path, "Global leave");
+  if (globalVerdict !== "pass") {
+    return globalVerdict;
   }
 
   const params = fromRoute.params;
@@ -273,20 +270,24 @@ function runLeaveGuards(toPath: string, force?: boolean): GuardVerdict {
 }
 
 /**
- * Runs the before-guard chain for a nested match (leave guards of the departed
- * route, global before, then each nested route before top-down) and returns the
- * first non-pass verdict. Guards run BEFORE the route signal is written
- * so a cancel/redirect never produces an observable route change.
+ * Runs the before-guard chain for a matched route chain, flat or nested: leave
+ * guards of the departed route, global before, then each level's before top-down
+ * (a flat match is a one-element chain), returning the first non-pass verdict.
+ * Guards run BEFORE the route signal is written so a cancel/redirect never
+ * produces an observable route change. `nested` selects the log-prefix family
+ * only (`Nested before` for a nested chain, the flat `hook` otherwise).
  * @internal
- * @param nestedMatches The parent-to-leaf nested match chain.
- * @param toPath The path being navigated to (query included), passed to the global before hook.
+ * @param matches The root→leaf match chain (one element for a flat route).
+ * @param toPath The path being navigated to (query included), passed to the global hooks.
  * @param force True to skip leave guards (incoming before guards still run).
+ * @param nested True for a nested chain — selects the log-prefix family only.
  * @returns The verdict: `"pass"`, `"cancel"`, or `{ redirect }`.
  */
-export function runGuardsNested(
-  nestedMatches: RouteMatch[],
+export function runGuards(
+  matches: RouteMatch[],
   toPath: string,
-  force?: boolean,
+  force: boolean | undefined,
+  nested: boolean,
 ): GuardVerdict {
   const leaveVerdict = runLeaveGuards(toPath, force);
   if (leaveVerdict !== "pass") {
@@ -298,14 +299,15 @@ export function runGuardsNested(
     return globalVerdict;
   }
 
+  const errorPrefix = nested ? "Nested before" : "hook";
   let i = 0;
-  const len = nestedMatches.length;
+  const len = matches.length;
   while (i < len) {
-    const { routeValue, params, query } = nestedMatches[i]!;
+    const { routeValue, params, query } = matches[i]!;
     i++;
     const before = extractRouteHooks(routeValue).before;
     if (isFunction(before)) {
-      const verdict = invokeRouteGuard(before, params, query, "Nested before");
+      const verdict = invokeRouteGuard(before, params, query, errorPrefix);
       if (verdict !== "pass") {
         return verdict;
       }
@@ -316,85 +318,39 @@ export function runGuardsNested(
 }
 
 /**
- * Runs the before-guard chain for a flat route (leave guards of the departed
- * route, global before, then the route before) and returns the first non-pass
- * verdict. Guards run BEFORE the route signal is written so a cancel/redirect
- * never produces an observable route change.
+ * Executes the route handler and after-hooks for a matched route chain, flat or
+ * nested — only on a pass: the leaf handler, then each level's `after` bottom-up
+ * (LIFO), then the global `after` hook with `(to, from)` paths. The before chain
+ * is run separately by `runGuards` before the route signal is written. `nested`
+ * selects the log-prefix family only (`Nested handler`/`Nested after` for a
+ * nested chain, the flat `handler`/`hook` otherwise).
  * @internal
- * @param routeValue The flat route value.
- * @param params Leaf-level parameters.
- * @param query Leaf-level query.
- * @param toPath The path being navigated to (query included), passed to the global before hook.
- * @param force True to skip leave guards (incoming before guards still run).
- * @returns The verdict: `"pass"`, `"cancel"`, or `{ redirect }`.
- */
-export function runGuardsFlat(
-  routeValue: unknown,
-  params: Params,
-  query: Params,
-  toPath: string,
-  force?: boolean,
-): GuardVerdict {
-  const leaveVerdict = runLeaveGuards(toPath, force);
-  if (leaveVerdict !== "pass") {
-    return leaveVerdict;
-  }
-
-  const globalVerdict = runGlobalBefore(toPath);
-  if (globalVerdict !== "pass") {
-    return globalVerdict;
-  }
-
-  const before = extractRouteHooks(routeValue).before;
-  if (isFunction(before)) {
-    const verdict = invokeRouteGuard(before, params, query, "hook");
-    if (verdict !== "pass") {
-      return verdict;
-    }
-  }
-
-  return "pass";
-}
-
-/**
- * Executes route handler and after-hooks. The before chain is run separately by `runGuards`
- * before the route signal is written; this runs only on a pass: handler, then nested `after`
- * hooks bottom-up (LIFO), then the global `after` hook with `(to, from)` paths.
- * @internal
- * @param handler The main route handler.
- * @param params Route parameters.
- * @param query Query parameters.
+ * @param matches The root→leaf match chain (one element for a flat route).
  * @param toPath The path navigated to (query included), passed to the global after hook.
  * @param fromPath The pre-commit path navigated from (query included).
- * @param routeValue Optional route value for extracting hooks.
- * @param nestedMatches Optional nested route matches for nested execution.
+ * @param nested True for a nested chain — selects the log-prefix family only.
  */
 export function executeRouteWithHooks(
-  handler: Handler | null,
-  params: Params,
-  query: Params,
+  matches: RouteMatch[],
   toPath: string,
   fromPath: string,
-  routeValue?: unknown,
-  nestedMatches?: RouteMatch[],
+  nested: boolean,
 ): void {
-  const { after } = hooks();
+  const leaf = matches[matches.length - 1]!;
+  executeHook(
+    extractHandler(leaf.routeValue),
+    leaf.params,
+    leaf.query,
+    nested ? "Nested handler" : "handler",
+  );
 
-  if (nestedMatches) {
-    executeHook(handler, params, query, "Nested handler");
-
-    let i = nestedMatches.length - 1;
-    while (i >= 0) {
-      const { routeValue, params, query } = nestedMatches[i]!;
-      executeHook(extractRouteHooks(routeValue).after, params, query, "Nested after");
-      i--;
-    }
-  } else {
-    const { after: routeAfter } = extractRouteHooks(routeValue);
-
-    executeHook(handler, params, query, "handler");
-    executeHook(routeAfter, params, query, "hook");
+  const afterPrefix = nested ? "Nested after" : "hook";
+  let i = matches.length - 1;
+  while (i >= 0) {
+    const { routeValue, params, query } = matches[i]!;
+    executeHook(extractRouteHooks(routeValue).after, params, query, afterPrefix);
+    i--;
   }
 
-  executeGlobalHook(after, toPath, fromPath, "Global after");
+  invokeGlobalGuard(hooks().after, toPath, fromPath, "Global after");
 }

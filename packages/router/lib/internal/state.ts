@@ -1,7 +1,7 @@
 import { signal } from "./core";
 import type {
   GlobalHooks,
-  RouteValue,
+  Routes,
   Redirect,
   HistoryMode,
   ScrollBehavior,
@@ -12,7 +12,7 @@ import type {
  * Signal containing the current route map.
  * @internal
  */
-export const routes = signal<Record<string, RouteValue | string>>({});
+export const routes = signal<Routes>({});
 
 /**
  * Signal containing global hooks configuration.
@@ -51,7 +51,9 @@ export const base = signal<string>("");
 export const scrollBehavior = signal<ScrollBehavior | undefined>(undefined);
 
 /**
- * Previous path used by scroll behavior to determine navigation direction.
+ * Path before the current navigation — seeded with the initial path (the scroll no-op on init),
+ * advanced by `handleScroll` on every scroll-eligible commit, read as the custom scroll fn's `from`,
+ * and replace-stated back by the popstate/hashchange handlers after a cancelled pop.
  * @internal
  */
 export const previousPath = signal<string>("/");

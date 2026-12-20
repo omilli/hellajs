@@ -61,4 +61,4 @@ router({
 });
 ```
 
-Reference: `packages/router/lib/internal/matched.ts runGuardsNested` and `packages/router/lib/internal/matched.ts executeRouteWithHooks` and `packages/router/docs/api/router.mdx`
+Reference: `packages/router/lib/internal/matched.ts runGuards` and `packages/router/lib/internal/matched.ts executeRouteWithHooks` and `packages/router/docs/api/router.mdx`

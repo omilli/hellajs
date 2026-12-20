@@ -101,6 +101,8 @@ router({
 });
 ```
 
+A value keeps its `=` and `?` characters. At `/search?q=a=b`, `query.q` is `'a=b'`.
+
 ### Wildcard Routes
 
 `*` at the end of a pattern captures the rest of the path, slashes included.

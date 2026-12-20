@@ -86,6 +86,18 @@ describe("router", () => {
       expect(route().query["q"]).toBe("test");
     });
 
+    test("parses a query key without a value to an empty string", () => {
+      router({
+        routes: {
+          "/search": (_p, query) => render(`query-${query?.q}`),
+        },
+        url: "/search?q",
+      });
+
+      expect(route().query["q"]).toBe("");
+      expect(container.textContent).toBe("query-");
+    });
+
     test("passes params and query to a populated route handler", () => {
       router({
         routes: {

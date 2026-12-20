@@ -1,5 +1,6 @@
 import { signal, hasWindow } from "./internal/core";
 import { matchPattern } from "./internal/match";
+import { stripQuery } from "./internal/path";
 import { EMPTY_OBJECT, EMPTY_CRUMBS } from "./internal/utils";
 import type { RouteInfo } from "./types";
 
@@ -9,7 +10,7 @@ import type { RouteInfo } from "./types";
  * @internal
  */
 export function activeFn(pattern: string): boolean {
-  const path = route().path.split("?")[0]!;
+  const path = stripQuery(route().path);
   // Root is exact-only: ancestor matching treats a zero-segment pattern as a
   // prefix of every path, so active("/") would stay true everywhere. Match the
   // bare root exactly so a "/" nav link lights up only on "/".

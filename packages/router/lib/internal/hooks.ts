@@ -1,5 +1,25 @@
-import { isFunction } from "./core";
 import type { Params, Handler } from "../types";
+
+/**
+ * Calls a route handler or hook with arity dispatch: params present → `(params, query)`;
+ * params empty and `handler.length >= 2` → `(undefined, query)`; otherwise `(query)`.
+ * Declaring `(params, query)` is the only signature that reliably receives query on static routes.
+ * @internal
+ * @param handler Handler or hook to call.
+ * @param params Route parameters extracted from the URL path.
+ * @param query Query parameters from the URL search string.
+ * @returns The callee's return value; a Promise is returned as-is.
+ */
+export function callByArity(handler: Handler, params: Params, query: Params): unknown {
+  const fn = handler as (a?: Params, b?: Params) => unknown;
+  if (Object.keys(params).length > 0) {
+    return fn(params, query);
+  }
+  if (handler.length >= 2) {
+    return fn(undefined, query);
+  }
+  return fn(query);
+}
 
 /**
  * Executes a route or hook handler with proper error handling and parameter passing.
@@ -19,60 +39,11 @@ export function executeHook(
   if (!handler) return;
 
   try {
-    const fn = handler as (a?: Params, b?: Params) => unknown;
-    let hookResult: unknown;
-    if (Object.keys(params).length > 0) {
-      hookResult = fn(params, query);
-    } else if (handler.length >= 2) {
-      hookResult = fn(undefined, query);
-    } else {
-      hookResult = fn(query);
-    }
-
+    const hookResult = callByArity(handler, params, query);
     if (hookResult instanceof Promise) {
       hookResult.catch((error) => console.error(`[router] ${errorPrefix}:`, error));
     }
     return hookResult;
-  } catch (error) {
-    console.error(`[router] ${errorPrefix}:`, error);
-  }
-}
-
-/**
- * Executes the notFound handler with error handling — a throw is caught and logged so it
- * never escapes `router()` init, `navigate()`, or the click interceptor.
- * @internal
- * @param handler The notFound handler function to execute.
- * @param path The path that failed to match a route.
- */
-export function executeNotFound(handler: (path: string) => void, path: string): void {
-  try {
-    handler(path);
-  } catch (error) {
-    console.error("[router] notFound:", error);
-  }
-}
-
-/**
- * Executes a global hook with error handling.
- * @internal
- * @param hookFn The global hook function to execute.
- * @param to The path navigated to (query included).
- * @param from The path navigated from (query included).
- * @param errorPrefix Error message prefix for logging.
- */
-export function executeGlobalHook(
-  hookFn: ((to: string, from: string) => unknown) | null | undefined,
-  to: string,
-  from: string,
-  errorPrefix: string,
-): void {
-  if (!isFunction(hookFn)) return;
-  try {
-    const result = hookFn(to, from);
-    if (result instanceof Promise) {
-      result.catch((error) => console.error(`[router] ${errorPrefix}:`, error));
-    }
   } catch (error) {
     console.error(`[router] ${errorPrefix}:`, error);
   }

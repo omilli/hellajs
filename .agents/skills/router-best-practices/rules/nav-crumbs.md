@@ -36,4 +36,4 @@ const trail = route().crumbs.map((crumb) => ({
 const deepLink = href("/users/:userId", { params: { userId: route().params.userId ?? "0" } });
 ```
 
-Reference: `packages/router/lib/internal/resolve.ts matchNestedPhase` and `packages/router/lib/types.d.ts Crumb` and `packages/router/tests/crumbs.test.ts`
+Reference: `packages/router/lib/internal/resolve.ts resolveCommit` and `packages/router/lib/types.d.ts Crumb` and `packages/router/tests/crumbs.test.ts`

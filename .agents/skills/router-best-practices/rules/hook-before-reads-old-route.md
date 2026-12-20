@@ -45,4 +45,4 @@ router({
 function trackPageView(_to: string, _from: string) {}
 ```
 
-Reference: `packages/router/lib/internal/matched.ts runGuardsNested` and `packages/router/lib/internal/matched.ts runGlobalBefore` and `packages/router/tests/hooks.test.ts`
+Reference: `packages/router/lib/internal/matched.ts runGuards` and `packages/router/lib/internal/matched.ts runGlobalBefore` and `packages/router/tests/hooks.test.ts`

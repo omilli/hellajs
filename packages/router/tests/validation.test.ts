@@ -12,7 +12,7 @@ describe("router", () => {
       [null, "[router] router: config must be an object"],
       [undefined, "[router] router: config must be an object, received undefined"],
       ["routes", "[router] router: config must be an object"],
-      [[], "[router] router: config must be an object, received object"],
+      [[], "[router] router: config must be an object, received array"],
     ] as const)("throws when config is %j", (config, message) => {
       expect(() =>
         // @ts-expect-error - intentionally invalid config

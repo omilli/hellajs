@@ -65,4 +65,4 @@ router({
 });
 ```
 
-Reference: `packages/router/lib/internal/resolve.ts matchNestedPhase` and `packages/router/lib/types.d.ts RouterConfig` and `packages/router/tests/inherit-meta.test.ts`
+Reference: `packages/router/lib/internal/resolve.ts resolveCommit` and `packages/router/lib/types.d.ts RouterConfig` and `packages/router/tests/inherit-meta.test.ts`

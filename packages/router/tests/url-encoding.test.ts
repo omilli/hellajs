@@ -110,5 +110,44 @@ describe("router", () => {
       expect(container.textContent).toBe("files");
       expect(route().params["*"]).toBe("do%cs/readme.md");
     });
+
+    test('keeps a "=" inside a query value', () => {
+      router({
+        routes: {
+          "/search": () => render("search"),
+        },
+        url: "/search?q=a=b",
+      });
+
+      expect(route().query["q"]).toBe("a=b");
+    });
+
+    test('keeps a "?" inside a query value and parses the pairs after it', () => {
+      router({
+        routes: {
+          "/login": () => render("login"),
+        },
+        url: "/login?next=/a?b=1&x=2",
+      });
+
+      expect(route().query["next"]).toBe("/a?b=1");
+      expect(route().query["x"]).toBe("2");
+      expect(route().path).toBe("/login?next=/a?b=1&x=2");
+    });
+
+    test('passes a query value containing "?" through a nested child match', () => {
+      router({
+        routes: {
+          "/shop": {
+            children: {
+              "/items": (params, query) => render(`items-${query["next"]}`),
+            },
+          },
+        },
+        url: "/shop/items?next=/a?b=1",
+      });
+
+      expect(container.textContent).toBe("items-/a?b=1");
+    });
   });
 });

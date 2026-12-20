@@ -47,6 +47,6 @@ a. Every HellaJS claim has a `file` citation actually read this session. b. Pure
 
 ## When updating an existing comparison
 
-Re-read all source files (the implementation may have changed), re-verify every citation, re-fetch competitor info, and rewrite as a fresh present-tense snapshot. No previous version exists from the reader's perspective: no carried framing, no changelog, no blindly preserved prose — each claim re-verified against current source.
+A plan-scoped delta touching HellaJS cells only (no competitor claim changed) lands as written: verify each touched claim's `lib/` citation against source read in the same session and stop — no rewrite (root AGENTS.md §Folder structure → `plans/`: workers lack web access). Otherwise re-read all source files (the implementation may have changed), re-verify every citation, re-fetch competitor info, and rewrite as a fresh present-tense snapshot. No previous version exists from the reader's perspective: no carried framing, no changelog, no blindly preserved prose — each claim re-verified against current source.
 
 Run the prime handoff gate; evaluate the `feedback` trigger table literally.

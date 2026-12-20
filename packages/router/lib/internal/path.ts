@@ -41,3 +41,23 @@ export function buildPath(path: string, params: Params, query: Params): string {
         .join("&")}`
     : result;
 }
+
+/**
+ * Splits a route path at its first `?` — a query value may itself carry `?`
+ * (`?next=/a?b=1`), so only the first one separates path from query.
+ * @internal
+ * @param path Path with an optional query string.
+ * @returns The query-free path and the raw query string, undefined when absent.
+ */
+export function splitPath(path: string): [path: string, query: string | undefined] {
+  const q = path.indexOf("?");
+  return q === -1 ? [path, undefined] : [path.slice(0, q), path.slice(q + 1)];
+}
+
+/**
+ * Returns the path without its query string (everything after the first `?`).
+ * @internal
+ */
+export function stripQuery(path: string): string {
+  return splitPath(path)[0];
+}

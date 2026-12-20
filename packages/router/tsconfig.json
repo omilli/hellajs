@@ -3,5 +3,5 @@
   "compilerOptions": {
     "rootDir": "./lib"
   },
-  "include": ["./lib/**/*.ts", "lib/index.ts"]
+  "include": ["./lib/**/*.ts"]
 }

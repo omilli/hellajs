@@ -1,8 +1,8 @@
 ---
 title: "Isolate a global.window mock probe from listener-count probes in one scratch file: cleanupListener reads window at call time"
-description: "Replacing global.window with a mock between a router() init that attached a real popstate/hashchange listener and the next resetRouter()/re-init leaks that real listener — router.ts cleanupListener is `() => window.removeEventListener(eventType, handler)` and attachListeners guards the cleanup with `isFunction(window.removeEventListener)`, both resolved against whatever `window` is when they run, so the removal lands on the mock and the real listener stays; in a scratch file, put a window-mocking probe after every listener-counting probe (or give it its own file), and read a popstate double-fire after such a probe as the leak, not as the behavior under test."
+description: "Replacing global.window with a mock between a router() init that attached a real popstate/hashchange listener and the next resetRouter()/re-init leaks that real listener — router.ts cleanupListener is `() => window.removeEventListener(eventType, handler)`, resolved against whatever `window` is when it runs, so the removal lands on the mock and the real listener stays; in a scratch file, put a window-mocking probe after every listener-counting probe (or give it its own file), and read a popstate double-fire after such a probe as the leak, not as the behavior under test."
 tags: [router, tests, probe, window, mock, cleanupListener, popstate, leak, scratch, listener]
-confirmed: 2026-12-10
+confirmed: 2026-12-21
 ---
 
 # Why
@@ -21,8 +21,9 @@ taken before the mock was installed gave `popstateAfterReset=1`.
 
 # Evidence
 
-Read 2026-12-10: `packages/router/lib/router.ts` `attachListeners` — `if (cleanupListener &&
-isFunction(window.removeEventListener)) cleanupListener();` before attaching, then
+Read 2026-12-10, re-verified 2026-12-21: `packages/router/lib/router.ts` `attachListeners` — `if (cleanupListener)
+cleanupListener();` before attaching (the former `isFunction(window.removeEventListener)` conjunct was
+removed as a dead guard), then
 `window.addEventListener(eventType, handler); cleanupListener = () => window.removeEventListener(eventType,
 handler);` (an arrow over the global binding). `packages/router/lib/resetRouter.ts` `resetRouter()`
 calls `resetListeners()` → `cleanupListener?.()`. Scratch probe runs under the mid-flight `vp test`
