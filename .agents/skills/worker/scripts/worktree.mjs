@@ -343,16 +343,25 @@ function commandStatus(args) {
 
 /**
  * List every protocol worktree under `../hellajs-wt/` with its metadata.
+ *
+ * A prunable registration (its directory removed by hand, so git still lists
+ * it) is skipped with a warning instead of failing the whole listing — `list`
+ * is the merge runner's queue source and must survive one stale entry.
  */
 function commandList() {
   const found = [];
   for (const block of git(["worktree", "list", "--porcelain"]).split("\n\n")) {
-    const pathLine = block.split("\n").find((line) => line.startsWith("worktree "));
+    const lines = block.split("\n");
+    const pathLine = lines.find((line) => line.startsWith("worktree "));
     if (pathLine === undefined) {
       continue;
     }
     const path = pathLine.slice("worktree ".length);
     if (!path.startsWith(`${WT_ROOT}${sep}`)) {
+      continue;
+    }
+    if (lines.some((line) => /^prunable( |$)/.test(line))) {
+      process.stderr.write(`worktree.mjs: prunable worktree registration ${path} — skipped; run git worktree prune\n`);
       continue;
     }
     const slug = basename(path);
