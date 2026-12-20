@@ -9,7 +9,7 @@ beforeEach(() => {
 
 describe("dom", () => {
   describe("lifecycle", () => {
-    test("lifecycle execution order", () => {
+    test("fires beforeMount then afterMount at mount, and beforeUpdate then afterUpdate around a prop update", () => {
       const value = signal("initial");
       const callOrder: string[] = [];
       let receivedNode: Element | undefined;
@@ -40,7 +40,7 @@ describe("dom", () => {
       expect(callOrder).toEqual(["beforeMount", "afterMount", "beforeUpdate", "afterUpdate"]);
     });
 
-    test("destroy hooks and cleanup", () => {
+    test("unmount fires beforeDestroy then afterDestroy and drops the element state", () => {
       const callOrder: string[] = [];
       const clickHandler = vi.fn(() => {});
 
@@ -65,11 +65,11 @@ describe("dom", () => {
       expect(peekState(el)).toBeUndefined();
     });
 
-    test("nested hooks execute independently", () => {
+    test("parent and child hooks each fire at mount", () => {
       const parentCalls: string[] = [];
       const childCalls: string[] = [];
 
-      const app2 = mount(
+      const app = mount(
         <div
           id="parent"
           hook:beforeMount={() => parentCalls.push("beforeMount")}
@@ -86,15 +86,15 @@ describe("dom", () => {
       expect(parentCalls).toEqual(["beforeMount", "afterMount"]);
       expect(childCalls).toEqual(["beforeMount", "afterMount"]);
 
-      app2.flush();
+      app.flush();
       expect(parentCalls).toEqual(["beforeMount", "afterMount"]);
       expect(childCalls).toEqual(["beforeMount", "afterMount"]);
     });
 
-    test("deeply nested afterMount order", () => {
+    test("afterMount fires outermost-first through nested hooks", () => {
       const calls: string[] = [];
 
-      const app3 = mount(
+      const app = mount(
         <div id="grandparent" hook:afterMount={() => calls.push("grandparent")}>
           <div id="parent" hook:afterMount={() => calls.push("parent")}>
             <span hook:afterMount={() => calls.push("child")}>
@@ -104,7 +104,7 @@ describe("dom", () => {
         </div>,
       );
 
-      app3.flush();
+      app.flush();
       expect(calls).toEqual(["grandparent", "parent", "child", "grandchild"]);
     });
 
@@ -124,7 +124,7 @@ describe("dom", () => {
         </div>,
       );
 
-      expect(mounted).toHaveBeenCalledTimes(0);
+      expect(mounted).not.toHaveBeenCalled();
 
       show(true);
       flush();

@@ -1,8 +1,9 @@
-import { describe, test, expect, beforeEach } from "vite-plus/test";
-import { flush, signal } from "@hellajs/core";
+import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
+import { flush, scope, signal } from "@hellajs/core";
 import { resetTestState } from "@utils/test-helpers.js";
-import { mount } from "@hellajs/dom";
+import { mount, onError, peekState } from "@hellajs/dom";
 import type { TemplateBuildFn } from "@hellajs/dom";
+import { fallbackHandler } from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -10,10 +11,26 @@ beforeEach(() => {
 
 describe("dom", () => {
   describe("mount", () => {
-    test("mount renders synchronously outside any batch", () => {
-      mount(<div id="mount-sync">b</div>);
-      expect(document.getElementById("mount-sync")?.textContent).toBe("b");
+    test("mount returns a handle carrying container, flush, and unmount", () => {
+      const app = mount(<div>hello</div>);
+      expect(app.container).toBeInstanceOf(Element);
+      expect(typeof app.flush).toBe("function");
+      expect(typeof app.unmount).toBe("function");
     });
+
+    test("unmount tears down the subtree and removes the mounted node", () => {
+      const destroyOrder: string[] = [];
+      const app = mount(
+        <div hook:beforeDestroy={() => destroyOrder.push("beforeDestroy")}>content</div>,
+      );
+      app.flush();
+
+      app.unmount();
+
+      expect(destroyOrder).toEqual(["beforeDestroy"]);
+      expect(app.container.hasChildNodes()).toBe(false);
+    });
+
     test("mounts static HTML content", () => {
       mount(<div id="static">Hello</div>);
       expect(document.getElementById("static")?.textContent).toBe("Hello");
@@ -47,7 +64,7 @@ describe("dom", () => {
       expect(b.container.textContent).toBe("static textnested");
     });
 
-    test("creates nested element structures", () => {
+    test("mounts nested static children", () => {
       mount(
         <div id="nested-root">
           <span>Nested</span>
@@ -104,7 +121,7 @@ describe("dom", () => {
       expect(el.className).toBe("updated");
     });
 
-    test("handles computed values", () => {
+    test("an inline call expression re-derives when its signals change", () => {
       const a = signal(1);
       const b = signal(2);
 
@@ -123,7 +140,7 @@ describe("dom", () => {
       expect(el.textContent).toBe("10 + 20 = 30");
     });
 
-    test("conditionals rendering", () => {
+    test("a reactive ternary child swaps its node in place", () => {
       const show = signal(true);
 
       mount(
@@ -201,18 +218,6 @@ describe("dom", () => {
       expect(document.getElementById("null-prop")?.hasAttribute("readonly")).toBe(false);
     });
 
-    test("fragments render", () => {
-      mount(
-        <div id="frag-container">
-          <span>Static 1</span>
-          <span>Static 2</span>
-        </div>,
-      );
-
-      const container = document.getElementById("frag-container")!;
-      expect(container.querySelectorAll("span").length).toBe(2);
-    });
-
     test("dynamic fragments from signal items", () => {
       const items = signal(["a", "b"]);
 
@@ -231,6 +236,50 @@ describe("dom", () => {
       expect(() => mount(<div>test</div>, "#nonexistent")).toThrow(
         '[dom] mount: target "#nonexistent" not found in document',
       );
+    });
+
+    test("mount appends a raw Node child directly", () => {
+      const rawSpan = document.createElement("span");
+      rawSpan.id = "raw-node";
+      rawSpan.textContent = "raw";
+
+      mount(<div id="raw-parent">{rawSpan}</div>);
+      expect(document.querySelector("#raw-parent #raw-node")?.textContent).toBe("raw");
+    });
+
+    test("component scope transfers to mounted DOM element", () => {
+      const disposed = vi.fn(() => {});
+      const Comp = () => {
+        scope(() => {});
+        const node = <div id="scoped-comp">Comp</div>;
+        node.componentScope = disposed;
+        return node;
+      };
+
+      mount(
+        <div>
+          <Comp></Comp>
+        </div>,
+      );
+
+      const el = document.getElementById("scoped-comp")!;
+      expect(typeof peekState(el)?.componentScope).toBe("function");
+    });
+
+    test("error config transfers to element during mount", () => {
+      fallbackHandler();
+
+      const fallback = (_err: Error) => <span id="fallback">{_err.message}</span>;
+      mount(
+        <div id="boundary" error:boundary error:fallback={fallback}>
+          {() => {
+            throw new Error("mount error");
+          }}
+        </div>,
+      );
+
+      expect(document.getElementById("fallback")).not.toBeNull();
+      onError(null);
     });
   });
 });

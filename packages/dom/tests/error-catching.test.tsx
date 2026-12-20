@@ -1,9 +1,9 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
 import { flush, signal } from "@hellajs/core";
-import { resetTestState, setupContainer, suppressConsole, delay } from "@utils/test-helpers.js";
+import { resetTestState, setupContainer, delay } from "@utils/test-helpers.js";
 import { mount, onError } from "@hellajs/dom";
 import type { ErrorContext } from "@hellajs/dom";
-import { createList, fallbackHandler, getListTexts } from "./helpers";
+import { createList, fallbackHandler, getListTexts, withCapturedConsole } from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -12,8 +12,7 @@ beforeEach(() => {
 describe("dom", () => {
   describe("error catching", () => {
     test("handler throws is caught and logged", () => {
-      const suppressed = suppressConsole();
-      try {
+      const { errors } = withCapturedConsole(() => {
         onError(() => {
           throw new Error("Handler error");
         });
@@ -27,15 +26,10 @@ describe("dom", () => {
           </div>,
           container,
         );
-
-        expect(
-          suppressed.errors.some(
-            (e: unknown[]) => typeof e[0] === "string" && e[0].includes("handler threw"),
-          ),
-        ).toBe(true);
-      } finally {
-        suppressed.restore();
-      }
+      });
+      expect(
+        errors.some((e: unknown[]) => typeof e[0] === "string" && e[0].includes("handler threw")),
+      ).toBe(true);
     });
 
     test("resolveErrorConfig returns undefined when no config exists", () => {
@@ -85,36 +79,8 @@ describe("dom", () => {
       expect(container.textContent).toContain("Content");
     });
 
-    test("direct event handler is replaced when updated on same element", () => {
-      const calls: string[] = [];
-      onError(() => <span>E</span>);
-
-      const container = setupContainer();
-      const h1 = () => calls.push("h1");
-      const h2 = () => calls.push("h2");
-
-      mount(
-        <button id="btn" e:click={h1}>
-          X
-        </button>,
-        container,
-      );
-      (container.querySelector("#btn") as HTMLElement)!.click();
-      expect(calls).toEqual(["h1"]);
-
-      mount(
-        <button id="btn" e:click={h2}>
-          X
-        </button>,
-        container,
-      );
-      (container.querySelector("#btn") as HTMLElement)!.click();
-      expect(calls).toEqual(["h1", "h2"]);
-    });
-
     test("direct event handler error without boundary replaces element", () => {
-      const suppressed = suppressConsole();
-      try {
+      withCapturedConsole(() => {
         onError((error: Error) => <span>E: {error.message}</span>);
 
         const container = setupContainer();
@@ -137,14 +103,11 @@ describe("dom", () => {
         (container.querySelector("#btn") as HTMLElement)!.click();
 
         expect((container.querySelector("#btn") as HTMLElement)?.textContent).toBe("E: no config");
-      } finally {
-        suppressed.restore();
-      }
+      });
     });
 
     test("prevents infinite loop when handler re-triggers error on same boundary via direct event", () => {
-      const suppressed = suppressConsole();
-      try {
+      const { errors } = withCapturedConsole(() => {
         onError((error: Error, context: ErrorContext) => {
           if (error.message === "first") {
             const btn = context.element?.querySelector("button");
@@ -169,15 +132,10 @@ describe("dom", () => {
           </div>,
           container,
         );
-
-        expect(
-          suppressed.errors.some(
-            (e: unknown[]) => typeof e[0] === "string" && e[0].includes("infinite loop"),
-          ),
-        ).toBe(true);
-      } finally {
-        suppressed.restore();
-      }
+      });
+      expect(
+        errors.some((e: unknown[]) => typeof e[0] === "string" && e[0].includes("infinite loop")),
+      ).toBe(true);
     });
 
     test("effect error in registry.addEffect is caught", () => {
@@ -210,7 +168,7 @@ describe("dom", () => {
 
       const value = signal("a");
       const container = setupContainer();
-      const app1 = mount(
+      const app = mount(
         <div
           id="test"
           hook:beforeUpdate={() => {
@@ -221,7 +179,7 @@ describe("dom", () => {
         container,
       );
 
-      app1.flush();
+      app.flush();
       value("b");
       flush();
 
@@ -237,7 +195,7 @@ describe("dom", () => {
 
       const value = signal("a");
       const container = setupContainer();
-      const app2 = mount(
+      const app = mount(
         <div
           id="test"
           hook:afterUpdate={() => {
@@ -248,7 +206,7 @@ describe("dom", () => {
         container,
       );
 
-      app2.flush();
+      app.flush();
       value("b");
       flush();
 
@@ -296,7 +254,7 @@ describe("dom", () => {
 
       const value = signal("a");
       const container = setupContainer();
-      const app3 = mount(
+      const app = mount(
         <div
           id="test"
           hook:beforeUpdate={() => {
@@ -307,7 +265,7 @@ describe("dom", () => {
         container,
       );
 
-      app3.flush();
+      app.flush();
 
       value("b");
       flush();
@@ -323,7 +281,7 @@ describe("dom", () => {
 
       const value = signal("a");
       const container = setupContainer();
-      const app4 = mount(
+      const app = mount(
         <div
           id="test"
           hook:afterUpdate={() => {
@@ -334,7 +292,7 @@ describe("dom", () => {
         container,
       );
 
-      app4.flush();
+      app.flush();
 
       value("b");
       flush();

@@ -191,10 +191,10 @@ describe("dom", () => {
       await delay();
 
       const el = document.querySelector("test-complex")!;
-      expect(el.querySelector(".card-header h2, header h2")?.textContent).toBe("My Card");
+      expect(el.querySelector("header h2")?.textContent).toBe("My Card");
       expect(el.querySelector(".badge")?.textContent).toBe("0");
-      expect(el.querySelector(".actions button, nav button")?.textContent).toBe("Action");
-      expect(el.querySelector(".slotted p, section p")?.textContent).toBe("Default content");
+      expect(el.querySelector("nav.actions button")?.textContent).toBe("Action");
+      expect(el.querySelector("section.slotted p")?.textContent).toBe("Default content");
 
       el.querySelector<HTMLButtonElement>(".controls .btn")!.click();
       flush();

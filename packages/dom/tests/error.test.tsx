@@ -1,9 +1,9 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
 import { flush, signal } from "@hellajs/core";
-import { delay, resetTestState, setupContainer, suppressConsole } from "@utils/test-helpers.js";
+import { delay, resetTestState, setupContainer } from "@utils/test-helpers.js";
 import { mount, onError, Suspense } from "@hellajs/dom";
 import type { ErrorContext, TemplateBuildFn } from "@hellajs/dom";
-import { fallbackHandler } from "./helpers";
+import { fallbackHandler, withCapturedConsole } from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -240,9 +240,8 @@ describe("dom", () => {
       expect(container.textContent).toBe("Inner");
     });
 
-    test("handler returning null logs error without UI change", () => {
-      const suppressed = suppressConsole();
-      try {
+    test("handler returning null renders no fallback and does not log", () => {
+      const { errors } = withCapturedConsole(() => {
         const called = vi.fn(() => {});
         onError(() => {
           called();
@@ -260,12 +259,13 @@ describe("dom", () => {
         );
 
         expect(called).toHaveBeenCalledTimes(1);
-      } finally {
-        suppressed.restore();
-      }
+        expect(container.querySelector("#content")?.textContent).toBe("");
+        expect(container.querySelector("#content")).not.toBeNull();
+      });
+      expect(errors.length).toBe(0);
     });
 
-    test("works with JSX error: prefix", () => {
+    test("a flagged build's error:fallback wires its config before mount", () => {
       let capturedError: Error | null = null;
       onError((e) => {
         capturedError = e;
@@ -288,8 +288,7 @@ describe("dom", () => {
     });
 
     test("prevents infinite loop during mount error", () => {
-      const suppressed = suppressConsole();
-      try {
+      withCapturedConsole(() => {
         const calls = vi.fn(() => {});
 
         onError((error: Error, context: ErrorContext) => {
@@ -312,14 +311,11 @@ describe("dom", () => {
         );
 
         expect(calls).toHaveBeenCalledTimes(1);
-      } finally {
-        suppressed.restore();
-      }
+      });
     });
 
     test("prevents infinite loop during event error", () => {
-      const suppressed = suppressConsole();
-      try {
+      withCapturedConsole(() => {
         const calls = vi.fn(() => {});
 
         onError((error: Error, context: ErrorContext) => {
@@ -349,14 +345,11 @@ describe("dom", () => {
         if (btn) btn.click();
 
         expect(calls).toHaveBeenCalledTimes(1);
-      } finally {
-        suppressed.restore();
-      }
+      });
     });
 
     test("prevents infinite loop during update error", () => {
-      const suppressed = suppressConsole();
-      try {
+      withCapturedConsole(() => {
         const calls = vi.fn(() => {});
         const s = signal(false);
 
@@ -385,12 +378,10 @@ describe("dom", () => {
         app.flush();
 
         expect(calls).toHaveBeenCalledTimes(1);
-      } finally {
-        suppressed.restore();
-      }
+      });
     });
 
-    test("supports multiple handlers, first non-null wins", () => {
+    test("the first non-null handler result wins across handlers in registration order", () => {
       const order: string[] = [];
 
       onError(() => {
@@ -442,8 +433,7 @@ describe("dom", () => {
     });
 
     test("onError(null) clears all handlers", () => {
-      const suppressed = suppressConsole();
-      try {
+      const { errors } = withCapturedConsole(() => {
         onError(() => <span>H1</span>);
         onError(() => <span>H2</span>);
         onError(null);
@@ -457,12 +447,9 @@ describe("dom", () => {
           </div>,
           container,
         );
-
-        expect(suppressed.errors.length).toBeGreaterThan(0);
-        expect(suppressed.errors[0]![0]).toContain("[dom]");
-      } finally {
-        suppressed.restore();
-      }
+      });
+      expect(errors.length).toBeGreaterThan(0);
+      expect(errors[0]![0]).toContain("[dom]");
     });
 
     test("without boundary, fallback replaces error element content", () => {
@@ -485,8 +472,7 @@ describe("dom", () => {
     });
 
     test("bind error replaces element content when no boundary", () => {
-      const suppressed = suppressConsole();
-      try {
+      withCapturedConsole(() => {
         onError((error: Error) => <span>E: {error.message}</span>);
 
         const shouldThrow = signal(false);
@@ -513,12 +499,10 @@ describe("dom", () => {
         app.flush();
 
         expect(container.querySelector("#child")?.textContent).toBe("E: bind");
-      } finally {
-        suppressed.restore();
-      }
+      });
     });
 
-    test("useful for library integration (tracking + UI)", () => {
+    test("a null-returning tracker does not stop a later handler rendering the fallback", () => {
       const tracked: Error[] = [];
 
       const remove = onError((error: Error) => {

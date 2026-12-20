@@ -1,9 +1,9 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
 import { flush } from "@hellajs/core";
-import { delay, resetTestState } from "@utils/test-helpers.js";
+import { delay, resetTestState, deferred } from "@utils/test-helpers.js";
 import { hydrate, onError } from "@hellajs/dom";
 import type { TemplateBuildFn } from "@hellajs/dom";
-import { twoTargetContainer, twoTargetStreamed, suppressWarn, fallbackHandler } from "./helpers";
+import { twoTargetContainer, suppressWarn, fallbackHandler } from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -224,80 +224,44 @@ describe("dom", () => {
       expect(container.querySelector("#ur")?.textContent).toContain("server");
     });
 
-    test("re-suspends on the client when a suspense stage template never arrived", async () => {
-      const { container, client } = await twoTargetStreamed(`
-        import { Suspense } from "@hellajs/dom";
-        const App = () => (
-          <div>
-            <Suspense fallback={<p>loading</p>}>{() => Promise.resolve(<b>resolved</b>)}</Suspense>
-          </div>
-        );
-        const __out = { App };
-      `);
-      container.querySelector("template")?.remove();
-
-      suppressWarn(() => {
-        hydrate(client.App as TemplateBuildFn, container);
-      });
-      expect(container.textContent).toContain("loading");
-
-      await delay();
-
-      expect(container.querySelector("b")?.textContent).toBe("resolved");
-      expect(container.textContent).not.toContain("loading");
-      expect(container.textContent).not.toContain("[object");
-    });
-
-    test("bubbles a degradation rejection to onError and drops the fallback", async () => {
-      const { container, client } = await twoTargetStreamed(`
-        import { Suspense } from "@hellajs/dom";
-        import { signal } from "@hellajs/core";
-        const failNow = signal(false);
-        const App = () => (
-          <div>
-            <Suspense fallback={<p>loading</p>}>
-              {() => (failNow() ? Promise.reject(new Error("stage boom")) : Promise.resolve(<b>ok</b>))}
-            </Suspense>
-          </div>
-        );
-        const __out = { App, failNow };
-      `);
-      container.querySelector("template")?.remove();
-
-      const handler = vi.fn(() => null);
-      onError(handler);
-      (client.failNow as (v: boolean) => void)(true);
-      suppressWarn(() => {
-        hydrate(client.App as TemplateBuildFn, container);
-      });
-      // a synchronously-rejected promise chains .then(f).catch(g) over two microtask hops —
-      // delay(0) crosses a macrotask boundary, draining the pending microtask queue before firing
-      await delay(0);
-
-      expect(handler).toHaveBeenCalledTimes(1);
-      expect(container.textContent).not.toContain("loading");
-      expect(container.textContent).not.toContain("[object");
-      onError(null);
-    });
-
-    test("adopts inline children without re-suspending under non-streamed ssr", async () => {
+    test("throws the mismatch error on a root tag mismatch", async () => {
       const { container, client } = await twoTargetContainer(`
-        import { Suspense } from "@hellajs/dom";
-        const App = () => (
-          <div>
-            <Suspense fallback={<p>loading</p>}>{<b id="nb">inline</b>}</Suspense>
-          </div>
-        );
+        const App = () => <div id="root">content</div>;
         const __out = { App };
       `);
+      container.innerHTML = `<span id="root">server-span</span>`;
 
-      const { warnings } = suppressWarn(() => {
-        hydrate(client.App as TemplateBuildFn, container);
-      });
+      // The flagged adoption contract: a root claim against a mismatching server element is
+      // divergence — the walker-era warn + subtree-replace does not exist for imperative roots.
+      expect(() =>
+        suppressWarn(() => {
+          hydrate(client.App as TemplateBuildFn, container);
+        }),
+      ).toThrow("[dom] hydrate: unmatched server DOM for imperative root");
+    });
 
-      expect(container.querySelectorAll("#nb")).toHaveLength(1);
-      expect(container.textContent).toContain("inline");
-      expect(warnings.length).toBe(0);
+    test("throws the mismatch error when a claimed child has no server node", async () => {
+      const { container, client } = await twoTargetContainer(`
+        import { signal } from "@hellajs/core";
+        const cls = signal("c");
+        const App = () => (
+          <div id="root">
+            <span id="s" class={cls}>
+              x
+            </span>
+          </div>
+        );
+        const __out = { App, cls };
+      `);
+      container.innerHTML = `<div id="root"></div>`;
+
+      // The flagged adoption contract: a claim with no matching server node is divergence —
+      // the walker-era warn + fresh-mount degradation does not exist for imperative roots.
+      expect(() =>
+        suppressWarn(() => {
+          hydrate(client.App as TemplateBuildFn, container);
+        }),
+      ).toThrow("[dom] hydrate: unmatched server DOM for imperative root");
     });
 
     test("throws the mismatch error when a non-static element's tag mismatches the server HTML", async () => {
@@ -371,11 +335,8 @@ describe("dom", () => {
         const __out = { App };
       `);
       container.innerHTML = "<div>server</div>";
-      let resolveHydrate: () => void = () => {};
-      const slow = () =>
-        new Promise<void>((resolve) => {
-          resolveHydrate = resolve;
-        }).then(() => client.App as TemplateBuildFn);
+      const { promise, resolve: resolveHydrate } = deferred<void>();
+      const slow = () => promise.then(() => client.App as TemplateBuildFn);
 
       const handle = hydrate(slow, container);
       handle.unmount();

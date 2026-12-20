@@ -1,7 +1,8 @@
 import { describe, test, expect, beforeEach } from "vite-plus/test";
-import { delay, resetTestState, suppressConsole } from "@utils/test-helpers.js";
+import { delay, resetTestState, deferred } from "@utils/test-helpers.js";
 import { mount, Lazy } from "@hellajs/dom";
 import type { HellaNode, LazyOptions } from "@hellajs/dom";
+import { withCapturedConsoleAsync } from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -18,19 +19,8 @@ describe("dom", () => {
       ).toThrow("[dom] Lazy: loader must be a function");
     });
 
-    test("async component functions render via mount", async () => {
-      const AsyncComponent = async () => <div id="async-comp">Async</div>;
-      mount(AsyncComponent);
-      expect(document.body.textContent).not.toContain("Async");
-      await delay();
-      expect(document.getElementById("async-comp")?.textContent).toBe("Async");
-    });
-
     test("shows loading state while loading, then success content", async () => {
-      let resolveComponent!: (component: () => HellaNode) => void;
-      const successPromise = new Promise((resolve) => {
-        resolveComponent = resolve;
-      });
+      const { promise: successPromise, resolve: resolveComponent } = deferred<() => HellaNode>();
       const AsyncComponent = () => <div>Success</div>;
       const loading = <div>Loading...</div>;
 
@@ -53,10 +43,7 @@ describe("dom", () => {
     });
 
     test("shows success content after async component loads", async () => {
-      let resolveComponent!: (component: () => HellaNode) => void;
-      const successPromise = new Promise((resolve) => {
-        resolveComponent = resolve;
-      });
+      const { promise: successPromise, resolve: resolveComponent } = deferred<() => HellaNode>();
       const AsyncComponent = () => <div>Success</div>;
 
       mount(
@@ -94,8 +81,7 @@ describe("dom", () => {
     });
 
     test("logs and renders nothing when the loader rejects with no fallback", async () => {
-      const suppressed = suppressConsole();
-      try {
+      const { errors } = await withCapturedConsoleAsync(async () => {
         mount(
           <div id="container">
             <Lazy loader={() => Promise.reject(new Error("boom"))}></Lazy>
@@ -108,13 +94,11 @@ describe("dom", () => {
         await delay(0);
 
         expect(container.textContent).toBe("");
-        expect(suppressed.errors).toHaveLength(1);
-        const logged = suppressed.errors[0] as unknown[];
-        expect(logged[0]).toBe("[dom] Lazy:");
-        expect(logged[1]).toBeInstanceOf(Error);
-      } finally {
-        suppressed.restore();
-      }
+      });
+      expect(errors).toHaveLength(1);
+      const logged = errors[0] as unknown[];
+      expect(logged[0]).toBe("[dom] Lazy:");
+      expect(logged[1]).toBeInstanceOf(Error);
     });
 
     test("forwards props to loaded component", async () => {
@@ -127,10 +111,8 @@ describe("dom", () => {
         );
       };
 
-      let resolveLoader!: (comp: typeof ProfileComponent) => void;
-      const loaderPromise = new Promise<typeof ProfileComponent>((r) => {
-        resolveLoader = r;
-      });
+      const { promise: loaderPromise, resolve: resolveLoader } =
+        deferred<typeof ProfileComponent>();
 
       mount(
         <div id="container">
@@ -172,33 +154,8 @@ describe("dom", () => {
       expect(container.textContent).toContain("Error!");
     });
 
-    test("bare minimum with no loading or fallback", async () => {
-      let resolveComponent!: () => void;
-      const promise = new Promise<void>((r) => {
-        resolveComponent = r;
-      });
-
-      mount(
-        <div id="container">
-          <Lazy loader={() => promise.then(() => <span>Done</span>)}></Lazy>
-        </div>,
-      );
-
-      const container = document.getElementById("container")!;
-      expect(container.textContent).toBe("");
-
-      resolveComponent();
-      await promise;
-      await delay(0);
-
-      expect(container.textContent).toBe("Done");
-    });
-
     test("prevents rendering when unmounted during load", async () => {
-      let resolveComponent!: (val: () => HellaNode) => void;
-      const pendingPromise = new Promise<() => HellaNode>((resolve) => {
-        resolveComponent = resolve;
-      });
+      const { promise: pendingPromise, resolve: resolveComponent } = deferred<() => HellaNode>();
       const AsyncComponent = () => <div>Should not render</div>;
 
       const app = mount(
@@ -223,10 +180,7 @@ describe("dom", () => {
     });
 
     test("prevents fallback rendering when unmounted during failed load", async () => {
-      let rejectLoader!: (err: Error) => void;
-      const pendingPromise = new Promise<never>((_, reject) => {
-        rejectLoader = reject;
-      });
+      const { promise: pendingPromise, reject: rejectLoader } = deferred<never>();
 
       const app = mount(
         <div id="container">
@@ -252,10 +206,7 @@ describe("dom", () => {
 
     test("passes abort signal to loader and aborts on cleanup", async () => {
       let receivedSignal: AbortSignal | undefined;
-      let resolveComponent!: (val: () => HellaNode) => void;
-      const pendingPromise = new Promise<() => HellaNode>((resolve) => {
-        resolveComponent = resolve;
-      });
+      const { promise: pendingPromise, resolve: resolveComponent } = deferred<() => HellaNode>();
       const AsyncComponent = () => <div>Content</div>;
 
       const app = mount(

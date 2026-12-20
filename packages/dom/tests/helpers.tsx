@@ -1,9 +1,11 @@
-import { setupContainer, compileJsx, runCompiledModule } from "@utils/test-helpers.js";
-import { ForEach, onError } from "@hellajs/dom";
+import { vi, expect } from "vite-plus/test";
+import { signal } from "@hellajs/core";
+import * as coreNs from "@hellajs/core";
+import { setupContainer, compileJsx, runCompiledModule, delay } from "@utils/test-helpers.js";
+import { ForEach, onError, peekState } from "@hellajs/dom";
+import * as domNs from "@hellajs/dom";
 import { ssr } from "@hellajs/ssr";
 import * as domRuntimeNs from "@hellajs/dom/runtime";
-import * as domNs from "@hellajs/dom";
-import * as coreNs from "@hellajs/core";
 import * as domFeatureErrorsNs from "@hellajs/dom/features/errors";
 import * as domFeatureHooksNs from "@hellajs/dom/features/hooks";
 import * as domFeatureDirectNs from "@hellajs/dom/features/direct-events";
@@ -11,6 +13,13 @@ import * as domFeatureRawNs from "@hellajs/dom/features/raw";
 import * as domFeatureNamespacesNs from "@hellajs/dom/features/namespaces";
 import * as domFeatureCustomElementsNs from "@hellajs/dom/features/custom-elements";
 import type { HellaChild, HellaNode } from "@hellajs/dom";
+
+/** ForEach fixture row: `id` keys the row, `name`/`label` render as text. */
+export interface TestItem {
+  id: number;
+  name?: string;
+  label?: string;
+}
 
 /**
  * Renders `items` through ForEach inside a `<ul>` — the default renderer wraps each item in a keyed
@@ -57,22 +66,89 @@ export const fallbackHandler = (def: JSX.Element | (() => JSX.Element) | null = 
   );
 
 /**
- * Suppresses `console.warn` for the duration of `fn`, restoring it afterward even if `fn` throws.
- * Captured warnings are returned for assertion. Use this instead of a bare save/restore pair so a
- * failing assertion between them cannot leak the stub into later files (guides/tests.md §Patched browser globals).
+ * A signal-reading effect body with its call tracker — the component-scope disposal fixture.
+ * `initial` seeds the signal (`0` by default); write `count`, drain, then assert `runs`.
  */
-export const suppressWarn = <T,>(fn: () => T): { result: T; warnings: unknown[][] } => {
-  const orig = console.warn;
-  const warnings: unknown[][] = [];
+export const trackedEffect = <T = number,>(initial: T = 0 as T) => {
+  const count = signal(initial);
+  const runs = vi.fn(() => {});
+  return {
+    count,
+    runs,
+    body: () => {
+      runs();
+      count();
+    },
+  };
+};
+
+/** Microtask-hop poll until the node's ElementState is gone, then the mirror assert
+ * (guides/tests.md §Async Tests — never a macrotask wait between staged removals). */
+export const awaitCleaned = async (node: Node): Promise<void> => {
+  for (let __i = 0; __i < 50; __i++) {
+    if (peekState(node) === undefined) break;
+    await delay();
+  }
+  expect(peekState(node)).toBeUndefined();
+};
+/** The positive twin — polls until the node carries state, then asserts it does. */
+export const untilState = async (node: Node): Promise<void> => {
+  for (let __i = 0; __i < 50; __i++) {
+    if (peekState(node) !== undefined) break;
+    await delay();
+  }
+  expect(peekState(node)).toBeDefined();
+};
+
+/**
+ * Runs fn with console.error/console.warn captured, restoring both even on throw. The async
+ * twin keeps the capture alive across the body's awaits (a sync finally would restore early).
+ */
+export const withCapturedConsole = <T,>(
+  fn: () => T,
+): { result: T; errors: unknown[][]; warns: unknown[][] } => {
+  const origError = console.error;
+  const origWarn = console.warn;
+  const errors: unknown[][] = [];
+  const warns: unknown[][] = [];
+  console.error = (...args: unknown[]) => {
+    errors.push(args);
+  };
   console.warn = (...args: unknown[]) => {
-    warnings.push(args);
+    warns.push(args);
   };
   try {
-    const result = fn();
-    return { result, warnings };
+    return { result: fn(), errors, warns };
   } finally {
-    console.warn = orig;
+    console.error = origError;
+    console.warn = origWarn;
   }
+};
+/** The async twin of {@link withCapturedConsole}. */
+export const withCapturedConsoleAsync = async <T,>(
+  fn: () => Promise<T>,
+): Promise<{ result: T; errors: unknown[][]; warns: unknown[][] }> => {
+  const origError = console.error;
+  const origWarn = console.warn;
+  const errors: unknown[][] = [];
+  const warns: unknown[][] = [];
+  console.error = (...args: unknown[]) => {
+    errors.push(args);
+  };
+  console.warn = (...args: unknown[]) => {
+    warns.push(args);
+  };
+  try {
+    return { result: await fn(), errors, warns };
+  } finally {
+    console.error = origError;
+    console.warn = origWarn;
+  }
+};
+/** {@link withCapturedConsole} returning only the warnings — the mismatch-degrade assertions' shape. */
+export const suppressWarn = <T,>(fn: () => T): { result: T; warnings: unknown[][] } => {
+  const { result, warns } = withCapturedConsole(fn);
+  return { result, warnings: warns };
 };
 
 /**
@@ -132,6 +208,28 @@ export const TWO_TARGET_MODULES: Record<string, unknown> = {
 };
 
 /**
+ * Compiles `source` at both targets and runs each arm through `runCompiledModule` with the given
+ * binding table (plus `__HELLA_ARM`). Server-first so the client arm is always the live module.
+ */
+export const compileTwoTarget = async (
+  source: string,
+  modules: Record<string, unknown> = TWO_TARGET_MODULES,
+  outName = "__out",
+): Promise<{ server: Record<string, unknown>; client: Record<string, unknown> }> => {
+  const server = runCompiledModule(
+    await compileJsx(source),
+    { ...modules, __HELLA_ARM: "server" },
+    outName,
+  ) as Record<string, unknown>;
+  const client = runCompiledModule(
+    await compileJsx(source, { target: "dom" }),
+    { ...modules, __HELLA_ARM: "client" },
+    outName,
+  ) as Record<string, unknown>;
+  return { server, client };
+};
+
+/**
  * Compiles one app source at both plugin targets — the wrapper's per-environment split, in-test:
  * the server arm (default ast) feeds `ssrContainer` (marker-bearing server HTML); the client arm
  * (target "dom") yields the flagged build `hydrate` consumes. The source's last statement binds
@@ -150,21 +248,12 @@ export const twoTargetContainer = async (
   client: Record<string, unknown>;
   server: Record<string, unknown>;
 }> => {
-  const serverOut = runCompiledModule(
-    await compileJsx(source),
-    { ...TWO_TARGET_MODULES, __HELLA_ARM: "server" },
-    outName,
-  ) as Record<string, unknown>;
-  const serverApp = serverOut.App;
+  const { server, client } = await compileTwoTarget(source, TWO_TARGET_MODULES, outName);
+  const serverApp = server.App;
   // An async component arm resolves to its AST only after awaiting — ssr needs the node.
   const serverNode =
     typeof serverApp === "function" ? await (serverApp as () => unknown)() : serverApp;
-  const client = runCompiledModule(
-    await compileJsx(source, { target: "dom" }),
-    { ...TWO_TARGET_MODULES, __HELLA_ARM: "client" },
-    outName,
-  ) as Record<string, unknown>;
-  return { container: ssrContainer(serverNode as HellaNode), client, server: serverOut };
+  return { container: ssrContainer(serverNode as HellaNode), client, server };
 };
 
 /** {@link twoTargetContainer} with the `ssr.async()` fill — awaited regions (Lazy loaders, Promise getters) resolved in the server HTML. */
@@ -176,22 +265,13 @@ export const twoTargetAsyncContainer = async (
   client: Record<string, unknown>;
   server: Record<string, unknown>;
 }> => {
-  const serverOut = runCompiledModule(
-    await compileJsx(source),
-    { ...TWO_TARGET_MODULES, __HELLA_ARM: "server" },
-    outName,
-  ) as Record<string, unknown>;
-  const serverApp = serverOut.App;
+  const { server, client } = await compileTwoTarget(source, TWO_TARGET_MODULES, outName);
+  const serverApp = server.App;
   const serverNode =
     typeof serverApp === "function" ? await (serverApp as () => unknown)() : serverApp;
-  const client = runCompiledModule(
-    await compileJsx(source, { target: "dom" }),
-    { ...TWO_TARGET_MODULES, __HELLA_ARM: "client" },
-    outName,
-  ) as Record<string, unknown>;
   const container = setupContainer();
   container.innerHTML = await ssr.async(serverNode as HellaNode);
-  return { container, client, server: serverOut };
+  return { container, client, server };
 };
 
 /** {@link twoTargetContainer} with the `ssr.stream()` fill — streaming HTML (Suspense fallbacks, sentinels, staged templates). */
@@ -203,15 +283,6 @@ export const twoTargetStreamed = async (
   client: Record<string, unknown>;
   server: Record<string, unknown>;
 }> => {
-  const server = runCompiledModule(
-    await compileJsx(source),
-    { ...TWO_TARGET_MODULES, __HELLA_ARM: "server" },
-    outName,
-  ) as Record<string, unknown>;
-  const client = runCompiledModule(
-    await compileJsx(source, { target: "dom" }),
-    { ...TWO_TARGET_MODULES, __HELLA_ARM: "client" },
-    outName,
-  ) as Record<string, unknown>;
+  const { server, client } = await compileTwoTarget(source, TWO_TARGET_MODULES, outName);
   return { container: await streamContainer(server.App as HellaNode), client, server };
 };

@@ -2,7 +2,7 @@
 title: Treat ForEach explicit-key row content as frozen snapshots
 description: ForEach rows keyed by key extractor, node key, or item.id reuse their live node regardless of item reference, so use-callback reads of plain item properties resolve once and never update on toggle/replace writes.
 tags: [dom, ForEach, keyed reconciliation, row content, snapshot, e2e]
-confirmed: 2026-12-13
+confirmed: 2026-12-15
 ---
 # Why
 
@@ -29,7 +29,7 @@ key identity regardless of item reference"; "a retained node keeps the closures
 it was built with") and `packages/dom/docs/api/foreach.mdx` ("Changes Flow
 Through Signals": "A new item object with the same key does not change what the
 node shows, so put changing content in signals inside the item."). Unit tests:
-`packages/dom/tests/foreach.test.tsx` (`"extractor reuses the node for a
+`packages/dom/tests/foreach-keys.test.tsx` (`"extractor reuses the node for a
 same-key different-item reference"`, `"key-only reconciliation reuses DOM nodes
 and preserves signal children"`). Example & empirical: `examples/todo/src/main.tsx`
 keys rows with `key={todo.id}` and replaces toggled items via immutable

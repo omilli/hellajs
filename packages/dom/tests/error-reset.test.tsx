@@ -81,39 +81,6 @@ describe("dom", () => {
       expect(resetFn).toBeUndefined();
     });
 
-    test("reset can be called multiple times", () => {
-      const shouldThrow = signal(true);
-      let resetFn: (() => void) | undefined;
-
-      const errorHandler = vi.fn((_error: Error, context: { reset?: () => void }) => {
-        if (!resetFn) resetFn = context.reset;
-        return <span>Error #{errorHandler.mock.calls.length}</span>;
-      });
-      onError(errorHandler);
-
-      const container = setupContainer();
-      const app = mount(
-        <div error:fallback={() => <span>F</span>}>
-          {() => {
-            if (shouldThrow()) throw new Error("oops");
-            return <span>OK</span>;
-          }}
-        </div>,
-        container,
-      );
-
-      expect(container.textContent).toBe("Error #1");
-
-      resetFn!();
-      app.flush();
-      expect(container.textContent).toBe("Error #2");
-
-      shouldThrow(false);
-      resetFn!();
-      app.flush();
-      expect(container.textContent).toBe("OK");
-    });
-
     test("same reset function restores content across multiple calls", () => {
       const shouldThrow = signal(true);
       let firstReset: (() => void) | undefined;

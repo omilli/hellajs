@@ -3,6 +3,7 @@ import { flush, signal } from "@hellajs/core";
 import { delay, resetTestState } from "@utils/test-helpers.js";
 import { mount, ForEach, registry, queueCounts, peekState } from "@hellajs/dom";
 import type { HellaElement } from "@hellajs/dom";
+import { awaitCleaned, trackedEffect } from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -77,8 +78,7 @@ describe("dom", () => {
     });
 
     test("re-attached cleaned root unmarks — fresh state under it disposes on removal", async () => {
-      const count = signal(0);
-      const runs = vi.fn(() => {});
+      const { count, runs, body } = trackedEffect();
       const items = signal([1]);
       mount(
         <ul>
@@ -102,18 +102,11 @@ describe("dom", () => {
       ul.append(row); // addition record — the climb unmarks the root
       const span = document.createElement("span");
       row.append(span);
-      registry.addEffect(span, () => {
-        runs();
-        count();
-      });
+      registry.addEffect(span, body);
       expect(runs).toHaveBeenCalledTimes(1);
 
       row.remove();
-      for (let i = 0; i < 50; i++) {
-        if (peekState(span) === undefined) break;
-        await delay();
-      }
-      expect(peekState(span)).toBeUndefined(); // the walk found the state — the root was unmarked
+      await awaitCleaned(span); // the walk found the state — the root was unmarked
 
       count(1);
       flush();
@@ -121,8 +114,7 @@ describe("dom", () => {
     });
 
     test("unmark climb passes unmarked intermediates — cleaned grandparent's fresh descendant state disposes", async () => {
-      const count = signal(0);
-      const runs = vi.fn(() => {});
+      const { count, runs, body } = trackedEffect();
       const items = signal([1]);
       mount(
         <ul>
@@ -150,18 +142,11 @@ describe("dom", () => {
       gp.append(mid);
       ul.append(holder);
       holder.append(gp); // re-attach beneath the unmarked parent
-      registry.addEffect(span, () => {
-        runs();
-        count();
-      });
+      registry.addEffect(span, body);
       expect(runs).toHaveBeenCalledTimes(1);
 
       gp.remove();
-      for (let i = 0; i < 50; i++) {
-        if (peekState(span) === undefined) break;
-        await delay();
-      }
-      expect(peekState(span)).toBeUndefined(); // climb unmarked gp through the unmarked intermediates
+      await awaitCleaned(span); // climb unmarked gp through the unmarked intermediates
 
       count(1);
       flush();
@@ -169,8 +154,7 @@ describe("dom", () => {
     });
 
     test("external removal still disposes effects in hook-free apps", async () => {
-      const count = signal(0);
-      const runs = vi.fn(() => {});
+      const { count, runs, body } = trackedEffect();
 
       mount(
         <div id="host">
@@ -178,18 +162,11 @@ describe("dom", () => {
         </div>,
       );
       const target = document.getElementById("target")! as HellaElement;
-      registry.addEffect(target, () => {
-        runs();
-        count();
-      });
+      registry.addEffect(target, body);
       expect(runs).toHaveBeenCalledTimes(1);
 
       target.parentNode!.removeChild(target);
-      for (let i = 0; i < 50; i++) {
-        if (peekState(target) === undefined) break;
-        await delay();
-      }
-      expect(peekState(target)).toBeUndefined();
+      await awaitCleaned(target);
 
       count(1);
       flush();

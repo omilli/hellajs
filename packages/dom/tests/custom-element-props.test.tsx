@@ -1,24 +1,27 @@
 import { describe, test, expect, beforeEach } from "vite-plus/test";
 import { resetTestState } from "@utils/test-helpers.js";
 import { mount } from "@hellajs/dom";
-// Template clones upgrade defined custom elements only when the feature is loaded —
-// the compiler emits this import for any program with hyphenated tag names; this suite
-// compiles `<x-chart>` through the plugin, so it carries the same import.
-import "@hellajs/dom/features/custom-elements";
+
+// No explicit feature import by design: the compiler emits the custom-elements side-effect import
+// for any program with hyphenated tag names, and both tags here compile through the plugin. The
+// `<my-icon>` clone upgrading at all is the proof that the emission carries it.
 
 class MockChart extends HTMLElement {
   data: { series: number[] } | null = null;
   rows: unknown[] = [];
 }
 
+class MockIcon extends HTMLElement {}
+
 customElements.define("x-chart", MockChart);
+customElements.define("my-icon", MockIcon);
 
 beforeEach(() => {
   resetTestState();
 });
 
 describe("dom", () => {
-  describe("custom element property props", () => {
+  describe("custom element props", () => {
     test("assigns an object prop to the element property on a defined custom element", () => {
       const points = { series: [1, 2, 3] };
       mount(<x-chart id="chart" data={points}></x-chart>);
@@ -52,6 +55,12 @@ describe("dom", () => {
       mount(<div id="el" data-config={{ mode: "fast" }}></div>);
 
       expect(document.getElementById("el")!.getAttribute("data-config")).toBe("[object Object]");
+    });
+
+    test("compiles a hyphenated tag whose template clone upgrades to the defined element", () => {
+      mount(<my-icon id="icon"></my-icon>);
+
+      expect(document.getElementById("icon")).toBeInstanceOf(MockIcon);
     });
   });
 });

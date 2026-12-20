@@ -41,35 +41,41 @@ describe("dom", () => {
 
     test("sets static and reactive attributes", () => {
       const isActive = signal(false);
-      const inputValue = signal("initial");
 
       $collection("#app").attr({
         "data-static": "value",
         class: () => (isActive() ? "active" : "inactive"),
       });
 
-      $collection("#text-input").text(inputValue);
-
       const app = document.getElementById("app")!;
-      const input = document.getElementById("text-input") as HTMLInputElement;
 
       expect(app.getAttribute("data-static")).toBe("value");
       expect(app.className).toBe("inactive");
-      expect(input.value).toBe("initial");
-      expect(input.textContent).toBe("");
 
       isActive(true);
-      inputValue("updated");
       flush();
 
       expect(app.className).toBe("active");
+    });
+
+    test("routes text to an input's value", () => {
+      const inputValue = signal("initial");
+
+      $collection("#text-input").text(inputValue);
+
+      const input = document.getElementById("text-input") as HTMLInputElement;
+
+      expect(input.value).toBe("initial");
+      expect(input.textContent).toBe("");
+
+      inputValue("updated");
+      flush();
+
       expect(input.value).toBe("updated");
     });
 
     test("attaches event handlers with context", () => {
-      const clickHandler = vi.fn((text: string) => {
-        void text;
-      });
+      const clickHandler = vi.fn<(text: string) => void>(() => {});
 
       $collection(".item").on("click", function (this: Element) {
         clickHandler(this.textContent);
@@ -206,16 +212,13 @@ describe("dom", () => {
       $collection(".scheduled").text("test");
       expect(multiSelectors.size).toBe(1);
 
-      checkMultiSelectors();
-
-      await delay(10);
-
       const div = document.createElement("div");
       div.className = "scheduled";
       document.body.appendChild(div);
-
-      checkMultiSelectors();
-      await delay(10);
+      for (let __i = 0; __i < 50; __i++) {
+        if (div.textContent === "test") break;
+        await delay();
+      }
 
       expect(div.textContent).toBe("test");
     });

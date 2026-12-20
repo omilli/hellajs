@@ -14,4 +14,4 @@ The memory skill's Step 3 says the auto-resolver "still targets the main repo's 
 
 # Ritual
 
-Run the allocator from inside the worktree and verify with `ls memory/<id>-*` there. Hand-written entries take the carried set's next free ID. The stale clause lives in the memory skill's Step 3.
+Run the allocator from inside the worktree and verify with `ls memory/<id>-*` there. Hand-written entries take the carried set's next free ID. The memory skill's Step 3 carried the stale resolver clause until its 2026-12-15 correction.

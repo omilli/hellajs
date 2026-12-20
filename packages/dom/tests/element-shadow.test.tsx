@@ -72,20 +72,16 @@ describe("dom", () => {
       expect(cleanup).toHaveBeenCalledTimes(1);
     });
 
-    test("renders to light DOM when no options or an empty options object is given", async () => {
-      element("shadow-default", () => <span>light</span>);
-      element("shadow-empty", () => <span>light</span>, {});
-
-      resetTestState("<shadow-default></shadow-default><shadow-empty></shadow-empty>");
+    test.each([
+      ["no options", "shadow-default", undefined],
+      ["an empty options object", "shadow-empty", {}],
+    ] as const)("renders to light DOM with %s", async (_, tag, options) => {
+      element(tag, () => <span>light</span>, options);
+      resetTestState(`<${tag}></${tag}>`);
       await delay();
-
-      const plain = document.querySelector("shadow-default")!;
-      expect(plain.shadowRoot).toBeNull();
-      expect(plain.querySelector("span")?.textContent).toBe("light");
-
-      const empty = document.querySelector("shadow-empty")!;
-      expect(empty.shadowRoot).toBeNull();
-      expect(empty.querySelector("span")?.textContent).toBe("light");
+      const el = document.querySelector(tag)!;
+      expect(el.shadowRoot).toBeNull();
+      expect(el.querySelector("span")?.textContent).toBe("light");
     });
 
     test("renders into a closed shadow root that stays unreachable via el.shadowRoot", async () => {

@@ -3,6 +3,7 @@ import { flush, signal } from "@hellajs/core";
 import { delay, resetTestState } from "@utils/test-helpers.js";
 import { mount, registry } from "@hellajs/dom";
 import type { HellaElement } from "@hellajs/dom";
+import { trackedEffect } from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -10,9 +11,8 @@ beforeEach(() => {
 
 describe("dom", () => {
   describe("registry", () => {
-    test("effect is disposed when element is removed from DOM", () => {
-      const count = signal(0);
-      const effectRuns = vi.fn(() => {});
+    test("effect is disposed when its element unmounts", () => {
+      const { count, runs, body } = trackedEffect();
 
       const app = mount(
         <div id="container">
@@ -21,41 +21,30 @@ describe("dom", () => {
       );
 
       const target = document.getElementById("target")! as HellaElement;
-      registry.addEffect(target, () => {
-        effectRuns();
-        count();
-      });
+      registry.addEffect(target, body);
 
-      expect(effectRuns).toHaveBeenCalledTimes(1);
+      expect(runs).toHaveBeenCalledTimes(1);
 
       count(1);
       flush();
-      expect(effectRuns).toHaveBeenCalledTimes(2);
+      expect(runs).toHaveBeenCalledTimes(2);
 
       app.unmount();
 
       count(2);
       flush();
-      expect(effectRuns).toHaveBeenCalledTimes(2);
+      expect(runs).toHaveBeenCalledTimes(2);
     });
 
     test("multiple effects on element all dispose on cleanup", () => {
-      const countA = signal(0);
-      const countB = signal(0);
-      const runsA = vi.fn(() => {});
-      const runsB = vi.fn(() => {});
+      const { count: countA, runs: runsA, body: bodyA } = trackedEffect();
+      const { count: countB, runs: runsB, body: bodyB } = trackedEffect();
 
       const app = mount(<div id="multi-effect">Content</div>);
       const el = document.getElementById("multi-effect")! as HellaElement;
 
-      registry.addEffect(el, () => {
-        runsA();
-        countA();
-      });
-      registry.addEffect(el, () => {
-        runsB();
-        countB();
-      });
+      registry.addEffect(el, bodyA);
+      registry.addEffect(el, bodyB);
 
       expect(runsA).toHaveBeenCalledTimes(1);
       expect(runsB).toHaveBeenCalledTimes(1);
@@ -72,14 +61,14 @@ describe("dom", () => {
     test("multiple hooks of same type all execute in order", () => {
       const calls: string[] = [];
 
-      const app1 = mount(<div id="stacked">Content</div>);
+      const app = mount(<div id="stacked">Content</div>);
       const el = document.getElementById("stacked")! as HellaElement;
 
       registry.addHook(el, "afterMount", () => calls.push("first"));
       registry.addHook(el, "afterMount", () => calls.push("second"));
       registry.addHook(el, "afterMount", () => calls.push("third"));
 
-      app1.flush();
+      app.flush();
 
       expect(calls).toEqual(["first", "second", "third"]);
     });
@@ -123,14 +112,14 @@ describe("dom", () => {
     test("afterMount hook receives element as argument", () => {
       let receivedEl: Element | undefined;
 
-      const app2 = mount(<div id="hook-arg">Content</div>);
+      const app = mount(<div id="hook-arg">Content</div>);
       const el = document.getElementById("hook-arg")! as HellaElement;
 
       registry.addHook(el, "afterMount", (node) => {
         receivedEl = node;
       });
 
-      app2.flush();
+      app.flush();
 
       expect(receivedEl).toBe(el);
     });
@@ -150,8 +139,7 @@ describe("dom", () => {
     });
 
     test("moved elements are not cleaned up", async () => {
-      const runsEffect = vi.fn(() => {});
-      const count = signal(0);
+      const { count, runs, body } = trackedEffect();
 
       mount(
         <div>
@@ -163,12 +151,9 @@ describe("dom", () => {
       );
 
       const moveable = document.getElementById("moveable")! as HellaElement;
-      registry.addEffect(moveable, () => {
-        runsEffect();
-        count();
-      });
+      registry.addEffect(moveable, body);
 
-      expect(runsEffect).toHaveBeenCalledTimes(1);
+      expect(runs).toHaveBeenCalledTimes(1);
 
       // Move element to new parent (still connected)
       const dest = document.getElementById("dest")!;
@@ -179,13 +164,12 @@ describe("dom", () => {
 
       count(1);
       flush();
-      expect(runsEffect).toHaveBeenCalledTimes(2);
+      expect(runs).toHaveBeenCalledTimes(2);
     });
 
     test("cleanup traverses descendants", () => {
-      const parentCalls = vi.fn(() => {});
-      const childCalls = vi.fn(() => {});
-      const count = signal(0);
+      const { count: parentCount, runs: parentCalls, body: parentBody } = trackedEffect();
+      const { count: childCount, runs: childCalls, body: childBody } = trackedEffect();
 
       const app = mount(
         <div id="parent-clean">
@@ -196,21 +180,16 @@ describe("dom", () => {
       const parent = document.getElementById("parent-clean")! as HellaElement;
       const child = document.getElementById("child-clean")! as HellaElement;
 
-      registry.addEffect(parent, () => {
-        parentCalls();
-        count();
-      });
-      registry.addEffect(child, () => {
-        childCalls();
-        count();
-      });
+      registry.addEffect(parent, parentBody);
+      registry.addEffect(child, childBody);
 
       expect(parentCalls).toHaveBeenCalledTimes(1);
       expect(childCalls).toHaveBeenCalledTimes(1);
 
       app.unmount();
 
-      count(1);
+      parentCount(1);
+      childCount(1);
       flush();
       expect(parentCalls).toHaveBeenCalledTimes(1);
       expect(childCalls).toHaveBeenCalledTimes(1);
@@ -219,7 +198,7 @@ describe("dom", () => {
     test("afterMount fires at mount; flush() is idempotent", () => {
       const afterMountCalls = vi.fn(() => {});
 
-      const app3 = mount(
+      const app = mount(
         <div>
           <span id="mount-queue-test" hook:afterMount={afterMountCalls}>
             Content
@@ -230,23 +209,7 @@ describe("dom", () => {
       // afterMount fires during mount() — flush() is an optional no-op escape hatch
       expect(afterMountCalls).toHaveBeenCalledTimes(1);
 
-      app3.flush();
-      expect(afterMountCalls).toHaveBeenCalledTimes(1);
-    });
-
-    test("explicit flush() after mount does not re-fire afterMount (idempotent)", () => {
-      const afterMountCalls = vi.fn(() => {});
-
-      const app4 = mount(
-        <div id="idempotent-test" hook:afterMount={afterMountCalls}>
-          Content
-        </div>,
-      );
-
-      // afterMount fired once during mount(); repeated flush() must not re-fire it
-      expect(afterMountCalls).toHaveBeenCalledTimes(1);
-      app4.flush();
-      app4.flush();
+      app.flush();
       expect(afterMountCalls).toHaveBeenCalledTimes(1);
     });
   });

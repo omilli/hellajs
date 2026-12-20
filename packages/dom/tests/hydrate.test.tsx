@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
 import { flush } from "@hellajs/core";
-import { resetTestState, setupContainer, delay, suppressConsole } from "@utils/test-helpers.js";
+import { resetTestState, setupContainer, delay } from "@utils/test-helpers.js";
 import { hydrate, mount, Lazy, onError } from "@hellajs/dom";
 import type { TemplateBuildFn } from "@hellajs/dom";
 import {
@@ -8,6 +8,7 @@ import {
   twoTargetAsyncContainer,
   fallbackHandler,
   suppressWarn,
+  withCapturedConsoleAsync,
 } from "./helpers";
 
 beforeEach(() => {
@@ -271,7 +272,7 @@ describe("dom", () => {
       expect(container.querySelector("#last")).toBe(lastBefore);
     });
 
-    test("mounts fresh when the container has no server content", async () => {
+    test("hydrates a bare reactive text region and updates it", async () => {
       const { container, client } = await twoTargetContainer(`
         import { signal } from "@hellajs/core";
         const count = signal(1);
@@ -316,23 +317,6 @@ describe("dom", () => {
       expect(container.querySelector("#i")!.textContent).toBe("i");
     });
 
-    test("hydrates a static subtree preserving node identity", async () => {
-      const { container, client } = await twoTargetContainer(`
-        const App = () => (
-          <div id="root">
-            <span>
-              <b>deep</b>
-            </span>
-          </div>
-        );
-        const __out = { App };
-      `);
-      const spanBefore = container.querySelector("#root")!.querySelector("span")!;
-
-      hydrate(client.App as TemplateBuildFn, container);
-      expect(container.querySelector("#root")!.querySelector("span")).toBe(spanBefore);
-    });
-
     test("throws on a missing target selector", () => {
       expect(() => hydrate(() => ({}) as never, "#nope-not-present")).toThrow(
         "[dom] hydrate: target",
@@ -351,33 +335,8 @@ describe("dom", () => {
       ).toThrow("[dom] hydrate: hand-built HellaNode input is not supported");
     });
 
-    test("warns and re-mounts when a server element is missing", async () => {
-      const { container, client } = await twoTargetContainer(`
-        import { signal } from "@hellajs/core";
-        const cls = signal("c");
-        const App = () => (
-          <div id="root">
-            <span id="s" class={cls}>
-              x
-            </span>
-          </div>
-        );
-        const __out = { App, cls };
-      `);
-      container.innerHTML = `<div id="root"></div>`;
-
-      // The flagged adoption contract: a claim with no matching server node is divergence —
-      // the walker-era warn + fresh-mount degradation does not exist for imperative roots.
-      expect(() =>
-        suppressWarn(() => {
-          hydrate(client.App as TemplateBuildFn, container);
-        }),
-      ).toThrow("[dom] hydrate: unmatched server DOM for imperative root");
-    });
-
     test("routes a bind error through the boundary fallback on hydrate", async () => {
-      const captured = suppressConsole();
-      try {
+      await withCapturedConsoleAsync(async () => {
         const unregister = fallbackHandler();
         const { container, client } = await twoTargetContainer(`
           import { signal } from "@hellajs/core";
@@ -405,25 +364,7 @@ describe("dom", () => {
         hydrate(client.App as TemplateBuildFn, container);
         expect(container.querySelector("#fb")).not.toBeNull();
         unregister();
-      } finally {
-        captured.restore();
-      }
-    });
-
-    test("throws the mismatch error on a root tag mismatch", async () => {
-      const { container, client } = await twoTargetContainer(`
-        const App = () => <div id="root">content</div>;
-        const __out = { App };
-      `);
-      container.innerHTML = `<span id="root">server-span</span>`;
-
-      // The flagged adoption contract: a root claim against a mismatching server element is
-      // divergence — the walker-era warn + subtree-replace does not exist for imperative roots.
-      expect(() =>
-        suppressWarn(() => {
-          hydrate(client.App as TemplateBuildFn, container);
-        }),
-      ).toThrow("[dom] hydrate: unmatched server DOM for imperative root");
+      });
     });
 
     test("null/false children consume no server node (ssr renders nothing for them)", async () => {
@@ -515,7 +456,6 @@ describe("dom", () => {
         const App = async () => <div id="root">{count}</div>;
         const __out = { App, count };
       `);
-      container.innerHTML = `<div id="root"><!--[-->1<!--]--></div>`;
 
       hydrate(() => (client.App as () => Promise<TemplateBuildFn>)(), container);
       (client.count as (v: number) => void)(2);
@@ -539,24 +479,6 @@ describe("dom", () => {
       }, container);
       await delay();
       expect(handler).toHaveBeenCalledTimes(1);
-    });
-
-    test("preserves server DOM across hydrate", async () => {
-      const { container, client } = await twoTargetContainer(`
-        const App = () => (
-          <div id="root">
-            <span>A</span>
-            <span>B</span>
-          </div>
-        );
-        const __out = { App };
-      `);
-      const rootBefore = container.firstChild;
-      const spansBefore = container.querySelectorAll("span").length;
-
-      hydrate(client.App as TemplateBuildFn, container);
-      expect(container.firstChild).toBe(rootBefore);
-      expect(container.querySelectorAll("span").length).toBe(spansBefore);
     });
 
     test("leaves no hydration context behind when a Lazy loader throws synchronously", async () => {

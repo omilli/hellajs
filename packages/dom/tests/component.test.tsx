@@ -1,9 +1,10 @@
-import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
+import { describe, test, expect, beforeEach } from "vite-plus/test";
 import { effect, flush, signal } from "@hellajs/core";
 import { resetTestState } from "@utils/test-helpers.js";
 import { mount } from "@hellajs/dom";
 import { component } from "@hellajs/dom/runtime";
 import type { ComponentFn, TemplateBuildFn } from "@hellajs/dom";
+import { trackedEffect } from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -69,32 +70,28 @@ describe("dom", () => {
     });
 
     test("disposes an empty-fragment-root component immediately", () => {
-      const count = signal(0);
-      const effectRuns = vi.fn(() => {});
+      const { count, runs, body } = trackedEffect();
       const EmptyRoot = () => {
-        effect(() => {
-          effectRuns();
-          count();
-        });
+        effect(body);
         return <></>;
       };
 
       const node = component(EmptyRoot, {});
       mount(<div id="empty-root-wrapper">{node}</div>);
       // Nothing rendered — the fragment root's scope (and its effect) disposes immediately.
-      expect(effectRuns).toHaveBeenCalledTimes(1);
+      expect(runs).toHaveBeenCalledTimes(1);
 
       count(1);
       flush();
-      expect(effectRuns).toHaveBeenCalledTimes(1);
+      expect(runs).toHaveBeenCalledTimes(1);
 
       // Re-mounting the same flagged build re-invokes the fragment builder, not the
       // component body: still nothing rendered, and the disposed scope never re-fires.
       mount(<div id="empty-root-wrapper-2">{node}</div>);
-      expect(effectRuns).toHaveBeenCalledTimes(1);
+      expect(runs).toHaveBeenCalledTimes(1);
       count(2);
       flush();
-      expect(effectRuns).toHaveBeenCalledTimes(1);
+      expect(runs).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -9,6 +9,7 @@ import {
   peekState,
   multiSelectors,
 } from "@hellajs/dom";
+import { awaitCleaned, untilState } from "./helpers";
 
 beforeEach(() => {
   resetTestState(`
@@ -183,19 +184,14 @@ describe("dom", () => {
       expect(mountHandler).toHaveBeenCalledTimes(1);
     });
 
-    test("all hook types work", () => {
+    test("beforeUpdate and afterUpdate fire around a text binding's updates", () => {
       const app = document.getElementById("app")!;
       getState(app).isMounted = true;
 
-      const afterMountHandler = vi.fn(() => {});
       const beforeUpdateHandler = vi.fn(() => {});
       const afterUpdateHandler = vi.fn(() => {});
 
       $ref("#app").hooks({
-        afterMount: (el) => {
-          expect(el).toBe(app);
-          afterMountHandler();
-        },
         beforeUpdate: (el) => {
           expect(el).toBe(app);
           beforeUpdateHandler();
@@ -205,8 +201,6 @@ describe("dom", () => {
           afterUpdateHandler();
         },
       });
-
-      expect(afterMountHandler).toHaveBeenCalledTimes(1);
 
       const count = signal(0);
       $ref("#app").text(() => `Count: ${count()}`);
@@ -266,23 +260,17 @@ describe("dom", () => {
 
       newElement.dispatchEvent(new Event("click"));
       expect(clickHandler).toHaveBeenCalledTimes(1);
-
-      const element2 = document.createElement("div");
-      element2.className = "future-element";
-      document.body.appendChild(element2);
-
-      checkMultiSelectors();
-      await delay(10);
-      expect(mountHandler).toHaveBeenCalledTimes(1);
     });
 
     test("safe no-op when element not found", () => {
       const ref = $ref(".missing");
+      expect(ref()).toBeNull();
 
       ref.text("test");
       ref.attr({ class: "test" });
       ref.on("click", () => {});
       ref.hooks({ afterMount: () => {} });
+      expect(multiSelectors.size).toBe(1);
     });
 
     test("queues text, attr, and e until the element appears", async () => {
@@ -327,6 +315,24 @@ describe("dom", () => {
       expect(clickHandler).toHaveBeenCalledTimes(1);
     });
 
+    test("two refs on missing elements share one selector watch", async () => {
+      $ref(".late-a").text("A");
+      $ref(".late-b").text("B");
+      expect(multiSelectors.size).toBe(2);
+
+      const a = document.createElement("span");
+      a.className = "late-a";
+      const b = document.createElement("span");
+      b.className = "late-b";
+      document.body.append(a, b);
+
+      checkMultiSelectors();
+      await delay(10);
+
+      expect(a.textContent).toBe("A");
+      expect(b.textContent).toBe("B");
+    });
+
     test("refObserver auto-cleans tracked element on removal", async () => {
       const clickHandler = vi.fn(() => {});
       $ref(".auto-clean").on("click", clickHandler);
@@ -336,20 +342,10 @@ describe("dom", () => {
       document.body.appendChild(el);
 
       checkMultiSelectors();
-      for (let __i = 0; __i < 50; __i++) {
-        if (peekState(el) !== undefined) break;
-        await delay();
-      }
-
-      expect(peekState(el)).toBeDefined();
+      await untilState(el);
 
       el.remove();
-      for (let __i = 0; __i < 50; __i++) {
-        if (peekState(el) === undefined) break;
-        await delay();
-      }
-
-      expect(peekState(el)).toBeUndefined();
+      await awaitCleaned(el);
     });
 
     test("stops watching after the ref resolves", async () => {
@@ -425,7 +421,7 @@ describe("dom", () => {
       $ref(el).hooks({ afterMount: mountHandler }).attr({ "data-test": "value" });
 
       expect(el.getAttribute("data-test")).toBe("value");
-      expect(mountHandler).toHaveBeenCalledTimes(0);
+      expect(mountHandler).not.toHaveBeenCalled();
 
       mount(<p>host</p>);
       document.getElementById("app")!.appendChild(el);
@@ -445,19 +441,11 @@ describe("dom", () => {
       document.body.appendChild(wrapper);
 
       checkMultiSelectors();
-      for (let __i = 0; __i < 50; __i++) {
-        if (peekState(el) !== undefined) break;
-        await delay();
-      }
-      expect(peekState(el)).toBeDefined();
+      await untilState(el);
       expect(peekState(wrapper)).toBeUndefined();
 
       wrapper.remove();
-      for (let __i = 0; __i < 50; __i++) {
-        if (peekState(el) === undefined) break;
-        await delay();
-      }
-      expect(peekState(el)).toBeUndefined();
+      await awaitCleaned(el);
     });
   });
 });

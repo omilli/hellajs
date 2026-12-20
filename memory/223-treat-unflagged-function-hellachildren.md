@@ -2,7 +2,7 @@
 title: Treat unflagged function HellaChildren as fragment carriers
 description: "resolveNode invokes flagged TemplateBuildFn children to return their root directly, but wraps every unflagged function/signal child in a two-marker carrier DocumentFragment - so a bare signal ForEach item throws the single-element error."
 tags: [dom, ForEach, resolveNode, TemplateBuildFn, fragments, reactive-regions]
-confirmed: 2026-12-12
+confirmed: 2026-12-15
 ---
 # Why
 
@@ -21,4 +21,4 @@ Consequence for `ForEach` (`packages/dom/lib/ForEach.ts`): `ForEach` enforces a 
 - `packages/dom/lib/runtime.ts` (`TemplateBuildFn`, `template`, `fragment`, `mark`, `component`): `mark` and `component` attach `isTemplate = true`; `template` clones a single `Element`, while `fragment` clones a `DocumentFragment`.
 - `packages/dom/lib/internal/render.ts` (`resolveNode`, `runReactiveChild`): `isFunction(value)` branches on `isTemplateBuild(value)` first (returning `root` directly) and otherwise creates `lead` + `anchor` inside `carrier = document.createDocumentFragment()`, calls `registry.addEffect(effectNode, ...)` with `effectNode = parent || anchor`, and returns `carrier`.
 - `packages/dom/lib/ForEach.ts` (`ForEach`): guards `nodeType === Node.DOCUMENT_FRAGMENT_NODE` with `throw new Error("[dom] ForEach: use must return a single element")` after `resolveNode` in the hydrate-adopt `isTemplateBuild` branch, initial/mismatch fresh-build loop, and update/keyed-reuse loop.
-- `packages/dom/tests/foreach.test.tsx`, `packages/dom/tests/foreach-fragments.test.tsx`, `packages/dom/tests/hydrate-foreach.test.tsx`, and `packages/dom/docs/api/foreach.mdx`: tests cover plain primitive returns (`use={(item) => item.name}`, `use={(item) => item}`), wrapped signal items (`use={(item) => <b>{item}</b>}`), and fragment throws across mount, update, and hydrate; `foreach.mdx` documents one root per item with reactive values placed inside a wrapper element.
+- `packages/dom/tests/foreach-keys.test.tsx` (plain primitive returns), `packages/dom/tests/foreach.test.tsx` (wrapped signal items), `packages/dom/tests/foreach-fragments.test.tsx`, `packages/dom/tests/hydrate-foreach.test.tsx`, and `packages/dom/docs/api/foreach.mdx`: tests cover plain primitive returns (`use={(item) => item.name}`, `use={(item) => item}`), wrapped signal items (`use={(item) => <b>{item}</b>}`), and fragment throws across mount, update, and hydrate; `foreach.mdx` documents one root per item with reactive values placed inside a wrapper element.

@@ -1,8 +1,7 @@
 import { describe, test, expect, beforeEach } from "vite-plus/test";
 import { flush, signal } from "@hellajs/core";
 import { resetTestState, setupContainer } from "@utils/test-helpers.js";
-import { mount, peekState } from "@hellajs/dom";
-import { fallbackHandler } from "./helpers";
+import { mount, onError, peekState } from "@hellajs/dom";
 
 beforeEach(() => {
   resetTestState();
@@ -130,7 +129,11 @@ describe("dom", () => {
     });
 
     test("a function-ref prop that throws dispatches to error:fallback at phase update", () => {
-      fallbackHandler();
+      let phase: string | undefined;
+      onError((error, context) => {
+        phase = context.phase;
+        return context.config?.fallback?.(error) ?? null;
+      });
       const container = setupContainer();
       const shouldThrow = signal(false);
       mount(
@@ -150,6 +153,7 @@ describe("dom", () => {
       shouldThrow(true);
       flush();
       expect(container.textContent).toBe("Caught");
+      expect(phase).toBe("update");
     });
   });
 });

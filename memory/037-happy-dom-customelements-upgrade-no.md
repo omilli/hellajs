@@ -2,7 +2,7 @@
 title: "happy-dom: customElements.upgrade is a no-op — template clones upgrade manually at create time"
 description: In happy-dom, customElements.upgrade does nothing ("Not implemented yet"), so dom template create fns re-create defined custom elements as upgraded instances themselves; clones of a parse that preceded define are otherwise permanently un-upgraded and wiring misses the property branch.
 tags: [happy-dom, custom-elements, dom, runtime, templates, upgrade, testing]
-confirmed: 2026-12-12
+confirmed: 2026-12-15
 ---
 
 # Why
@@ -33,9 +33,10 @@ Source read 2026-12-12: `node_modules/happy-dom/lib/custom-element/CustomElement
 `packages/dom/lib/internal/render.ts` (`setCloneUpgrader`, `cloneUpgrading`),
 `packages/dom/lib/runtime.ts` (`parseBuilder`), and `renderProp`'s custom-element branch
 (`packages/dom/lib/internal/utils.ts`). Verified by
-`packages/dom/tests/custom-element-props.test.tsx` (5 tests) and
+`packages/dom/tests/custom-element-props.test.tsx` (6 tests since 2026-12-15 — it absorbed the
+single test of the former `custom-element-upgrade.test.tsx`) and
 `packages/dom/tests/features.test.ts` (3 custom-element feature-gating tests) within
-`vp run coverage dom` exit 0 (51 files, 521 tests passed).
+`vp run coverage dom` exit 0 (53 files, 526 tests passed, re-read 2026-12-15).
 
 # Test-design corollary
 
@@ -51,7 +52,11 @@ Three happy-dom behaviors (verified in happy-dom 20.14.6 source) make naive upgr
   `[PropertySymbol.connectedToDocument]` → `[PropertySymbol.onCustomElementConnected]`,
   spec-correct).
 - Consequence: a `mount(...)` + `toBeInstanceOf` test passes through the platform's insert-time
-  upgrade with the create-path feature absent (vacuous), and a builder created AFTER `define`
+  upgrade with the create-path feature absent (vacuous) — `custom-element-props.test.tsx`
+  `compiles a hyphenated tag whose template clone upgrades to the defined element` has exactly
+  that shape (`mount(<my-icon id="icon"></my-icon>)` then `toBeInstanceOf(MockIcon)`), so it
+  proves only that the tag is defined, not that the clone upgraded at create time — and a
+  builder created AFTER `define`
   passes through the parser's upgrade (also vacuous). Assert the create fn in isolation,
   pre-insert, with builder creation BEFORE `define` — see `packages/dom/tests/features.test.ts`'
   feature-gating tests (`template(...)` → define → `build()` → instanceof).

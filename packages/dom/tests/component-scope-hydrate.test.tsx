@@ -1,10 +1,10 @@
 import { describe, test, expect, beforeEach } from "vite-plus/test";
 import { flush } from "@hellajs/core";
 import { delay, resetTestState } from "@utils/test-helpers.js";
-import { hydrate, peekState } from "@hellajs/dom";
+import { hydrate } from "@hellajs/dom";
 import type { TemplateBuildFn } from "@hellajs/dom";
 
-import { twoTargetContainer } from "./helpers";
+import { awaitCleaned, twoTargetContainer } from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -71,11 +71,7 @@ describe("dom", () => {
 
       const first = container.firstChild!;
       first.remove();
-      for (let i = 0; i < 50; i++) {
-        if (peekState(first) === undefined) break;
-        await delay();
-      }
-      expect(peekState(first)).toBeUndefined();
+      await awaitCleaned(first);
 
       (client.count as (v: number) => void)(1);
       flush();
@@ -120,11 +116,7 @@ describe("dom", () => {
       expect(container.textContent).toBe("2 tail");
 
       carrier.remove();
-      for (let i = 0; i < 50; i++) {
-        if (peekState(carrier) === undefined) break;
-        await delay();
-      }
-      expect(peekState(carrier)).toBeUndefined();
+      await awaitCleaned(carrier);
 
       count(3);
       flush();

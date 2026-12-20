@@ -10,7 +10,7 @@ import type { TemplateBuildFn } from "@hellajs/dom";
 // constraint keeps `@utils/test-helpers.js` out (it imports the barrel), so the reset
 // and the console suppression are local to this file. Trees build through the runtime
 // module (feature-free by design) — hand-built vnode mounts are the rejected input.
-beforeEach(async () => {
+beforeEach(() => {
   vi.resetModules();
   document.body.innerHTML = '<div id="app"></div>';
 });

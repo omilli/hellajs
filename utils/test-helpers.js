@@ -12,6 +12,21 @@ export function delay(val, ms) {
   return Promise.resolve(val);
 }
 
+/**
+ * A controllable promise: resolve/reject from the test body without the let-capture handshake.
+ * @template T
+ * @returns {{ promise: Promise<T>, resolve: (value: T) => void, reject: (reason?: unknown) => void }}
+ */
+export function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 export function suppressConsole() {
   const errors = [];
   const warns = [];

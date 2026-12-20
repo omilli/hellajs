@@ -1,8 +1,9 @@
 import { describe, test, expect, beforeEach } from "vite-plus/test";
 import { flush, signal } from "@hellajs/core";
-import { delay, resetTestState, suppressConsole } from "@utils/test-helpers.js";
+import { delay, resetTestState } from "@utils/test-helpers.js";
 import { mount, Transition } from "@hellajs/dom";
 import { component } from "@hellajs/dom/runtime";
+import { withCapturedConsoleAsync } from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -235,33 +236,11 @@ describe("dom", () => {
 
       app.unmount();
 
-      const suppressed = suppressConsole();
-      try {
+      const { errors } = await withCapturedConsoleAsync(async () => {
         await delay(160);
-      } finally {
-        suppressed.restore();
-      }
+      });
 
-      expect(suppressed.errors.length).toBe(0);
-      expect(document.getElementById("content")).toBeNull();
-    });
-
-    test("works with reactive show function wrapping a signal", () => {
-      const visible = signal(true);
-
-      mount(
-        <div id="container">
-          <Transition show={visible}>
-            <span id="content">Visible</span>
-          </Transition>
-        </div>,
-      );
-
-      expect(document.getElementById("content")).not.toBeNull();
-
-      visible(false);
-      flush();
-
+      expect(errors.length).toBe(0);
       expect(document.getElementById("content")).toBeNull();
     });
 

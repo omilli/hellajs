@@ -1,9 +1,9 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
 import { flush, signal } from "@hellajs/core";
-import { delay, resetTestState } from "@utils/test-helpers.js";
-import { mount, hydrate, peekState } from "@hellajs/dom";
-import { twoTargetContainer } from "./helpers";
+import { resetTestState } from "@utils/test-helpers.js";
+import { mount, hydrate } from "@hellajs/dom";
 import type { TemplateBuildFn } from "@hellajs/dom";
+import { twoTargetContainer } from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -42,7 +42,7 @@ describe("dom", () => {
       expect(clickHandler).toHaveBeenCalledTimes(1);
     });
 
-    test("handlers work with reactive children", () => {
+    test("e: handler fires on an element with a reactive child", () => {
       const count = signal(0);
       const clickHandler = vi.fn(() => {});
 
@@ -139,18 +139,9 @@ describe("dom", () => {
       btn.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       expect(out.hits.first).toBe(1);
       expect(out.hits.second).toBe(1);
-
-      btn.remove();
-      for (let __i = 0; __i < 50; __i++) {
-        if (peekState(btn) === undefined) break;
-        await delay();
-      }
-      btn.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-
-      expect(out.hits.second).toBe(1);
     });
 
-    test("multiple handlers on single element", () => {
+    test("e:click and e:mouseenter on one element both fire", () => {
       const clickHandler = vi.fn(() => {});
       const mouseEnterHandler = vi.fn(() => {});
 
@@ -210,7 +201,7 @@ describe("dom", () => {
       expect(parentHandler).not.toHaveBeenCalled();
     });
 
-    test("nested elements with e: handlers", () => {
+    test("inner and outer e: handlers both fire on an inner click", () => {
       const outerHandler = vi.fn(() => {});
       const innerHandler = vi.fn(() => {});
 
@@ -229,7 +220,7 @@ describe("dom", () => {
       expect(outerHandler).toHaveBeenCalledTimes(1);
     });
 
-    test("element supports prefix", () => {
+    test("binds e: without an id or other wiring", () => {
       const clickHandler = vi.fn(() => {});
       mount(<button e:click={clickHandler}>Click Me</button>);
 

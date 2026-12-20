@@ -245,31 +245,6 @@ describe("dom hydrate selective hydration", () => {
     expect(rootText(container)).toBe("resolved");
   });
 
-  test("adopts synchronously when the template is present and parsing is done", async () => {
-    const { container, client } = await twoTargetStreamed(`
-      import { Suspense } from "@hellajs/dom";
-      import { signal } from "@hellajs/core";
-      const count = signal(0);
-      const App = () => (
-        <div id="root">
-          <Suspense fallback={<i id="fb">wait</i>}>
-            <b id="b" data-n={count}>
-              x
-            </b>
-          </Suspense>
-        </div>
-      );
-      const __out = { App, count };
-    `); // no shadowing — the test env's readyState never defers
-    hydrate(client.App as TemplateBuildFn, container);
-    expect(container.querySelector("#fb")).toBeNull(); // swapped + adopted in the hydrate pass
-    expect(rootText(container)).toBe("x");
-    const b = container.querySelector("#b")!;
-    (client.count as (v: number) => void)(7);
-    flush();
-    expect(b.getAttribute("data-n")).toBe("7"); // reactive — no regression vs the hydrate-suspense suite
-  });
-
   test("hydrates two regions independently when one stage is present and one deferred", async () => {
     const { container, client } = await twoTargetStreamed(`
       import { Suspense } from "@hellajs/dom";

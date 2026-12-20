@@ -3,13 +3,8 @@ import { flush, signal } from "@hellajs/core";
 import { resetTestState } from "@utils/test-helpers.js";
 import { mount } from "@hellajs/dom";
 
+import type { TestItem } from "./helpers";
 import { createList, createKeyedList, getListTexts } from "./helpers";
-
-interface TestItem {
-  id: number;
-  name?: string;
-  label?: string;
-}
 
 beforeEach(() => {
   resetTestState();

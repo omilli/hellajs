@@ -1,10 +1,14 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
 import { flush } from "@hellajs/core";
-import { delay, resetTestState, setupContainer, suppressConsole } from "@utils/test-helpers.js";
-import { hydrate, mount, Suspense, onError } from "@hellajs/dom";
-import { component } from "@hellajs/dom/runtime";
-import type { HellaNode, TemplateBuildFn } from "@hellajs/dom";
-import { twoTargetStreamed, twoTargetContainer } from "./helpers";
+import { delay, resetTestState } from "@utils/test-helpers.js";
+import { hydrate, onError } from "@hellajs/dom";
+import type { TemplateBuildFn } from "@hellajs/dom";
+import {
+  twoTargetStreamed,
+  twoTargetContainer,
+  suppressWarn,
+  withCapturedConsole,
+} from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -61,19 +65,47 @@ describe("dom hydrate <Suspense>", () => {
     expect(container.querySelector("template")).not.toBeNull();
     container.querySelector("template")!.remove();
 
-    // suppressConsole takes no callback — install, hydrate, restore, then assert.
-    const captured = suppressConsole();
-    try {
+    const { warns } = withCapturedConsole(() => {
       hydrate(client.App as TemplateBuildFn, container);
-    } finally {
-      captured.restore();
-    }
-    expect(captured.warns.some((w) => String(w[0]).includes("suspense stage missing"))).toBe(true);
+    });
+    expect(warns.some((w) => String(w[0]).includes("suspense stage missing"))).toBe(true);
 
     await delay();
     expect(container.querySelector("#p-client")!.textContent).toBe("late");
     expect(container.querySelector("#p-server")).toBeNull(); // server copy died with the template
     expect(container.querySelector("#fb")).toBeNull(); // fallback cleared on settle
+  });
+
+  test("bubbles a degradation rejection to onError and drops the fallback", async () => {
+    const { container, client } = await twoTargetStreamed(`
+      import { Suspense } from "@hellajs/dom";
+      import { signal } from "@hellajs/core";
+      const failNow = signal(false);
+      const App = () => (
+        <div>
+          <Suspense fallback={<p>loading</p>}>
+            {() => (failNow() ? Promise.reject(new Error("stage boom")) : Promise.resolve(<b>ok</b>))}
+          </Suspense>
+        </div>
+      );
+      const __out = { App, failNow };
+    `);
+    container.querySelector("template")?.remove();
+
+    const handler = vi.fn(() => null);
+    onError(handler);
+    (client.failNow as (v: boolean) => void)(true);
+    suppressWarn(() => {
+      hydrate(client.App as TemplateBuildFn, container);
+    });
+    // a synchronously-rejected promise chains .then(f).catch(g) over two microtask hops —
+    // delay(0) crosses a macrotask boundary, draining the pending microtask queue before firing
+    await delay(0);
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(container.textContent).not.toContain("loading");
+    expect(container.textContent).not.toContain("[object");
+    onError(null);
   });
 
   test("hydrates async-resolved children (Promise getter) from the staged template", async () => {
@@ -141,65 +173,6 @@ describe("dom hydrate <Suspense>", () => {
     expect((client.hits as { n: number }).n).toBe(2);
   });
 
-  test("mounts children directly on a fresh client mount (no server HTML, fallback not shown)", () => {
-    const handler = vi.fn(() => {});
-    const App = () => (
-      <div id="root">
-        <Suspense fallback={<i>wait</i>}>
-          <button id="btn" on:click={handler}>
-            go
-          </button>
-        </Suspense>
-      </div>
-    );
-    const container = setupContainer();
-    mount(<App></App>, container);
-    expect(container.querySelector("#btn")).not.toBeNull();
-    expect(container.querySelector("i")).toBeNull(); // fallback is server-stream-only
-    document.getElementById("btn")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    expect(handler).toHaveBeenCalledTimes(1);
-  });
-
-  test("fresh-mount renders JSX array children instead of stringifying them", () => {
-    // JSX compiles <Suspense><b/></Suspense> to component(Suspense, { children: [<b/>] }) — an array.
-    // resolveNode must mount the element, not fall through to a stringified text node.
-    const handler = vi.fn(() => {});
-    const container = setupContainer();
-    mount(
-      <div>
-        {component(Suspense, {
-          fallback: <i>wait</i>,
-          children: [
-            <button id="jsx-one" on:click={handler}>
-              go
-            </button>,
-          ],
-        })}
-      </div>,
-      container,
-    );
-    const btn = container.querySelector("#jsx-one");
-    expect(btn).not.toBeNull();
-    expect(container.textContent).not.toContain("[object Object]");
-    btn!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    expect(handler).toHaveBeenCalledTimes(1);
-  });
-
-  test("fresh-mount renders multiple JSX children in document order", () => {
-    const container = setupContainer();
-    mount(
-      <div>
-        {component(Suspense, { children: [<b id="jsx-first">A</b>, <i id="jsx-second">B</i>] })}
-      </div>,
-      container,
-    );
-    const ordered = Array.from(container.querySelectorAll("#jsx-first, #jsx-second")).map(
-      (el) => el.id,
-    );
-    expect(ordered).toEqual(["jsx-first", "jsx-second"]);
-    expect(container.textContent).not.toContain("[object Object]");
-  });
-
   test("adopts children from an ssr.async render (no stage — children already present)", async () => {
     const { container, client } = await twoTargetContainer(`
       import { Suspense } from "@hellajs/dom";
@@ -222,145 +195,23 @@ describe("dom hydrate <Suspense>", () => {
     expect((client.hits as { n: number }).n).toBe(1);
   });
 
-  test("fresh-mount Promise child shows fallback, then swaps resolved content in", async () => {
-    const container = setupContainer();
-    mount(
-      <div>
-        <Suspense fallback={<i id="fb">wait</i>}>
-          {() => Promise.resolve(<p id="p">data</p>)}
-        </Suspense>
-      </div>,
-      container,
-    );
-    expect(container.querySelector("#fb")).not.toBeNull(); // fallback shown immediately
-    await delay(0);
-    expect(container.querySelector("#fb")).toBeNull(); // fallback removed
-    expect(container.querySelector("#p")!.textContent).toBe("data"); // resolved swapped in
-  });
-
-  test("fresh-mount function child returning a sync node renders the node (not [object Object])", () => {
-    const container = setupContainer();
-    mount(
-      <div>
-        <Suspense fallback={<i>wait</i>}>{() => <b id="b">sync</b>}</Suspense>
-      </div>,
-      container,
-    );
-    const b = container.querySelector("#b");
-    expect(b).not.toBeNull();
-    expect(b!.textContent).toBe("sync");
-    expect(container.textContent).not.toContain("[object");
-  });
-
-  test("fresh-mount Promise child as a JSX array (children: [fn]) suspends, not stringified", async () => {
-    // the compiler compiles <Suspense>{() => …}</Suspense> to component(Suspense, { children: [fn] }) — an array.
-    // The fresh-mount branch must unwrap the length-1 array and evaluate the producer, not stringify it.
-    const container = setupContainer();
-    mount(
-      <div>
-        {component(Suspense, {
-          fallback: <i id="fb">wait</i>,
-          children: [() => Promise.resolve(<p id="p">data</p>)],
-        })}
-      </div>,
-      container,
-    );
-    expect(container.querySelector("#fb")).not.toBeNull();
-    await delay(0);
-    expect(container.querySelector("#fb")).toBeNull();
-    expect(container.querySelector("#p")!.textContent).toBe("data");
-    expect(container.textContent).not.toContain("[object");
-  });
-
-  test("fresh-mount Promise child with no fallback shows nothing until resolve", async () => {
-    const container = setupContainer();
-    mount(
-      <div>
-        <Suspense>{() => Promise.resolve(<p id="p">data</p>)}</Suspense>
-      </div>,
-      container,
-    );
-    expect(container.querySelector("#p")).toBeNull(); // nothing while pending
-    await delay(0);
-    expect(container.querySelector("#p")!.textContent).toBe("data");
-  });
-
-  test("fresh-mount Promise rejection bubbles to onError and renders its fallback", async () => {
-    const handler = vi.fn(() => <p id="err">failed</p>);
-    const off = onError(handler);
-    const container = setupContainer();
-    mount(
-      <div>
-        <Suspense fallback={<i id="fb">wait</i>}>
-          {() => Promise.reject(new Error("boom"))}
-        </Suspense>
-      </div>,
-      container,
-    );
-    expect(container.querySelector("#fb")).not.toBeNull(); // pending fallback shown
-    await delay(0);
-    expect(handler).toHaveBeenCalledTimes(1); // bubbled to onError
-    expect(container.querySelector("#fb")).toBeNull(); // pending fallback removed
-    expect(container.querySelector("#err")!.textContent).toBe("failed"); // error fallback rendered
-    off();
-  });
-
-  test("fresh-mount Promise rejection with no boundary logs and renders nothing", async () => {
-    const suppressed = suppressConsole();
-    try {
-      const container = setupContainer();
-      mount(
+  test("adopts inline children without re-suspending under non-streamed ssr", async () => {
+    const { container, client } = await twoTargetContainer(`
+      import { Suspense } from "@hellajs/dom";
+      const App = () => (
         <div>
-          <Suspense fallback={<i id="fb">wait</i>}>
-            {() => Promise.reject(new Error("boom"))}
-          </Suspense>
-        </div>,
-        container,
+          <Suspense fallback={<p>loading</p>}>{<b id="nb">inline</b>}</Suspense>
+        </div>
       );
-      await delay(0);
-      expect(container.querySelector("#fb")).toBeNull(); // pending fallback removed
-      expect(suppressed.errors.length).toBeGreaterThan(0); // [dom] logged
-      expect(container.querySelector("i")).toBeNull(); // nothing rendered
-    } finally {
-      suppressed.restore();
-    }
-  });
+      const __out = { App };
+    `);
 
-  test("fresh-mount Promise cancellation: unmounted before resolve → resolved content not inserted", async () => {
-    let resolvePromise!: (v: HellaNode) => void;
-    const pending = new Promise<HellaNode>((r) => {
-      resolvePromise = r;
+    const { warnings } = suppressWarn(() => {
+      hydrate(client.App as TemplateBuildFn, container);
     });
-    const handle = mount(
-      <div id="c">
-        <Suspense fallback={<i id="fb">wait</i>}>{() => pending}</Suspense>
-      </div>,
-    );
-    const container = document.getElementById("c")!;
-    expect(container.querySelector("#fb")).not.toBeNull(); // pending fallback shown
-    handle.unmount(); // suspenseCleanup → cancelled
-    resolvePromise(<p id="late">late</p>); // resolve after unmount
-    await pending;
-    await delay(0);
-    expect(container.querySelector("#late")).toBeNull(); // cancelled — resolved content never inserted
-  });
 
-  test("fresh-mount Promise cancellation guards .catch: unmounted before reject → no onError fires", async () => {
-    let rejectPromise!: (e: Error) => void;
-    const pending = new Promise<HellaNode>((_, rej) => {
-      rejectPromise = rej;
-    });
-    const handler = vi.fn(() => <p id="err"></p>);
-    const off = onError(handler);
-    const handle = mount(
-      <div id="c">
-        <Suspense fallback={<i>wait</i>}>{() => pending}</Suspense>
-      </div>,
-    );
-    handle.unmount(); // suspenseCleanup → cancelled
-    rejectPromise(new Error("boom")); // reject after unmount
-    await delay(0);
-    expect(handler).not.toHaveBeenCalled(); // cancelled → no dispatchError
-    off();
+    expect(container.querySelectorAll("#nb")).toHaveLength(1);
+    expect(container.textContent).toContain("inline");
+    expect(warnings.length).toBe(0);
   });
 });

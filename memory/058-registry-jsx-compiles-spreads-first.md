@@ -2,7 +2,7 @@
 title: "Registry JSX compiles spreads first and explicit handlers last, so internal on: handlers override spread handlers"
 description: "The hellajs-compiler dom target emits explicit non-handler props and {...spread} attributes before explicit on: handlers — and dom's single-slot handler map keeps the last registration — so an element's explicit on:click wins over a user's spread on:click, while spread attrs override folded and earlier explicit props."
 tags: [dom, jsx, compiler, events, registry, headless, props]
-confirmed: 2026-12-12
+confirmed: 2026-12-15
 ---
 # Why
 
@@ -16,5 +16,5 @@ Consequences: an explicit `on:*` handler on an intrinsic element beats a same-ev
 # Evidence
 
 - Compiler bucket and emission order: `plugins/compiler/src/processors/attributes.mjs` `processAttributes` and `plugins/compiler/src/builders/imperative.mjs` `walkNode`.
-- Single-slot handler map and `on:` routing: `packages/dom/lib/internal/events.ts` `setNodeHandler` (`packages/dom/dist/internal/events.js`) and `packages/dom/lib/runtime.ts` `prop` / `on` (`packages/dom/dist/runtime.js`); last-write-wins runtime contract tested in `packages/dom/tests/runtime.test.tsx`.
+- Single-slot handler map and `on:` routing: `packages/dom/lib/internal/events.ts` `setNodeHandler` (`packages/dom/dist/internal/events.js`) and `packages/dom/lib/runtime.ts` `prop` / `on` (`packages/dom/dist/runtime.js`); last-write-wins runtime contract tested in `packages/dom/tests/runtime-prop-spread.test.tsx` (`prop routes a spread on:click emitted after an explicit on(): the spread wins`).
 - Compiled emission order (`Object.keys(attrs).forEach(...)` before `_hellaOn`): `packages/headless/dist/select.js` (`Trigger` and `Item`), `packages/headless/dist/popover.js` (`Trigger`), and `packages/ui/dist/registry/alert-dialog/css/alert-dialog.js` (`AlertDialogAction` / `AlertDialogCancel`).

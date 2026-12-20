@@ -2,7 +2,7 @@
 title: Expect no DOM retention from keying a nested static ForEach under an index-keyed parent
 description: An explicit key on a nested ForEach whose each is a static per-parent-item array is inert while the parent list is index-keyed (fresh parent arrays rebuild every row, inner list included); keying the parent to make the retention real then freezes parent-scoped item flags inside the retained rows.
 tags: [dom, ForEach, nested list, index keys, static each, stale closures, calendar]
-confirmed: 2026-12-13
+confirmed: 2026-12-15
 ---
 # Why
 
@@ -27,7 +27,7 @@ invariant under the parent's rebuilds.
 `key = i` when no extractor, node `key`, or `item.id` applies and re-resolves
 the node when `!explicit && keyToItem.get(key) !== item`. A retained explicit
 key skips `use` entirely. Both halves are pinned by existing tests in
-`packages/dom/tests/foreach.test.tsx`: `index-fallback keys re-create the node
+`packages/dom/tests/foreach-keys.test.tsx`: `index-fallback keys re-create the node
 when a new item reference lands at the same position` and `extractor reuses
 the node for a same-key different-item reference` (the retained node still
 shows the old `name`, `A` not `A-prime`). `packages/headless/lib/calendar.tsx` `buildMonth`

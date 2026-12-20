@@ -1,8 +1,8 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
 import { flush, signal } from "@hellajs/core";
-import { resetTestState, setupContainer, suppressConsole } from "@utils/test-helpers.js";
+import { resetTestState, setupContainer } from "@utils/test-helpers.js";
 import { mount, onError, peekState } from "@hellajs/dom";
-import { fallbackHandler } from "./helpers";
+import { fallbackHandler, withCapturedConsole } from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -139,7 +139,7 @@ describe("dom", () => {
       expect(container.textContent).toBe("FB");
     });
 
-    test("nested boundaries with explicit designation", () => {
+    test("an explicitly designated inner boundary wins over its outer boundary", () => {
       const outerCalled = vi.fn(() => {});
       onError((_, context) => {
         if (context.config?.category === "inner") return <span>Inner</span>;
@@ -190,8 +190,7 @@ describe("dom", () => {
     });
 
     test("cache invalidation when boundary config is removed", () => {
-      const suppressed = suppressConsole();
-      try {
+      const { errors } = withCapturedConsole(() => {
         fallbackHandler(<span>E</span>);
 
         const shouldThrow = signal(false);
@@ -226,10 +225,8 @@ describe("dom", () => {
         app.flush();
 
         expect(container.textContent).toBe("E");
-        expect(suppressed.errors.length).toBe(0);
-      } finally {
-        suppressed.restore();
-      }
+      });
+      expect(errors.length).toBe(0);
     });
 
     test("direct event handler error is caught with boundary", () => {

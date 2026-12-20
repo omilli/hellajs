@@ -142,7 +142,7 @@ describe("dom", () => {
       await delay();
 
       document.body.dispatchEvent(new Event("drag", { bubbles: true }));
-      expect(dragHandler).toHaveBeenCalledTimes(0);
+      expect(dragHandler).not.toHaveBeenCalled();
     });
 
     test("stopPropagation in delegated handler prevents ancestor handler from firing", () => {

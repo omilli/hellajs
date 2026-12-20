@@ -26,7 +26,7 @@ describe("dom", () => {
       // inner region swapped content after the outer's first run, then outer swaps
       inner(true);
       flush();
-      expect(host.querySelector("#a")).toBeTruthy();
+      expect(host.querySelector("#a")).not.toBeNull();
 
       view(
         <div id="detail-page">
@@ -35,7 +35,7 @@ describe("dom", () => {
       );
       flush();
 
-      expect(host.querySelector("#detail")).toBeTruthy();
+      expect(host.querySelector("#detail")).not.toBeNull();
       expect(host.querySelector("#search")).toBe(null);
       expect(host.querySelector("#a")).toBe(null);
       expect(host.querySelector("#b")).toBe(null);
@@ -62,7 +62,7 @@ describe("dom", () => {
 
       items(["one", "two", "three"]);
       flush();
-      expect(host.querySelector("#cards")).toBeTruthy();
+      expect(host.querySelector("#cards")).not.toBeNull();
 
       view(<div id="detail-page">detail</div>);
       flush();
@@ -70,7 +70,7 @@ describe("dom", () => {
       expect(host.querySelector("#cards")).toBe(null);
       expect(host.querySelector("#empty")).toBe(null);
       expect(host.querySelector("#search")).toBe(null);
-      expect(host.querySelector("#detail-page")).toBeTruthy();
+      expect(host.querySelector("#detail-page")).not.toBeNull();
     });
 
     test("a two-level nested region whose inner region re-ran clears completely on the outermost swap", () => {
@@ -88,14 +88,14 @@ describe("dom", () => {
 
       inner(true);
       flush();
-      expect(host.querySelector("#inner-on")).toBeTruthy();
+      expect(host.querySelector("#inner-on")).not.toBeNull();
 
       view(<div id="next">next</div>);
       flush();
 
       expect(host.querySelector("#inner-on")).toBe(null);
       expect(host.querySelector("#mid")).toBe(null);
-      expect(host.querySelector("#next")).toBeTruthy();
+      expect(host.querySelector("#next")).not.toBeNull();
     });
 
     test("a cleanup that detaches span siblings mid-walk does not strand the span's leading nodes", () => {
@@ -124,7 +124,7 @@ describe("dom", () => {
       // stranding every node ahead of it (here: the search div and region markers)
       expect(host.querySelector("#search")).toBe(null);
       expect(host.querySelectorAll(".item").length).toBe(0);
-      expect(host.querySelector("#detail")).toBeTruthy();
+      expect(host.querySelector("#detail")).not.toBeNull();
       expect(host.querySelector("#list-page")).toBe(null);
     });
 
@@ -150,8 +150,8 @@ describe("dom", () => {
       swap(true);
       flush();
 
-      expect(host.querySelector("#plain")).toBeTruthy();
-      expect(elsewhere.querySelector("#moved")).toBeTruthy();
+      expect(host.querySelector("#plain")).not.toBeNull();
+      expect(elsewhere.querySelector("#moved")).not.toBeNull();
     });
 
     test("text region keeps its text-node identity across updates", () => {
@@ -208,12 +208,12 @@ describe("dom", () => {
       // nested region re-runs inside the adopted content, then the outer swaps
       (client.nested as (v: boolean) => void)(true);
       flush();
-      expect(container.querySelector("#nested-on")).toBeTruthy();
+      expect(container.querySelector("#nested-on")).not.toBeNull();
 
       (client.outer as (v: string) => void)("second");
       flush();
 
-      expect(container.querySelector("#second")).toBeTruthy();
+      expect(container.querySelector("#second")).not.toBeNull();
       expect(container.querySelector("#adopted")).toBe(null);
       expect(container.querySelector("#nested-on")).toBe(null);
     });

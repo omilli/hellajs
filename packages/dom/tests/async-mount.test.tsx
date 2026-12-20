@@ -1,6 +1,7 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
-import { delay, resetTestState, suppressConsole } from "@utils/test-helpers.js";
+import { delay, resetTestState, deferred } from "@utils/test-helpers.js";
 import { mount, onError } from "@hellajs/dom";
+import { withCapturedConsoleAsync } from "./helpers";
 
 beforeEach(() => {
   resetTestState();
@@ -15,24 +16,29 @@ describe("dom", () => {
       expect(document.getElementById("async-loaded")?.textContent).toBe("loaded");
     });
 
-    test("sync mount behavior is unchanged", () => {
-      mount(<div id="sync-mount">sync</div>);
-      expect(document.getElementById("sync-mount")?.textContent).toBe("sync");
+    test("async mount returns a handle with container and flush before attaching", async () => {
+      const app = mount(async () => {
+        await delay(10);
+        return <div>async</div>;
+      });
+
+      expect(app.container).toBeInstanceOf(Element);
+      expect(typeof app.flush).toBe("function");
+
+      await delay(20);
+      expect(app.container.textContent).toBe("async");
     });
 
     test("routes rejection through dispatchError when no onError handler", async () => {
-      const suppressed = suppressConsole();
-      try {
+      const { errors } = await withCapturedConsoleAsync(async () => {
         mount(async () => {
           throw new Error("async mount fail");
         });
         await delay();
-        expect(suppressed.errors.length).toBe(1);
-        expect(suppressed.errors[0]?.[1]).toBeInstanceOf(Error);
-        expect((suppressed.errors[0]?.[1] as Error).message).toBe("async mount fail");
-      } finally {
-        suppressed.restore();
-      }
+      });
+      expect(errors.length).toBe(1);
+      expect(errors[0]?.[1]).toBeInstanceOf(Error);
+      expect((errors[0]?.[1] as Error).message).toBe("async mount fail");
     });
 
     test("routes rejection through onError handler when registered", async () => {
@@ -47,11 +53,8 @@ describe("dom", () => {
       onError(null);
     });
     test("unmount before an async mount attaches cancels the late resolution", async () => {
-      let resolveMount: () => void = () => {};
-      const slow = () =>
-        new Promise<void>((resolve) => {
-          resolveMount = resolve;
-        }).then(() => <div id="late">late</div>);
+      const { promise, resolve: resolveMount } = deferred<void>();
+      const slow = () => promise.then(() => <div id="late">late</div>);
 
       const handle = mount(slow);
       handle.unmount();

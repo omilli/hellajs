@@ -2,7 +2,7 @@
 title: Tick a base-moved DoD count against its stated invariant, not the authored constant
 description: "A task contract's DoD that quotes an absolute suite count (`Tests 167 passed (167)`) fits no implementation once commits land on the base between authoring and execution; read the count off the pre-edit baseline run, attribute the shift with `git log --since=<authoring date> -- <test dir>` plus a per-commit `test(` count, and when the DoD states the invariant (`no test added or removed`) tick against it with both numbers cited, routing the stale constant back as a factual fix"
 tags: [worker, dod, baseline, test-count, base-drift, tick, vitest, git, coverage]
-confirmed: 2026-12-14
+confirmed: 2026-12-15
 ---
 
 # Why
@@ -25,6 +25,12 @@ single transcribed block before judging: when every match sits in that one block
 coverage-table constant drifts the same way with every lib edit between authoring and execution
 (dist line numbers shift, an arm can vanish outright), so tick the stated invariant (the cell
 blank for each named file) against the baseline and post-edit readings, not the quoted numbers.
+
+A drifted count can also widen the move set. When a delta enumerates N items to relocate and
+the base added an (N+1)th after authoring, the set-clearing invariant (`rg 'X|Y' <source>`
+prints nothing) is the stronger statement: move the unnamed item too, verbatim, into the same
+natural home, and route the count constant (`prints N`) back as the defect. Deleting the extra
+item drops a unique scenario; leaving it in the source file fails the invariant.
 
 # Evidence
 
@@ -57,9 +63,23 @@ as `prints nothing (baselines 1 + 1)`, printed one line after the edit: the comm
 nothing, but the assertion pattern landed a second time in `a scope disposer that threw stays
 idempotent` (`776f0630`, after authoring) — a different test's real pin, not the duplicate tail.
 Scope the probe to the named test's body before judging (an `awk` range from the `test("<name>"`
-line to its closing `});`: 1 at HEAD, 0 after) and leave the sibling's occurrence alone. Per-file
+line to its closing `});`: 1 at HEAD, 0 after) and leave the sibling's occurrence alone.
+A bare test-name probe over-matches the same way when one name is a strict
+prefix of another's (`uses item.id as fallback key` inside `uses item.id as
+fallback key for non-HellaNode use return`): even the header-anchored form
+counts both headers, so close the name with its delimiter —
+`rg -c -F 'test("<name>", '` — and the sibling stops counting. Per-file
 `Tests` counts drift twice over in a shared carrier: authored `19 / 17 / 16` read `21 / 20 / 18`
 where base commits and a sibling unit's uncommitted tests both added to the same files —
 attributing each delta (base `git log`, then `git diff --cached` / `git diff` per file) before
 ticking against the stated invariant (`+2 per collection file`).
+
+Re-verified 2026-12-15 in `packages/dom/tests`: `rg -c '^\s*test\(' packages/dom/tests/hydrate-foreach.test.tsx`
+printed 17 at baseline against an authored 16, and `rg -c 'Lazy|Portal'` 19 against 16;
+`git log -S'renders the loaded content after the adopted Lazy server node moved out of the region' -- packages/dom/tests/hydrate-foreach.test.tsx`
+attributed the extra Lazy adoption test to `20694478` (2026-12-15, after authoring). With all
+five Lazy tests moved to a new `hydrate-lazy.test.tsx` and the Portal test to `portal.test.tsx`,
+the invariant held post-edit: `hydrate-foreach` 11 tests and zero `Lazy|Portal` lines,
+`hydrate-lazy` 5, each moved name matching exactly once under `packages/dom/tests`,
+`vp run coverage dom` exit 0 (53 files, 526 tests).
 

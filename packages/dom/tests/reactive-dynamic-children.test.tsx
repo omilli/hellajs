@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeEach, vi } from "vite-plus/test";
 import { flush, signal } from "@hellajs/core";
-import { resetTestState, delay, setupContainer } from "@utils/test-helpers.js";
+import { resetTestState, delay, setupContainer, deferred } from "@utils/test-helpers.js";
 import { mount, hydrate, ForEach, Transition, Lazy, Suspense, registry } from "@hellajs/dom";
 import type { HellaNode, TemplateBuildFn } from "@hellajs/dom";
 import { twoTargetContainer } from "./helpers";
@@ -129,10 +129,7 @@ describe("dom", () => {
     });
 
     test("Suspense async-child switch-away before settle discards the late resolution", async () => {
-      let resolveChild!: (val: HellaNode) => void;
-      const pending = new Promise<HellaNode>((resolve) => {
-        resolveChild = resolve;
-      });
+      const { promise: pending, resolve: resolveChild } = deferred<HellaNode>();
       const toggle = signal(true);
       const container = setupContainer();
 
@@ -214,11 +211,12 @@ describe("dom", () => {
     });
 
     test("ForEach switch-away releases item objects held only by the list collections", async () => {
-      // memory 064: the object is created and dropped inside the IIFE; GC + deref happen outside
-      // the activation that used it. The list is cleared while still mounted — the effect's read
-      // commits the signal's lazily-deferred value slot, so the canary observes the component's
-      // collections, not the superseded array the signal itself would otherwise pin
-      const canary = (() => {
+      // guides/tests.md §Async Tests: the object is created and dropped inside the async IIFE, which
+      // fully unwinds before GC + deref run outside the activation that used it. The list is
+      // cleared while still mounted — the effect's read commits the signal's lazily-deferred value
+      // slot, so the canary observes the component's collections, not the superseded array the
+      // signal itself would otherwise pin
+      const canary = await (async () => {
         const item = { id: 1, label: "a" };
         const items = signal([item]);
         const toggle = signal(true);
@@ -250,7 +248,7 @@ describe("dom", () => {
         return new WeakRef(item);
       })();
 
-      await delay(0);
+      await delay(10);
       gc?.();
       gc?.();
       gc?.();
