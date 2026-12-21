@@ -9,7 +9,7 @@ A ground-up comparison based on the actual source code of `@hellajs/ssr` v2. Eve
 | Dimension | HellaJS ssr | Solid | Svelte 5 | React 19 | Vue 3 |
 |---|---|---|---|---|---|
 | Rendering model | HellaNode AST walk → string | Reactive render via compiled string ops | Compiled server blocks → buffer | Segment renderer (Fizz) | Vnode walk → buffered chunks |
-| API surface | `ssr` / `ssr.async` / `ssr.stream` + `doc` | `renderToString` / `renderToStringAsync` / `renderToStream` | `render` (sync getters or thenable) | `renderToString` / `renderToPipeableStream` / `renderToReadableStream` / `prerender` | `renderToString` / `renderToWebWritable` |
+| API surface | `ssr` / `ssr.async` / `ssr.stream` / `ssr.head` + `doc` | `renderToString` / `renderToStringAsync` / `renderToStream` | `render` (sync getters or thenable) | `renderToString` / `renderToPipeableStream` / `renderToReadableStream` / `prerender` | `renderToString` / `renderToWebWritable` |
 | Sync string render | Yes | Yes | Yes | Yes: suspending throws | No: always a Promise |
 | Streaming | Web `ReadableStream<string>` | Writable pipe, shell/all callbacks | None | Pipeable / readable, per-platform builds | Web / node streams, in-order |
 | Out-of-order reveal | `<template>` + `$hs` script | `<template>` + `$df` script | Framework-level only | Hidden segments + `$RC`/`$RS` scripts | None at stringifier level |
@@ -194,8 +194,8 @@ import { ssr, doc } from '@hellajs/ssr';
 const user = (id) => fetch(`/api/users/${id}`).then(r => r.text());
 const page = (id) => <div><h1>Hello</h1><p>{() => user(id)}</p></div>;
 
-const body = ssr(page(1));                    // sync string
-const asyncBody = await ssr.async(page(1));   // awaits the user() Promise
+const body = ssr(<h1>Hello</h1>);             // "<h1>Hello</h1>"
+const asyncBody = await ssr.async(page(1));   // "<div><h1>Hello</h1><p><!--[-->Ada<!--]--></p></div>"
 const chunks = ssr.stream(page(1));           // ReadableStream<string>
 
 doc({
@@ -203,7 +203,7 @@ doc({
   head: { title: 'Home' },
   body: ssr.stream(page(1)),
 });
-// streaming document: shell first, closing tags after the last staged swap
+// streaming document: shell first, closing tags after the body stream closes
 ```
 
 The callable-namespace shape (`ssr`, `ssr.async`, `ssr.stream`) keeps the timing decision at the call site with one import, versus Solid's three named functions and React's split across `renderToString`, `renderToPipeableStream`, and platform-specific entries. Data-loading is symmetric with the client: the same function-ref convention that makes a child reactive in dom makes it awaitable on the server: a getter returning a `Promise` is simply awaited by `ssr.async` (`lib/internal/resolve.ts`), where Solid needs `createResource` + seroval and React needs the RSC or `use()` machinery. The cost of the minimalism is explicitness: head collection from the tree is opt-in (`ssr.head()` + `{ head }`) rather than automatic, and server data ships as a plain JSON payload (`doc({ data })`) the caller reads back rather than as serialized reactive state; the caller wires each, and the docs say so plainly.
@@ -222,4 +222,4 @@ What sets HellaJS apart (and no single competitor matches all of):
 4. **Marker-minimal hydration payload**: two comments per dynamic region, nothing on static markup, position-matched elements (`lib/ssr.ts`).
 5. **Pure-function document assembly**: `doc` builds a full document from a string or a stream with no server-runtime coupling and a `mount` selector that mirrors hydrate's target (`lib/doc.ts`).
 
-Its gaps are the predictable ones: hydration is a single pass: content reveals progressively, but there is no selective hydration and no event replay before hydrate runs (React and Solid territory), and no marker-level pending/resolved protocol. Server→client data is a plain JSON payload convention (`doc({ data })`), not seroval/Flight reactive-state transfer; the client reads it explicitly (e.g. seeding a resource's `initialData`) rather than resuming live server state. Head collection from the tree is opt-in rather than automatic (`ssr.head()` collection, and post-hoc only under `ssr.stream`), `resource` no-ops on the server, and in-order bare-Promise awaits delay trailing content unless wrapped in `<Suspense>`. And it is a stringifier, not a framework: routing, serving, and error pages are the caller's job, with the ecosystem size and adoption maturity that implies.
+Its gaps are the predictable ones: hydration is a single pass: content reveals progressively, but there is no selective hydration and no event replay before hydrate runs (React and Solid territory), and no marker-level pending/resolved protocol. Server→client data is a plain JSON payload convention (`doc({ data })`), not seroval/Flight reactive-state transfer; the client reads it explicitly (e.g. seeding a resource's `initialData`) rather than resuming live server state. Head collection from the tree is opt-in rather than automatic (`ssr.head()` collection, and post-hoc only under `ssr.stream`), `resource` reads no-op on the server, and in-order bare-Promise awaits delay trailing content unless wrapped in `<Suspense>`. And it is a stringifier, not a framework: routing, serving, and error pages are the caller's job, with the ecosystem size and adoption maturity that implies.

@@ -158,14 +158,14 @@ const page = doc({
   body: ssr.stream(<p>Hello</p>),
 });
 const reader = page.getReader();
-await reader.read(); // "<!DOCTYPE html><html><head><title>Hi</title></head><body><div id=\"app\">"
-await reader.read(); // "<p>"
-await reader.read(); // "Hello"
-await reader.read(); // "</p>"
-await reader.read(); // "</div></body></html>"
+(await reader.read()).value; // "<!DOCTYPE html><html><head><title>Hi</title></head><body><div id=\"app\">"
+(await reader.read()).value; // "<p>"
+(await reader.read()).value; // "Hello"
+(await reader.read()).value; // "</p>"
+(await reader.read()).value; // "</div></body></html>"
 ```
 
-For an `ssr.stream` body with [`<Suspense>`](/reference/dom/suspense) boundaries, that is after every staged `<template>` has been sent. Nothing is collected or reordered. `head` renders the same way as for a string body, and collecting a streamed document gives the same string as the string mode.
+For an `ssr.stream` body with [`Suspense`](/reference/dom/suspense) boundaries, that is after every staged `<template>` has been sent. Nothing is collected or reordered. `head` renders the same way as for a string body, and collecting a streamed document gives the same string as the string mode.
 
 ### What Is Escaped
 
@@ -189,7 +189,9 @@ const page = doc({
 // head: "<title>a &lt;b&gt; &quot;c&quot;</title><script src=\"/a.js\" async></script>"
 ```
 
-`body` and `head.raw` are already HTML, so they are placed as is. `<meta>` and `<link>` render void, with no closing tag. `<title>`, `<style>`, and `<script>` carry closing tags. The skeleton (`<!DOCTYPE html>`, `<html>`, `<head>`, `<body>`) is always present, even with an empty head.
+`body` and `head.raw` are already HTML, so they are placed as is.
+
+`<meta>` and `<link>` render void, with no closing tag. `<title>`, `<style>`, and `<script>` carry closing tags. The skeleton (`<!DOCTYPE html>`, `<html>`, `<head>`, `<body>`) is always present, even with an empty head.
 
 ## Important Considerations
 
@@ -238,9 +240,9 @@ import { ssr, doc } from '@hellajs/ssr';
 
 const page = doc({ body: ssr.stream(<p>{() => Promise.reject(new Error('boom'))}</p>) });
 const reader = page.getReader();
-await reader.read(); // "<!DOCTYPE html><html><head></head><body>"
-await reader.read(); // "<p>"
-await reader.read(); // "<!--[-->"
+(await reader.read()).value; // "<!DOCTYPE html><html><head></head><body>"
+(await reader.read()).value; // "<p>"
+(await reader.read()).value; // "<!--[-->"
 await reader.read(); // Rejects: Error 'boom'
 ```
 

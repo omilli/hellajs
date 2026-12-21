@@ -10,7 +10,7 @@ npm install @hellajs/dom @hellajs/ssr
 
 ### Example
 
-```jsx
+```tsx
 import { signal } from '@hellajs/core';
 import { ssr, doc } from '@hellajs/ssr';
 
@@ -19,7 +19,6 @@ const greet = (name: string) => <div><h1>Hello {name}</h1><p>Count: {count}</p><
 
 const body = ssr(greet('World')); // "<div><h1>Hello World</h1><p>Count: <!--[-->5<!--]--></p></div>"
 
-// Assemble a full document
 const page = doc({
   lang: 'en',
   mount: '#app',
@@ -42,4 +41,4 @@ const page = doc({
 
 ### Patterns
 
-- **[SSR](/learn/patterns/ssr)**: Recipes for node:http, Hono, Express, styled output, and client enhancement
+- **[SSR](/learn/patterns/ssr)**: Recipes for `node:http`, Hono, Express, styled output, and client enhancement

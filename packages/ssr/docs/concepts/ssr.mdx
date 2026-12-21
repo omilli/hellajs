@@ -16,7 +16,9 @@ const markup = signal('<b>');
 const body = ssr(<div class="card">{markup}</div>); // "<div class=\"card\"><!--[-->&lt;b&gt;<!--]--></div>"
 ```
 
-Every dynamic region is wrapped in `<!--[-->…<!--]-->` markers. A dynamic region is a reactive child, a [`raw`](/reference/dom/raw) child, a control-flow component, or a nested fragment. [`hydrate`](/reference/dom/hydrate) reads the markers to find each region. Static elements and text carry no markers, which keeps the HTML small.
+Every dynamic region is wrapped in `<!--[-->…<!--]-->` markers. A dynamic region is a reactive child, a [`raw`](/reference/dom/raw) child, a control-flow component, or a nested fragment.
+
+[`hydrate`](/reference/dom/hydrate) reads the markers to find each region. Static elements and text carry no markers, which keeps the HTML small.
 
 `ssr` needs no DOM, so it runs in Bun, Node, Deno, and workers.
 
@@ -26,11 +28,11 @@ Each control-flow component has one rule on the server.
 
 - [`ForEach`](/reference/dom/foreach) renders each item in array order.
 - [`Transition`](/reference/dom/transition) renders its child when `show` is truthy and nothing otherwise.
-- [`Lazy`](/reference/dom/lazy) renders its `loading` fallback and does not call the loader. `ssr.async` and `ssr.stream` wait for the loader and render the loaded component.
+- [`Lazy`](/reference/dom/lazy) renders its `loading` fallback and does not call the loader. [`ssr.async`](/reference/ssr/ssr#async) and [`ssr.stream`](/reference/ssr/ssr#stream) wait for the loader and render the loaded component.
 - [`Portal`](/reference/dom/portal) renders nothing, because there is no document to move its content into.
-- [`Suspense`](/reference/dom/suspense) renders its children and drops the `fallback`. Only [`ssr.stream`](/reference/ssr/ssr#stream) sends the fallback first and streams the children after it.
+- [`Suspense`](/reference/dom/suspense) renders its children and drops the `fallback`. Only `ssr.stream` sends the fallback first and streams the children after it.
 
-```jsx
+```tsx
 import { ForEach } from '@hellajs/dom';
 import { ssr } from '@hellajs/ssr';
 
@@ -42,7 +44,9 @@ const body = ssr(
 
 ## Raw HTML Children
 
-`raw` wraps an HTML string as a child. `ssr` writes it as is, inside markers, and `hydrate` leaves it alone. Use it to embed pre-rendered HTML, such as a meta-framework's slot output. Never pass unsanitized user input, because it is an XSS hole.
+`raw` wraps an HTML string as a child. The server writes it as is inside markers, and `hydrate` leaves it alone.
+
+Use it to embed pre-rendered HTML, such as a meta-framework's slot output. Never pass unsanitized user input, because it is an XSS hole.
 
 ```jsx
 import { raw } from '@hellajs/dom';
@@ -92,13 +96,13 @@ const { user } = JSON.parse(document.getElementById('hella-data').textContent);
 
 The sync call reads every reactive value once and returns. It cannot wait for a Promise. Resolve server data before building the tree, or use a member that waits.
 
-[`ssr.async`](/reference/ssr/ssr#async) waits for any Promise a getter returns, so a getter can fetch directly. The output and markers match `ssr`, and `hydrate` accepts both.
+`ssr.async` waits for any Promise a getter returns, so a getter can fetch directly. The output and markers match `ssr`, and `hydrate` accepts both.
 
-```jsx
+```tsx
 import { ssr } from '@hellajs/ssr';
 
 const user = (id: string) => fetch(`/api/users/${id}`).then(r => r.text());
-const body = await ssr.async(<p>Hello {() => user('1')}</p>); // "<p><!--[-->Ada<!--]--></p>"
+const body = await ssr.async(<p>Hello {() => user('1')}</p>); // "<p>Hello <!--[-->Ada<!--]--></p>"
 ```
 
 `ssr.stream` sends the same walk as `ReadableStream` chunks. The static part is sent before each awaited Promise, so the page paints progressively. Wrap the stream with `doc` to get a full document with a head, `lang`, and a mount-point wrapper, without collecting it.

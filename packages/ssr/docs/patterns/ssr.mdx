@@ -1,12 +1,12 @@
 # SSR
 
-Copy-paste recipes for server rendering with [`@hellajs/ssr`](/reference/ssr/ssr). For routing on the server, see the [Routing](/learn/patterns/routing) recipes.
+Copy-paste recipes for server rendering with [`@hellajs/ssr`](/reference/ssr). For routing on the server, see the [Routing](/learn/patterns/routing) recipes.
 
 ### Plain HTML with node:http
 
 Render a template to a string and return it inside a full document from [`doc`](/reference/ssr/doc).
 
-```jsx
+```tsx
 import { createServer } from 'node:http';
 import { ssr, doc } from '@hellajs/ssr';
 
@@ -23,9 +23,9 @@ createServer((req, res) => {
 
 ### Render from JSX
 
-`ssr` takes the tree that JSX builds, so render a JSX component like any template.
+[`ssr`](/reference/ssr/ssr) takes the tree that JSX builds, so render a JSX component like any template.
 
-```jsx
+```tsx
 import { ssr } from '@hellajs/ssr';
 
 const App = ({ name }: { name: string }) => <div><h1>Hello {name}</h1></div>;
@@ -163,12 +163,12 @@ hydrate(<App />, '#app');
 
 Return a Promise from a getter and [`ssr.async`](/reference/ssr/ssr#async) waits for it.
 
-```jsx
+```tsx
 import { ssr } from '@hellajs/ssr';
 
 const user = (id: string) => fetch(`/api/users/${id}`).then(r => r.text());
 const view = (id: string) => <p>Hello {() => user(id)}</p>;
-const body = await ssr.async(view("1")); // "<p><!--[-->Ada<!--]--></p>"
+const body = await ssr.async(view("1")); // "<p>Hello <!--[-->Ada<!--]--></p>"
 ```
 
 ### Ship Data to the Client
@@ -201,7 +201,7 @@ userResource.isLoading(); // false; initialData counts as data
 
 Let each route component carry its own `<title>` and `<meta>`. [`ssr.head`](/reference/ssr/ssr#head) creates the collection, the walk fills it with the tree's head tags, and `doc` emits them.
 
-```jsx
+```tsx
 import { createServer } from 'node:http';
 import { ssr, doc } from '@hellajs/ssr';
 
@@ -233,7 +233,7 @@ createServer(async (req, res) => {
 }).listen(3000);
 ```
 
-Each route view owns its entries the same way in the [Routing](/learn/patterns/routing) SSR recipes. Under [`ssr.stream`](/reference/ssr/ssr#stream) the head must be known up front, because a streamed document sends its `<head>` before the body. Fill the collection with one non-streaming pass first, then stream the same tree.
+Each route view owns its entries the same way in the [Routing](/learn/patterns/routing#server-ssr) SSR recipes. Under [`ssr.stream`](/reference/ssr/ssr#stream) the head must be known up front, because a streamed document sends its `<head>` before the body. Fill the collection with one non-streaming pass first, then stream the same tree.
 
 ```jsx
 import { ssr, doc } from '@hellajs/ssr';
@@ -260,7 +260,7 @@ const page = doc({
 
 Stream HTML to the client as it renders. `ssr.stream` sends the static shell before async values resolve.
 
-```jsx
+```tsx
 import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { ssr } from '@hellajs/ssr';
@@ -269,13 +269,13 @@ const page = (id: string) => <div><h1>Hello</h1><p>{() => user(id)}</p></div>;
 createServer((req, res) => {
   const id = new URL(req.url, `http://${req.headers.host}`).searchParams.get('id') ?? '1';
   res.setHeader('content-type', 'text/html');
-  Readable.fromWeb(ssr.stream(page(id)).pipeThrough(new TextEncoderStream())).pipe(res); // "<div><h1>Hello</h1><p>" flushes first, then "<!--[-->", "Ada", "<!--]-->", "</p>", "</div>"
+  Readable.fromWeb(ssr.stream(page(id)).pipeThrough(new TextEncoderStream())).pipe(res); // "<div>", "<h1>", "Hello", "</h1>", "<p>", "<!--[-->" flush first, then "Ada", "<!--]-->", "</p>", "</div>"
 }).listen(3000);
 ```
 
 Wrap the stream in a full document with `doc`. The shell (head, `lang`, and the `mount` wrapper) is sent first, and the closing tags land only after the body closes. Nothing is collected.
 
-```jsx
+```tsx
 import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { ssr, doc } from '@hellajs/ssr';
@@ -302,9 +302,9 @@ createServer((req, res) => {
 
 ### Out-of-order streaming with Suspense
 
-Wrap async data in [`<Suspense>`](/reference/dom/suspense) so the shell and a `fallback` are sent at once while the children resolve. A slow fetch no longer blocks the rest of the page.
+Wrap async data in [`Suspense`](/reference/dom/suspense) so the shell and a `fallback` are sent at once while the children resolve. A slow fetch no longer blocks the rest of the page.
 
-```jsx
+```tsx
 import { Suspense } from '@hellajs/dom';
 import { ssr } from '@hellajs/ssr';
 const user = (id: string) => fetch(`/api/users/${id}`).then(r => r.text());
@@ -325,7 +325,7 @@ const stream = ssr.stream(<App />);
 
 `ssr`, `ssr.async`, and `ssr.stream` pass render failures to the caller instead of hiding them (see [Errors Propagate](/reference/ssr/ssr#errors-propagate)). Catch the failure at the server handler. Render a fallback page for `ssr` and `ssr.async`, and catch at the stream consumer for `ssr.stream`.
 
-```jsx
+```tsx
 import { ssr } from '@hellajs/ssr';
 const Profile = (user: { name: string }) => <h1>{() => user.name.toUpperCase()}</h1>;
 const ErrorPage = (msg: string) => <div class="error">Render failed: {msg}</div>;
@@ -343,7 +343,7 @@ render({} as { name: string }); // name is missing: toUpperCase throws, the catc
 
 ```jsx
 import { ssr } from '@hellajs/ssr';
-const fetchName = () => fetch('/api/missing').then(r => r.json()).then(d => d.name);
+const fetchName = () => fetch('/api/missing').then(r => r.json()).then(data => data.name);
 
 async function respond() {
   const stream = ssr.stream(<p>{fetchName}</p>).pipeThrough(new TextEncoderStream()); // chunks: "<p>", "<!--[-->", then the rejection errors the stream

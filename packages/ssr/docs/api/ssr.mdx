@@ -14,7 +14,7 @@ const body = ssr(<p>Hello</p>); // "<p>Hello</p>"
 
 Components render the same way. Call the component so `ssr` receives an element, not the function.
 
-```jsx
+```tsx
 import { ssr } from '@hellajs/ssr';
 
 const Greeting = ({ name }: { name: string }) => <h1>Hello {name}</h1>;
@@ -39,7 +39,7 @@ interface SsrOptions {
 ```
 
 - `node`: The element to render. Build it from JSX with the HellaJS plugin for your build tool.
-- `options`: `head` takes a collection from [`ssr.head`](#head) and fills it with the tree's `<title>`, `<meta>`, `<link>`, and `<style>` elements instead of rendering them. Every member accepts it.
+- `options`: `head` takes a collection from [`ssr.head`](#head) and fills it with the tree's `<title>`, `<meta>`, `<link>`, and `<style>` elements instead of rendering them. All three render members accept it.
 - **Returns**: The rendered HTML string.
 
 ### async
@@ -52,13 +52,13 @@ declare namespace ssr {
 }
 ```
 
-```jsx
+```tsx
 import { ssr } from '@hellajs/ssr';
 
 const user = (id: string) => fetch(`/api/users/${id}`).then(r => r.text());
 
 const body = await ssr.async(<p>Hello {() => user("1")}</p>);
-// body: "<p><!--[-->Ada<!--]--></p>"
+// body: "<p>Hello <!--[-->Ada<!--]--></p>"
 ```
 
 The awaited value lands inside the same markers as any reactive value.
@@ -82,7 +82,7 @@ interface StreamOptions extends SsrOptions {
 
 The client receives the static shell before any async value settles. Pipe the stream into a `Response` or a Node response.
 
-```jsx
+```tsx
 import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { ssr } from '@hellajs/ssr';
@@ -93,11 +93,11 @@ const page = (id: string) => <div><h1>Hello</h1><p>{() => user(id)}</p></div>;
 createServer((req, res) => {
   const id = new URL(req.url, `http://${req.headers.host}`).searchParams.get('id') ?? '1';
   res.setHeader('content-type', 'text/html');
-  Readable.fromWeb(ssr.stream(page(id)).pipeThrough(new TextEncoderStream())).pipe(res); // "<div><h1>Hello</h1><p>" flushes first, then "<!--[-->", "Ada", "<!--]-->", "</p>", "</div>"
+  Readable.fromWeb(ssr.stream(page(id)).pipeThrough(new TextEncoderStream())).pipe(res); // "<div>", "<h1>", "Hello", "</h1>", "<p>", "<!--[-->" flush first, then "Ada", "<!--]-->", "</p>", "</div>"
 }).listen(3000);
 ```
 
-Promises are awaited in tree order, and a rejected Promise errors the stream. A rejected [`<Suspense>`](/reference/dom/suspense) region is kept apart from its siblings (see [Errors Propagate](#errors-propagate)).
+Promises are awaited in tree order, and a rejected Promise errors the stream. A rejected [`Suspense`](/reference/dom/suspense) region is kept apart from its siblings (see [Errors Propagate](#errors-propagate)).
 
 A `Lazy` loader is awaited like any other Promise. It runs in order outside a `<Suspense>`, and inside the staged `<template>` within one.
 
@@ -125,11 +125,13 @@ Without a `nonce`, the swap scripts carry no `nonce` attribute.
 
 The `head` option works under `ssr.stream` too, with one limit. A streamed document sends its `<head>` before the body, so entries collected during the walk arrive too late.
 
-When streaming, pass head entries to [`doc`](/reference/ssr/doc) yourself (see [`head`](#head)). Run one [`ssr.async`](#async) pass with `{ head }` over the same tree first and hand the filled collection to `doc` (see [Per-route head entries](/learn/patterns/ssr)).
+When streaming, pass head entries to [`doc`](/reference/ssr/doc) yourself (see [`head`](#head)). Run one [`ssr.async`](#async) pass with `{ head }` over the same tree first and hand the filled collection to `doc` (see [Per-route head entries](/learn/patterns/ssr#per-route-head-entries)).
 
 ### head
 
-`ssr.head()` returns an empty collection: `{ meta: [], links: [], styles: [] }`. Pass it to any member as `{ head }`. The walk moves the tree's `<title>`, `<meta>`, `<link>`, and `<style>` elements into the collection instead of rendering them. `doc` takes the filled collection as its `head` option, so a page component can own its head entries.
+`ssr.head()` returns an empty collection: `{ meta: [], links: [], styles: [] }`. Pass it to `ssr`, `ssr.async`, or `ssr.stream` as `{ head }`.
+
+The walk moves the tree's `<title>`, `<meta>`, `<link>`, and `<style>` elements into the collection instead of rendering them. Passing the filled collection to `doc` lets a page component own its head entries.
 
 ```typescript
 declare namespace ssr {
@@ -177,12 +179,12 @@ Pick the member by what the tree contains.
 
 Call `ssr` when every value is already resolved. A Promise child that reaches it cannot be awaited. It is written as `[object Promise]`, with a console warning.
 
-```jsx
+```tsx
 import { ssr } from '@hellajs/ssr';
 
 const user = (id: string) => fetch(`/api/users/${id}`).then(r => r.text());
 
-const body = ssr(<p>Hello {() => user('1')}</p>); // "<p><!--[-->[object Promise]<!--]--></p>", plus a console warning
+const body = ssr(<p>Hello {() => user('1')}</p>); // "<p>Hello <!--[-->[object Promise]<!--]--></p>", plus a console warning
 ```
 
 Call `ssr.async` when a getter returns a Promise, such as a server-side `fetch`. It waits for the value and prints the result.
@@ -193,7 +195,9 @@ All three print the same markers. A [`resource`](/reference/resource/resource) i
 
 ### Hydration markers
 
-`ssr` wraps every dynamic region in `<!--[-->…<!--]-->` comment markers. A dynamic region is a reactive child, a [`raw`](/reference/dom/raw) child, a control-flow component such as [`ForEach`](/reference/dom/foreach) or `Lazy`, or a nested fragment. [`hydrate`](/reference/dom/hydrate) reads the markers to bind each region in place. Static elements and text carry no markers.
+`ssr` wraps every dynamic region in `<!--[-->…<!--]-->` comment markers. A dynamic region is a reactive child, a [`raw`](/reference/dom/raw) child, a control-flow component such as [`ForEach`](/reference/dom/foreach) or `Lazy`, or a nested fragment.
+
+[`hydrate`](/reference/dom/hydrate) reads the markers to bind each region in place. Static elements and text carry no markers.
 
 ```jsx
 import { signal } from '@hellajs/core';
@@ -219,11 +223,13 @@ export default defineConfig({
 });
 ```
 
-Without the plugin, JSX never becomes a tree `ssr` can read. See [Render from JSX](/learn/patterns/ssr) for a full recipe.
+Without the plugin, JSX never becomes a tree `ssr` can read. See [Render from JSX](/learn/patterns/ssr#render-from-jsx) for a full recipe.
 
 ### Styled output
 
-[`@hellajs/css`](/reference/css) works on the server. [`style`](/reference/css/style) returns its class name and [`vars`](/reference/css/vars) its `var()` references without a DOM. Collect the generated text with [`cssText`](/reference/css/csstext) and place it in a `<style>` element with id `hella-css`. Client hydration then adopts that element instead of adding the rules again.
+[`@hellajs/css`](/reference/css) works on the server. Calling [`style`](/reference/css/style) returns its class name and [`vars`](/reference/css/vars) returns its `var()` references without a DOM.
+
+Collect the generated text with [`cssText`](/reference/css/csstext) and place it in a `<style>` element with id `hella-css`. Client hydration then adopts that element instead of adding the rules again.
 
 ```jsx
 import { style, cssText } from '@hellajs/css';
@@ -294,7 +300,7 @@ Promises outside a `<Suspense>` boundary are awaited in tree order, so a slow on
 
 A `<Suspense>` boundary opts out. Its `fallback` is sent at once. Each region's children then arrive as a `<template>` plus a small inline script that swaps the fallback out as soon as the region lands.
 
-```jsx
+```tsx
 import { Suspense } from '@hellajs/dom';
 import { ssr } from '@hellajs/ssr';
 
@@ -339,7 +345,7 @@ A client hydrate script that runs mid-stream adopts each region when its content
 
 ### Throws on invalid input
 
-Every member throws when `node` is `null` or `undefined`. The sync call throws `[ssr] ssr: node is required, received <value>`. The other two members put their own name in the message and fail the same way, by a rejected Promise for `ssr.async` and a throw for `ssr.stream`.
+All three render members throw when `node` is `null` or `undefined`. The sync call throws `[ssr] ssr: node is required, received <value>`. The other two members put their own name in the message and fail the same way, by a rejected Promise for `ssr.async` and a throw for `ssr.stream`.
 
 A root that is not a node throws `[ssr] ssr: node must be a HellaNode (object with a tag), received <typeof>` instead of rendering broken HTML.
 
