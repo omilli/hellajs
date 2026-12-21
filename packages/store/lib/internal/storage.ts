@@ -6,12 +6,14 @@ import type { StoreAdaptor } from "../types";
  * methods — never at factory time — so module import and factory calls stay
  * safe on the server.
  */
-export const storageAdaptor = (getStorage: () => Storage, key: string): StoreAdaptor => ({
-  read: () => getStorage().getItem(key),
-  write: (value: string) => {
-    getStorage().setItem(key, value);
-  },
-  clear: () => {
-    getStorage().removeItem(key);
-  },
-});
+export function storageAdaptor(getStorage: () => Storage, key: string): StoreAdaptor {
+  return {
+    read: () => getStorage().getItem(key),
+    write: (value: string) => {
+      getStorage().setItem(key, value);
+    },
+    clear: () => {
+      getStorage().removeItem(key);
+    },
+  };
+}

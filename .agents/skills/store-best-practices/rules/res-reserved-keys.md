@@ -35,4 +35,4 @@ const state = store({
 const snap = state.$snapshot(); // the method, not a collision
 ```
 
-Reference: `packages/store/lib/internal/utils.ts reservedKeys` and `packages/store/tests/reserved.test.ts` and `packages/store/docs/api/store.mdx`
+Reference: `packages/store/lib/internal/utils.ts RESERVED_KEYS` and `packages/store/tests/reserved.test.ts` and `packages/store/docs/api/store.mdx`

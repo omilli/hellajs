@@ -192,7 +192,7 @@ export type Store<
    * draft adds stay untyped. Middleware and equals are keyed by the creation
    * shape, so added keys get neither.
    * @returns The store itself, widened by the partial's new keys; the mutator path returns the current shape.
-   * @throws {Error} When `partial` touches a reserved key, a function property, a store key with a non-object value, a readonly key, a function value on a new key, or an externally-replaced property (unknown key).
+   * @throws {Error} When `partial` touches a reserved key, a function property, a store key with a non-object value, a readonly key, a function value on a new key, or an externally-replaced property (unknown key), or when the mutator returns a draft that removed a key.
    */
   $update: {
     <P extends Record<string, unknown>>(
@@ -241,7 +241,7 @@ export interface PersistOptions<T extends Record<string, unknown>> {
   partialize?: (state: Snapshot<T>) => PartialDeep<T>;
   /** Coalesces write-through bursts into one write per window (milliseconds) */
   debounce?: number;
-  /** Fires when stored state is corrupt or shape-drifted (storage is then cleared) and on adaptor read/write/clear failure (storage untouched) */
+  /** Fires when stored state is corrupt or rejected by `$update()` (storage is then cleared), when `serialize` or `partialize` throws while computing the post-hydration baseline (storage untouched), and on adaptor read/write/clear failure (storage untouched) */
   onError?: (error: unknown) => void;
 }
 

@@ -1,10 +1,8 @@
 import { signalArray, signalMap, signalSet, isFunction, isPlainObject, untracked } from "./core";
 import type { CollectionOptions } from "./core";
-import { createStore } from "./create";
-import { isStore } from "./utils";
+import { isStore, wrapWithMiddleware } from "./utils";
 
 /**
- * @internal
  * Non-enumerable marker attached to every store-installed collection container
  * (after optional middleware/readonly wrapping), identifying it to snapshot and
  * cleanup walks that must discriminate containers from raw function elements
@@ -13,25 +11,24 @@ import { isStore } from "./utils";
 const collectionMarker = Symbol("hellajs.store.collection");
 
 /**
- * @internal
  * Whether a function is a store-installed collection container (marked after
  * any middleware/readonly wrapping) — the discriminator between containers and
  * raw function elements or preserved user functions.
  * @param fn Candidate function.
  * @returns True when the function carries the collection marker.
  */
-const isMarked = (fn: unknown): boolean =>
-  isFunction(fn) && (fn as unknown as Record<symbol, unknown>)[collectionMarker] === true;
+function isMarked(fn: unknown): boolean {
+  return isFunction(fn) && (fn as unknown as Record<symbol, unknown>)[collectionMarker] === true;
+}
 
 /**
- * @internal
  * Reader-method names the readonly collection guard forwards to the real
  * container. Every other method — including `nodeAt`/`entry`, which return
  * live core handles (a writable child Signal / a computed that ignores write
  * args) — gets a throwing stub, so any write path fails closed on readonly
  * keys instead of silently mutating or silently no-oping.
  */
-const collectionReaders = new Set([
+const COLLECTION_READERS = new Set([
   "get",
   "has",
   "length",
@@ -43,10 +40,11 @@ const collectionReaders = new Set([
 ]);
 
 /**
- * @internal
  * Options threaded from one store key into its installed collection container.
  */
 interface CollectionKeyOptions {
+  /** Converts each element entering the container — built by `materializeKey`'s collection branch in `create.ts`. */
+  wrap: (element: unknown) => unknown;
   /** Store key owning the container; names the readonly guard's error. */
   key: string;
   /** Threads readonly into element stores and wraps the container in a throwing guard. */
@@ -56,29 +54,6 @@ interface CollectionKeyOptions {
   /** Container-level transform over whole-collection setter calls; container methods bypass it. */
   middleware?: (value: unknown) => unknown;
 }
-
-/**
- * @internal
- * Converts one collection element entering a container: plain objects become
- * element stores (readonly threads through), nested collections install nested
- * containers (full recursion), everything else passes raw.
- * @param element Raw incoming element.
- * @param key Store key owning the container; names nested readonly errors.
- * @param readonly Threads into element stores and nested containers.
- * @returns The converted element.
- */
-const convertElement = (element: unknown, key: string, readonly: boolean): unknown => {
-  if (isPlainObject(element)) {
-    return createStore(
-      element as Record<string, unknown>,
-      readonly ? { readonly: true } : undefined,
-    );
-  }
-  if (Array.isArray(element) || element instanceof Map || element instanceof Set) {
-    return installCollection(element, { key, readonly });
-  }
-  return element;
-};
 
 /**
  * @internal
@@ -94,15 +69,12 @@ export function installCollection(
   value: Array<unknown> | Map<unknown, unknown> | Set<unknown>,
   options: CollectionKeyOptions,
 ): (...args: unknown[]) => unknown {
-  const { key, readonly } = options;
-  const wrap = (element: unknown): unknown => convertElement(element, key, readonly);
+  const { key, readonly, wrap } = options;
   const merge = (prev: unknown, next: unknown): boolean => {
     // Patch router: a plain object writing over an element store patches in
     // place (per-field wakes, untouched fields sleep) instead of replacing
     if (isStore(prev) && isPlainObject(next)) {
-      (prev as { $update: (partial: Record<string, unknown>) => unknown }).$update(
-        next as Record<string, unknown>,
-      );
+      prev.$update(next);
       return true;
     }
     return false;
@@ -123,25 +95,40 @@ export function installCollection(
     container = signalSet(value as Set<unknown>, { wrap }) as (...args: unknown[]) => unknown;
   }
 
+  /**
+   * Copies the function members of one container surface onto another, each
+   * mapped through `map` (non-function own properties like `name`/`prototype`
+   * are skipped).
+   */
+  const copyMethods = (
+    source: (...args: unknown[]) => unknown,
+    target: (...args: unknown[]) => unknown,
+    map: (name: string, member: unknown) => unknown,
+  ): void => {
+    const names = Object.getOwnPropertyNames(source);
+    let i = 0;
+    const len = names.length;
+    while (i < len) {
+      const name = names[i]!;
+      const member = (source as unknown as Record<string, unknown>)[name];
+      if (isFunction(member)) {
+        Object.defineProperty(target, name, {
+          value: map(name, member),
+          writable: true,
+          configurable: true,
+        });
+      }
+      i++;
+    }
+  };
+
   if (options.middleware) {
     // Capture the pre-wrap container: closing over the `container` binding would
     // recurse into this wrapper itself after the reassignment below
     const raw = container;
     const middleware = options.middleware;
-    const wrapped = (...args: unknown[]): unknown =>
-      args.length === 0 ? raw() : raw(middleware(args[0]));
-    // Copy the method surface (non-function own properties like `name`/`prototype` are skipped)
-    const names = Object.getOwnPropertyNames(raw);
-    let mi = 0;
-    const mLen = names.length;
-    while (mi < mLen) {
-      const name = names[mi]!;
-      const member = (raw as unknown as Record<string, unknown>)[name];
-      if (isFunction(member)) {
-        Object.defineProperty(wrapped, name, { value: member, writable: true, configurable: true });
-      }
-      mi++;
-    }
+    const wrapped = wrapWithMiddleware(raw, middleware);
+    copyMethods(raw, wrapped, (_name, member) => member);
     container = wrapped;
   }
 
@@ -154,25 +141,13 @@ export function installCollection(
       return guarded();
     };
     // Fail-closed surface: known readers forward, every other method throws
-    const names = Object.getOwnPropertyNames(guarded);
-    let i = 0;
-    const len = names.length;
-    while (i < len) {
-      const name = names[i]!;
-      const member = (guarded as unknown as Record<string, unknown>)[name];
-      if (isFunction(member)) {
-        Object.defineProperty(guard, name, {
-          value: collectionReaders.has(name)
-            ? member
-            : (): never => {
-                throw new Error(`[store] readonly key "${key}"`);
-              },
-          writable: true,
-          configurable: true,
-        });
-      }
-      i++;
-    }
+    copyMethods(guarded, guard, (name, member) =>
+      COLLECTION_READERS.has(name)
+        ? member
+        : (): never => {
+            throw new Error(`[store] readonly key "${key}"`);
+          },
+    );
     container = guard;
   }
 
@@ -191,7 +166,7 @@ export function installCollection(
  */
 export function plainify(value: unknown): unknown {
   if (isStore(value)) {
-    return (value as { $snapshot: () => unknown }).$snapshot();
+    return value.$snapshot();
   }
   if (isMarked(value)) {
     return plainify((value as () => unknown)());
@@ -244,39 +219,27 @@ export function cleanupMembers(container: () => unknown): void {
   const members = untracked(container);
   const cleanupMember = (member: unknown): void => {
     if (isStore(member)) {
-      (member as { $cleanup: () => void }).$cleanup();
+      member.$cleanup();
       return;
     }
     if (isMarked(member)) {
       cleanupMembers(member as () => unknown);
     }
   };
+  let list: unknown[];
   if (Array.isArray(members)) {
-    let i = 0;
-    const len = members.length;
-    while (i < len) {
-      cleanupMember(members[i]!);
-      i++;
-    }
+    list = members;
+  } else if (members instanceof Map) {
+    list = Array.from(members.values());
+  } else if (members instanceof Set) {
+    list = Array.from(members);
+  } else {
     return;
   }
-  if (members instanceof Map) {
-    const values = Array.from(members.values());
-    let i = 0;
-    const len = values.length;
-    while (i < len) {
-      cleanupMember(values[i]!);
-      i++;
-    }
-    return;
-  }
-  if (members instanceof Set) {
-    const list = Array.from(members);
-    let i = 0;
-    const len = list.length;
-    while (i < len) {
-      cleanupMember(list[i]!);
-      i++;
-    }
+  let i = 0;
+  const len = list.length;
+  while (i < len) {
+    cleanupMember(list[i]!);
+    i++;
   }
 }

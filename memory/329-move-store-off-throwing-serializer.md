@@ -1,0 +1,13 @@
+---
+title: Move the store off a throwing-serializer shape before the drain in persistStore scenarios
+description: "A persistStore test whose serialize/partialize throws on the hydrated shape re-throws from the persist effect at the microtask drain: green only via dom's console fallback (test-helpers import), red elsewhere"
+tags: [store, persistStore, testing, vitest, scheduler, serialize, partialize, flush, unhandled-error]
+confirmed: 2026-12-21
+---
+# Why
+
+`persistStore`'s persist effect body (`packages/store/lib/persistStore.ts`, `effect(() => { const s = serialize(partialize(store.$snapshot())); ... })`) runs the user's `serialize`/`partialize` unguarded on every post-hydration re-run. A scenario whose serializer throws on the hydrated shape (for example `if (typeof s.a === "string") throw`) therefore throws again when the deferred drain re-runs the effect after `$update` applied the stored value, independent of what `settle()` does with the baseline serialization. Core's `scheduleFlush` rethrows a drained effect's throw when no flush error handler is registered, so in a test file with no transitive `@hellajs/dom` import Vitest reports `Unhandled Errors` / `Errors N errors` and exits 1 even when every assertion passes. In a file importing `@utils/test-helpers.js` (which loads `@hellajs/dom`, whose errors feature installs itself as the flush handler) the throw is dispatched to the console fallback instead: the run is green but prints `[dom] Error: <message>` every time and rests on an incidental import. End such scenarios by moving the store off the throwing shape before the drain (`data.a(2); flush(); expect(adaptor.write).toHaveBeenCalledWith(...)`), which also pins that `lastWritten` stayed unset so the next change persists.
+
+# Evidence
+
+Source read (2026-12-21): `packages/store/lib/persistStore.ts` (effect body and `settle`), `packages/core/lib/internal/scheduler.ts` (`scheduleFlush` catch rethrows when `flushErrorHandler === undefined`), `packages/dom/lib/features/errors.ts` (`installFlushErrorRouting`, console.error fallback), `utils/test-helpers.js` (imports `@hellajs/dom`). Probes under `NODE_OPTIONS=--expose-gc ./node_modules/.bin/vp test` (Vitest 5, happy-dom): the two scenarios in a bare file with no test-helpers import gave `2 failed` plus `Errors 2 errors`, the stack `persistStore.js` via `executeEffect` then `flush`; the same scenarios inside `packages/store/tests/persist.test.ts` against the pre-fix bundle gave `2 failed | 25 passed` plus `[dom] Error: boom` and `[dom] Error: nope` console lines; with the `data.a(2); flush()` follow-through after the fix the file gave `27 passed`, exit 0, no console output.

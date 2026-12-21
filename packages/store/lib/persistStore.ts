@@ -62,15 +62,19 @@ export function persistStore<T extends Record<string, unknown>>(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
 
-  const writeNow = (value: string) => {
+  // Runs one adaptor call, reporting a synchronous throw and an async rejection
+  // alike through onError; storage is left as the caller found it.
+  const callAdaptor = (run: () => void | Promise<void>) => {
     try {
-      Promise.resolve(adaptor.write(value)).catch((error: unknown) => {
+      Promise.resolve(run()).catch((error: unknown) => {
         onError?.(error);
       });
     } catch (error) {
       onError?.(error);
     }
   };
+
+  const writeNow = (value: string) => callAdaptor(() => adaptor.write(value));
 
   const flushPending = () => {
     if (pendingWrite === undefined) return;
@@ -142,21 +146,22 @@ export function persistStore<T extends Record<string, unknown>>(
       finish();
       return;
     }
+    // Effects drain at the microtask boundary, after `finish()` has flipped
+    // `hydrated` — the persist effect's write-back dedupes against
+    // `lastWritten`, so hydration never echoes to storage.
     try {
-      // Effects drain at the microtask boundary, after `finish()` has flipped
-      // `hydrated` — the persist effect's write-back dedupes against
-      // `lastWritten`, so hydration never echoes to storage.
       store.$update(deserialize(raw));
+    } catch (error) {
+      // Corrupt or rejected by the store: self-heal storage, keep the initial state.
+      callAdaptor(() => adaptor.clear());
+      onError?.(error);
+      finish();
+      return;
+    }
+    try {
       lastWritten = serialize(partialize(store.$snapshot()));
     } catch (error) {
-      // Corrupt or shape-drifted: self-heal storage, keep the initial state.
-      try {
-        Promise.resolve(adaptor.clear()).catch((e: unknown) => {
-          onError?.(e);
-        });
-      } catch (e) {
-        onError?.(e);
-      }
+      // The stored state hydrated fine — a serializer failure is reported, never a clear.
       onError?.(error);
     }
     finish();

@@ -1,4 +1,4 @@
-import { describe, test, expect } from "vite-plus/test";
+import { describe, test, expect, vi } from "vite-plus/test";
 import { flush } from "@hellajs/core";
 import { store } from "@hellajs/store";
 import { effectRuns } from "./helpers";
@@ -228,6 +228,85 @@ describe("store", () => {
       data.count(1);
       flush();
       expect(tracker).toHaveBeenCalledTimes(2);
+    });
+
+    // Non-idempotent transforms: a second middleware pass would double them
+    test("applies middleware once through update(partial)", () => {
+      const data = store(
+        { n: 0 },
+        {
+          middleware: { n: (v: number) => v * 2 },
+        },
+      );
+
+      data.$update({ n: 3 });
+
+      expect(data.n()).toBe(6);
+    });
+
+    test("applies middleware once through update(draft)", () => {
+      const data = store(
+        { n: 0 },
+        {
+          middleware: { n: (v: number) => v * 2 },
+        },
+      );
+
+      data.$update((draft) => {
+        draft.n = 3;
+      });
+
+      expect(data.n()).toBe(6);
+    });
+
+    test("applies nested middleware once through update(partial)", () => {
+      const data = store(
+        {
+          user: { name: "" },
+        },
+        {
+          middleware: {
+            user: { name: (v: string) => v + "!" },
+          },
+        },
+      );
+
+      data.$update({ user: { name: "x" } });
+
+      expect(data.user.name()).toBe("x!");
+    });
+
+    test("applies collection middleware once through update(partial)", () => {
+      const data = store(
+        { list: [] as number[] },
+        {
+          middleware: { list: (v: number[]) => [...v, 99] },
+        },
+      );
+
+      data.$update({ list: [1] });
+
+      expect(data.list()).toEqual([1, 99]);
+    });
+
+    test("passes the once-transformed value to equals through update(partial)", () => {
+      const seen = vi.fn();
+      const data = store(
+        { n: 0 },
+        {
+          middleware: { n: (v: number) => v * 2 },
+          equals: {
+            n: (previous: number, next: number) => {
+              seen(previous, next);
+              return false;
+            },
+          },
+        },
+      );
+
+      data.$update({ n: 3 });
+
+      expect(seen).toHaveBeenLastCalledWith(0, 6);
     });
   });
 });

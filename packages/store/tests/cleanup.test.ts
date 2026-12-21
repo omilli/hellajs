@@ -64,11 +64,12 @@ describe("store", () => {
     });
 
     test("cleanup recurses into plain object values defined via defineProperty", () => {
-      const innerCleaned = vi.fn(() => {});
+      const inner = store({ count: 0 });
+      const innerCleaned = spyCleanup(inner);
       const data = store({ nested: { count: 0 } });
 
       Object.defineProperty(data, "nested", {
-        value: { group: { $cleanup: innerCleaned } },
+        value: { group: inner },
         writable: false,
         enumerable: true,
         configurable: true,

@@ -24,7 +24,7 @@ export default defineConfig({
       },
     },
   },
-  // Oxfmt with vp defaults (printWidth 80, Prettier-compatible) is the style
+  // Oxfmt with vp defaults (printWidth 100, Prettier-compatible) is the style
   // authority for code. md/mdx stay excluded: doc-structure's fence
   // conventions, em-dash rewrites, and the docs style guide police them
   // structurally — a formatter would race those guards. Generated dirs are

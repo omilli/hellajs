@@ -44,10 +44,11 @@ function store<T extends Record<string, unknown>>(
   }
 ): Store<T, keyof T>
 
-// Middleware transformations only
+// Middleware transformations, all properties writable (default)
 function store<T extends Record<string, unknown>>(
   initial: T,
   options: {
+    readonly?: false | undefined;
     middleware: StoreMiddleware<T>;
     equals?: StoreEquals<T>;
   }
@@ -62,6 +63,16 @@ function store<T extends Record<string, unknown>, R extends readonly (keyof T)[]
     equals?: StoreEquals<T>;
   }
 ): Store<T, R[number]>
+
+// All properties readonly + middleware
+function store<T extends Record<string, unknown>>(
+  initial: T,
+  options: {
+    readonly: true;
+    middleware: StoreMiddleware<T>;
+    equals?: StoreEquals<T>;
+  }
+): Store<T, keyof T>
 
 // All properties writable (default)
 function store<T extends Record<string, unknown>>(
@@ -233,6 +244,7 @@ A draft function runs on a copy of the whole state, and only the changed keys ar
 | Store key with a non-object value | `$update({ user: 'x' })` where `user` is a nested store throws `[store] $update: store key "user" requires an object value`. |
 | Readonly key | Writing a readonly property throws `[store] readonly key "<key>"`; the same error its setter call throws. Adding a new key to a readonly store throws the same error and nothing materializes. |
 | Replaced signal | `$update()` through a settable key whose property was externally replaced (e.g. `outer.inner.value = 42` on a composed store) throws `[store] $update: settable key "value" must hold a signal, received number`; the received kind reflects `typeof` the replaced value. |
+| Draft that removed a key | `$update(draft => { delete draft.a })` throws `[store] $update: draft cannot remove key "a", received a draft without it` and applies nothing. Removing a key and assigning it again in the same draft is a normal write. |
 
 A draft follows the same rules. It is typed against the current shape, so a key it adds has no type. The call throws at the first bad key, and the keys before it stay applied.
 

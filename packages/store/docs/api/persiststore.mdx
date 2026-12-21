@@ -52,7 +52,7 @@ interface PersistOptions<T extends Record<string, unknown>> {
 | `deserialize` | `JSON.parse` | Parses stored raw into an `$update()`-shaped partial |
 | `partialize` | Identity (persist everything) | Projects the snapshot down to the persistable subset |
 | `debounce` | Off (write immediately) | Coalesces write bursts into one write per window (ms) |
-| `onError` | None (errors are silent) | Fires on corrupt stored state and on adaptor failures |
+| `onError` | None (errors are silent) | Fires on corrupt stored state (storage is then cleared), on adaptor failures, and when `serialize` or `partialize` throws while computing the post-hydration baseline (storage untouched) |
 
 - **Returns**: A `PersistHandle` with the reactive `hydrated()` flag, the `ready` promise, and `dispose()`.
 

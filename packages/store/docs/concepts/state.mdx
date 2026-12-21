@@ -387,6 +387,8 @@ partial.theme('dark'); // Updates normally: only listed keys lock
 // ❌ partial.user.name('Bob'); throws '[store] readonly key "name"'
 ```
 
+`readonly: true` and `readonly: ['key']` both combine with `middleware`.
+
 A composed store keeps its own readonly setting. A readonly store stays readonly inside a writable parent, and a writable store stays writable inside a `readonly: true` parent:
 
 ```typescript
@@ -468,7 +470,7 @@ const locked = store({
 // ❌ locked.apiKey('b');             throws '[store] readonly key "apiKey"'
 ```
 
-A draft follows the same rules. Assigning a function property inside it throws when the changes apply, and an unknown key is added at runtime without a type.
+A draft follows the same rules. Assigning a function property inside it throws when the changes apply, and an unknown key is added at runtime without a type. A key removed from the draft throws `[store] $update: draft cannot remove key "a"` too, so assign a value instead.
 
 `$update()` throws at the first bad key, and the keys before it stay applied. Validate input first when a change must apply all or nothing.
 

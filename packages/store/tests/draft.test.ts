@@ -250,5 +250,52 @@ describe("store", () => {
       expect(tracker).toHaveBeenCalledTimes(2);
       expect(data.value()).toEqual(changed);
     });
+
+    test("throws when a draft removes a top-level key", () => {
+      const data = store<{ a?: number; b: number }>({ a: 1, b: 2 });
+
+      expect(() =>
+        data.$update((draft) => {
+          draft.b = 9;
+          delete draft.a;
+        }),
+      ).toThrow('[store] $update: draft cannot remove key "a"');
+      expect(data.b()).toBe(2);
+    });
+
+    test("throws when a draft removes a nested key", () => {
+      const data = store<{ user: { a?: number; b: number } }>({ user: { a: 1, b: 2 } });
+
+      expect(() =>
+        data.$update((draft) => {
+          draft.user.b = 9;
+          delete draft.user.a;
+        }),
+      ).toThrow('[store] $update: draft cannot remove key "a"');
+      expect(data.user.b()).toBe(2);
+    });
+
+    test("accepts a draft that removes a key and reassigns it", () => {
+      const data = store<{ a?: number; b: number }>({ a: 1, b: 2 });
+
+      expect(() =>
+        data.$update((draft) => {
+          delete draft.a;
+          draft.a = 5;
+        }),
+      ).not.toThrow();
+      expect(data.a?.()).toBe(5);
+    });
+
+    test("accepts a draft that assigns undefined to a key", () => {
+      const data = store<{ a?: number; b: number }>({ a: 1, b: 2 });
+
+      expect(() =>
+        data.$update((draft) => {
+          draft.a = undefined;
+        }),
+      ).not.toThrow();
+      expect(data.a?.()).toBeUndefined();
+    });
   });
 });

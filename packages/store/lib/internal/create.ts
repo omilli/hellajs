@@ -9,17 +9,9 @@ import type {
 } from "../types";
 import { deepClone, extractChanges, structurallyEqual } from "./draft";
 import { installCollection, plainify, cleanupMembers } from "./deep";
-import {
-  reservedKeys,
-  isObjectOrFunction,
-  isStore,
-  applyUpdate,
-  wrapWithMiddleware,
-  defineStoreProperty,
-} from "./utils";
+import { RESERVED_KEYS, isStore, wrapWithMiddleware, defineStoreProperty } from "./utils";
 
 /**
- * @internal
  * Non-enumerable registry of signal-backed (settable) keys, attached to every
  * store. $update() writes only these keys — reserved methods and preserved user
  * functions are never settable. Composition threads the source store's registry.
@@ -33,7 +25,8 @@ const settableRegistry = Symbol("hellajs.store.settableKeys");
  * Recursively transforms properties:
  * - Functions: preserved as-is
  * - Plain objects: recursively create nested stores
- * - Primitives/arrays: wrapped in signals (computed if readonly)
+ * - Primitives and class instances: wrapped in signals (a throwing getter if readonly)
+ * - Arrays/Maps/Sets: granular collection containers (`installCollection`)
  *
  * @template T
  * @param initial Initial object to transform
@@ -63,7 +56,7 @@ export function createStore<T extends Record<string, unknown>>(
     const len = keys.length;
     while (i < len) {
       const key = keys[i]!;
-      if (reservedKeys.has(key)) {
+      if (RESERVED_KEYS.has(key)) {
         i++;
         continue;
       }
@@ -73,7 +66,7 @@ export function createStore<T extends Record<string, unknown>>(
       if (isFunction(originalValue) && !settableKeys.has(key)) {
         snapshotObj[key] = originalValue;
       } else if (isStore(value)) {
-        snapshotObj[key] = (value as { $snapshot: () => unknown }).$snapshot();
+        snapshotObj[key] = value.$snapshot();
       } else if (isFunction(value)) {
         // Settable function members are signals and collection containers; a
         // container's result is deep-plainified (element stores -> snapshots,
@@ -91,8 +84,26 @@ export function createStore<T extends Record<string, unknown>>(
 
   const initialIsStore = isStore(initial);
   const sourceSettable = initialIsStore
-    ? (initial as Record<symbol, Set<string> | undefined>)[settableRegistry]
+    ? (initial as unknown as Record<symbol, Set<string> | undefined>)[settableRegistry]
     : undefined;
+
+  /**
+   * Resolves one key's `equals` option into its comparator — the validation
+   * shared by the collection and leaf branches: a function or `"structural"`.
+   */
+  const resolveEquals = (
+    key: string,
+  ): ((previous: unknown, next: unknown) => boolean) | undefined => {
+    const equalsOpt = equalsOptions?.[key as keyof T];
+    if (equalsOpt !== undefined && equalsOpt !== "structural" && !isFunction(equalsOpt)) {
+      throw new Error(
+        `[store] store: equals for "${key}" must be a function or "structural", received ${typeof equalsOpt}`,
+      );
+    }
+    return equalsOpt === "structural"
+      ? structurallyEqual
+      : (equalsOpt as ((previous: unknown, next: unknown) => boolean) | undefined);
+  };
 
   /**
    * Materializes one key onto the store — the shared per-key transformation of
@@ -138,25 +149,32 @@ export function createStore<T extends Record<string, unknown>>(
     }
 
     if (Array.isArray(value) || value instanceof Map || value instanceof Set) {
-      const equalsOpt = equalsOptions?.[key as keyof T];
-      if (equalsOpt !== undefined && equalsOpt !== "structural" && !isFunction(equalsOpt)) {
-        throw new Error(
-          `[store] store: equals for "${key}" must be a function or "structural", received ${typeof equalsOpt}`,
-        );
-      }
+      const readonly = readonlyAll || readonlyKeys.includes(key as PropertyKey);
       // For collection keys the comparator applies per element (each child signal)
-      const elementEquals =
-        equalsOpt === "structural"
-          ? structurallyEqual
-          : (equalsOpt as ((previous: unknown, next: unknown) => boolean) | undefined);
+      const elementEquals = resolveEquals(key);
+      // Element converter threaded into the container; nested collections
+      // recurse through it (the self-reference resolves at call time)
+      const wrap = (element: unknown): unknown => {
+        if (isPlainObject(element)) {
+          return createStore(
+            element as Record<string, unknown>,
+            readonly ? { readonly: true } : undefined,
+          );
+        }
+        if (Array.isArray(element) || element instanceof Map || element instanceof Set) {
+          return installCollection(element, { key, readonly, wrap });
+        }
+        return element;
+      };
       defineStoreProperty(
         result,
         key,
         installCollection(value, {
           key,
-          readonly: readonlyAll || readonlyKeys.includes(key as PropertyKey),
+          readonly,
           ...(elementEquals && { equals: elementEquals }),
           middleware: middlewares?.[key as keyof T] as ((value: unknown) => unknown) | undefined,
+          wrap,
         }),
         { writable: false },
       );
@@ -164,17 +182,8 @@ export function createStore<T extends Record<string, unknown>>(
       return;
     }
 
-    const equalsOpt = equalsOptions?.[key as keyof T];
-    if (equalsOpt !== undefined && equalsOpt !== "structural" && !isFunction(equalsOpt)) {
-      throw new Error(
-        `[store] store: equals for "${key}" must be a function or "structural", received ${typeof equalsOpt}`,
-      );
-    }
-    // Equality runs inside the signal, after middleware: wrapWithMiddleware writes sig(mw(value)).
-    const equalsFn =
-      equalsOpt === "structural"
-        ? structurallyEqual
-        : (equalsOpt as ((previous: typeof value, next: typeof value) => boolean) | undefined);
+    // Equality runs inside the signal, after middleware: wrapWithMiddleware writes target(mw(value)).
+    const equalsFn = resolveEquals(key);
     const middleware = middlewares?.[key as keyof T];
     const processed =
       applyMiddleware && middleware ? (middleware as (val: unknown) => unknown)(value) : value;
@@ -205,9 +214,9 @@ export function createStore<T extends Record<string, unknown>>(
 
   /**
    * Resolves a partial or draft-mutator into a per-key partial, then walks it:
-   * plain-object values recurse into nested stores, registry keys write through
-   * applyUpdate (middleware-aware), unknown absent keys materialize (the call
-   * returns this same store), everything else throws.
+   * plain-object values recurse into nested stores, registry keys
+   * write through their own property (the middleware-aware setter), unknown
+   * keys materialize (the call returns this same store), everything else throws.
    */
   defineStoreProperty(
     result,
@@ -229,25 +238,26 @@ export function createStore<T extends Record<string, unknown>>(
       const len = entries.length;
       while (i < len) {
         const [key, value] = entries[i]!;
-        const current = this[key as keyof T];
-        if (
-          isPlainObject(value) &&
-          current &&
-          isObject(current) &&
-          Object.hasOwn(current, "$update")
-        ) {
-          (current as unknown as Store<Record<string, unknown>>).$update(
-            value as Record<string, unknown>,
-          );
+        const current: unknown = this[key as keyof T];
+        if (isPlainObject(value) && isStore(current)) {
+          current.$update(value);
         } else if (settableKeys.has(key)) {
-          applyUpdate(current, value, middlewares, key as string);
-        } else if (reservedKeys.has(key)) {
+          // The property is already the middleware-aware setter
+          // (wrapWithMiddleware for leaves, installCollection's wrapper for
+          // containers): write through it as-is.
+          if (!isFunction(current)) {
+            throw new Error(
+              `[store] $update: settable key "${key}" must hold a signal, received ${typeof current}`,
+            );
+          }
+          current(value);
+        } else if (RESERVED_KEYS.has(key)) {
           throw new Error(`[store] $update: reserved key "${key}"`);
         } else if (Object.hasOwn(initial, key) && isFunction(initial[key as keyof T])) {
           throw new Error(
             `[store] $update: "${key}" is a function property, not state — assign it directly`,
           );
-        } else if (isObject(current) && Object.hasOwn(current, "$update")) {
+        } else if (isStore(current)) {
           throw new Error(`[store] $update: store key "${key}" requires an object value`);
         } else if (current === undefined) {
           // Add-branch: an absent key materializes. Earlier branches (recursion,
@@ -281,13 +291,13 @@ export function createStore<T extends Record<string, unknown>>(
     "$cleanup",
     function (this: Store<T, never>) {
       const deepCleanup = (obj: unknown) => {
-        if (!obj || !isObjectOrFunction(obj)) return;
+        if (!isObject(obj)) return;
         const objKeys = Object.keys(obj);
         let i = 0;
         const len = objKeys.length;
         while (i < len) {
           const key = objKeys[i]!;
-          if (reservedKeys.has(key)) {
+          if (RESERVED_KEYS.has(key)) {
             i++;
             continue;
           }
@@ -300,11 +310,8 @@ export function createStore<T extends Record<string, unknown>>(
               cleanupMembers(value as () => unknown);
             }
           } else if (value && isObject(value)) {
-            if (
-              Object.hasOwn(value, "$cleanup") &&
-              isFunction((value as Record<"$cleanup", unknown>).$cleanup)
-            ) {
-              (value as Record<"$cleanup", () => void>).$cleanup();
+            if (isStore(value)) {
+              value.$cleanup();
             } else {
               deepCleanup(value);
             }
@@ -355,7 +362,7 @@ export function createStore<T extends Record<string, unknown>>(
   const len = initialEntries.length;
   while (i < len) {
     const [key, value] = initialEntries[i]!;
-    if (reservedKeys.has(key)) {
+    if (RESERVED_KEYS.has(key)) {
       if (initialIsStore) {
         i++;
         continue;

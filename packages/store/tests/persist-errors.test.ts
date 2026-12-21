@@ -23,6 +23,52 @@ describe("store", () => {
       expect(handle.hydrated()).toBe(true);
     });
 
+    test("reports a serializer that throws on the hydrated shape without clearing storage", () => {
+      const adaptor = createAdaptor('{"a":"text"}');
+      const data = store({ a: 1 as number | string });
+      const onError = vi.fn((error: unknown) => error);
+      const handle = persistStore(data, adaptor, {
+        serialize: (s) => {
+          if (typeof s.a === "string") throw new Error("boom");
+          return JSON.stringify(s);
+        },
+        onError,
+      });
+
+      expect(data.a()).toBe("text");
+      expect(handle.hydrated()).toBe(true);
+      expect(adaptor.clear).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "boom" }));
+
+      // The failed baseline dedupes nothing, so the next change still persists
+      data.a(2);
+      flush();
+      expect(adaptor.write).toHaveBeenCalledWith('{"a":2}');
+    });
+
+    test("reports a partialize that throws on the hydrated shape without clearing storage", () => {
+      const adaptor = createAdaptor('{"a":"text"}');
+      const data = store({ a: 1 as number | string });
+      const onError = vi.fn((error: unknown) => error);
+      const handle = persistStore(data, adaptor, {
+        partialize: (s) => {
+          if (typeof s.a === "string") throw new Error("nope");
+          return s;
+        },
+        onError,
+      });
+
+      expect(data.a()).toBe("text");
+      expect(handle.hydrated()).toBe(true);
+      expect(adaptor.clear).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "nope" }));
+
+      // The failed baseline dedupes nothing, so the next change still persists
+      data.a(2);
+      flush();
+      expect(adaptor.write).toHaveBeenCalledWith('{"a":2}');
+    });
+
     test("reports a read rejection via onError without clearing storage", async () => {
       const adaptor = Object.assign(createAdaptor(null), {
         read: vi.fn(() => Promise.reject(new Error("storage down"))),

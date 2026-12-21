@@ -14,23 +14,23 @@ export function deepClone<T>(obj: T): T {
   if (obj instanceof Map) {
     const entries = Array.from(obj.entries());
     const cloned = new Map<unknown, unknown>();
-    let mi = 0;
-    const mLen = entries.length;
-    while (mi < mLen) {
-      const [key, value] = entries[mi]!;
+    let i = 0;
+    const len = entries.length;
+    while (i < len) {
+      const [key, value] = entries[i]!;
       cloned.set(key, deepClone(value));
-      mi++;
+      i++;
     }
     return cloned as T;
   }
   if (obj instanceof Set) {
     const values = Array.from(obj.values());
     const cloned = new Set<unknown>();
-    let si = 0;
-    const sLen = values.length;
-    while (si < sLen) {
-      cloned.add(deepClone(values[si]!));
-      si++;
+    let i = 0;
+    const len = values.length;
+    while (i < len) {
+      cloned.add(deepClone(values[i]!));
+      i++;
     }
     return cloned as T;
   }
@@ -63,11 +63,12 @@ export function structurallyEqual(a: unknown, b: unknown): boolean {
   if (a instanceof Map && b instanceof Map) {
     if (a.size !== b.size) return false;
     const entries = Array.from(a.entries());
-    let mi = 0;
-    while (mi < entries.length) {
-      const [key, value] = entries[mi]!;
+    let i = 0;
+    const len = entries.length;
+    while (i < len) {
+      const [key, value] = entries[i]!;
       if (!b.has(key) || !structurallyEqual(value, b.get(key))) return false;
-      mi++;
+      i++;
     }
     return true;
   }
@@ -76,9 +77,10 @@ export function structurallyEqual(a: unknown, b: unknown): boolean {
     if (a.size !== b.size) return false;
     const members = Array.from(a);
     const remaining = Array.from(b);
-    let si = 0;
-    while (si < members.length) {
-      const member = members[si]!;
+    let i = 0;
+    const len = members.length;
+    while (i < len) {
+      const member = members[i]!;
       let matched = false;
       let ri = 0;
       while (ri < remaining.length) {
@@ -95,17 +97,18 @@ export function structurallyEqual(a: unknown, b: unknown): boolean {
         ri++;
       }
       if (!matched) return false;
-      si++;
+      i++;
     }
     return true;
   }
 
   if (Array.isArray(a) && Array.isArray(b)) {
     if (a.length !== b.length) return false;
-    let ai = 0;
-    while (ai < a.length) {
-      if (!structurallyEqual(a[ai], b[ai])) return false;
-      ai++;
+    let i = 0;
+    const len = a.length;
+    while (i < len) {
+      if (!structurallyEqual(a[i], b[i])) return false;
+      i++;
     }
     return true;
   }
@@ -114,15 +117,16 @@ export function structurallyEqual(a: unknown, b: unknown): boolean {
   const aKeys = Object.keys(a as Record<string, unknown>);
   const bKeys = Object.keys(b as Record<string, unknown>);
   if (aKeys.length !== bKeys.length) return false;
-  let ki = 0;
-  while (ki < aKeys.length) {
-    const key = aKeys[ki]!;
+  let i = 0;
+  const len = aKeys.length;
+  while (i < len) {
+    const key = aKeys[i]!;
     if (!Object.hasOwn(b, key)) return false;
     if (
       !structurallyEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key])
     )
       return false;
-    ki++;
+    i++;
   }
   return true;
 }
@@ -130,12 +134,26 @@ export function structurallyEqual(a: unknown, b: unknown): boolean {
 /**
  * @internal
  * Extracts only the changed properties between original and draft.
- * Recursively builds partial objects for nested changes.
+ * Recursively builds partial objects for nested changes. A draft that lacks
+ * an original key throws before any change is recorded.
  */
 export function extractChanges<T extends Record<string, unknown>>(
   original: T,
   draft: T,
 ): Partial<T> {
+  const originalKeys = Object.keys(original);
+  let oi = 0;
+  const oLen = originalKeys.length;
+  while (oi < oLen) {
+    const key = originalKeys[oi]!;
+    if (!Object.hasOwn(draft, key)) {
+      throw new Error(
+        `[store] $update: draft cannot remove key "${key}", received a draft without it`,
+      );
+    }
+    oi++;
+  }
+
   const changes: Partial<T> = {};
 
   const keys = Object.keys(draft);

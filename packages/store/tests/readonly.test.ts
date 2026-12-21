@@ -67,6 +67,22 @@ describe("store", () => {
       expect(data.count()).toBe(0);
     });
 
+    test("readonly: true combines with middleware", () => {
+      const data = store({ n: 0 }, { readonly: true, middleware: { n: (v: number) => v * 2 } });
+
+      expect(data.n()).toBe(0);
+      // @ts-expect-error readonly getter rejects a write
+      expect(() => data.n(1)).toThrow('[store] readonly key "n"');
+      expect(() => data.$update({ n: 3 })).toThrow('[store] readonly key "n"');
+    });
+
+    test("readonly: false combines with middleware", () => {
+      const data = store({ n: 0 }, { readonly: false, middleware: { n: (v: number) => v * 2 } });
+
+      data.n(3);
+      expect(data.n()).toBe(6);
+    });
+
     test("readonly: true propagates into nested objects", () => {
       const data = store(
         {

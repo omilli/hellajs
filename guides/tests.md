@@ -260,7 +260,7 @@ expect(document.getElementById("test")?.textContent).toBe("value");
 - Semicolons always; arrow functions for inline helpers.
 - Zero-arg fn/signal bindings bare in JSX children/attributes (`{toggle}`, `show={visible}`) — never `{() => toggle()}` (guides/code.md §Code Rules → Templates); a wrapper only when it consumes a param or composes.
 - `unknown` only — never `any`. No AAA pattern — interleave setup, action, assertion.
-- `test.each()` for parameterized tests; intentionally invalid inputs via `@ts-expect-error` or a cast to the accepted type (`42 as unknown as number[]`) — match the file's existing idiom; an invalid input against an overloaded function casts to one concrete overload shape (`undefined as unknown as DocOptions & { body: string }`) — a bare options-type cast fails TS2769 before the runtime throw runs.
+- `test.each()` for parameterized tests; intentionally invalid inputs via `@ts-expect-error` or a cast to the accepted type (`42 as unknown as number[]`) — match the file's existing idiom; a directive-marked call that throws at runtime sits inside its `toThrow` assertion (`// @ts-expect-error …` above `expect(() => data.key(1)).toThrow('…')`) — the directive suppresses the type error only, a bare statement throws and fails the test; an invalid input against an overloaded function casts to one concrete overload shape (`undefined as unknown as DocOptions & { body: string }`) — a bare options-type cast fails TS2769 before the runtime throw runs.
 
 ## Test Coverage
 
@@ -369,6 +369,7 @@ Run this when holding a Tests file (`*.test.ts` / `*.spec.ts`). Each item is a y
 - [ ] No unawaited `.rejects`/`.resolves` — `await expect(p).rejects.toThrow(...)` (the expectation silently skips otherwise)
 - [ ] No `any` (`unknown` only)
 - [ ] No invalid-input call against an overloaded function cast to the bare options type — cast to one concrete overload shape (TS2769 otherwise)
+- [ ] No bare `@ts-expect-error` statement whose call throws at runtime — the call sits inside its `toThrow` assertion (the directive suppresses the type error only)
 - [ ] No `it()` or `test.skip()` (enforced by `hella/tests-api`)
 - [ ] No bare `await delay()` used as double-delay — use `delay(0)` (macrotask) for multi-hop chains
 - [ ] No microtask-hop poll alone waiting out a timer-driven open — pair a real-time `delay(N)` sized past the timer, or hop `delay(0)` inside the poll loop

@@ -165,6 +165,158 @@ describe("store", () => {
       expect(handle.hydrated()).toBe(true);
     });
 
+    test("reports a serializer that throws on the hydrated shape without clearing storage", () => {
+      const adaptor = createAdaptor('{"a":"text"}');
+      const data = store({ a: 1 as number | string });
+      const onError = vi.fn((error: unknown) => error);
+      const handle = persistStore(data, adaptor, {
+        serialize: (s) => {
+          if (typeof s.a === "string") throw new Error("boom");
+          return JSON.stringify(s);
+        },
+        onError,
+      });
+
+      expect(data.a()).toBe("text");
+      expect(handle.hydrated()).toBe(true);
+      expect(adaptor.clear).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "boom" }));
+
+      // The failed baseline dedupes nothing, so the next change still persists
+      data.a(2);
+      flush();
+      expect(adaptor.write).toHaveBeenCalledWith('{"a":2}');
+    });
+
+    test("reports a partialize that throws on the hydrated shape without clearing storage", () => {
+      const adaptor = createAdaptor('{"a":"text"}');
+      const data = store({ a: 1 as number | string });
+      const onError = vi.fn((error: unknown) => error);
+      const handle = persistStore(data, adaptor, {
+        partialize: (s) => {
+          if (typeof s.a === "string") throw new Error("nope");
+          return s;
+        },
+        onError,
+      });
+
+      expect(data.a()).toBe("text");
+      expect(handle.hydrated()).toBe(true);
+      expect(adaptor.clear).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "nope" }));
+
+      // The failed baseline dedupes nothing, so the next change still persists
+      data.a(2);
+      flush();
+      expect(adaptor.write).toHaveBeenCalledWith('{"a":2}');
+    });
+
+    test("reports a read rejection via onError without clearing storage", async () => {
+      const read = vi.fn(() => Promise.reject(new Error("storage down")));
+      const write = vi.fn(() => {});
+      const clear = vi.fn(() => {});
+      const onError = vi.fn((error: unknown) => error);
+      const data = store({ theme: "light" });
+      const handle = persistStore(data, { read, write, clear }, { onError });
+      await delay(0);
+
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(clear).not.toHaveBeenCalled();
+      expect(handle.hydrated()).toBe(true);
+      await handle.ready;
+
+      data.theme("dark");
+      flush();
+      expect(write).toHaveBeenCalledWith('{"theme":"dark"}');
+    });
+
+    test("reports a write rejection via onError", async () => {
+      const read = vi.fn(() => '{"theme":"dark"}');
+      const write = vi.fn(() => Promise.reject(new Error("quota exceeded")));
+      const clear = vi.fn(() => {});
+      const onError = vi.fn((error: unknown) => error);
+      const data = store({ theme: "light" });
+      persistStore(data, { read, write, clear }, { onError });
+
+      data.theme("red");
+      await delay(0);
+
+      expect(onError).toHaveBeenCalledTimes(1);
+    });
+
+    test("reports a clear rejection via onError during corrupt-state fallback", async () => {
+      const read = vi.fn(() => "{corrupt");
+      const write = vi.fn(() => {});
+      const clear = vi.fn(() => Promise.reject(new Error("clear failed")));
+      const onError = vi.fn((error: unknown) => error);
+      const data = store({ theme: "light" });
+      const handle = persistStore(data, { read, write, clear }, { onError });
+      await delay(0);
+
+      expect(onError).toHaveBeenCalledTimes(2);
+      expect(handle.hydrated()).toBe(true);
+    });
+
+    test("reports a synchronously throwing read via onError without throwing", async () => {
+      const read = vi.fn(() => {
+        throw new Error("storage down");
+      });
+      const write = vi.fn(() => {});
+      const clear = vi.fn(() => {});
+      const onError = vi.fn((error: unknown) => error);
+      const data = store({ theme: "light" });
+      const handle = persistStore(data, { read, write, clear }, { onError });
+      await handle.ready;
+
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(handle.hydrated()).toBe(true);
+    });
+
+    test("reports a synchronously throwing initial write via onError", () => {
+      const read = vi.fn(() => null);
+      const write = vi.fn(() => {
+        throw new Error("quota exceeded");
+      });
+      const clear = vi.fn(() => {});
+      const onError = vi.fn((error: unknown) => error);
+      const data = store({ theme: "light" });
+      const handle = persistStore(data, { read, write, clear }, { onError });
+
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(handle.hydrated()).toBe(true);
+    });
+
+    test("routes a synchronously throwing post-hydration write to onError, not the store write", () => {
+      const read = vi.fn(() => '{"theme":"dark"}');
+      const write = vi.fn(() => {
+        throw new Error("quota exceeded");
+      });
+      const clear = vi.fn(() => {});
+      const onError = vi.fn((error: unknown) => error);
+      const data = store({ theme: "light" });
+      persistStore(data, { read, write, clear }, { onError });
+
+      data.theme("red");
+      flush();
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(data.theme()).toBe("red");
+    });
+
+    test("reports a synchronously throwing clear via onError during corrupt-state fallback", () => {
+      // post auto-add, shape-drifted state materializes; only deserialize-throwing raw is corrupt
+      const read = vi.fn(() => "not json");
+      const write = vi.fn(() => {});
+      const clear = vi.fn(() => {
+        throw new Error("clear failed");
+      });
+      const onError = vi.fn((error: unknown) => error);
+      const data = store({ theme: "light" });
+      const handle = persistStore(data, { read, write, clear }, { onError });
+
+      expect(onError).toHaveBeenCalledTimes(2);
+      expect(handle.hydrated()).toBe(true);
+    });
+
     test("coalesces rapid writes into one storage write under debounce", async () => {
       const adaptor = createAdaptor('{"count":0}');
       const data = store({ count: 0 });

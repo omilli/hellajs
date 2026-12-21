@@ -1,0 +1,13 @@
+---
+title: "Treat middleware as inert on a readonly: true store: no public write path reaches it"
+description: "On a store built with `readonly: true` (or an array listing every key), middleware never runs: the init pass stores raw values, every leaf is the throwing readonly guard, and both `$update` arms throw before the middleware-wrapped setter or the materializing write is reached. A type overload admitting `{ readonly: true, middleware }` is parity with the runtime accepting the options, not a behavior."
+tags: [store, readonly, middleware, createStore, materializeKey, overload, type-surface]
+confirmed: 2026-12-21
+---
+# Why
+
+A test, doc sentence, or overload JSDoc that expects a middleware to transform, validate, or normalize values on an all-readonly store is wrong on every write path. Initial values are stored raw (the init pass skips middleware), a setter call on any key throws, `$update` on an existing key calls the same throwing guard, and `$update` adding a key throws before the transforming materialization runs. Nothing wakes, nothing transforms, silently. The same holds for an array `readonly` that lists every key, which is the workaround a `{ readonly: true; middleware }` overload replaces, so the overload changes what compiles, not what runs. Treat any claim that readonly and middleware "combine" as an API-acceptance statement only.
+
+# Evidence
+
+2026-12-21, read in `packages/store/lib/internal/create.ts` (`createStore`): `materializeKey(key, value, applyMiddleware)` computes `processed = applyMiddleware && middleware ? middleware(value) : value`, wraps the signal with `wrapWithMiddleware` when a middleware exists, and for a leaf under `readonlyAll || readonlyKeys.includes(key)` defines the property as a guard that throws `[store] readonly key "<key>"` on any call with an argument and otherwise returns `computed(() => wrapped())` (a zero-argument read, so the middleware-wrapped signal is never given a value). `readonlyAll` is `options?.readonly === true`; `middlewares` is `options?.middleware`, resolved independently. The init pass calls `materializeKey(key, value, false)` (raw initial value); only `$update`'s add-branch calls `materializeKey(key, value, true)`, and that branch throws the readonly error first when `readonlyAll`. `$update`'s settable arm calls `current(value)` on the property, which for a readonly key is the guard. `packages/store/lib/internal/utils.ts` `wrapWithMiddleware`: `arguments.length === 0 ? sig() : sig(middleware(value))`. Test pinning the observable behavior: `packages/store/tests/readonly.test.ts` "readonly: true combines with middleware" with middleware `(v) => v * 2`: `n()` stays `0`, a setter call and `$update({ n: 3 })` both throw `[store] readonly key "n"`.
