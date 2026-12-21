@@ -3,7 +3,7 @@ import { delay, suppressConsole } from "@utils/test-helpers.js";
 import { Lazy, Suspense } from "@hellajs/dom";
 import { ssr } from "@hellajs/ssr";
 import type { HellaNode } from "@hellajs/dom";
-import { collect, extractSwapIds } from "./helpers";
+import { collect, drainReader, extractSwapIds, readUntil } from "./helpers";
 
 describe("ssr.stream staged swaps", () => {
   test("cancel terminates staged <Suspense> swap generators (best-effort, no throw)", async () => {
@@ -17,13 +17,7 @@ describe("ssr.stream staged swaps", () => {
       </div>
     );
     const reader = ssr.stream(node).getReader();
-    let pre = "";
-    let chunk = await reader.read();
-    while (!chunk.done) {
-      pre += chunk.value;
-      if (pre.includes("<!--hs")) break;
-      chunk = await reader.read();
-    } // drain until the staged-swap sentinel flushes
+    const pre = await readUntil(reader, "<!--hs"); // drain until the staged-swap sentinel flushes
     expect(pre).toContain("<i>wait</i>"); // fallback flushed before cancel
     await delay(0); // let start() resume past the sentinel → pending.push + enter the flush await
     await reader.cancel(); // cancel → gen.return() + staged swap generators returned
@@ -41,25 +35,14 @@ describe("ssr.stream staged swaps", () => {
       </div>
     );
     const reader = ssr.stream(node).getReader();
-    let pre = "";
-    let chunk = await reader.read();
-    while (!chunk.done) {
-      pre += chunk.value;
-      if (pre.includes("function $hs")) break; // flush preamble (bootstrap) consumed — only staged-swap appends can follow
-      chunk = await reader.read();
-    }
+    const pre = await readUntil(reader, "function $hs"); // flush preamble (bootstrap) consumed — only staged-swap appends can follow
     const parked = reader.read(); // pull runs: queue empty, main walk done, swap pending → parks
     await delay(0); // macrotask — the pull has parked before the release (idiom of the cancel-staged test)
     resolveLate(<b>late</b>);
     const woken = await parked; // the append wakes the parked pull
     expect(woken.done).toBe(false);
     expect(woken.value).toContain("<b>late</b>");
-    let rest = woken.value ?? "";
-    chunk = await reader.read();
-    while (!chunk.done) {
-      rest += chunk.value;
-      chunk = await reader.read();
-    }
+    const rest = (woken.value ?? "") + (await drainReader(reader));
     const id = extractSwapIds(pre).sentinels[0]!; // actual sentinel id (monotonic counter — never hardcode)
     expect(rest).toContain(
       `<template id="${id}"><!--[--><b>late</b><!--]--></template><script>$hs("${id}")</script>`,
@@ -74,13 +57,7 @@ describe("ssr.stream staged swaps", () => {
       </div>
     );
     const reader = ssr.stream(node).getReader();
-    let pre = "";
-    let chunk = await reader.read();
-    while (!chunk.done) {
-      pre += chunk.value;
-      if (pre.includes("function $hs")) break; // flush preamble consumed — the drain is in flight
-      chunk = await reader.read();
-    }
+    const pre = await readUntil(reader, "function $hs"); // flush preamble consumed — the drain is in flight
     expect(pre).toContain("<i>wait</i>"); // fallback flushed in the shell
     const sup = suppressConsole(); // the skip warn — the failed region no longer errors the stream
     try {
@@ -115,23 +92,12 @@ describe("ssr.stream staged swaps", () => {
     const reader = ssr.stream(node).getReader();
 
     resolveFast(); // fast resolves first; slow stays pending
-    let buf = "";
-    let chunk = await reader.read();
-    while (!chunk.done) {
-      buf += chunk.value;
-      if (buf.includes("<b>FAST</b>")) break;
-      chunk = await reader.read();
-    }
+    const buf = await readUntil(reader, "<b>FAST</b>");
     expect(buf).toContain("<b>FAST</b>"); // fast region's <template> streamed…
     expect(buf).not.toContain("<b>SLOW</b>"); // …while slow is still pending — completion order, not tree order
 
     resolveSlow(); // now slow resolves
-    let rest = buf;
-    chunk = await reader.read();
-    while (!chunk.done) {
-      rest += chunk.value;
-      chunk = await reader.read();
-    }
+    const rest = buf + (await drainReader(reader));
     expect(rest).toContain("<b>SLOW</b>"); // slow <template> streamed, stream closed
     expect(rest.indexOf("<b>FAST</b>")).toBeLessThan(rest.indexOf("<b>SLOW</b>")); // FAST enqueued before SLOW
   });
@@ -166,7 +132,7 @@ describe("ssr.stream staged swaps", () => {
     );
   });
 
-  test("ssr.stream emits the $hs bootstrap once before staged templates, and not at all without <Suspense>", async () => {
+  test("emits the $hs bootstrap once before staged templates", async () => {
     const node = (
       <div>
         <Suspense fallback={<i>wait</i>}>{() => Promise.resolve(<b>x</b>)}</Suspense>
@@ -178,16 +144,17 @@ describe("ssr.stream staged swaps", () => {
     expect(out.indexOf("<script>function $hs")).toBeLessThan(out.indexOf('<template id="')); // bootstrap precedes the templates
     const id = extractSwapIds(out).sentinels[0]!; // actual sentinel id (monotonic counter — never hardcode)
     expect(out).toContain(`<script>$hs("${id}")</script>`); // region followed by its swap script
-    // without <Suspense>: no bootstrap, no swap script (output byte-identical to a non-Suspense stream)
-    const plain = await collect(
+  });
+
+  test("omits the $hs bootstrap and swap scripts when the tree has no <Suspense>", async () => {
+    const out = await collect(
       ssr.stream(
         <div>
           <b>hi</b>
         </div>,
       ),
     );
-    expect(plain).not.toContain("$hs");
-    expect(plain).not.toContain("<script>");
+    expect(out).toBe("<div><b>hi</b></div>"); // no bootstrap, no swap script — byte-identical to a non-Suspense stream
   });
 
   test("each staged <Suspense> template is followed by its own $hs swap script (id matches)", async () => {
@@ -231,6 +198,24 @@ describe("ssr.stream staged swaps", () => {
         `<template id="${last}"><!--[--><b>B</b><!--]--></template><script nonce="a1b2c3">$hs("${last}")</script>`,
       ),
     ).toBe(true); // nonce'd staged tail closes the stream
+  });
+
+  test("escapes HTML characters in options.nonce on both the bootstrap and swap scripts", async () => {
+    const node = (
+      <div>
+        <Suspense fallback={<i>wait</i>}>{() => Promise.resolve(<b>ok</b>)}</Suspense>
+      </div>
+    );
+    const out = await collect(ssr.stream(node, { nonce: 'a"<>&b' }));
+    const id = extractSwapIds(out).sentinels[0]!; // ids come from a global counter — extracted, never hardcoded
+    // `[^<]*` stops at the bootstrap's own closing tag: the `$hs` body carries no `<`, so a stray tag before
+    // `</script>` breaks the match instead of being skipped
+    const boot = out.match(
+      /<script nonce="a&quot;&lt;&gt;&amp;b">(function \$hs[^<]*)<\/script>/,
+    )![1]!;
+    expect(out).toBe(
+      `<div><!--[--><i>wait</i><!--${id}--><!--]--></div><script nonce="a&quot;&lt;&gt;&amp;b">${boot}</script><template id="${id}"><!--[--><b>ok</b><!--]--></template><script nonce="a&quot;&lt;&gt;&amp;b">$hs("${id}")</script>`,
+    );
   });
 
   test("omits the nonce attribute entirely without a nonce option (staged output unchanged)", async () => {

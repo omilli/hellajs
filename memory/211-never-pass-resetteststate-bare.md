@@ -2,7 +2,7 @@
 title: "Never pass resetTestState bare to beforeEach: Vitest forwards (context, suite) into its optional html"
 description: "Vitest 5 calls every beforeEach/afterEach hook as (context: TestContext & ExtraContext, suite: Readonly<Suite>), and resetTestState(html = '<div id=\"app\"></div>') declares an optional first parameter that becomes document.body.innerHTML, so beforeEach(resetTestState) hands the TestContext object to innerHTML; keep the prescribed block form beforeEach(() => { resetTestState(); }). In a zero-arg-closure rewrite the expression form is an arg-carrying consumer, not a dead wrapper."
 tags: [tests, vitest, beforeEach, afterEach, TestContext, resetTestState, test-helpers, hooks, bare-getter, sweep, happy-dom]
-confirmed: 2026-12-13
+confirmed: 2026-12-21
 ---
 
 # Why
@@ -30,5 +30,5 @@ and that assignment stringifies - happy-dom 20.14.6 `node_modules/happy-dom/lib/
 `html = String(html);` (reached from the `innerHTML` setter in `lib/nodes/element/Element.js`), so the bare
 form lands `"[object Object]"` as body text in place of `#app`. `guides/tests.md` §Shared State and Cleanup prescribes "Every
 file touching shared mutable state uses exactly:" `beforeEach(() => { resetTestState(); });` -
-`packages/ssr/tests/hydrate-integration.test.tsx` follows it; `packages/ssr/tests/ssr-suspense.test.tsx`
-carries the expression form and keeps it.
+`packages/ssr/tests/hydrate-integration.test.tsx` and `packages/ssr/tests/ssr-suspense.test.tsx`
+both follow it (`ssr-suspense.test.tsx` carried the expression form until 2026-12-21).

@@ -11,7 +11,26 @@ import type { HeadOptions } from "@hellajs/ssr";
 
 /** Collects all chunks from a ReadableStream<string> into a single string. */
 export async function collect(stream: ReadableStream<string>): Promise<string> {
-  const reader = stream.getReader();
+  return drainReader(stream.getReader());
+}
+
+/** Reads chunks from an open reader until accumulated text includes `marker` (or the stream closes). */
+export async function readUntil(
+  reader: ReadableStreamDefaultReader<string>,
+  marker: string,
+): Promise<string> {
+  let out = "";
+  let chunk = await reader.read();
+  while (!chunk.done) {
+    out += chunk.value;
+    if (out.includes(marker)) break;
+    chunk = await reader.read();
+  }
+  return out;
+}
+
+/** Drains all remaining chunks from an open reader into a single string. */
+export async function drainReader(reader: ReadableStreamDefaultReader<string>): Promise<string> {
   let out = "";
   let chunk = await reader.read();
   while (!chunk.done) {
@@ -93,12 +112,12 @@ export const parityCases: { name: string; node: HellaNode }[] = [
     node: <div>{bareDynamicFn}</div>,
   },
   {
-    name: "Transition with JSX array children (children: [child])",
+    name: "Transition with direct-call single child (children: child)",
     node: (
       <div>
         {component(Transition as unknown as (props: Record<string, unknown>) => HellaNode, {
           show: true,
-          children: [<p>on</p>],
+          children: <p>on</p>,
         })}
       </div>
     ),
@@ -109,9 +128,34 @@ export const parityCases: { name: string; node: HellaNode }[] = [
     name: "prefixed props keys skipped (handlers never resolved)",
     node: {
       tag: "button",
-      props: { "on:click": () => {}, "e:input": () => {}, disabled: true },
+      props: {
+        "on:click": () => {},
+        "e:input": () => {},
+        "hook:afterMount": () => {},
+        "error:catch": () => {},
+        disabled: true,
+      },
       children: [],
     } as unknown as HellaNode,
+  },
+  { name: "direct raw HTML child", node: <div>{raw('<b>&"r</b>')}</div> },
+  { name: "reactive child resolving to null", node: <div>{signal(null)}</div> },
+  { name: "reactive child resolving to false", node: <div>{signal(false)}</div> },
+  { name: "reactive child resolving to undefined", node: <div>{signal(undefined)}</div> },
+  {
+    name: "reactive getter returning bare isDynamic without ssr meta",
+    node: <div>{() => bareDynamicFn}</div>,
+  },
+  {
+    name: "ForEach with nullish each",
+    node: (
+      <ul>
+        <ForEach
+          each={() => null as unknown as number[]}
+          use={(n: number) => <li>{n}</li>}
+        ></ForEach>
+      </ul>
+    ),
   },
 ];
 
@@ -121,6 +165,19 @@ export const attributeCases: { name: string; node: HellaNode }[] = [
   { name: "boolean attribute", node: (<input disabled={true} />) as HellaNode },
   { name: "array attribute", node: (<div class={["a", "b"]}></div>) as HellaNode },
   { name: "falsy attributes", node: (<div class={false} id={undefined}></div>) as HellaNode },
+  {
+    name: "style object with kebab-case and falsy declaration skipped",
+    node: (<div style={{ color: "red", fontSize: "12px", display: undefined }}></div>) as HellaNode,
+  },
+  {
+    name: "all-falsy style object omitted",
+    node: (<div style={{ color: "", display: undefined }}></div>) as HellaNode,
+  },
+  { name: "plain string style attribute", node: (<div style="color:red"></div>) as HellaNode },
+  {
+    name: "all-falsy array attribute omitted",
+    node: (<div class={[false, null, ""]}></div>) as HellaNode,
+  },
 ];
 
 /**

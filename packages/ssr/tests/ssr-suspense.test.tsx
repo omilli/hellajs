@@ -5,9 +5,11 @@ import { Suspense, hydrate } from "@hellajs/dom";
 import { component } from "@hellajs/dom/runtime";
 import { ssr } from "@hellajs/ssr";
 import type { HellaNode, TemplateBuildFn } from "@hellajs/dom";
-import { collect, extractSwapIds, twoTargetStreamed } from "./helpers";
+import { collect, drainReader, extractSwapIds, readUntil, twoTargetStreamed } from "./helpers";
 
-beforeEach(() => resetTestState());
+beforeEach(() => {
+  resetTestState();
+});
 
 /** Extracts the swap id + evaluated `$hs` bootstrap from streamed HTML (ids are global-counter — extracted, never hardcoded). */
 function swapRuntime(html: string): { id: string; $hs: (id: string) => void } {
@@ -48,6 +50,12 @@ describe("ssr <Suspense>", () => {
     expect(new Set(sentinels)).toEqual(new Set(templates)); // sentinel id matches the <template> id
     expect(out.startsWith("<div><!--[--><span>loading</span><!--")).toBe(true); // shell: fallback then sentinel
     expect(out).toContain(`<template id="${sentinels[0]!}"><b>resolved</b></template>`);
+    const id = sentinels[0]!;
+    // the emitted `$hs` body carries no `<`, so `[^<]*` pins the bootstrap to its own closing tag (minified JS unpinned)
+    const boot = out.match(/<script>(function \$hs[^<]*)<\/script>/)![1]!;
+    expect(out).toBe(
+      `<div><!--[--><span>loading</span><!--${id}--><!--]--></div><script>${boot}</script><template id="${id}"><b>resolved</b></template><script>$hs("${id}")</script>`,
+    ); // exact streamed shape: shell, bootstrap, staged template + swap script
   });
 
   test("ssr.stream resolves async children into the staged template", async () => {
@@ -91,21 +99,10 @@ describe("ssr <Suspense>", () => {
       </div>
     );
     const reader = ssr.stream(node).getReader();
-    let pre = "";
-    let chunk = await reader.read();
-    while (!chunk.done) {
-      pre += chunk.value;
-      if (pre.includes("<i>wait</i>")) break;
-      chunk = await reader.read();
-    }
+    const pre = await readUntil(reader, "<i>wait</i>");
     expect(pre).toContain("<i>wait</i>"); // fallback arrived before resolveLate() (not yet called)
     resolveLate();
-    let rest = pre;
-    chunk = await reader.read();
-    while (!chunk.done) {
-      rest += chunk.value;
-      chunk = await reader.read();
-    }
+    const rest = pre + (await drainReader(reader));
     const { sentinels, templates } = extractSwapIds(rest);
     expect(sentinels).toHaveLength(1);
     expect(new Set(sentinels)).toEqual(new Set(templates));
@@ -113,36 +110,59 @@ describe("ssr <Suspense>", () => {
     expect(rest).toContain("<b>late</b>");
   });
 
-  test("ssr (sync) renders array children directly (JSX shape: children is [child])", () => {
-    // JSX <Suspense fallback={...}>{child}</Suspense> compiles to
-    // component(Suspense, { fallback, children: [child] }) — children is an ARRAY,
-    // not a single child. The walk must iterate it, not drop it.
+  test("ssr (sync) renders direct-call single child directly (children: child)", () => {
+    // compiled JSX wraps a component's children in an array (`children: [child]`); the unwrapped single-child
+    // shape reaches the walk only through a direct call — the JSX-authored tests above cover the array shape
     const node = (
       <div>
         {component(Suspense as unknown as (props: Record<string, unknown>) => HellaNode, {
           fallback: <span>loading</span>,
-          children: [<b>resolved</b>],
+          children: <b>resolved</b>,
         })}
       </div>
     );
     expect(ssr(node)).toBe("<div><!--[--><b>resolved</b><!--]--></div>");
   });
 
-  test("ssr.stream stages resolved array children (JSX shape: children is [getter])", async () => {
+  test("ssr.async renders direct-call single child directly (children: child)", async () => {
+    const node = (
+      <div>
+        {component(Suspense as unknown as (props: Record<string, unknown>) => HellaNode, {
+          fallback: <span>loading</span>,
+          children: <b>resolved</b>,
+        })}
+      </div>
+    );
+    expect(await ssr.async(node)).toBe("<div><!--[--><b>resolved</b><!--]--></div>");
+  });
+
+  test("ssr.stream stages direct-call single child (children: getter)", async () => {
     const node = (
       <div>
         {component(Suspense as unknown as (props: Record<string, unknown>) => HellaNode, {
           fallback: <i>wait</i>,
-          children: [() => Promise.resolve(<b>data</b>)],
+          children: () => Promise.resolve(<b>data</b>),
         })}
       </div>
     );
     const out = await collect(ssr.stream(node));
-    const { sentinels, templates } = extractSwapIds(out);
-    expect(sentinels).toHaveLength(1);
-    expect(new Set(sentinels)).toEqual(new Set(templates));
-    expect(out.startsWith("<div><!--[--><i>wait</i><!--")).toBe(true);
-    expect(out).toContain(`<template id="${sentinels[0]!}"><!--[--><b>data</b><!--]--></template>`);
+    const id = extractSwapIds(out).sentinels[0]!; // ids come from a global counter — extracted, never hardcoded
+    const boot = out.match(/<script>(function \$hs[^<]*)<\/script>/)![1]!;
+    expect(out).toBe(
+      `<div><!--[--><i>wait</i><!--${id}--><!--]--></div><script>${boot}</script><template id="${id}"><!--[--><b>data</b><!--]--></template><script>$hs("${id}")</script>`,
+    );
+  });
+
+  test("ssr (sync) emits an empty marker region when Suspense children are omitted", () => {
+    // a direct call may omit `children` entirely — the sync walk renders the empty region, never the fallback
+    const node = (
+      <div>
+        {component(Suspense as unknown as (props: Record<string, unknown>) => HellaNode, {
+          fallback: <span>loading</span>,
+        })}
+      </div>
+    );
+    expect(ssr(node)).toBe("<div><!--[--><!--]--></div>");
   });
 
   test("$hs swaps the fallback region for the staged template content (bootstrap extracted from the emitted stream)", async () => {

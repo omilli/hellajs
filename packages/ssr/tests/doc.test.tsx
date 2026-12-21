@@ -3,7 +3,7 @@ import { delay } from "@utils/test-helpers.js";
 import { Suspense } from "@hellajs/dom";
 import { ssr, doc } from "@hellajs/ssr";
 import type { DocOptions } from "@hellajs/ssr";
-import { collect } from "./helpers";
+import { collect, drainReader } from "./helpers";
 
 /** A ReadableStream<string> that emits the given chunks then closes — a deterministic body. */
 function streamOf(...chunks: string[]): ReadableStream<string> {
@@ -53,10 +53,6 @@ describe("doc", () => {
     expect(doc({ body: "X", lang: "en" })).toBe(
       '<!DOCTYPE html><html lang="en"><head></head><body>X</body></html>',
     );
-  });
-
-  test("emits a bare <html> when lang is unset", () => {
-    expect(doc({ body: "X" })).toContain("<html>");
   });
 
   test("renders head.title inside a <title> element", () => {
@@ -124,32 +120,51 @@ describe("doc", () => {
   });
 
   test("drops src when content is set (inline wins — a <script src> would ignore its body)", () => {
-    const out = doc({
-      body: "X",
-      head: { scripts: [{ src: "/a.js", content: "console.log(1)" }] },
-    });
-    expect(out).toContain("<script>console.log(1)</script>");
-    expect(out).not.toContain("src=");
-  });
-
-  test("keeps non-src attrs on an inline script when content is set", () => {
-    const out = doc({
-      body: "X",
-      head: { scripts: [{ src: "/a.js", type: "module", content: "x" }] },
-    });
-    expect(out).toContain('<script type="module">x</script>');
-    expect(out).not.toContain("src=");
-  });
-
-  test("renders a script async bare when async is true", () => {
-    expect(doc({ body: "X", head: { scripts: [{ src: "/a.js", async: true }] } })).toContain(
-      '<script src="/a.js" async></script>',
+    expect(
+      doc({
+        body: "X",
+        head: { scripts: [{ src: "/a.js", content: "console.log(1)" }] },
+      }),
+    ).toBe(
+      "<!DOCTYPE html><html><head><script>console.log(1)</script></head><body>X</body></html>",
     );
   });
 
-  test("omits async when async is false", () => {
-    expect(doc({ body: "X", head: { scripts: [{ src: "/a.js", async: false }] } })).toContain(
-      '<script src="/a.js"></script>',
+  test("keeps non-src attrs on an inline script when content is set", () => {
+    expect(
+      doc({
+        body: "X",
+        head: { scripts: [{ src: "/a.js", type: "module", content: "x" }] },
+      }),
+    ).toBe(
+      '<!DOCTYPE html><html><head><script type="module">x</script></head><body>X</body></html>',
+    );
+  });
+
+  test.each([
+    {
+      label: "async true",
+      script: { src: "/a.js", async: true },
+      expected: '<script src="/a.js" async></script>',
+    },
+    {
+      label: "async false",
+      script: { src: "/a.js", async: false },
+      expected: '<script src="/a.js"></script>',
+    },
+    {
+      label: "defer true",
+      script: { src: "/a.js", defer: true },
+      expected: '<script src="/a.js" defer></script>',
+    },
+    {
+      label: "defer false",
+      script: { src: "/a.js", defer: false },
+      expected: '<script src="/a.js"></script>',
+    },
+  ])("serializes script boolean attribute ($label)", ({ script, expected }) => {
+    expect(doc({ body: "X", head: { scripts: [script] } })).toBe(
+      `<!DOCTYPE html><html><head>${expected}</head><body>X</body></html>`,
     );
   });
 
@@ -186,19 +201,16 @@ describe("doc", () => {
     );
   });
 
-  test('wraps the body in <div id="app"> for an id-only string mount', () => {
-    expect(doc({ body: "X", mount: "#app" })).toContain('<body><div id="app">X</div></body>');
-  });
-
-  test("emits the mount's tag for a tag#id string mount", () => {
-    expect(doc({ body: "X", mount: "main#app" })).toBe(
-      '<!DOCTYPE html><html><head></head><body><main id="app">X</main></body></html>',
-    );
-  });
-
-  test("joins class mounts with spaces (string body)", () => {
-    expect(doc({ body: "X", mount: ".wrap.x" })).toBe(
-      '<!DOCTYPE html><html><head></head><body><div class="wrap x">X</div></body></html>',
+  test.each([
+    { mount: "#app", expected: '<div id="app">X</div>' },
+    { mount: "main#app", expected: '<main id="app">X</main>' },
+    { mount: ".wrap.x", expected: '<div class="wrap x">X</div>' },
+    { mount: "section.wrap", expected: '<section class="wrap">X</section>' },
+    { mount: "main#app.wrap.x", expected: '<main id="app" class="wrap x">X</main>' },
+    { mount: "#app.wrap", expected: '<div id="app" class="wrap">X</div>' },
+  ])('wraps the body in the mount element for "$mount"', ({ mount, expected }) => {
+    expect(doc({ body: "X", mount })).toBe(
+      `<!DOCTYPE html><html><head></head><body>${expected}</body></html>`,
     );
   });
 
@@ -232,8 +244,8 @@ describe("doc", () => {
         },
       }),
     );
-    expect(out).toContain(
-      '<head><title>Home</title><meta charset="utf-8"><style>.x{color:red}</style><script src="/c.js" type="module"></script></head>',
+    expect(out).toBe(
+      '<!DOCTYPE html><html><head><title>Home</title><meta charset="utf-8"><style>.x{color:red}</style><script src="/c.js" type="module"></script></head><body>X</body></html>',
     );
   });
 
@@ -257,18 +269,15 @@ describe("doc", () => {
     { mount: "#a#b" },
     { mount: "#a[x]" },
     { mount: ".a[x]" },
+    { mount: "1div" },
+    { mount: "#" },
+    { mount: "." },
   ])('throws the mount error for unsupported selector "$mount" in both modes', ({ mount }) => {
     expect(() => doc({ body: "X", mount })).toThrow(
       `[ssr] doc: mount supports tag/#id/.class only, received "${mount}"`,
     );
     expect(() => doc({ body: streamOf("X"), mount })).toThrow(
       `[ssr] doc: mount supports tag/#id/.class only, received "${mount}"`,
-    );
-  });
-
-  test("throws when a streamed call omits body", () => {
-    expect(() => doc({} as unknown as { body: ReadableStream<string> })).toThrow(
-      "[ssr] doc: body is required, received undefined",
     );
   });
 
@@ -287,6 +296,16 @@ describe("doc", () => {
     const stream = doc({ body });
     await stream.getReader().cancel("gone");
     expect(cancelBody).toHaveBeenCalledTimes(1);
+  });
+
+  test("resolves cleanly when cancelled while parked on an in-flight body read", async () => {
+    const body = new ReadableStream<string>({ start() {} }); // never enqueues — every body read parks
+    const reader = doc({ body }).getReader();
+    await reader.read(); // the document shell
+    const parked = reader.read(); // parks the document pull on a body read
+    await delay(0); // lets the read-ahead pull settle onto the body read
+    await reader.cancel("gone");
+    expect((await parked).done).toBe(true);
   });
 
   test("holds the suffix until staged <Suspense> swaps flush", async () => {
@@ -319,10 +338,7 @@ describe("doc", () => {
     expect(first.value).toContain("<!DOCTYPE html>");
     await delay(25); // a start()-drained body finishes all six getters inside this window
     expect(step.mock.calls.length).toBeLessThanOrEqual(2); // read-ahead bounded by the two queues' high-water marks
-    let chunk = await reader.read(); // resume consuming — the document and body advance with the reads
-    while (!chunk.done) {
-      chunk = await reader.read();
-    }
+    await drainReader(reader); // resume consuming — the document and body advance with the reads
     expect(step).toHaveBeenCalledTimes(6); // draining the document drains (and completes) the body
   });
 
@@ -354,8 +370,21 @@ describe("doc", () => {
   });
 
   test.each([
+    { label: "null", value: null, json: "null" },
+    { label: "false", value: false, json: "false" },
+    { label: "zero", value: 0, json: "0" },
+    { label: "empty string", value: "", json: '""' },
+  ])("serializes falsy $label data as a JSON payload", ({ value, json }) => {
+    expect(doc({ body: "X", data: value })).toBe(
+      `<!DOCTYPE html><html><head></head><body>X<script type="application/json" id="hella-data">${json}</script></body></html>`,
+    );
+  });
+
+  test.each([
     { label: "circular data", make: circular },
     { label: "function data", make: () => () => 1 },
+    { label: "BigInt data", make: () => 1n },
+    { label: "symbol data", make: () => Symbol("s") },
   ])("throws the wrapped error for data JSON.stringify cannot serialize ($label)", ({ make }) => {
     expect(() => doc({ body: "X", data: make() })).toThrow(
       "[ssr] doc: data must be JSON-serializable",

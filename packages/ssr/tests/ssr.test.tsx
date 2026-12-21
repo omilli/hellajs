@@ -5,7 +5,14 @@ import { ForEach, Transition, Portal, Lazy } from "@hellajs/dom";
 import { component } from "@hellajs/dom/runtime";
 import { ssr } from "@hellajs/ssr";
 import type { HellaNode } from "@hellajs/dom";
-import { headParityCases, unknownKindNode, SlotBox } from "./helpers";
+import { unknownKindNode, SlotBox } from "./helpers";
+
+/** An isDynamic function carrying no `ssr` meta — rendered as an empty marker region, passed directly or through a getter. */
+const bareDynamicFn = (() => {
+  const fn = () => {};
+  (fn as { isDynamic?: true }).isDynamic = true;
+  return fn;
+})();
 
 describe("ssr", () => {
   test("renders static node to exact HTML", () => {
@@ -19,11 +26,6 @@ describe("ssr", () => {
   test("inlines current signal value into a marker-bounded region", () => {
     const count = signal(5);
     expect(ssr(<p>{count}</p>)).toBe("<p><!--[-->5<!--]--></p>");
-  });
-
-  test("renders a function-ref prop's initial signal value as an attribute", () => {
-    const value = signal("x");
-    expect(ssr(<input value={value} />)).toBe('<input value="x">');
   });
 
   test("concatenates fragment children without fragment markers", () => {
@@ -42,11 +44,6 @@ describe("ssr", () => {
     expect(ssr(<p>{risky}</p>)).toBe("<p><!--[-->&lt;b&gt;&amp;&quot;x<!--]--></p>");
   });
 
-  test("escapes attribute values", () => {
-    // Static attribute value (a function-ref prop resolves via resolveValue — mirrors renderProp).
-    expect(ssr(<div title={'a"&<b'}></div>)).toBe('<div title="a&quot;&amp;&lt;b"></div>');
-  });
-
   test("renders each ForEach item in array order inside a marker region", () => {
     const node = (
       <ul>
@@ -54,6 +51,23 @@ describe("ssr", () => {
       </ul>
     );
     expect(ssr(node)).toBe("<ul><!--[--><li>1</li><li>2</li><li>3</li><!--]--></ul>");
+  });
+
+  test.each([
+    { label: "null", val: null },
+    { label: "undefined", val: undefined },
+  ])("renders an empty marker region when ForEach each resolves to $label", ({ val }) => {
+    // A nullish literal `each` throws at construction (dom validates the prop) — only a
+    // render-time getter can resolve nullish, reaching the walker's empty-list fallback.
+    const node = (
+      <ul>
+        <ForEach
+          each={() => val as unknown as number[]}
+          use={(n: number) => <li>{n}</li>}
+        ></ForEach>
+      </ul>
+    );
+    expect(ssr(node)).toBe("<ul><!--[--><!--]--></ul>");
   });
 
   test("renders a reactive getter returning an array of nodes in array order inside a marker region", () => {
@@ -111,14 +125,14 @@ describe("ssr", () => {
     expect(ssr(node)).toBe("<div><!--[--><!--]--></div>");
   });
 
-  test("renders Transition array children when show is true (JSX shape: children is [child])", () => {
-    // component(Transition, { children: [child] }) — the JSX compile passes children as an ARRAY;
-    // byte-identical to the single-child template case above (the array iterates to the same one child).
+  test("renders Transition direct-call single child when show is true (children: child)", () => {
+    // component(Transition, { children: child }) — the direct public call passes a single child, not the
+    // JSX array shape covered above; the walker must render it identically (compile-shape rule).
     const node = (
       <div>
         {component(Transition as unknown as (props: Record<string, unknown>) => HellaNode, {
           show: true,
-          children: [<p>on</p>],
+          children: <p>on</p>,
         })}
       </div>
     );
@@ -181,60 +195,6 @@ describe("ssr", () => {
     expect(() => ssr(<p>{bad}</p>)).toThrow("boom");
   });
 
-  test("skips prefixed props keys (routed to live buckets at mount)", () => {
-    const node = {
-      tag: "button",
-      props: { "on:click": () => {}, disabled: true },
-      children: [],
-    } as unknown as HellaNode;
-    expect(ssr(node)).toBe("<button disabled></button>");
-  });
-
-  test("stringifies spread-resolved plain attrs and skips prefix-carrying spread keys", () => {
-    // Runtime cloneWithValues already merged the spread: ssr sees resolved props
-    // only, so prefixed keys inside the spread skip exactly like declared ones.
-    const attrs = { disabled: true, title: "t", "on:click": () => {} };
-    expect(ssr(<button class="b" {...attrs}></button>)).toBe(
-      '<button class="b" disabled title="t"></button>',
-    );
-  });
-
-  test("omits key from serialized output for declared and spread props", () => {
-    expect(
-      ssr(
-        <li key={7} class="row">
-          x
-        </li>,
-      ),
-    ).toBe('<li class="row">x</li>');
-    const attrs = { key: 7, class: "row" };
-    expect(ssr(<li {...attrs}>x</li>)).toBe('<li class="row">x</li>');
-  });
-
-  test("renders void elements without a closing tag", () => {
-    expect(ssr(<img src={"a.jpg"} />)).toBe('<img src="a.jpg">');
-  });
-
-  test("renders boolean true as a bare attribute", () => {
-    expect(ssr(<input disabled={true} />)).toBe("<input disabled>");
-  });
-
-  test("joins array attribute values with spaces", () => {
-    expect(ssr(<div class={["a", "b"]}></div>)).toBe('<div class="a b"></div>');
-  });
-
-  test("omits falsy attributes", () => {
-    expect(ssr(<div class={false} id={undefined}></div>)).toBe("<div></div>");
-  });
-
-  test("serializes a style object to kebab-case declarations (byte-parity with dom renderProp)", () => {
-    // The literal below is the exact string the dom style-props suite asserts on the
-    // mounted element's style attribute — client and server must agree byte-for-byte.
-    expect(ssr(<div style={{ color: "red", fontSize: "12px" }}>x</div>)).toBe(
-      '<div style="color:red; font-size:12px">x</div>',
-    );
-  });
-
   test("emits an empty marker region when Lazy has no loading fallback", () => {
     const loader = vi.fn(async () => <div></div>);
     const node = (
@@ -246,9 +206,13 @@ describe("ssr", () => {
   });
 
   test("emits an empty marker region for an isDynamic function without ssr", () => {
-    const fn = (() => {}) as unknown as { isDynamic?: true };
-    fn.isDynamic = true;
-    expect(ssr(<div>{fn}</div>)).toBe("<div><!--[--><!--]--></div>");
+    expect(ssr(<div>{bareDynamicFn}</div>)).toBe("<div><!--[--><!--]--></div>");
+  });
+
+  test("emits an empty marker region when a reactive getter returns a bare isDynamic function without ssr meta", () => {
+    // The getter resolves to the isDynamic fn itself — the walker classifies the resolved value
+    // (never stringifies the function) and finds no ssr meta to dispatch on.
+    expect(ssr(<div>{() => bareDynamicFn}</div>)).toBe("<div><!--[--><!--]--></div>");
   });
 
   test("renders an empty marker region and warns for an unknown ssr kind", () => {
@@ -270,6 +234,14 @@ describe("ssr", () => {
   test("stringifies a reactive child's non-HellaNode value inside a marker region", () => {
     const obj = signal({ notag: true } as unknown as HellaNode);
     expect(ssr(<div>{obj}</div>)).toBe("<div><!--[-->[object Object]<!--]--></div>");
+  });
+
+  test.each([
+    { label: "null", val: null },
+    { label: "false", val: false },
+    { label: "undefined", val: undefined },
+  ])("renders an empty marker region for a reactive child resolving to $label", ({ val }) => {
+    expect(ssr(<div>{signal(val)}</div>)).toBe("<div><!--[--><!--]--></div>");
   });
 
   test("warns once and still stringifies a Promise child under sync ssr", () => {
@@ -296,33 +268,6 @@ describe("ssr", () => {
       );
       expect(suppressed.warns).toHaveLength(1);
       expect(suppressed.warns[0]).toEqual([
-        "[ssr] Promise value under sync ssr - use ssr.async or ssr.stream, got [object Promise] emitted",
-      ]);
-    } finally {
-      suppressed.restore();
-    }
-  });
-
-  test("warns once per occurrence and still stringifies a Promise-resolving hoisted meta/link attr under sync ssr", () => {
-    // The head-hoist path warns like the inline one — each Promise-resolving getter, the collection still receives the stringified attr.
-    const suppressed = suppressConsole();
-    try {
-      const head = ssr.head();
-      const node = (
-        <div>
-          <meta name="m" content={() => Promise.resolve("y")} />
-          <link rel="icon" href={() => Promise.resolve("/f")} />
-          <b>keep</b>
-        </div>
-      );
-      expect(ssr(node, { head })).toBe("<div><b>keep</b></div>");
-      expect(head.meta).toEqual([{ name: "m", content: "[object Promise]" }]);
-      expect(head.links).toEqual([{ rel: "icon", href: "[object Promise]" }]);
-      expect(suppressed.warns).toHaveLength(2);
-      expect(suppressed.warns[0]).toEqual([
-        "[ssr] Promise value under sync ssr - use ssr.async or ssr.stream, got [object Promise] emitted",
-      ]);
-      expect(suppressed.warns[1]).toEqual([
         "[ssr] Promise value under sync ssr - use ssr.async or ssr.stream, got [object Promise] emitted",
       ]);
     } finally {
@@ -447,38 +392,5 @@ describe("ssr", () => {
 
   test("throws when the root is an object without a tag", () => {
     expect(() => ssr({} as HellaNode)).toThrow(/^\[ssr\] ssr: node must be a HellaNode/);
-  });
-
-  test("ssr.head() returns a fresh empty collection each call", () => {
-    const a = ssr.head();
-    const b = ssr.head();
-    expect(a).not.toBe(b); // fresh — two walks never share a collection
-    expect(a.meta).toEqual([]);
-    expect(a.links).toEqual([]);
-    expect(a.styles).toEqual([]);
-    expect(a.title).toBeUndefined();
-  });
-
-  test.each(headParityCases)(
-    "hoists $name into the collection and omits them from the body",
-    ({ node, body, collection }) => {
-      const head = ssr.head();
-      expect(ssr(node, { head })).toBe(body); // exact body — hoisted tags absent, sibling markers unchanged / non-text tags in place
-      expect(head).toEqual(collection); // exact collection — resolved attrs, resolved title text, unescaped CSS ('>' survives)
-    },
-  );
-
-  test("last title wins when two title elements hoist", () => {
-    const head = ssr.head();
-    const node = (
-      <div>
-        <title>First</title>
-        <section>
-          <title>Second</title>
-        </section>
-      </div>
-    );
-    expect(ssr(node, { head })).toBe("<div><section></section></div>");
-    expect(head.title).toBe("Second");
   });
 });

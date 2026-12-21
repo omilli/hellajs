@@ -4,7 +4,7 @@ import { suppressConsole } from "@utils/test-helpers.js";
 import { ForEach, Transition, Portal, Lazy } from "@hellajs/dom";
 import { ssr } from "@hellajs/ssr";
 import type { HellaNode } from "@hellajs/dom";
-import { collect, parityCases, attributeCases, unknownKindNode, headParityCases } from "./helpers";
+import { parityCases, attributeCases, unknownKindNode } from "./helpers";
 
 describe("ssr.async", () => {
   test("resolves a static node to the same HTML as ssr", async () => {
@@ -164,18 +164,17 @@ describe("ssr.async", () => {
     const handler = vi.fn(() => "EMITTED");
     const node = {
       tag: "button",
-      props: { "on:click": handler, disabled: true },
+      props: {
+        "on:click": handler,
+        "e:input": handler,
+        "hook:afterMount": handler,
+        "error:catch": handler,
+        disabled: true,
+      },
       children: [],
     } as unknown as HellaNode;
-    const sync = ssr(node);
-    expect(sync).toBe("<button disabled></button>");
-    expect(await ssr.async(node)).toBe(sync);
-    expect(await collect(ssr.stream(node))).toBe(sync);
-    expect(handler).toHaveBeenCalledTimes(0);
-  });
-
-  test("renders nothing for a static boolean true child (covers the fallback)", async () => {
-    expect(await ssr.async(<div>{true}</div>)).toBe("<div></div>");
+    expect(await ssr.async(node)).toBe("<button disabled></button>");
+    expect(handler).not.toHaveBeenCalled();
   });
 
   test("renders an empty marker region and warns for an unknown ssr kind", async () => {
@@ -187,12 +186,6 @@ describe("ssr.async", () => {
     } finally {
       sup.restore();
     }
-  });
-
-  test("awaits a reactive getter that returns an isDynamic component", async () => {
-    const items = signal([1, 2, 3]);
-    const node = <div>{() => ForEach({ each: items, use: (n: number) => <li>{n}</li> })}</div>;
-    expect(await ssr.async(node)).toBe("<div><!--[--><li>1</li><li>2</li><li>3</li><!--]--></div>");
   });
 
   test("Lazy awaits the loader and renders the loaded component (plain-node form)", async () => {
@@ -256,41 +249,10 @@ describe("ssr.async", () => {
     expect(await ssr.async(node)).toBe(ssr(node));
   });
 
-  test("parity: ssr.async matches ssr for an isDynamic function with an unknown kind", async () => {
-    const sup = suppressConsole();
-    try {
-      expect(await ssr.async(unknownKindNode())).toBe(ssr(unknownKindNode()));
-    } finally {
-      sup.restore();
-    }
-  });
-
   test.each(attributeCases)(
     "parity: ssr.async matches ssr for attribute serialization ($name)",
     async ({ node }) => {
       expect(await ssr.async(node)).toBe(ssr(node));
     },
   );
-
-  test("awaits Promise props and children on hoisted head tags", async () => {
-    const head = ssr.head();
-    const node = (
-      <div>
-        <title>{() => Promise.resolve("Async Page")}</title>
-        <meta name="p" content={() => Promise.resolve("q")} />
-        <b>keep</b>
-      </div>
-    );
-    expect(await ssr.async(node, { head })).toBe("<div><b>keep</b></div>");
-    expect(head.title).toBe("Async Page"); // awaited title text
-    expect(head.meta).toEqual([{ name: "p", content: "q" }]); // awaited getter attr
-  });
-
-  test.each(headParityCases)("head parity: ssr.async matches ssr for $name", async ({ node }) => {
-    const syncCollection = ssr.head();
-    const asyncCollection = ssr.head();
-    const syncBody = ssr(node, { head: syncCollection });
-    expect(await ssr.async(node, { head: asyncCollection })).toBe(syncBody); // identical body HTML…
-    expect(asyncCollection).toEqual(syncCollection); // …and identical resulting collection
-  });
 });

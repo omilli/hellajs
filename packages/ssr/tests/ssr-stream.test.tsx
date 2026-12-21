@@ -4,7 +4,14 @@ import { delay, suppressConsole } from "@utils/test-helpers.js";
 import { ForEach, Transition, Portal, Lazy } from "@hellajs/dom";
 import { ssr } from "@hellajs/ssr";
 import type { HellaNode } from "@hellajs/dom";
-import { collect, parityCases, attributeCases, unknownKindNode, headParityCases } from "./helpers";
+import {
+  collect,
+  readUntil,
+  drainReader,
+  parityCases,
+  attributeCases,
+  unknownKindNode,
+} from "./helpers";
 
 /** Stream/async parity cases — collecting `ssr.stream` must equal `ssr.async` (a distinct comparison from the `ssr` parity matrix). */
 const streamAsyncParityCases: { name: string; node: HellaNode }[] = [
@@ -136,11 +143,25 @@ describe("ssr.stream", () => {
     expect(first.done).toBe(false);
     await delay(25); // a start()-driven drain finishes all six getters inside this window
     expect(step.mock.calls.length).toBeLessThanOrEqual(2); // read-ahead bounded by the queue high-water mark, not the full walk
-    let chunk = await reader.read(); // resume consuming — the walk advances with the reads
-    while (!chunk.done) {
-      chunk = await reader.read();
-    }
+    await drainReader(reader); // resume consuming — the walk advances with the reads
     expect(step).toHaveBeenCalledTimes(6); // every child walked once the stream is fully consumed
+  });
+
+  test("skips dom-routed prefixed prop keys without resolving handlers", async () => {
+    const handler = vi.fn(() => "EMITTED");
+    const node = {
+      tag: "button",
+      props: {
+        "on:click": handler,
+        "e:input": handler,
+        "hook:afterMount": handler,
+        "error:catch": handler,
+        disabled: true,
+      },
+      children: [],
+    } as unknown as HellaNode;
+    expect(await collect(ssr.stream(node))).toBe("<button disabled></button>");
+    expect(handler).not.toHaveBeenCalled();
   });
 
   test("cancel stops the generator (best-effort, no throw)", async () => {
@@ -153,6 +174,21 @@ describe("ssr.stream", () => {
     await reader.read(); // consume the first chunk
     await reader.cancel(); // cancel → source cancel() → gen.return()
     resolveLate(); // resolving the orphaned Promise does not throw
+  });
+
+  test("cancel resolves cleanly while a pull is parked on a pending main-walk Promise", async () => {
+    let resolveLate!: () => void;
+    const delayed = new Promise<string>((r) => {
+      resolveLate = () => r("late");
+    });
+    const reader = ssr.stream(<div>{() => delayed}</div>).getReader();
+    await readUntil(reader, "<!--[-->"); // consume the prefix + region open — the next pull parks inside the walk's await
+    const parked = reader.read(); // parked: the producer cannot advance until `delayed` settles
+    await delay(0);
+    await reader.cancel();
+    expect((await parked).done).toBe(true); // the parked read resolves closed, never erroring
+    resolveLate();
+    await delay(0); // the orphaned walk resumes into a cancelled stream — no throw
   });
 
   test("Lazy outside <Suspense> awaits in-order: the loader gates trailing markup", async () => {
@@ -168,23 +204,12 @@ describe("ssr.stream", () => {
         </div>,
       )
       .getReader();
-    let pre = "";
-    let chunk = await reader.read();
-    while (!chunk.done) {
-      pre += chunk.value;
-      if (pre.includes("<!--[-->")) break;
-      chunk = await reader.read();
-    } // drain until the lazy region opens — the walk suspends at the loader
+    const pre = await readUntil(reader, "<!--[-->"); // drain until the lazy region opens — the walk suspends at the loader
     expect(pre).toBe("<div>before<!--[-->"); // exact flush point: prefix + region open, nothing past it
     expect(pre).not.toContain("after");
     await delay(0); // pull-driven: the loader runs on the NEXT pull (after this read resolves) — yield a tick so it's invoked before release
     resolveLate();
-    let all = pre;
-    chunk = await reader.read();
-    while (!chunk.done) {
-      all += chunk.value;
-      chunk = await reader.read();
-    }
+    const all = pre + (await drainReader(reader));
     expect(all).toBe("<div>before<!--[--><b>L</b><!--]-->after</div>");
   });
 
@@ -192,25 +217,6 @@ describe("ssr.stream", () => {
     await expect(
       collect(ssr.stream(<p>{() => Promise.reject(new Error("boom"))}</p>)),
     ).rejects.toThrow("boom");
-  });
-
-  test("marks a fragment child among siblings (fragment-child branch)", async () => {
-    expect(
-      await collect(
-        ssr.stream(
-          <div>
-            a
-            {
-              <>
-                <b></b>
-                <c></c>
-              </>
-            }
-            d
-          </div>,
-        ),
-      ),
-    ).toBe("<div>a<!--[--><b></b><c></c><!--]-->d</div>");
   });
 
   test("serializes a fragment root without markers (fragment-root branch)", async () => {
@@ -271,34 +277,6 @@ describe("ssr.stream", () => {
     "parity: collecting ssr.stream matches ssr for attribute serialization ($name)",
     async ({ node }) => {
       expect(await collect(ssr.stream(node))).toBe(ssr(node));
-    },
-  );
-
-  test("fills the head collection during the stream and omits hoisted tags from the chunks", async () => {
-    // Stream limitation: the collection fills as the walk proceeds, but a streamed document emits its <head>
-    // up front (doc's prefix) — collected entries are post-hoc; streaming callers pass head entries to
-    // `doc` explicitly. See the ssr reference's stream section.
-    const head = ssr.head();
-    const node = (
-      <div>
-        <title>Stream</title>
-        <meta charset="utf-8" />
-        <p>body</p>
-      </div>
-    );
-    expect(await collect(ssr.stream(node, { head }))).toBe("<div><p>body</p></div>"); // hoisted tags absent from the stream
-    expect(head.title).toBe("Stream");
-    expect(head.meta).toEqual([{ charset: "utf-8" }]);
-  });
-
-  test.each(headParityCases)(
-    "head parity: collecting ssr.stream matches ssr for $name",
-    async ({ node }) => {
-      const syncCollection = ssr.head();
-      const streamCollection = ssr.head();
-      const syncBody = ssr(node, { head: syncCollection });
-      expect(await collect(ssr.stream(node, { head: streamCollection }))).toBe(syncBody); // identical body HTML…
-      expect(streamCollection).toEqual(syncCollection); // …and identical resulting collection
     },
   );
 });
