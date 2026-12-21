@@ -1,6 +1,7 @@
-import { describe, test, expect, vi } from "vite-plus/test";
-import { effect, flush } from "@hellajs/core";
+import { describe, test, expect } from "vite-plus/test";
+import { flush } from "@hellajs/core";
 import { store } from "@hellajs/store";
+import { effectRuns } from "./helpers";
 
 describe("store", () => {
   describe("middleware", () => {
@@ -47,7 +48,7 @@ describe("store", () => {
       expect(data.age()).toBe(25);
     });
 
-    test("works with update method", () => {
+    test("applies each key's middleware through update(partial)", () => {
       const data = store(
         {
           name: "",
@@ -74,7 +75,7 @@ describe("store", () => {
       expect(data.age()).toBe(30);
     });
 
-    test("works with nested stores", () => {
+    test("applies a nested middleware map through direct sets on the nested store", () => {
       const data = store(
         {
           user: {
@@ -139,7 +140,7 @@ describe("store", () => {
       expect(data.score()).toBe(0);
     });
 
-    test("nested store middleware with draft mutator", () => {
+    test("applies nested and top-level middleware through update(draft)", () => {
       const data = store(
         {
           user: {
@@ -194,7 +195,7 @@ describe("store", () => {
       expect(data.config.retries()).toBe(5);
     });
 
-    test("deeply nested middleware (3 levels)", () => {
+    test("threads a middleware map three levels down", () => {
       const data = store(
         {
           a: { b: { c: { value: "" } } },
@@ -217,14 +218,11 @@ describe("store", () => {
           middleware: { count: (v: number) => v },
         },
       );
-      const tracker = vi.fn(() => {});
-      effect(() => {
-        data.count();
-        tracker();
-      });
+      const tracker = effectRuns(() => data.count());
 
       expect(tracker).toHaveBeenCalledTimes(1);
       data.count(0);
+      flush();
       // Same value middleware returns same, signal still does ref-eq check
       expect(tracker).toHaveBeenCalledTimes(1);
       data.count(1);

@@ -1,20 +1,24 @@
 import { describe, test, expect, vi } from "vite-plus/test";
-import { effect, flush } from "@hellajs/core";
+import { flush } from "@hellajs/core";
 import { store } from "@hellajs/store";
 import type { StoreEquals } from "@hellajs/store";
+import { effectRuns } from "./helpers";
+
+class Bag {
+  constructor(props: Record<string, number>) {
+    Object.assign(this, props);
+  }
+}
 
 describe("store", () => {
   describe("equals", () => {
     test("skips equal-content array writes without waking readers", () => {
       const data = store({ items: [1, 2] }, { equals: { items: "structural" } });
-      const tracker = vi.fn(() => {});
-      effect(() => {
-        data.items();
-        tracker();
-      });
+      const tracker = effectRuns(() => data.items());
 
       expect(tracker).toHaveBeenCalledTimes(1);
       data.items([1, 2]);
+      flush();
 
       // Contract change (deep collections): whole-callable reads return a fresh
       // plain array per call; equal-content writes still wake nothing
@@ -27,13 +31,10 @@ describe("store", () => {
         { when: new Date("2026-01-01T00:00:00Z") },
         { equals: { when: "structural" } },
       );
-      const tracker = vi.fn(() => {});
-      effect(() => {
-        data.when();
-        tracker();
-      });
+      const tracker = effectRuns(() => data.when());
 
       data.when(new Date("2026-01-01T00:00:00Z"));
+      flush();
       expect(tracker).toHaveBeenCalledTimes(1);
       expect(data.when().getTime()).toBe(new Date("2026-01-01T00:00:00Z").getTime());
 
@@ -50,13 +51,10 @@ describe("store", () => {
           equals: { count: (prev: number, next: number) => Math.abs(next - prev) < 3 },
         },
       );
-      const tracker = vi.fn(() => {});
-      effect(() => {
-        data.count();
-        tracker();
-      });
+      const tracker = effectRuns(() => data.count());
 
       data.count(2);
+      flush();
       expect(tracker).toHaveBeenCalledTimes(1);
       expect(data.count()).toBe(0);
 
@@ -68,13 +66,10 @@ describe("store", () => {
 
     test("threads nested equals maps into nested stores", () => {
       const data = store({ user: { name: "a" } }, { equals: { user: { name: () => true } } });
-      const tracker = vi.fn(() => {});
-      effect(() => {
-        data.user.name();
-        tracker();
-      });
+      const tracker = effectRuns(() => data.user.name());
 
       data.user.name("b");
+      flush();
       expect(tracker).toHaveBeenCalledTimes(1);
       expect(data.user.name()).toBe("a");
     });
@@ -88,46 +83,23 @@ describe("store", () => {
           equals: { name: comparator },
         },
       );
-      const tracker = vi.fn(() => {});
-      effect(() => {
-        data.name();
-        tracker();
-      });
+      const tracker = effectRuns(() => data.name());
 
       data.name("b");
+      flush();
       expect(comparator).toHaveBeenCalledWith("A", "B");
       expect(tracker).toHaveBeenCalledTimes(1);
     });
 
     test("update(partial) inherits the leaf comparator", () => {
       const data = store({ items: [1, 2] }, { equals: { items: "structural" } });
-      const tracker = vi.fn(() => {});
-      effect(() => {
-        data.items();
-        tracker();
-      });
+      const tracker = effectRuns(() => data.items());
 
       data.$update({ items: [1, 2] });
+      flush();
 
       // Contract change (deep collections): fresh array per read; the comparator
       // applies per element, so an equal-content array writes nothing
-      expect(tracker).toHaveBeenCalledTimes(1);
-      expect(data.items()).toEqual([1, 2]);
-    });
-
-    test("update(draft) with an equal-content array writes nothing to the signal", () => {
-      const data = store({ items: [1, 2] }, { equals: { items: "structural" } });
-      const tracker = vi.fn(() => {});
-      effect(() => {
-        data.items();
-        tracker();
-      });
-
-      data.$update((draft) => {
-        draft.items = [1, 2];
-      });
-
-      // Contract change (deep collections): fresh array per read; no element write
       expect(tracker).toHaveBeenCalledTimes(1);
       expect(data.items()).toEqual([1, 2]);
     });
@@ -194,6 +166,19 @@ describe("store", () => {
 
       data.user.name("b");
       expect(data.user.name()).toBe("b");
+    });
+
+    test.each([
+      ["RegExp-flag", /x/, /x/g],
+      ["prototype", new Date(0), /x/],
+      ["own-key-count", new Bag({ a: 1 }), new Bag({ a: 1, b: 2 })],
+    ])("records %s differences under 'structural'", (_label, initial, changed) => {
+      const data = store({ value: initial }, { equals: { value: "structural" } });
+      const tracker = effectRuns(data.value);
+      (data.value as unknown as (v: unknown) => void)(changed);
+      flush();
+      expect(tracker).toHaveBeenCalledTimes(2);
+      expect(data.value()).toEqual(changed);
     });
   });
 });

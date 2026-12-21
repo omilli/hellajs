@@ -1,9 +1,21 @@
-import { describe, test, expect } from "vite-plus/test";
+import { describe, test, expect, beforeEach, afterEach } from "vite-plus/test";
+import { resetTestState } from "@utils/test-helpers.js";
 import { localStorageAdaptor, sessionStorageAdaptor } from "@hellajs/store";
 import { withoutWindow } from "./helpers";
 
 describe("store", () => {
   describe("persist-adaptors", () => {
+    beforeEach(() => {
+      resetTestState();
+    });
+
+    // Web Storage is not covered by resetTestState()
+    afterEach(() => {
+      window.localStorage.removeItem("hella-persist-local");
+      window.localStorage.removeItem("hella-persist-lazy");
+      window.sessionStorage.removeItem("hella-persist-session");
+    });
+
     test("reads, writes, and clears through window.localStorage under its key", () => {
       const adaptor = localStorageAdaptor("hella-persist-local");
       window.localStorage.setItem("hella-persist-local", '{"a":1}');

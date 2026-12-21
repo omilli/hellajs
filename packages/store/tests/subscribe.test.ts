@@ -27,6 +27,7 @@ describe("store", () => {
       unsub();
 
       data.count(5);
+      flush();
 
       expect(seen).not.toHaveBeenCalled();
     });
@@ -40,6 +41,7 @@ describe("store", () => {
 
       data.$subscribe("count", seen);
       other(99);
+      flush();
       expect(seen).not.toHaveBeenCalled();
 
       data.count(1);
@@ -53,6 +55,7 @@ describe("store", () => {
 
       data.$subscribe("count", seen);
       data.count(0);
+      flush();
 
       expect(seen).not.toHaveBeenCalled();
     });
@@ -76,23 +79,12 @@ describe("store", () => {
       expect(nameSeen.mock.calls[0]).toEqual(["Bob", "Alice"]);
     });
 
-    test("throws for keys that are not signal-backed", () => {
+    test.each(["nested", "onSave", "missing"])("throws for the non-settable key %s", (key) => {
       const data = store({ nested: { value: 1 }, onSave: () => {}, count: 0 });
 
-      expect(() => {
-        // @ts-expect-error nested stores are not settable keys — subscribe on the owning store
-        data.$subscribe("nested", () => {});
-      }).toThrow('[store] $subscribe: "nested" is not a settable key');
-
-      expect(() => {
-        // @ts-expect-error preserved functions are not settable keys
-        data.$subscribe("onSave", () => {});
-      }).toThrow('[store] $subscribe: "onSave" is not a settable key');
-
-      expect(() => {
-        // @ts-expect-error unknown keys are not settable keys
-        data.$subscribe("missing", () => {});
-      }).toThrow('[store] $subscribe: "missing" is not a settable key');
+      expect(() =>
+        (data.$subscribe as (key: string, cb: () => void) => () => void)(key, () => {}),
+      ).toThrow(`[store] $subscribe: "${key}" is not a settable key`);
     });
 
     test("subscribing to a readonly key never fires the callback", () => {

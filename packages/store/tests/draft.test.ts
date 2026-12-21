@@ -1,13 +1,10 @@
-import { describe, test, expect, vi } from "vite-plus/test";
-import { effect, flush } from "@hellajs/core";
+import { describe, test, expect } from "vite-plus/test";
+import { flush } from "@hellajs/core";
 import { store } from "@hellajs/store";
+import { effectRuns } from "./helpers";
 
 function expectUnwritten(read: () => unknown, update: () => void): void {
-  const tracker = vi.fn(() => {});
-  effect(() => {
-    read();
-    tracker();
-  });
+  const tracker = effectRuns(read);
   flush();
   update();
   flush();
@@ -204,6 +201,16 @@ describe("store", () => {
       );
     });
 
+    test("leaves an identical-content array swap unwritten", () => {
+      const data = store({ items: [1, 2] });
+
+      expectUnwritten(data.items, () =>
+        data.$update((draft) => {
+          draft.items = [1, 2];
+        }),
+      );
+    });
+
     test("compares NaN Set members by SameValueZero", () => {
       const data = store({ tags: new Set([Number.NaN, { x: 1 }]) });
       expectUnwritten(data.tags, () =>
@@ -230,14 +237,18 @@ describe("store", () => {
       expect(data.point().x).toBe(5);
     });
 
-    test("does not re-fire effects subscribed to untouched properties", () => {
-      const data = store({ timestamp: new Date(1000), count: 0 });
-      expectUnwritten(data.timestamp, () =>
-        data.$update((draft) => {
-          draft.count = 1;
-        }),
-      );
-      expect(data.count()).toBe(1);
+    test.each([
+      ["RegExp-flag", /x/, /x/g],
+      ["prototype", new Date(0), /x/],
+    ])("records %s differences through the draft path", (_label, initial, changed) => {
+      const data = store({ value: initial });
+      const tracker = effectRuns(data.value);
+      data.$update((draft) => {
+        draft.value = changed;
+      });
+      flush();
+      expect(tracker).toHaveBeenCalledTimes(2);
+      expect(data.value()).toEqual(changed);
     });
   });
 });

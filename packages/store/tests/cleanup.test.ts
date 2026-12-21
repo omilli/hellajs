@@ -1,7 +1,7 @@
 import { describe, test, expect, vi } from "vite-plus/test";
-import { effect, flush } from "@hellajs/core";
+import { flush } from "@hellajs/core";
 import { store } from "@hellajs/store";
-import { spyCleanup } from "./helpers";
+import { spyCleanup, effectRuns } from "./helpers";
 
 describe("store", () => {
   describe("cleanup", () => {
@@ -20,7 +20,7 @@ describe("store", () => {
     });
 
     test("signals remain usable after cleanup", () => {
-      const data = store({ count: 0, nested: { value: "a" } });
+      const data = store({ count: 0 });
 
       data.$cleanup();
 
@@ -30,12 +30,7 @@ describe("store", () => {
 
     test("cleanup does not dispose individual signals: effects still fire", () => {
       const data = store({ nested: { count: 0 } });
-      const tracker = vi.fn(() => {});
-
-      effect(() => {
-        data.nested.count();
-        tracker();
-      });
+      const tracker = effectRuns(() => data.nested.count());
 
       expect(tracker).toHaveBeenCalledTimes(1);
 
@@ -62,21 +57,10 @@ describe("store", () => {
       }).not.toThrow();
     });
 
-    test("cleanup on flat (non-nested) store", () => {
+    test("cleans up a flat store without touching its signals", () => {
       const data = store({ x: 1, y: 2 });
       expect(() => data.$cleanup()).not.toThrow();
       expect(data.x()).toBe(1);
-    });
-
-    test("external reassignment of nested store properties throws TypeError", () => {
-      const data = store({ nested: { count: 0 } });
-
-      expect(() => {
-        // @ts-expect-error nested-store properties are non-writable — reassignment would drop reactivity
-        data.nested = { group: { cleanup: () => {} } };
-      }).toThrow(TypeError);
-
-      expect(data.nested.count()).toBe(0);
     });
 
     test("cleanup recurses into plain object values defined via defineProperty", () => {
@@ -93,6 +77,17 @@ describe("store", () => {
       data.$cleanup();
 
       expect(innerCleaned).toHaveBeenCalledTimes(1);
+    });
+
+    test("skips preserved function properties without invoking them", () => {
+      const onSave = vi.fn((): string => "saved");
+      const data = store({ count: 0, onSave, nested: { value: 1 } });
+      const nestedCleaned = spyCleanup(data.nested);
+
+      data.$cleanup();
+
+      expect(onSave).not.toHaveBeenCalled();
+      expect(nestedCleaned).toHaveBeenCalledTimes(1);
     });
   });
 });

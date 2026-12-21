@@ -1,6 +1,7 @@
 import { describe, test, expect, vi } from "vite-plus/test";
-import { effect, flush } from "@hellajs/core";
+import { flush } from "@hellajs/core";
 import { store } from "@hellajs/store";
+import { effectRuns } from "./helpers";
 
 describe("store", () => {
   describe("update", () => {
@@ -75,7 +76,7 @@ describe("store", () => {
       expect(data.user.name()).toBe("Alice");
     });
 
-    test("empty array update", () => {
+    test("applies an empty array through update(partial)", () => {
       const data = store({ items: [1, 2, 3] });
 
       data.$update({ items: [] });
@@ -83,7 +84,7 @@ describe("store", () => {
       expect(data.items()).toEqual([]);
     });
 
-    test("mutates draft for partial updates", () => {
+    test("applies draft field writes and leaves untouched nested keys", () => {
       const data = store({
         name: "John",
         age: 30,
@@ -100,7 +101,7 @@ describe("store", () => {
       expect(data.settings.theme()).toBe("light");
     });
 
-    test("handles array mutations", () => {
+    test("applies draft array pushes and reflects the mutated length", () => {
       const data = store({
         items: [1, 2, 3],
         count: 0,
@@ -115,7 +116,7 @@ describe("store", () => {
       expect(data.count()).toBe(5);
     });
 
-    test("handles nested object mutations", () => {
+    test("applies draft writes to nested object fields", () => {
       const data = store({
         user: {
           profile: {
@@ -134,7 +135,7 @@ describe("store", () => {
       expect(data.user.profile.email()).toBe("jane@example.com");
     });
 
-    test("handles array splice and pop", () => {
+    test("applies draft splice and pop to the collection", () => {
       const data = store({
         items: [1, 2, 3, 4, 5],
       });
@@ -181,18 +182,8 @@ describe("store", () => {
         c: 3,
       });
 
-      const aTracker = vi.fn(() => {});
-      const bTracker = vi.fn(() => {});
-
-      effect(() => {
-        data.a();
-        aTracker();
-      });
-
-      effect(() => {
-        data.b();
-        bTracker();
-      });
+      const aTracker = effectRuns(() => data.a());
+      const bTracker = effectRuns(() => data.b());
 
       data.$update((draft) => {
         draft.a = 1;
@@ -213,18 +204,8 @@ describe("store", () => {
         count: 0,
       });
 
-      const itemsTracker = vi.fn(() => {});
-      const countTracker = vi.fn(() => {});
-
-      effect(() => {
-        data.items();
-        itemsTracker();
-      });
-
-      effect(() => {
-        data.count();
-        countTracker();
-      });
+      const itemsTracker = effectRuns(() => data.items());
+      const countTracker = effectRuns(() => data.count());
 
       data.$update((draft) => {
         // Access items without mutating — count change is the only write
@@ -254,12 +235,9 @@ describe("store", () => {
 
     test("same-tick store updates trigger effects once", () => {
       const data = store({ x: 0, y: 0 });
-      const tracker = vi.fn(() => {});
-
-      effect(() => {
+      const tracker = effectRuns(() => {
         data.x();
         data.y();
-        tracker();
       });
 
       expect(tracker).toHaveBeenCalledTimes(1);
@@ -275,12 +253,9 @@ describe("store", () => {
 
     test("$update(draft) writes batch like plain writes", () => {
       const data = store({ x: 0, y: 0 });
-      const tracker = vi.fn(() => {});
-
-      effect(() => {
+      const tracker = effectRuns(() => {
         data.x();
         data.y();
-        tracker();
       });
 
       expect(tracker).toHaveBeenCalledTimes(1);
@@ -303,7 +278,6 @@ describe("store", () => {
       outer.inner.value = 42;
 
       // Composed leaf members type as Signal<number>; the runtime write-through is the scenario under test
-      // composed leaf members type as Signal<number>; the runtime write-through is the scenario under test
       expect(() => outer.inner.$update({ value: 5 })).toThrow(
         '[store] $update: settable key "value" must hold a signal, received number',
       );
@@ -315,10 +289,6 @@ describe("store", () => {
 
       // @ts-expect-error external reassignment replaces the adopted signal
       outer.inner.value = 42;
-      // composed leaf members type as Signal<number>; the runtime write-through is the scenario under test
-      expect(() => outer.inner.$update({ value: 5 })).toThrow(
-        '[store] $update: settable key "value" must hold a signal, received number',
-      );
 
       inner.$update({ value: 5 });
       expect(inner.value()).toBe(5);

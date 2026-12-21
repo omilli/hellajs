@@ -1,18 +1,19 @@
 import { describe, test, expect, vi } from "vite-plus/test";
-import { effect, flush } from "@hellajs/core";
+import { flush } from "@hellajs/core";
 import { store } from "@hellajs/store";
 import type { Store } from "@hellajs/store";
+import { effectRuns } from "./helpers";
 
 describe("store", () => {
   describe("readonly", () => {
-    test("all properties readonly", () => {
+    test("exposes readonly: true leaves as zero-arg getters", () => {
       const readonlyAll = store({ key: "value" }, { readonly: true });
 
       expect(readonlyAll.key()).toBe("value");
       expect(readonlyAll.key.length).toBe(0);
     });
 
-    test("specific properties readonly", () => {
+    test("leaves unlisted keys writable under a readonly key list", () => {
       const readonlyPartial = store(
         {
           title: "Book",
@@ -52,11 +53,14 @@ describe("store", () => {
       expect(data.name()).toBe("init");
     });
 
-    test("readonly combined with middleware", () => {
+    test("throws on a listed leaf's setter while middleware transforms a sibling key", () => {
       const data = store(
         { count: 0, name: "init" },
         { readonly: ["count"], middleware: { name: (v: string) => v.toUpperCase() } },
       );
+
+      // @ts-expect-error a listed leaf is typed without a setter; the runtime call throws
+      expect(() => data.count(5)).toThrow('[store] readonly key "count"');
 
       data.name("lower");
       expect(data.name()).toBe("LOWER");
@@ -125,11 +129,7 @@ describe("store", () => {
         { readonly: ["config"] },
       );
 
-      const tracker = vi.fn(() => {});
-      effect(() => {
-        data.$snapshot();
-        tracker();
-      });
+      const tracker = effectRuns(() => data.$snapshot());
 
       expect(tracker).toHaveBeenCalledTimes(1);
       expect(data.$snapshot().config.theme).toBe("dark");
@@ -140,13 +140,11 @@ describe("store", () => {
       expect(tracker).toHaveBeenCalledTimes(2);
     });
 
-    test("middleware threads with deep readonly on the same nested key", () => {
+    test("never consults middleware on a write a deep-readonly key rejects", () => {
+      const upper = vi.fn((value: string) => value.toUpperCase());
       const data = store(
         { user: { name: "alice" } },
-        {
-          readonly: ["user"],
-          middleware: { user: { name: (value: string) => value.toUpperCase() } },
-        },
+        { readonly: ["user"], middleware: { user: { name: upper } } },
       );
 
       // signal → middleware → throwing guard: the readonly guard sits above the middleware, so
@@ -154,6 +152,7 @@ describe("store", () => {
       // @ts-expect-error user.name is a getter () => string, not a Signal
       expect(() => data.user.name("bob")).toThrow('[store] readonly key "name"');
 
+      expect(upper).not.toHaveBeenCalled();
       expect(data.user.name()).toBe("alice");
     });
 
@@ -188,7 +187,7 @@ describe("store", () => {
       expect(data.items()).toEqual([1, 2, 3]);
     });
 
-    test("specific readonly keys include array property", () => {
+    test("throws on the whole-callable setter of an array-listed collection key", () => {
       const data = store(
         {
           items: [1, 2],

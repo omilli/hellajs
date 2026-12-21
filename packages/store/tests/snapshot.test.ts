@@ -1,6 +1,7 @@
 import { describe, test, expect, vi } from "vite-plus/test";
 import { effect, flush } from "@hellajs/core";
 import { store } from "@hellajs/store";
+import { effectRuns } from "./helpers";
 
 describe("store", () => {
   describe("snapshot", () => {
@@ -16,8 +17,6 @@ describe("store", () => {
       expect(snapshot.items).toEqual([{ id: 1 }]);
       expect(snapshot.total).toBe(1.5);
       expect(snapshot.helper()).toBe("computed helper");
-      expect("snapshot" in snapshot).toBe(false);
-      expect("computed" in snapshot).toBe(false);
     });
 
     test("is reactive: effect re-runs on property change", () => {
@@ -49,12 +48,10 @@ describe("store", () => {
         },
       });
 
-      const tracker = vi.fn(() => {});
       let lastSnap: Record<string, unknown> = {};
 
-      effect(() => {
+      const tracker = effectRuns(() => {
         lastSnap = data.$snapshot() as Record<string, unknown>;
-        tracker();
       });
 
       expect(tracker).toHaveBeenCalledTimes(1);
@@ -74,12 +71,7 @@ describe("store", () => {
       const innerStore = store({ value: "a" });
       const midStore = store({ inner: innerStore });
       const outerStore = store({ mid: midStore });
-      const tracker = vi.fn(() => {});
-
-      effect(() => {
-        outerStore.$snapshot();
-        tracker();
-      });
+      const tracker = effectRuns(() => outerStore.$snapshot());
 
       expect(tracker).toHaveBeenCalledTimes(1);
 
@@ -92,12 +84,7 @@ describe("store", () => {
     test("snapshot is reactive across composed stores with array leaves", () => {
       const itemsStore = store({ items: [1, 2, 3] });
       const containerStore = store({ data: itemsStore });
-      const tracker = vi.fn(() => {});
-
-      effect(() => {
-        containerStore.$snapshot();
-        tracker();
-      });
+      const tracker = effectRuns(() => containerStore.$snapshot());
 
       expect(tracker).toHaveBeenCalledTimes(1);
 
@@ -110,12 +97,7 @@ describe("store", () => {
     test("snapshot is reactive across composed stores with readonly properties", () => {
       const innerStore = store({ name: "Alice", age: 30 }, { readonly: ["name"] });
       const appStore = store({ user: innerStore });
-      const tracker = vi.fn(() => {});
-
-      effect(() => {
-        appStore.$snapshot();
-        tracker();
-      });
+      const tracker = effectRuns(() => appStore.$snapshot());
 
       expect(tracker).toHaveBeenCalledTimes(1);
 
@@ -164,19 +146,6 @@ describe("store", () => {
       expect(snap.helper.double()).toBe(4);
     });
 
-    test("external reassignment of signal properties throws TypeError", () => {
-      const data = store({ value: "a" });
-
-      expect(() => {
-        // @ts-expect-error signal-backed properties are non-writable — reassignment would drop reactivity
-        data.value = 42;
-      }).toThrow(TypeError);
-
-      expect(data.$snapshot()).toEqual({ value: "a" });
-      data.value("b");
-      expect(data.$snapshot()).toEqual({ value: "b" });
-    });
-
     test("snapshot includes externally replaced composed leaves as plain values", () => {
       const innerStore = store({ value: "a" });
       const containerStore = store({ inner: innerStore });
@@ -198,18 +167,6 @@ describe("store", () => {
     test("excludes the reserved $subscribe method from snapshot", () => {
       const data = store({ count: 0 });
       expect("$subscribe" in data.$snapshot()).toBe(false);
-    });
-
-    test("throws on update targeting the reserved $subscribe key", () => {
-      const data = store({ count: 0 });
-
-      // no type error: reserved names flow into P, so the runtime throw is the contract
-      expect(() => data.$update({ $subscribe: 1 })).toThrow(
-        '[store] $update: reserved key "$subscribe"',
-      );
-
-      expect(data.$snapshot()).toEqual({ count: 0 });
-      expect(typeof data.$subscribe).toBe("function");
     });
   });
 });

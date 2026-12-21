@@ -1,7 +1,7 @@
-import { describe, test, expect, vi } from "vite-plus/test";
-import { effect, flush } from "@hellajs/core";
+import { describe, test, expect } from "vite-plus/test";
+import { flush } from "@hellajs/core";
 import { store } from "@hellajs/store";
-import { spyCleanup } from "./helpers";
+import { spyCleanup, effectRuns } from "./helpers";
 
 describe("store", () => {
   describe("nested", () => {
@@ -93,7 +93,7 @@ describe("store", () => {
       const userStore = store({ name: "Alice", age: 30 });
       const appStore = store({ user: userStore });
 
-      // @ts-expect-error composed-store partial: PartialDeep recurses and types name as Signal<string>, but the draft path accepts the plain value
+      // @ts-expect-error composed-store partial: PartialDeep recurses and types name as Signal<string>, but `$update` recurses into the composed store with the plain value
       appStore.$update({ user: { name: "Bob" } });
 
       expect(appStore.user.name()).toBe("Bob");
@@ -102,7 +102,7 @@ describe("store", () => {
       expect(userStore.age()).toBe(30);
     });
 
-    test("update with draft mutator on composed store", () => {
+    test("applies a draft write through a composed store to the original", () => {
       const userStore = store({ name: "Alice" });
       const appStore = store({ user: userStore });
 
@@ -114,7 +114,7 @@ describe("store", () => {
       expect(userStore.name()).toBe("Bob");
     });
 
-    test("cleanup on composed store cleans up nested stores", () => {
+    test("cleans up a nested store through its composed wrapper", () => {
       const inner = store({ value: "a", nested: { count: 0 } });
       const outer = store({ inner });
 
@@ -158,12 +158,7 @@ describe("store", () => {
     test("snapshot is reactive across composed stores", () => {
       const userStore = store({ name: "Alice" });
       const appStore = store({ user: userStore });
-      const tracker = vi.fn(() => {});
-
-      effect(() => {
-        appStore.$snapshot();
-        tracker();
-      });
+      const tracker = effectRuns(() => appStore.$snapshot());
 
       expect(tracker).toHaveBeenCalledTimes(1);
 

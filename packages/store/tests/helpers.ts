@@ -1,6 +1,7 @@
 // Shared store test helpers.
 
 import { vi } from "vite-plus/test";
+import { effect } from "@hellajs/core";
 
 /**
  * Spies on a store's `$cleanup` method: captures the original, redefines it (store methods are
@@ -33,4 +34,30 @@ export const withoutWindow = <T>(fn: () => T): T => {
   } finally {
     globalThis.window = win;
   }
+};
+
+/**
+ * Runs an effect that reads `read` on every run and returns the run tracker
+ * (a side-effect-free `vi.fn()` — assert `toHaveBeenCalledTimes`).
+ */
+export const effectRuns = (read: () => unknown) => {
+  const tracker = vi.fn(() => {});
+  effect(() => {
+    read();
+    tracker();
+  });
+  return tracker;
+};
+
+/** In-memory StoreAdaptor with vi.fn members; storage holds `initial` until a member changes it. */
+export const createAdaptor = (initial: string | null) => {
+  let stored: string | null = initial;
+  const read = vi.fn(() => stored);
+  const write = vi.fn((value: string) => {
+    stored = value;
+  });
+  const clear = vi.fn(() => {
+    stored = null;
+  });
+  return { read, write, clear };
 };

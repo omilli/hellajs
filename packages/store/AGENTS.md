@@ -116,14 +116,15 @@ Passing an existing store as a value inside another store's initial object: the 
 
 ## Testing
 
-Tests live in `tests/` (16 behavior files: `data`, `equals`, `functions`, `future`, `update`, `snapshot`, `nested`, `cleanup`, `readonly`, `middleware`, `draft`, `reserved`, `subscribe`, `collections`, `persist`, `persist-adaptors`) and import `store`/`persistStore`/adaptors from the bare entry `@hellajs/store`; `tests/bundle.test.ts` is the one `/bundle` loader, pinning export parity with the entry. Shared test helpers live in `tests/helpers.ts` (`spyCleanup`, `withoutWindow`). Generic conventions live in `guides/tests.md`.
+Tests live in `tests/` (17 behavior files: `data`, `equals`, `functions`, `future`, `update`, `snapshot`, `nested`, `cleanup`, `readonly`, `middleware`, `draft`, `reserved`, `subscribe`, `collections`, `persist`, `persist-errors`, `persist-adaptors`) and import `store`/`persistStore`/adaptors from the bare entry `@hellajs/store`; `tests/bundle.test.ts` is the one `/bundle` loader, pinning export parity with the entry. Shared test helpers live in `tests/helpers.ts` (`spyCleanup`, `withoutWindow`, `effectRuns`, `createAdaptor`). Generic conventions live in `guides/tests.md`.
 
 - Cover each `$update()` path (partial, draft, middleware) independently.
 - Snapshot reactivity tested flat and deeply nested.
-- Cleanup: nested disposed, signals stay alive, idempotent.
+- Cleanup: nested disposed (collection cleanup asserts element-store teardown through `spyCleanup` and that raw container members are never invoked), signals stay alive, idempotent.
 - Readonly: setter calls and `$update()` throw; propagates deep into nested plain objects (composed stores keep their own config).
-- Track effect runs with `vi.fn()` from `vite-plus/test`.
-- Future keys (`future.test.ts`): one behavior per test (materialization, nested stores, draft path, snapshot invalidation, every add-path throw, subscribe before/after, no middleware on added keys, cleanup); hydration of stored extra keys lives in `persist.test.ts`; the externally-replaced unknown-key throw lives in both `future.test.ts` and `update.test.ts`'s neighborhood.
+- Track effect runs through `effectRuns(read)` in `tests/helpers.ts`.
+- Future keys (`future.test.ts`): one behavior per test (materialization, nested stores, draft path, snapshot invalidation, every add-path throw, subscribe before/after, a cast-in middleware entry transforms a materialized primitive key (typed creation-keyed maps never carry one), cleanup); hydration of stored extra keys lives in `persist.test.ts`; the externally-replaced unknown-key throw lives in `future.test.ts`, the composed-wrapper replaced-leaf throw in `update.test.ts`.
+- Persistence lifecycle (`persist.test.ts`): debounce-window reset, empty async read, resolve-after-dispose, repeated dispose, pending-write cancel, pagehide with nothing pending, pagehide listener parity; the error channel lives in `persist-errors.test.ts`.
 
 Run with `vp run coverage store`.
 

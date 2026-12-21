@@ -4,14 +4,13 @@ import { store } from "@hellajs/store";
 
 describe("store", () => {
   describe("reserved keys", () => {
-    test("throws on $snapshot key collision with non-function value", () => {
-      expect(() => store({ $snapshot: 1 })).toThrow(
-        '[store] store: reserved key collision, received "$snapshot"',
+    test.each([
+      ["$snapshot", 1],
+      ["$cleanup", "x"],
+    ])("throws on a %s key collision with a %j value", (key, value) => {
+      expect(() => store({ [key]: value })).toThrow(
+        `[store] store: reserved key collision, received "${key}"`,
       );
-    });
-
-    test("throws on $cleanup key collision with non-function value", () => {
-      expect(() => store({ $cleanup: "x" })).toThrow('reserved key collision, received "$cleanup"');
     });
 
     test("throws on nested reserved key collision", () => {
@@ -20,29 +19,14 @@ describe("store", () => {
       );
     });
 
-    test("rejects function values on reserved keys via $snapshot", () => {
-      expect(() => store({ $snapshot: () => "snap" })).toThrow(
-        'reserved key collision, received "$snapshot"',
-      );
-    });
-
-    test("rejects function values on reserved keys via $update", () => {
-      expect(() => store({ $update: () => "helper" })).toThrow(
-        'reserved key collision, received "$update"',
-      );
-    });
-
-    test("rejects function value on $cleanup reserved key", () => {
-      expect(() => store({ $cleanup: () => "dispose" })).toThrow(
-        'reserved key collision, received "$cleanup"',
-      );
-    });
-
-    test("rejects function value on $subscribe reserved key", () => {
-      expect(() => store({ $subscribe: () => "listen" })).toThrow(
-        'reserved key collision, received "$subscribe"',
-      );
-    });
+    test.each(["$snapshot", "$cleanup", "$update", "$subscribe"])(
+      "throws on a %s key collision with a function value",
+      (key) => {
+        expect(() => store({ [key]: () => "x" })).toThrow(
+          `[store] store: reserved key collision, received "${key}"`,
+        );
+      },
+    );
 
     test("$update throws on the reserved $snapshot key", () => {
       const data = store({ a: 1 });
@@ -63,6 +47,18 @@ describe("store", () => {
 
       expect(data.count()).toBe(0);
       expect(data.$snapshot()).toEqual({ count: 0 });
+    });
+
+    test("throws on update targeting the reserved $subscribe key", () => {
+      const data = store({ count: 0 });
+
+      // no type error: reserved names flow into P, so the runtime throw is the contract
+      expect(() => data.$update({ $subscribe: 1 })).toThrow(
+        '[store] $update: reserved key "$subscribe"',
+      );
+
+      expect(data.$snapshot()).toEqual({ count: 0 });
+      expect(typeof data.$subscribe).toBe("function");
     });
 
     test("$subscribe throws on a reserved key", () => {

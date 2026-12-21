@@ -1,6 +1,7 @@
 import { describe, test, expect, vi } from "vite-plus/test";
 import { effect, flush } from "@hellajs/core";
 import { store } from "@hellajs/store";
+import type { StoreMiddleware } from "@hellajs/store";
 import { spyCleanup } from "./helpers";
 
 describe("store", () => {
@@ -136,14 +137,23 @@ describe("store", () => {
       expect(seen.mock.calls[0]).toEqual([["b"], ["a"]]);
     });
 
-    test("applies no middleware to added keys", () => {
-      const s = store({ count: 0 }, { middleware: { count: (v: number) => v * 2 } });
+    test("transforms a materialized primitive key through a cast-in middleware entry", () => {
+      const double = vi.fn((v: number) => v * 2);
+      const s = store(
+        { count: 0 },
+        // the typed map is creation-keyed; maxUses is cast in to reach the materializing write
+        {
+          middleware: {
+            count: (v: number) => v * 2,
+            maxUses: double,
+          } as StoreMiddleware<{ count: number }>,
+        },
+      );
 
-      const s1 = s.$update({ tags: ["a"] });
-      expect(s1.tags()).toEqual(["a"]);
+      const s1 = s.$update({ maxUses: 3 });
 
-      s1.$update({ tags: ["b"] });
-      expect(s1.tags()).toEqual(["b"]);
+      expect(s1.maxUses()).toBe(6);
+      expect(double).toHaveBeenCalledTimes(1);
     });
 
     test("runs cleanup on added nested stores and keeps signals functional", () => {

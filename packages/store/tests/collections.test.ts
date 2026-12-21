@@ -4,6 +4,7 @@ import { delay } from "@utils/test-helpers.js";
 import { store } from "@hellajs/store";
 import type { SignalArray } from "@hellajs/core";
 import type { Store } from "@hellajs/store";
+import { effectRuns, spyCleanup } from "./helpers";
 
 type Todo = { id: number; text: string; completed: boolean };
 
@@ -67,16 +68,8 @@ describe("store", () => {
 
     test("direct field writes wake only that field's readers", () => {
       const data = store({ todos: [{ id: 1, text: "write plans", completed: false }] as Todo[] });
-      const completedTracker = vi.fn(() => {});
-      const textTracker = vi.fn(() => {});
-      effect(() => {
-        data.todos.get(0)!.completed();
-        completedTracker();
-      });
-      effect(() => {
-        data.todos.get(0)!.text();
-        textTracker();
-      });
+      const completedTracker = effectRuns(() => data.todos.get(0)!.completed());
+      const textTracker = effectRuns(() => data.todos.get(0)!.text());
 
       data.todos.get(0)!.completed(true);
       flush();
@@ -87,16 +80,8 @@ describe("store", () => {
 
     test("set(i, partial) patches the element store in place", () => {
       const data = store({ todos: [{ id: 1, text: "write plans", completed: false }] as Todo[] });
-      const completedTracker = vi.fn(() => {});
-      const textTracker = vi.fn(() => {});
-      effect(() => {
-        data.todos.get(0)!.completed();
-        completedTracker();
-      });
-      effect(() => {
-        data.todos.get(0)!.text();
-        textTracker();
-      });
+      const completedTracker = effectRuns(() => data.todos.get(0)!.completed());
+      const textTracker = effectRuns(() => data.todos.get(0)!.text());
 
       data.todos.set(0, { completed: true });
       flush();
@@ -113,21 +98,9 @@ describe("store", () => {
           { id: 2, text: "ship", completed: false },
         ] as Todo[],
       });
-      const firstCompleted = vi.fn(() => {});
-      const secondText = vi.fn(() => {});
-      const positional = vi.fn(() => {});
-      effect(() => {
-        data.todos.get(0)!.completed();
-        firstCompleted();
-      });
-      effect(() => {
-        data.todos.get(1)!.text();
-        secondText();
-      });
-      effect(() => {
-        data.todos.get(0);
-        positional();
-      });
+      const firstCompleted = effectRuns(() => data.todos.get(0)!.completed());
+      const secondText = effectRuns(() => data.todos.get(1)!.text());
+      const positional = effectRuns(() => data.todos.get(0));
 
       data.$update({
         todos: [
@@ -160,16 +133,8 @@ describe("store", () => {
           { id: 2, text: "ship", completed: false },
         ] as Todo[],
       });
-      const firstCompleted = vi.fn(() => {});
-      const secondCompleted = vi.fn(() => {});
-      effect(() => {
-        data.todos.get(0)!.completed();
-        firstCompleted();
-      });
-      effect(() => {
-        data.todos.get(1)!.completed();
-        secondCompleted();
-      });
+      const firstCompleted = effectRuns(() => data.todos.get(0)!.completed());
+      const secondCompleted = effectRuns(() => data.todos.get(1)!.completed());
 
       data.$update((draft) => {
         draft.todos[0]!.completed = true;
@@ -215,14 +180,16 @@ describe("store", () => {
       expect(isPlainObject(plain.get("a"))).toBe(true);
     });
 
-    test("Set members store converted elements, so identity matches the member not the raw input", () => {
+    test("stores converted elements as Set members, so identity differs from the raw input", () => {
       const raw = { id: 1 };
       const data = store({ members: new Set([raw]) });
 
       const member = Array.from(data.members())[0]!;
       expect(data.members.has(member)).toBe(true);
       expect(data.members.has(raw)).toBe(false); // wrap changed object identity
+    });
 
+    test("matches primitive Set members by value", () => {
       const primitives = store({ tags: new Set(["x"]) });
       expect(primitives.tags.has("x")).toBe(true); // Primitive sets match by value
     });
@@ -276,11 +243,12 @@ describe("store", () => {
       expect(todosSubscriber).toHaveBeenCalledTimes(1); // Container-level change fires it
 
       data.todos.get(0)!.completed(true); // Element field writes do not touch the container
+      flush();
       expect(itemsSubscriber).toHaveBeenCalledTimes(1);
       expect(todosSubscriber).toHaveBeenCalledTimes(1);
     });
 
-    test("readonly collection keys read through and throw on every write path", () => {
+    test("throws on the whole-callable setter and mutator methods of a readonly collection key", () => {
       const data = store(
         {
           todos: [{ id: 1, text: "write plans", completed: false }] as Todo[],
@@ -305,16 +273,15 @@ describe("store", () => {
     });
 
     test("collects element stores after cleanup and reference drop", async () => {
-      const holdCanary = () => {
+      const ref = await (async () => {
         const data = store({ todos: [{ id: 1, text: "write plans", completed: false }] as Todo[] });
         const element = data.todos.get(0)!;
-        const ref = new WeakRef(element);
+        const weak = new WeakRef(element);
         data.$cleanup();
-        return ref;
-      };
-      const ref = holdCanary();
+        return weak;
+      })();
 
-      await delay(0); // Macrotask turn before GC
+      await delay(10); // Macrotask turn before GC
       gc?.();
       gc?.();
       gc?.();
@@ -322,36 +289,35 @@ describe("store", () => {
       expect(ref.deref()).toBeUndefined();
     });
 
-    test("per-element equals gates raw element writes; store elements patch without consulting it", () => {
+    test("gates raw element writes per element through the collection comparator", () => {
       const near = vi.fn((previous: number, next: number) => Math.abs(next - previous) < 3);
-      const todoEquals = vi.fn<(previous: Todo[], next: Todo[]) => boolean>(() => true);
       const data = store(
-        { items: [0], todos: [{ id: 1, text: "write plans", completed: false }] as Todo[] },
+        { items: [0] },
         {
           equals: {
             // Runtime applies collection comparators per element; the declared type keeps the whole-value shape
             items: near as unknown as (previous: number[], next: number[]) => boolean,
-            todos: todoEquals,
           },
         },
       );
-      const itemsTracker = vi.fn(() => {});
-      const completedTracker = vi.fn(() => {});
-      effect(() => {
-        data.items();
-        itemsTracker();
-      });
-      effect(() => {
-        data.todos.get(0)!.completed();
-        completedTracker();
-      });
+      const itemsTracker = effectRuns(() => data.items());
 
       data.items.set(0, 2);
+      flush();
       expect(near).toHaveBeenLastCalledWith(0, 2);
       expect(itemsTracker).toHaveBeenCalledTimes(1); // Comparator said equal: no wake
       data.items.set(0, 10);
       flush();
       expect(itemsTracker).toHaveBeenCalledTimes(2); // Unequal: wakes
+    });
+
+    test("patches store elements without consulting the collection comparator", () => {
+      const todoEquals = vi.fn<(previous: Todo[], next: Todo[]) => boolean>(() => true);
+      const data = store(
+        { todos: [{ id: 1, text: "write plans", completed: false }] as Todo[] },
+        { equals: { todos: todoEquals } },
+      );
+      const completedTracker = effectRuns(() => data.todos.get(0)!.completed());
 
       data.todos.set(0, { completed: true });
       flush();
@@ -397,15 +363,31 @@ describe("store", () => {
       const data = store({
         lookup: new Map([["a", { n: 1 }]]),
         members: new Set([{ id: 1 }]),
-        grid: [[1, 2]],
+        grid: [[{ n: 1 }]],
+        todos: [{ id: 1, text: "write plans", completed: false }] as Todo[],
       });
+      const mapElement = spyCleanup(data.lookup.get("a")!);
+      const setElement = spyCleanup(Array.from(data.members())[0]!);
+      const gridElement = spyCleanup(data.grid.get(0)!.get(0)!);
+      const arrayElement = spyCleanup(data.todos.get(0)!);
 
       data.$cleanup();
 
-      // Teardown walks every container kind; signals remain functional afterwards
-      expect(data.lookup.get("a")!.n()).toBe(1);
-      expect(Array.from(data.members())[0]!.id()).toBe(1);
-      expect(data.grid.get(0)!.get(1)).toBe(2);
+      expect(mapElement).toHaveBeenCalledTimes(1);
+      expect(setElement).toHaveBeenCalledTimes(1);
+      expect(gridElement).toHaveBeenCalledTimes(1);
+      expect(arrayElement).toHaveBeenCalledTimes(1);
+    });
+
+    test("cleanup skips raw container members without invoking unmarked functions", () => {
+      const raw = vi.fn(() => {});
+      const data = store({ grid: [[1, raw]], todos: [{ id: 1 }] });
+      const element = spyCleanup(data.todos.get(0)!); // proves the walk ran
+
+      data.$cleanup();
+
+      expect(element).toHaveBeenCalledTimes(1);
+      expect(raw).not.toHaveBeenCalled();
     });
   });
 });

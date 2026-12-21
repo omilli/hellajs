@@ -40,5 +40,29 @@ describe("store", () => {
       expect(data.str()).toBe("world");
       expect(data.obj.nested()).toBe("updated");
     });
+
+    test("external reassignment of signal properties throws TypeError", () => {
+      const data = store({ value: "a" });
+
+      expect(() => {
+        // @ts-expect-error signal-backed properties are non-writable — reassignment would drop reactivity
+        data.value = 42;
+      }).toThrow(TypeError);
+
+      expect(data.$snapshot()).toEqual({ value: "a" });
+      data.value("b");
+      expect(data.$snapshot()).toEqual({ value: "b" });
+    });
+
+    test("external reassignment of nested store properties throws TypeError", () => {
+      const data = store({ nested: { count: 0 } });
+
+      expect(() => {
+        // @ts-expect-error nested-store properties are non-writable — reassignment would drop reactivity
+        data.nested = { group: { cleanup: () => {} } };
+      }).toThrow(TypeError);
+
+      expect(data.nested.count()).toBe(0);
+    });
   });
 });
