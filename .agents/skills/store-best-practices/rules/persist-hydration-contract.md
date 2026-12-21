@@ -7,7 +7,7 @@ tags: hydration, hydrated, ready, dirty-skip, corrupt state
 
 ## Gate async persistence on the hydrated flag
 
-Hydration timing depends on the adaptor's read. A plain-value read (localStorage) applies before `persistStore` returns - no flash of initial state. A promise read (IndexedDB, custom adaptors) applies when it resolves: gate rendering on the handle's reactive `hydrated()` flag, or await `ready`, which never rejects. Races self-resolve: if a persisted key changes before the read settles, the in-memory state wins (dirty-skip), and changes to partialized-away keys never trigger the skip. Corrupt stored state self-heals - storage is cleared, the initial state is kept, `onError` fires, and hydration still flips - so a bad stored value never bricks the app. On the server the handle is inert and `hydrated()` is true immediately.
+Hydration timing depends on the adaptor's read. A plain-value read (localStorage) applies before `persistStore` returns - no flash of initial state. A promise read (IndexedDB, custom adaptors) applies when it resolves: gate rendering on the handle's reactive `hydrated()` flag, or await `ready`, which never rejects. Races self-resolve: if a persisted key changes before the read settles, the in-memory state wins (dirty-skip), and changes to partialized-away keys never trigger the skip. Corrupt stored state self-heals - storage is cleared, `onError` fires, and hydration still flips - so a bad stored value never bricks the app. On the server the handle is inert and `hydrated()` is true immediately.
 
 **Incorrect (what is wrong):**
 

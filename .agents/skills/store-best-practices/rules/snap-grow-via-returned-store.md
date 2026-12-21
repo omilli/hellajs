@@ -7,7 +7,7 @@ tags: added keys, widening, materialize, future keys
 
 ## Grow stores through the reference $update returns
 
-`$update` materializes keys absent from the initial object - there is no `set` API and no pre-declared option. The widening is typed on the return only: the partial-path overload returns the store widened by the partial's new keys, while the original reference's type stays stale (the `Object.assign` seam). Capture the returned reference to read added keys type-safely. The draft path materializes runtime adds too, but the mutator is typed against the current shape, so draft adds stay untyped - the direct partial is the typed way to grow a store. Added keys join the settable registry for later writes and subscriptions but get no middleware or equals; those are keyed by the creation shape. Readonly stores and readonly keys reject additions.
+`$update` materializes keys absent from the initial object - there is no `set` API and no pre-declared option. The widening is typed on the return only: the partial-path overload returns the store widened by the partial's new keys, while the original reference's type stays stale (the `Object.assign` seam). Capture the returned reference to read added keys type-safely. The draft path materializes runtime adds too, but the mutator is typed against the current shape, so draft adds stay untyped - the direct partial is the typed way to grow a store. Added keys join the settable registry for later writes and subscriptions, and a key declared optional in the type parameter takes its declared `middleware` and `equals` entries once added; an undeclared key gets neither, because both are keyed by the declared shape. Readonly stores and readonly keys reject additions.
 
 **Incorrect (what is wrong):**
 

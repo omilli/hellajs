@@ -24,7 +24,7 @@ const userStore = store({
   settings: {
     theme: 'dark',
     notifications: true,
-  }
+  },
 });
 
 effect(() => {
@@ -41,7 +41,7 @@ userStore.$update({
 
 ### API
 
-- **[store](/reference/store/store)**: Turn a plain object into a store where every property is a signal, with partial updates, draft updates, and readonly keys
+- **[store](/reference/store/store)**: Turn a plain object into a store where every property reads and writes like a signal, with partial updates, draft updates, and readonly keys
 - **[persistStore](/reference/store/persiststore)**: Save a store to storage and load it back on the next visit
 - **[localStorageAdaptor](/reference/store/localstorageadaptor)**: Save a persisted store to `window.localStorage` under one key
 - **[sessionStorageAdaptor](/reference/store/sessionstorageadaptor)**: Save a persisted store to `window.sessionStorage` under one key, cleared when the tab closes

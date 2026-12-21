@@ -32,12 +32,12 @@ function persistStore<T extends Record<string, unknown>>(
 ): PersistHandle
 ```
 
-- `store`: the store to persist. Stored values apply through `$update()`, so middleware and `equals` run on them.
-- `adaptor`: the storage backend. Ships [`localStorageAdaptor`](/reference/store/localstorageadaptor) and [`sessionStorageAdaptor`](/reference/store/sessionstorageadaptor); implement `StoreAdaptor` for IndexedDB or any custom backend.
-- `options`: optional serializer, projection, debounce window, and error channel:
+- `store`: The store to persist. Stored values apply through `$update()`, so middleware and `equals` run on them.
+- `adaptor`: The storage backend. Ships [`localStorageAdaptor`](/reference/store/localstorageadaptor) and [`sessionStorageAdaptor`](/reference/store/sessionstorageadaptor); implement `StoreAdaptor` for IndexedDB or any custom backend.
+- `options`: Optional serializer, projection, debounce window, and error channel:
 
 ```typescript
-interface PersistOptions<T> {
+interface PersistOptions<T extends Record<string, unknown>> {
   serialize?: (state: PartialDeep<T>) => string;
   deserialize?: (raw: string) => PartialDeep<T>;
   partialize?: (state: Snapshot<T>) => PartialDeep<T>;
@@ -54,7 +54,7 @@ interface PersistOptions<T> {
 | `debounce` | Off (write immediately) | Coalesces write bursts into one write per window (ms) |
 | `onError` | None (errors are silent) | Fires on corrupt stored state and on adaptor failures |
 
-- **Returns**: a `PersistHandle` with the reactive `hydrated()` flag, the `ready` promise, and `dispose()`.
+- **Returns**: A `PersistHandle` with the reactive `hydrated()` flag, the `ready` promise, and `dispose()`.
 
 ## Key Concepts
 
@@ -70,7 +70,7 @@ import type { StoreAdaptor } from '@hellajs/store';
 const asyncAdaptor: StoreAdaptor = {
   read: () => Promise.resolve('{"user":"jane"}'),
   write: () => {},
-  clear: () => {}
+  clear: () => {},
 };
 
 const session = store({ user: null as string | null });
@@ -102,7 +102,7 @@ const app = store({
   draft: null as string | null,
 });
 const persist = persistStore(app, localStorageAdaptor('app'), {
-  partialize: (s) => ({ theme: s.theme })
+  partialize: (state) => ({ theme: state.theme })
 });
 
 app.draft('half-written'); // Not persisted: the projected state is unchanged
@@ -110,7 +110,7 @@ app.draft('half-written'); // Not persisted: the projected state is unchanged
 
 ### Corrupt Stored State
 
-A stored value that fails to parse or apply never blocks the app. `persistStore` clears storage, keeps the initial state, and reports through `onError`.
+A stored value that fails to parse or apply never blocks the app. `persistStore` clears storage and reports through `onError`. Keys before the failing one stay applied, because hydration writes through `$update()`, and the write-through then saves the store's current state.
 
 Stored keys the store never declared are not an error. They load through `$update()` like any new key.
 
@@ -176,15 +176,15 @@ A `Date` comes back as a string, and `Map`, `Set`, and class instances come back
 
 Exclude these keys with `partialize`, or pass `serialize` and `deserialize` that handle them.
 
-### Readonly Keys Reset the Store
+### Readonly Keys Clear Storage
 
-Hydrating a readonly key throws inside `$update()`, which routes into the corrupt-state fallback. Storage is cleared, the initial state stays, and `onError` fires.
+Hydrating a readonly key throws inside `$update()`, which routes into the corrupt-state fallback. Storage is cleared, the keys before it stay applied, and `onError` fires.
 
 Do not persist a readonly store.
 
 ### Shape Changes
 
-A stored value whose type no longer matches throws inside `$update()` and clears storage the same way. One example is a string landing on a nested-store key.
+A stored value that cannot apply throws inside `$update()` and clears storage the same way. One example is a string landing on a nested-store key. A changed primitive type applies without error.
 
 A removed key does not throw. It loads back as a new key, so drop it in `deserialize` when that matters.
 

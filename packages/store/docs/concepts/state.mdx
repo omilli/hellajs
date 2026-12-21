@@ -4,7 +4,7 @@ Keep app state in one store when a plain object outgrows a few signals. Every pr
 
 ## Creating Stores
 
-[`store`](/reference/store/store) turns a plain object into a store. Each property is its own signal, so only the properties that change wake their readers.
+[`store`](/reference/store/store) turns a plain object into a store. Each property tracks its own changes, so only the properties that change wake their readers.
 
 ```typescript
 import { store } from '@hellajs/store';
@@ -14,7 +14,7 @@ const counter = store({
   guards: {
     min: 0,
     max: 10,
-  }
+  },
 });
 
 counter.count();      // 0: each property reads like a signal
@@ -28,7 +28,7 @@ A store keeps one identity for its lifetime. Update it in place through property
 
 ## Deep Reactivity
 
-Every nested plain object becomes a store of its own. Array, `Map`, and `Set` values become collections whose object elements are stores too, so each field of each element is its own signal.
+Every nested plain object becomes a store of its own. `Array`, `Map`, and `Set` values become collections whose object elements are stores too, so each field of each element is its own signal.
 
 A `Date`, `RegExp`, or class instance is not a plain object. It becomes one signal that holds the instance, so change it by writing a new instance. Changing the instance in place wakes nobody.
 
@@ -41,7 +41,7 @@ const userStore = store({
     name: 'John',
     age: 30,
   },
-  settings: { theme: 'dark' }
+  settings: { theme: 'dark' },
 });
 
 effect(() => {
@@ -67,14 +67,14 @@ const user = store({
   settings: {
     theme: 'light',
     notifications: true,
-  }
+  },
 });
 
 user.$update({
   profile: {
     name: 'Jane',
     email: 'jane@example.com',
-  }
+  },
 });
 
 user.profile.email();  // jane@example.com
@@ -101,9 +101,8 @@ const todos = store({
       id: 2,
       text: 'Build app',
       done: false,
-    }
+    },
   ],
-  count: 2
 });
 
 todos.$update(draft => {
@@ -113,22 +112,20 @@ todos.$update(draft => {
     done: false,
   });
   draft.items[0]!.done = true;
-  draft.count = draft.items.length;
 });
 
 todos.items.length();       // 3
 todos.items.get(0)!.done(); // true
-todos.count();              // 3
 ```
 
 A draft runs on a copy of the whole state, so a draft inside an effect subscribes that effect to every property of the store. Keep drafts out of narrow effects.
 
 ## Deep Collection Keys
 
-An Array, `Map`, or `Set` value becomes a collection container from `@hellajs/core`: [`signalArray`](/reference/core/signalarray), [`signalMap`](/reference/core/signalmap), or [`signalSet`](/reference/core/signalset). Each plain-object element becomes a store, so a write to one field wakes only that field's readers.
+An `Array`, `Map`, or `Set` value becomes a collection container from `@hellajs/core`: [`signalArray`](/reference/core/signalarray), [`signalMap`](/reference/core/signalmap), or [`signalSet`](/reference/core/signalset). Each plain-object element becomes a store, so a write to one field wakes only that field's readers. The example calls [`flush`](/reference/core/flush) after the field write, so the next line shows its own result.
 
 ```typescript
-import { effect } from '@hellajs/core';
+import { effect, flush } from '@hellajs/core';
 import { store } from '@hellajs/store';
 
 const todos = store({
@@ -144,7 +141,8 @@ const todos = store({
 effect(() => console.log('completed:', todos.todos.get(0)!.completed()));
 // Logs "completed: false"
 
-todos.todos.get(0)!.completed(true);          // Logs "completed: true": one field written
+todos.todos.get(0)!.completed(true);          // One field written
+flush(); // Logs "completed: true"
 todos.todos.set(0, { text: 'write tests' });  // Logs nothing: completed did not change
 todos.$update(draft => { draft.todos[0]!.text = 'ship'; }); // Logs nothing: a draft patch touches text only
 
@@ -162,7 +160,7 @@ A write wakes only the readers of what it changed:
 | One field, `get(0)!.text('x')` | only that field wakes | stay asleep |
 | Element patch, `set(0, { text: 'x' })` | only the changed fields wake | stay asleep |
 | Whole array, `todos([...])`, same length | only the changed fields wake | stay asleep |
-| Add or remove, `push`, `pop`, `splice` | stay asleep | wake |
+| Add or remove, `push`, `pop`, `splice` | wake when reached through `get(i)`; a reader holding the element store itself stays asleep | wake |
 
 A collection flattens to a plain array, `Map`, or `Set` in `$snapshot()`, with each element store as a plain object. A `$subscribe('todos', cb)` subscription fires on `push`, `pop`, and whole-collection writes and hands the callback a plain array. A field write never fires it.
 
@@ -186,15 +184,15 @@ import { store } from '@hellajs/store';
 const user = store({
   name: '',
   email: '',
-  age: 0
+  age: 0,
 }, {
   middleware: {
-    name: (v) => v.trim(),
-    email: (v) => v.toLowerCase(),
-    age: (v) => {
-      if (v < 0) throw new Error('Age cannot be negative');
-      return v;
-    }
+    name: (value) => value.trim(),
+    email: (value) => value.toLowerCase(),
+    age: (value) => {
+      if (value < 0) throw new Error('Age cannot be negative');
+      return value;
+    },
   }
 });
 
@@ -225,8 +223,8 @@ const app = store({
 }, {
   middleware: {
     user: {
-      name: (v) => v.trim(),
-      email: (v) => v.toLowerCase()
+      name: (value) => value.trim(),
+      email: (value) => value.toLowerCase(),
     }
   }
 });
@@ -255,11 +253,13 @@ const persist = persistStore(settings, localStorageAdaptor('settings'));
 settings.theme('dark'); // localStorage "settings": {"theme":"dark","fontSize":12}
 ```
 
-Corrupt or outdated stored state never blocks the app: storage is cleared, the initial state stays, and `onError` reports. See the `persistStore` reference for the loading rules and the [State patterns](/learn/patterns/state) for partial persistence and cross-tab sync.
+Corrupt stored state never blocks the app: storage is cleared and `onError` reports. Outdated stored state merges instead, so stored keys apply and the rest keep their initial values. See the `persistStore` reference for the loading rules and the [State patterns](/learn/patterns/state) for partial persistence and cross-tab sync.
 
 ## Write Equality
 
-A direct write compares by reference, so a new array with the same content still wakes every reader of that key. The `equals` option turns on content comparison per key. The example calls [`flush`](/reference/core/flush) after each write, so the next line shows the result. Reach for it when a key holds an object, array, `Date`, `Map`, or class instance that is replaced wholesale on every save:
+A direct write compares by reference, so a new array with the same content still wakes every reader of that key. The `equals` option turns on content comparison per key.
+
+The example calls `flush()` after each write, so the next line shows the result. Reach for it when a key holds an object, array, `Date`, `Map`, or class instance that is replaced wholesale on every save:
 
 ```typescript
 import { effect, flush } from '@hellajs/core';
@@ -316,8 +316,6 @@ type PartialDeep<T> = {
 };
 ```
 
-- **`T`**: The object type to make partially optional.
-
 A partial array writes through the container position by position. Object elements at existing positions are patched in place, equal positions write nothing, and a length change restructures.
 
 ### `ReadonlyKeys<T, O>`
@@ -333,8 +331,7 @@ type ReadonlyKeys<T, O extends StoreOptions<T> | undefined> =
   : never;
 ```
 
-- **`T`**: The store's value type.
-- **`O`**: The `StoreOptions<T>` or `undefined`.
+- `O`: The `StoreOptions<T>` or `undefined`.
 
 Applied: `{ readonly: ['apiUrl'] }` resolves to `'apiUrl'`, `{ readonly: true }` to `keyof T`, and `undefined` to `never`.
 
@@ -443,7 +440,7 @@ import { store } from '@hellajs/store';
 const app = store({
   count: 0,
   user: { name: 'Alice' },
-  onSave: () => {}
+  onSave: () => {},
 });
 
 app.$update({ count: 5 });              // count is 5
@@ -489,30 +486,7 @@ withTags.tags(); // ['a'], read through a SignalArray<string> container
 app.$snapshot();  // { count: 0, tags: ['a'] }: the runtime sees the key; app's type does not
 ```
 
-When a future key is known at creation, declare it optional in the type parameter instead. The store grows on the same binding, reads are optional-chained until the first write, and draft additions of the key type-check:
-
-```typescript
-import { store } from '@hellajs/store';
-
-const app = store<{
-  count: number;
-  tags?: string[];
-}>({ count: 0 });
-
-app.tags?.(); // undefined: the property is absent until the first write
-
-app.$update({ tags: ['a'] });
-app.tags?.(); // ['a']
-
-app.$update(draft => { draft.tags = ['b']; });
-app.tags?.(); // ['b']
-```
-
-An optional plain-object member types as a leaf signal rather than a nested store. Give nested future objects a placeholder value (`store({ user: { name: '' } })`) or use the returned reference.
-
-Middleware and write equality are keyed by the declared shape. A key declared in the type parameter gets them, and an undeclared key does not.
-
-Hydration in `persistStore` adds stored keys beyond the initial shape. A nested store grows through its own returned reference: `withUser.user.$update({ age: 1 })` types `age` on the nested store only. See [Growing Stores](/reference/store/store#growing-stores) for the full contract.
+A key declared optional in the type parameter grows on the same binding, and a key the type never declared gets no middleware or write equality. See [Growing Stores](/reference/store/store#growing-stores) for the declared-key example, nested future objects, and the hydration rule.
 
 ### Non-Writable Properties
 
@@ -534,7 +508,8 @@ Function properties are the exception. They stay writable so a handler can be sw
 A function in the initial object stays as it is. It is not a signal, and `$snapshot()` returns the original function even after a later swap (`appStore.onSave = newHandler`).
 
 ```typescript
-import { store, type Store } from '@hellajs/store';
+import { store } from '@hellajs/store';
+import type { Store } from '@hellajs/store';
 
 type CounterStore = Store<{
   count: number;

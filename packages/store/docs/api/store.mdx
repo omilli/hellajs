@@ -11,7 +11,7 @@ import { store } from '@hellajs/store';
 
 const appStore = store({
   count: 0,
-  user: { name: 'Alice' }
+  user: { name: 'Alice' },
 });
 
 appStore.count(5);
@@ -227,7 +227,7 @@ A draft function runs on a copy of the whole state, and only the changed keys ar
 
 | Case | Behavior |
 |------|----------|
-| Unknown key | `$update({ newProp: 1 })` materializes `newProp` (a signal for leaves, a nested store for plain objects) and returns the store typed with it; see [Growing Stores](#growing-stores). The throw survives only for externally-replaced properties (redefined or deleted from outside the store), which stay `[store] $update: unknown key "newProp"`. |
+| Unknown key | `$update({ newProp: 1 })` materializes `newProp` (a signal for leaves, a nested store for plain objects) and returns the store typed with it; see [Growing Stores](#growing-stores). The throw fires only for a property added from outside the store (`appStore.newProp = 5`) that the store never created: `[store] $update: unknown key "newProp"`. A property the store created and later lost throws the `Replaced signal` row's error instead. |
 | Function property | `$update({ onSave: fn })` throws `[store] $update: "onSave" is a function property, not state` ("assign it directly" in the full message). Swap functions by assigning directly: `appStore.onSave = newHandler`. A function value on a NEW key throws too: `[store] $update: key "onSave" cannot hold a function`. |
 | Reserved key | `$update({ $snapshot: 1 })` throws `[store] $update: reserved key "$snapshot"`. |
 | Store key with a non-object value | `$update({ user: 'x' })` where `user` is a nested store throws `[store] $update: store key "user" requires an object value`. |
@@ -299,7 +299,7 @@ appStore.user.name('Bob'); // Logs: Bob; shared signals fire the subscription
 
 ### Deep Reactivity
 
-Every nested plain object becomes a store of its own. Every Array, `Map`, or `Set` value becomes a collection whose object elements are stores, so each field of each element is its own signal.
+Every nested plain object becomes a store of its own. Every `Array`, `Map`, or `Set` value becomes a collection whose object elements are stores, so each field of each element is its own signal.
 
 A `Date`, `RegExp`, or class instance is not a plain object. It becomes one signal that holds the instance. See [State](/learn/concepts/state) for the full walk with examples.
 
@@ -484,7 +484,7 @@ import { effect } from '@hellajs/core';
 import { store } from '@hellajs/store';
 
 const counter = store({ count: 3 }, {
-  middleware: { count: (v) => Math.max(0, v) }
+  middleware: { count: (value) => Math.max(0, value) }
 });
 
 effect(() => {

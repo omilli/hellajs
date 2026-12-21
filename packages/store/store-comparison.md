@@ -103,7 +103,7 @@ HellaJS `$snapshot` is a `computed()` that iterates the store's cached key list,
 | Valtio | `useSnapshot(state)` via proxy-compare | Reactive per accessed property |
 | MobX | Direct read inside `observer()` | Auto-tracked |
 
-HellaJS's snapshot is closer to Valtio's `useSnapshot` than to RTK's `useSelector`; it produces a value rather than asking the caller to project one. The cost is that a single property change re-runs the whole snapshot computed (and, through chaining, every nested snapshot on the path), so for wide or deeply composed stores the docs recommend reading individual signals in effects rather than the snapshot (`docs/api/store.mdx`). Zustand, RTK, and Jotai force you to write a selector, which is more boilerplate but scales linearly with state width.
+HellaJS's snapshot is closer to Valtio's `useSnapshot` than to RTK's `useSelector`; it produces a value rather than asking the caller to project one. The cost is that a single property change re-runs the whole snapshot computed (and, through chaining, every nested snapshot on the path); `docs/api/store.mdx` states that reading `$snapshot()` inside an effect subscribes it to every property, and points logging and undo stacks at `$subscribe` instead. Zustand, RTK, and Jotai force you to write a selector, which is more boilerplate but scales linearly with state width.
 
 ---
 
@@ -215,11 +215,9 @@ const app = store({
   items: [1, 2, 3],
 });
 
-// Read
 app.count();                       // 0
 app.user.preferences.theme();      // 'dark'
 
-// Write a single property
 app.count(1);
 app.user.preferences.theme('light');
 

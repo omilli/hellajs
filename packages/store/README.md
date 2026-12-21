@@ -29,22 +29,18 @@ const user = store({
   age: 30,
   settings: {
     theme: 'dark'
-  }
+  },
 });
 
-// Effects react to any deep change
 effect(() => {
-  console.log(`Theme is: ${user.settings.theme()}`);
+  console.log(`Theme is: ${user.settings.theme()}`); // "Theme is: dark"
 });
 
-// Update nested properties
-user.name('Jane');
-user.settings.theme('light'); // Effect re-runs
+user.name('Jane'); // No log: the effect reads only theme
+user.settings.theme('light'); // No log yet: the batch waits
 
-// Partial updates with $update()
-user.$update({ settings: { theme: 'green' } });
+user.$update({ settings: { theme: 'green' } }); // Logs "Theme is: green"
 
-// Clean up when done to dispose nested stores
 // user.$cleanup();
 ```
 

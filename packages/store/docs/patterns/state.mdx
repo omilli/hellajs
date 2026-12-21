@@ -15,9 +15,9 @@ const form = store({
   age: 0,
 }, {
   middleware: {
-    name: (v) => v.trim(),
-    email: (v) => v.toLowerCase().trim(),
-    age: (v) => Math.min(150, Math.max(0, v)), // Clamps to 0-150
+    name: (value) => value.trim(),
+    email: (value) => value.toLowerCase().trim(),
+    age: (value) => Math.min(150, Math.max(0, value)), // Clamps to 0-150
   },
 });
 
@@ -97,7 +97,6 @@ const todos = store({
       done: false,
     },
   ],
-  count: 2,
 });
 
 todos.$update(draft => {
@@ -107,11 +106,9 @@ todos.$update(draft => {
     done: false,
   });
   draft.items = draft.items.filter(item => item.id !== 1);
-  draft.count = draft.items.length;
 });
 
 todos.items.length();    // 2
-todos.count();           // 2
 todos.$snapshot().items; // [{ id: 2, text: 'Ship it', done: false }, { id: 3, text: 'Refactor', done: false }]
 ```
 
@@ -143,10 +140,10 @@ For a collection key the comparator applies per element: an equal element writes
 
 ### Deep Todo Lists
 
-A collection key gives each todo its own store, so a write to one field of one todo wakes only that field's readers.
+A collection key gives each todo its own store, so a write to one field of one todo wakes only that field's readers. The example calls `flush()` after the field write, so the next line shows its result.
 
 ```typescript
-import { effect } from '@hellajs/core';
+import { effect, flush } from '@hellajs/core';
 import { store } from '@hellajs/store';
 
 const todos = store({
@@ -161,22 +158,24 @@ const todos = store({
 
 effect(() => console.log(todos.todos.get(0)!.completed())); // Logs "false"
 
-todos.todos.get(0)!.completed(true);     // Logs "true": one field written
+todos.todos.get(0)!.completed(true);     // One field written
+flush(); // Logs "true"
 todos.todos.push({
   id: 2,
   text: 'ship',
   completed: false,
-}); // nothing logged: the first todo's fields did not change
+}); // Logs "true" again at the end: a structural write re-runs every reader that reaches the field through get(0)
 console.log(todos.$snapshot().todos.length); // 2
 ```
 
 ### Collections in ForEach
 
-Pass the collection to `ForEach` and close over the element store for field-level bindings. A field write then updates only the text bound to that field.
+Pass the collection to [`ForEach`](/reference/dom/foreach) and close over the element store for field-level bindings. A field write then updates only the text bound to that field.
 
 ```tsx
 import { ForEach } from '@hellajs/dom';
-import { store, type Store } from '@hellajs/store';
+import { store } from '@hellajs/store';
+import type { Store } from '@hellajs/store';
 
 type Todo = {
   id: number;
@@ -249,13 +248,14 @@ todos.todos([
 A collection inside a collection is a container of its own, so each inner cell updates alone.
 
 ```typescript
-import { effect } from '@hellajs/core';
+import { effect, flush } from '@hellajs/core';
 import { store } from '@hellajs/store';
 
 const grid = store({ grid: [[1, 2], [3, 4]] });
 
 effect(() => console.log(grid.grid.get(0)!.get(0))); // Logs 1
-grid.grid.get(0)!.set(0, 9); // Logs 9: only the reader of that cell
+grid.grid.get(0)!.set(0, 9);
+flush(); // Logs 9: only the reader of that cell
 console.log(grid.$snapshot().grid); // [[9, 2], [3, 4]]
 ```
 
@@ -399,10 +399,10 @@ const editor = store({
     body: '',
   },
   cursor: 0,
-  autosaveDraft: null as string | null
+  autosaveDraft: null as string | null,
 });
 const persist = persistStore(editor, localStorageAdaptor('editor'), {
-  partialize: (s) => ({ document: s.document })
+  partialize: (state) => ({ document: state.document })
 });
 
 editor.autosaveDraft('tmp'); // no write: the key is excluded

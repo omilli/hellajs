@@ -1,8 +1,8 @@
 ---
 title: Bootstrap a fresh worktree's dists with vp run coverage, not a lone single-package bundle
-description: "`vp run coverage <pkg>` runs the unscoped `scripts/bundle.ts --quiet` first (every package in dependency order), so in a fresh component worktree its baseline run IS the dist bootstrap - no manual per-package `vp run bundle` chain. `node ./scripts/bundle.ts <pkg>` builds only that one package (no dependency walk), so a single-package bundle DoD (e.g. the ui docs-ui regen) must run AFTER a coverage run or the registry `.d.ts` typecheck fails on unresolved `@hellajs/*` dists."
-tags: [worktree, bootstrap, coverage, bundle, dist, worker, docs-ui, lint]
-confirmed: 2026-12-13
+description: "`vp run coverage <pkg>` runs the unscoped `scripts/bundle.ts --quiet` first (every package in dependency order), so in a fresh component worktree its baseline run IS the dist bootstrap - no manual per-package `vp run bundle` chain. `node ./scripts/bundle.ts <pkg>` builds only that one package (no dependency walk), so a single-package bundle DoD (e.g. the ui docs-ui regen) must run AFTER a coverage run or the registry `.d.ts` typecheck fails on unresolved `@hellajs/*` dists. A Docs-only unit runs no coverage, so it runs the unscoped `vp run bundle` before its baseline: `vp run lint` and `node ./scripts/doc-snippets.ts` (strict tier) both resolve `@hellajs/*` through the same dists."
+tags: [worktree, bootstrap, coverage, bundle, dist, worker, docs-ui, lint, doc-snippets, docs-only]
+confirmed: 2026-12-21
 ---
 
 # Why
@@ -11,6 +11,10 @@ A fresh component worktree ships no gitignored `dist/` outputs. The worker skill
 
 Install surface for the lint gate: `docs/**` sits in the `lint.ignorePatterns` block of `vite.config.ts`, so `docs/` needs no `npm install` for `vp run lint`; every standalone `examples/*` does.
 
+Docs-only units skip coverage, so nothing bundles for them: a per-package chain over the edited package's own dependencies leaves the other dists absent, and both gates go red on module resolution rather than on content. Build everything once with the unscoped `vp run bundle` before the baseline.
+
 # Evidence
 
 2026-12-04, a fresh component worktree seeded by `worktree.mjs new` (its seed runs `bun install` only, no bundle step; `dist` is gitignored), no manual pre-build. `scripts/coverage.ts` `main()` calls `execCommand(process.execPath, ["./scripts/bundle.ts", "--quiet"], { cwd: projectRoot })` on BOTH the unscoped path and the scoped `vp run coverage <pkg>` path, before `runTests`. `scripts/bundle.ts` `main` sets `const buildAll = !packageName` and, when a name is passed, calls `buildPackageEntry(packageName, ...)` -> `buildSinglePackageEntry` (one package, no dependency walk); only `buildAll` reaches `buildAllPackagesFromOrder(PACKAGE_GRAPH.buildOrder, ...)` (`scripts/bundle/orchestrate.ts`). The registry trap: `scripts/bundle/registry.ts` `compileRegistry` runs `tsc --emitDeclarationOnly` from `cwd: projectRoot` with no `--paths`, so `@hellajs/*` resolves through the root `node_modules/@hellajs/*` symlinks to each package's `exports` `types` entry (`./dist/index.d.ts`); `scripts/docs-ui.ts` imports `../packages/ui/dist/index.js` directly. Observed: `vp run coverage ui` exit 0 (85 files / 1813 tests) with every `packages/*/dist` built as a side effect; afterwards `node ./scripts/bundle.ts ui --quiet && node ./scripts/docs-ui.ts drawer resizable` exit 0 and `vp run lint` exit 0. `rg -n 'docs/\*\*' vite.config.ts` prints two hits, `fmt.ignorePatterns` and `lint.ignorePatterns` (the load-bearing one); `rg -n 'examples' vite.config.ts` prints nothing, so type-aware lint resolves every example's own deps.
+
+2026-12-21, a fresh component worktree for a Docs-only unit with only `core` and `store` bundled: `vp run lint` exited 1 with `Found 1861 errors and 24 warnings in 997 files` (858 TS2307 `Cannot find module '@hellajs/...'`, 352 TS7026 missing `JSX.IntrinsicElements`, and each `examples/*/tsconfig.json` `"types": ["@hellajs/dom"]` reporting `Cannot find type definition file for '@hellajs/dom'`); `node ./scripts/doc-snippets.ts` exited 1 with `130 strict-tier diagnostic(s)`, every one a TS2307 on an `@hellajs/*` import. After one unscoped `./node_modules/.bin/vp run bundle` (`All packages built successfully`, nine `packages/*/dist` dirs): `vp run lint` exit 0 (`Found 0 errors and 24 warnings`), `node ./scripts/doc-snippets.ts` exit 0 (`checked 140 docs, 891 blocks (0 strict, 108 tutorial findings)`).
