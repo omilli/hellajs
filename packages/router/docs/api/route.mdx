@@ -4,7 +4,7 @@ Read the current path, params, query, and metadata of the matched route from one
 
 ## Basic Usage
 
-Call `route()` to read the current route. Read it inside an `effect` or a component to re-run on every navigation.
+Call `route()` to read the current route. Read it inside an [`effect`](/reference/core/effect) or a component to re-run on every navigation.
 
 ```typescript
 import { router, navigate, route } from '@hellajs/router';
@@ -48,7 +48,7 @@ interface Crumb {
 }
 ```
 
-- **Returns**: The current `RouteInfo`. Reading `route()` inside an `effect`, a `computed`, or a component subscribes that code to later navigations.
+- **Returns**: The current `RouteInfo`. Reading `route()` inside an `effect`, a [`computed`](/reference/core/computed), or a component subscribes that code to later navigations.
 
 
 ## Key Concepts

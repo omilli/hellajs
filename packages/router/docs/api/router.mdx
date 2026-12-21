@@ -308,93 +308,6 @@ router({
 
 Clicks with a modifier key, cross-origin links, `target="_blank"`, and `download` links keep the browser default. In hash mode a plain `#anchor` link is ignored. In history mode a link that changes only the hash keeps the native jump.
 
-## Important Considerations
-
-### Input Validation
-
-`router` throws when `config` is not an object. It also throws for a `base` without a leading `/` or an invalid `url`.
-
-```typescript
-import { router } from "@hellajs/router";
-
-router(null); // ❌ Throws: [router] router: config must be an object, received null
-
-router({ routes: {} }); // ✅ Valid; an empty route map matches nothing
-```
-
-A malformed route definition does not throw. It resolves to `handler: null`.
-
-### Route Resolution Priority
-
-Each navigation tries these steps in order and stops at the first that matches:
-
-1. Global `redirects`
-2. Redirect strings in the route map
-3. Nested routes
-4. Flat routes
-5. `notFound`
-
-Nested routes are sorted by specificity, so map order does not matter. Flat routes match in insertion order, so list a specific pattern before a generic one:
-
-```typescript
-import { router, navigate } from "@hellajs/router";
-
-// ✅ Specific first: /users/admin matches its own route
-const show = (view: string) => console.log(view);
-
-router({
-  routes: {
-    "/users/admin": () => show("AdminUser"),
-    "/users/:id": (params) => show(`User ${params.id}`)
-  }
-});
-
-navigate("/users/admin"); // Logs "AdminUser"
-```
-
-```typescript
-import { router, navigate } from "@hellajs/router";
-
-// ❌ Generic first: /users/:id shadows /users/admin for every URL
-const show = (view: string) => console.log(view);
-
-router({
-  routes: {
-    "/users/:id": (params) => show(`User ${params.id}`),
-    "/users/admin": () => show("AdminUser")
-  }
-});
-
-navigate("/users/admin"); // Logs "User admin"; the specific route never runs
-```
-
-When two flat patterns compete for the same paths, move the shared prefix into a nested route, where sorting is automatic.
-
-### Route Map Identity
-
-Nested routes and redirect strings are listed when `router` runs. Add or change them by calling `router` again with a new routes object.
-
-```typescript
-import { router, navigate, route } from "@hellajs/router";
-import type { Routes } from "@hellajs/router";
-
-const routes: Routes = { "/": () => {} };
-
-router({ routes });
-
-// ❌ Added in place after router() ran: nested routes were already listed
-routes["/admin"] = { children: { "/users": () => {} } };
-
-navigate("/admin/users");
-console.log(route().handler); // null; the in-place route never matched
-
-// ✅ A new routes object: router() lists its nested routes again
-router({ routes: { ...routes } });
-
-navigate("/admin/users");
-console.log(route().handler !== null); // true; the child route matched
-```
-
 ### Router Return Value
 
 `router` returns the route it matched, with `handler`, `params`, `query`, and `path` set.
@@ -425,22 +338,6 @@ router({
   url: pathname + search,
 });
 // route() now reads "/users/7?q=1"
-```
-
-### String Values
-
-Params and query values are strings. Convert them before comparing numbers.
-
-```typescript
-import { router, navigate } from "@hellajs/router";
-
-router({
-  routes: {
-    "/users/:id": ({ id }) => console.log(Number(id))
-  }
-});
-
-navigate("/users/7"); // Logs 7
 ```
 
 ### Handler Arguments
@@ -553,6 +450,109 @@ console.log(route().path); // "/users/7"
 ```
 
 A redirect chain stops after 20 hops and logs `[router] redirect loop detected`, with the URL unchanged.
+
+## Important Considerations
+
+### Input Validation
+
+`router` throws when `config` is not an object. It also throws for a `base` without a leading `/` or an invalid `url`.
+
+```typescript
+import { router } from "@hellajs/router";
+
+router(null); // ❌ Throws: [router] router: config must be an object, received null
+
+router({ routes: {} }); // ✅ Valid; an empty route map matches nothing
+```
+
+A malformed route definition does not throw. It resolves to `handler: null`.
+
+### Route Resolution Priority
+
+Each navigation tries these steps in order and stops at the first that matches:
+
+1. Global `redirects`
+2. Redirect strings in the route map
+3. Nested routes
+4. Flat routes
+5. `notFound`
+
+Nested routes are sorted by specificity, so map order does not matter. Flat routes match in insertion order, so list a specific pattern before a generic one:
+
+```typescript
+import { router, navigate } from "@hellajs/router";
+
+// ✅ Specific first: /users/admin matches its own route
+const show = (view: string) => console.log(view);
+
+router({
+  routes: {
+    "/users/admin": () => show("AdminUser"),
+    "/users/:id": (params) => show(`User ${params.id}`)
+  }
+});
+
+navigate("/users/admin"); // Logs "AdminUser"
+```
+
+```typescript
+import { router, navigate } from "@hellajs/router";
+
+// ❌ Generic first: /users/:id shadows /users/admin for every URL
+const show = (view: string) => console.log(view);
+
+router({
+  routes: {
+    "/users/:id": (params) => show(`User ${params.id}`),
+    "/users/admin": () => show("AdminUser")
+  }
+});
+
+navigate("/users/admin"); // Logs "User admin"; the specific route never runs
+```
+
+When two flat patterns compete for the same paths, move the shared prefix into a nested route, where sorting is automatic.
+
+### Route Map Identity
+
+Nested routes and redirect strings are listed when `router` runs. Add or change them by calling `router` again with a new routes object.
+
+```typescript
+import { router, navigate, route } from "@hellajs/router";
+import type { Routes } from "@hellajs/router";
+
+const routes: Routes = { "/": () => {} };
+
+router({ routes });
+
+// ❌ Added in place after router() ran: nested routes were already listed
+routes["/admin"] = { children: { "/users": () => {} } };
+
+navigate("/admin/users");
+console.log(route().handler); // null; the in-place route never matched
+
+// ✅ A new routes object: router() lists its nested routes again
+router({ routes: { ...routes } });
+
+navigate("/admin/users");
+console.log(route().handler !== null); // true; the child route matched
+```
+
+### String Values
+
+Params and query values are strings. Convert them before comparing numbers.
+
+```typescript
+import { router, navigate } from "@hellajs/router";
+
+router({
+  routes: {
+    "/users/:id": ({ id }) => console.log(Number(id))
+  }
+});
+
+navigate("/users/7"); // Logs 7
+```
 
 ### Error Handling
 

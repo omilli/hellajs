@@ -54,6 +54,6 @@ console.log(runs); // [0, 6]: one run, final value only
 ```
 ````
 
-Exceptions (template-fixed, fence or list first by the guide): `## API` and its `###` members (signature block or prop table), `## Complete Code` and its per-file `###`, `## Installation`, `### Installation`, `### Configuration`, index `### Example`, `### API`, `### Concepts`, `### Patterns`, tutorial `## What You'll Learn` and `## Next Steps` (link lists), `## Key Concepts` and `## Important Considerations` and `## Project Setup` as containers whose `###` children each carry their own lead. Index docs: `## {Package}` takes the opener as its lead.
+Exceptions (template-fixed, fence or list first by the guide): `## API` and its `###` members (signature block or prop table), `## Complete Code` and its per-file `###`, `## Installation`, `### Installation`, `### Configuration`, index `### Example`, `### API`, `### Concepts`, `### Patterns`, tutorial `## What You'll Learn` and `## Next Steps` (link lists), `## Key Concepts` and `## Important Considerations` and `## Project Setup` as containers whose `###` children each carry their own lead. Index docs: `## {Package}` takes the opener as its lead. A section another page tells in full carries no block: one to three summary sentences plus a cross-reference (guide §Content Scope → Splitting & Duplicate Rules), as `packages/router/docs/concepts/routing.mdx ## Scroll Behavior` reads.
 
 Reference: `packages/core/docs/concepts/reactivity.mdx ### Draining Effects Early` and `guides/docs.md §Content Strategy → Examples First`

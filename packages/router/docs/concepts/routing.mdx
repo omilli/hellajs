@@ -23,7 +23,7 @@ router({
 
 Render `currentView` anywhere in JSX and the view follows the URL. Add one entry per page, and a `notFound` handler for the rest:
 
-```jsx
+```tsx
 const AboutPage = () => <div>About</div>;
 const NotFound = ({ attempted }: { attempted?: string }) => <div>Not found: {attempted}</div>;
 
@@ -49,7 +49,7 @@ A pattern can capture parts of the URL and hand them to the handler as strings.
 
 `:name` captures one path segment. The handler receives the captures as its first argument.
 
-```jsx
+```tsx
 import { router } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -77,7 +77,7 @@ router({
 
 The query string is parsed into the handler's `query` argument. Declare both parameters to read it as the second one.
 
-```jsx
+```tsx
 import { router } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -107,7 +107,7 @@ A value keeps its `=` and `?` characters. At `/search?q=a=b`, `query.q` is `'a=b
 
 `*` at the end of a pattern captures the rest of the path, slashes included.
 
-```jsx
+```tsx
 import { router } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -128,7 +128,7 @@ router({
 
 `:name?` matches with or without the segment. A skipped segment leaves no key in `params`.
 
-```jsx
+```tsx
 import { router } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -152,7 +152,7 @@ An optional segment works anywhere in a pattern: `/posts/:id?/edit` matches `/po
 
 A route object can carry `children`. Children match the rest of the path and receive every parent param.
 
-```jsx
+```tsx
 import { router } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -189,7 +189,7 @@ Each navigation tries global `redirects`, then redirect strings in the route map
 
 Nested routes are sorted by specificity: patterns without `*` first, and deeper patterns before shallow ones. Map order does not matter. Flat routes match in insertion order, so list a specific pattern before a generic one:
 
-```jsx
+```tsx
 import { router } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -206,7 +206,7 @@ router({
 });
 ```
 
-```jsx
+```tsx
 import { router } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -229,7 +229,7 @@ A nested match always beats a flat one. When two flat patterns compete for the s
 
 A route object carries `before`, `after`, and `leave` hooks. A `before` hook that blocks or redirects the navigation is a guard, and it acts by what it returns.
 
-```jsx
+```tsx
 import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -295,7 +295,7 @@ A `before` hook still sees the previous route in `route()`. By the time `after` 
 
 A login redirect keeps the attempted destination in `to`:
 
-```jsx
+```tsx
 import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -336,7 +336,7 @@ A `before` hook returns a verdict. The router reads it before the route commits.
 
 Block an unauthenticated visit:
 
-```jsx
+```tsx
 import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -366,7 +366,7 @@ navigate('/dashboard'); // Cancelled: the URL and the view stay as they were
 
 Redirect to the login page instead:
 
-```jsx
+```tsx
 import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -426,7 +426,7 @@ The handler runs only after the hook passes, so it needs no check of its own. On
 
 Nested routes stack their hooks, and the first verdict that is not a pass stops the chain:
 
-```jsx
+```tsx
 import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -562,7 +562,7 @@ The first matching entry in array order wins. The query string is ignored when `
 
 `navigate` changes the URL from code, with params, a query string, and options for scrolling and metadata. Navigation is synchronous: `route()` is updated before `navigate` returns.
 
-```jsx
+```typescript
 import { navigate } from '@hellajs/router';
 
 navigate('/dashboard');
@@ -580,7 +580,7 @@ Same-origin `<a>` clicks go through `navigate` by default. Pass `intercept: fals
 
 Call `navigate` from an event handler and pass the route's params.
 
-```jsx
+```tsx
 import { navigate } from '@hellajs/router';
 import { ForEach } from '@hellajs/dom';
 
@@ -721,34 +721,7 @@ console.log(route().meta); // { section: 'a', title: 'Page' }
 
 ## Router Modes
 
-`mode` decides where the URL lives.
-
-```jsx
-import { router, navigate } from '@hellajs/router';
-import { signal } from '@hellajs/core';
-
-const AboutPage = () => <div>About</div>;
-const currentView = signal(<div>Loading…</div>);
-
-// History mode, the default: example.com/about
-router({
-  routes: { '/about': () => currentView(<AboutPage />) }
-});
-
-// Hash mode, no server config: example.com/#/about
-router({
-  mode: 'hash',
-  routes: { '/about': () => currentView(<AboutPage />) }
-});
-
-// Memory mode, no URL at all
-router({
-  mode: 'memory',
-  routes: { '/about': () => currentView(<AboutPage />) }
-});
-
-navigate('/about'); // In memory mode the address bar and history stay untouched
-```
+`mode` decides where the URL lives. The path is the default (`'history'`), the part after `#` is `'hash'`, and `'memory'` uses no URL at all. See [Navigation Mode](/reference/router/router#navigation-mode) for the example.
 
 Memory mode fits tests and environments without a DOM. It keeps no history stack, so Back and Forward do nothing. Only `navigate` changes the route.
 
@@ -756,7 +729,7 @@ Memory mode fits tests and environments without a DOM. It keeps no history stack
 
 An app served under a subpath, such as `/app/`, sets `base` once. Route patterns, `navigate` targets, and `route().path` then stay free of the prefix.
 
-```jsx
+```tsx
 import { router, navigate, route } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -781,47 +754,4 @@ An `<a href="/app/users/8">` keeps the full URL; the base is removed when the li
 
 ## Scroll Behavior
 
-Three settings decide where the page scrolls after a navigation: `scrollBehavior` for every route, `scroll` on one route, and `scroll` on one `navigate` call. The narrowest one wins.
-
-```jsx
-import { router, navigate } from '@hellajs/router';
-import { signal } from '@hellajs/core';
-
-const Feed = () => <div>Feed</div>;
-const Chat = () => <div>Chat</div>;
-const currentView = signal(<div>Loading…</div>);
-
-router({
-  scrollBehavior: 'top',
-  routes: {
-    '/feed': {
-      scroll: 'preserve',
-      handler: () => currentView(<Feed />),
-    },
-    '/chat': {
-      scroll: false,
-      handler: () => currentView(<Chat />),
-    }
-  }
-});
-
-navigate('/feed'); // Keeps the scroll position
-navigate('/chat'); // Leaves the scroll position alone
-navigate('/long-page', { scroll: 'top' }); // Scrolls to the top
-```
-
-A custom function receives `(to, from, savedPosition)` and returns `{ top, left? }` or `null` to skip. The `savedPosition` argument is where the page was scrolled when the user last left it, or `null` on a push or a replace. Returning it gives top-on-push and restore-on-Back:
-
-```jsx
-import { router } from '@hellajs/router';
-import { signal } from '@hellajs/core';
-
-const HomePage = () => <div>Home</div>;
-const currentView = signal(<div>Loading…</div>);
-
-router({
-  scrollBehavior: (to, from, savedPosition) => savedPosition ?? { top: 0 },
-  routes: { '/': () => currentView(<HomePage />) }
-});
-// Top on a push, the saved position on Back
-```
+Three settings decide where the page scrolls after a navigation: `scrollBehavior` for every route, `scroll` on one route, and `scroll` on one `navigate` call. The narrowest one wins. See [Scroll Behavior](/reference/router/router#scroll-behavior) for the examples and the `savedPosition` function.

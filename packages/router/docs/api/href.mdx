@@ -6,7 +6,7 @@ Build the URL for a route pattern from its params and query, without navigating.
 
 Call `href` with a route pattern and the values to fill in. Same-origin `<a>` clicks are routed through [`navigate`](/reference/router/navigate) by default, so a plain anchor with an `href` needs no click handler.
 
-```jsx
+```tsx
 import { href } from '@hellajs/router';
 
 const ProfileLink = ({ id }: { id: string }) => (
@@ -83,7 +83,7 @@ href('/users/:id'); // '/users/'
 
 `href` builds the same base-free paths that `navigate` accepts. With a `base` set in history mode, add the base to an anchor so a middle-click or a hard reload reaches the server.
 
-```jsx
+```tsx
 import { href } from '@hellajs/router';
 
 // With router({ base: '/app' })

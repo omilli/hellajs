@@ -1,4 +1,4 @@
-import { isString, isObject, isNull, hasWindow } from "./internal/core";
+import { isString, isObject, isNull, isFunction, hasWindow } from "./internal/core";
 import type { RouterConfig, RouteInfo, HistoryMode } from "./types";
 import {
   hooks,
@@ -98,17 +98,18 @@ export function router(config: RouterConfig): RouteInfo {
 }
 
 /**
- * Attaches the popstate/hashchange listener for the active mode and, unless disabled,
- * the same-origin click interceptor — each removal composed into `cleanupListener`.
+ * Detaches the previous mode's listeners, then attaches the popstate/hashchange
+ * listener for the active mode and, unless disabled, the same-origin click
+ * interceptor — each removal composed into `cleanupListener`.
  * @param routerMode Active history mode (memory attaches nothing).
  * @param intercept Whether same-origin `<a>` clicks route through `navigate()`.
  */
 function attachListeners(routerMode: HistoryMode, intercept: boolean): void {
+  if (hasWindow() && isFunction(window.removeEventListener)) resetListeners();
+
   // Memory mode attaches no listeners: no popstate/hashchange and no click
   // interception — the route is driven by navigate() alone.
   if (hasWindow() && routerMode !== "memory") {
-    if (cleanupListener) cleanupListener();
-
     let eventType: string;
     let handler: () => void;
 

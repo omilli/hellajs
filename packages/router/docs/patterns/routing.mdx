@@ -6,7 +6,7 @@ Copy-paste recipes for common routing tasks, from a first route map to server-re
 
 Map URL patterns to handlers that write the view into a signal with [`router`](/reference/router/router).
 
-```jsx
+```tsx
 import { router } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -59,7 +59,7 @@ router({
 
 A `before` hook that can block a route is a guard. Return `false` from it to block the route.
 
-```jsx
+```tsx
 import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -86,7 +86,7 @@ navigate('/dashboard'); // Cancelled: the URL and the view stay as they were
 
 Return a path from the hook to redirect to the login page instead:
 
-```jsx
+```tsx
 import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -113,7 +113,7 @@ navigate('/dashboard'); // Redirects to /login: currentView holds <LoginPage />
 
 An async hook waits for its `Promise`, so return the verdict from the hook itself:
 
-```jsx
+```tsx
 import { router } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -147,7 +147,7 @@ While the hook waits, [`route`](/reference/router/route) holds the previous matc
 
 Organize routes hierarchically with `children`. Child routes inherit every parent param.
 
-```jsx
+```tsx
 import { router } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -177,7 +177,7 @@ router({
 
 Read the query string from the handler's second argument, and pass it with `query` in [`navigate`](/reference/router/navigate).
 
-```jsx
+```tsx
 import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -237,7 +237,7 @@ router({
 
 Set the scroll position for the whole app, for one route, or for one navigation. The narrowest setting wins.
 
-```jsx
+```tsx
 import { router, navigate } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -311,7 +311,7 @@ router({
 
 `route().active(pattern)` lights a nav link for its section. A parent pattern stays active on deeper paths.
 
-```jsx
+```tsx
 import { router, route } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -356,7 +356,7 @@ const Nav = () => (
 
 `route().crumbs` lists the matched segments from the parent to the deepest match. Each crumb's `path` is a link and `segment` keys into a label dictionary.
 
-```jsx
+```tsx
 import { router, route } from '@hellajs/router';
 import { signal } from '@hellajs/core';
 
@@ -392,7 +392,7 @@ const Breadcrumbs = () => (
 
 One module defines the view signal, the route map, and the shell, for the server and the client to share. Each handler only sets the view signal: `() => currentView(<View />)`.
 
-```jsx
+```tsx
 import { signal } from '@hellajs/core';
 import { route } from '@hellajs/router';
 import type { Params } from '@hellajs/router';
@@ -425,6 +425,10 @@ export { routes, App, notFound };
 
 The same handlers run on the server (driven by `router({ url })`) and on the client (driven by `router({ routes })` plus [`hydrate`](/reference/dom/hydrate)). A `() => mount(...)` handler needs a document and throws on the server, so keep [`mount`](/reference/dom/mount) out of shared handlers. The server entry is JSX too; the [build plugin](/plugins) treats both entries the same way.
 
+Keep handlers to setting the view signal. The first route's handler runs on the server and again on the client, so a side effect there runs twice.
+
+A component body runs on the server too, and so does every [`effect`](/reference/core/effect) it creates. Put side effects such as analytics or `localStorage` writes in an event handler or behind a `typeof window` check.
+
 ### Server: ssr()
 
 [`ssr`](/reference/ssr/ssr) is synchronous, so resolve the route first. Pass the request URL through `url`, as the full `req.url` or as `pathname + search`.
@@ -436,7 +440,7 @@ import { ssr, doc } from '@hellajs/ssr';
 import { routes, App, notFound } from './app.js';
 
 createServer((req, res) => {
-  const { pathname, search } = new URL(req.url, `http://${req.headers.host}`);
+  const { pathname, search } = new URL(req.url ?? '/', `http://${req.headers.host}`);
 
   // url overrides window.location; resolution is synchronous, so currentView
   // holds the matched view before ssr walks the tree.
@@ -460,7 +464,7 @@ createServer((req, res) => {
 
 [`ssr.async`](/reference/ssr/ssr#async) waits for any `Promise` that a function child returns. Everything else matches the `ssr` recipe.
 
-```jsx
+```tsx
 import { signal } from '@hellajs/core';
 import { createServer } from 'node:http';
 import { router } from '@hellajs/router';
@@ -479,7 +483,7 @@ const routes = {
 const App = () => <main>{currentView}</main>;
 
 createServer(async (req, res) => {
-  const { pathname, search } = new URL(req.url, `http://${req.headers.host}`);
+  const { pathname, search } = new URL(req.url ?? '/', `http://${req.headers.host}`);
   router({
     routes,
     url: pathname + search,
@@ -499,11 +503,10 @@ createServer(async (req, res) => {
 
 [`ssr.stream`](/reference/ssr/ssr#stream) sends the static shell before async values resolve. Wrap an async part of the page in [`<Suspense>`](/reference/dom/suspense) and the shell plus `fallback` flush at once while the children resolve. The stream overload of [`doc`](/reference/ssr/doc) flushes the head and the mount wrapper first, then each body chunk as it renders, and the closing tags last.
 
-```jsx
+```tsx
 import { signal } from '@hellajs/core';
 import { Suspense } from '@hellajs/dom';
 import { createServer } from 'node:http';
-import { Readable } from 'node:stream';
 import { router } from '@hellajs/router';
 import type { Params } from '@hellajs/router';
 import { ssr, doc } from '@hellajs/ssr';
@@ -517,41 +520,33 @@ const currentView = signal(<h1>Loading…</h1>);
 const routes = { '/users/:id': (params: Params) => currentView(<Profile id={params.id ?? ''} />) };
 const App = () => <main>{currentView}</main>;
 
-createServer((req, res) => {
-  const { pathname, search } = new URL(req.url, `http://${req.headers.host}`);
+createServer(async (req, res) => {
+  const { pathname, search } = new URL(req.url ?? '/', `http://${req.headers.host}`);
   router({
     routes,
     url: pathname + search,
   });
   res.setHeader('content-type', 'text/html');
-  Readable.fromWeb(
-    doc({
-      lang: 'en',
-      head: {
-        title: 'App',
-        scripts: [
-          {
-            src: '/client.js',
-            type: 'module',
-          },
-        ],
-      },
-      body: ssr.stream(<App />),
-      mount: '#app'
-    }).pipeThrough(new TextEncoderStream())
-  ).pipe(res);
+  const stream = doc({
+    lang: 'en',
+    head: {
+      title: 'App',
+      scripts: [
+        {
+          src: '/client.js',
+          type: 'module',
+        },
+      ],
+    },
+    body: ssr.stream(<App />),
+    mount: '#app',
+  });
+  for await (const chunk of stream) res.write(chunk);
+  res.end();
 }).listen(3000);
 ```
 
 The client entry stays the same for streamed and sync pages: `router({ routes })` resolves `window.location`, and `hydrate` adopts the server's nodes.
-
-### Keep Handlers Pure
-
-Keep handlers to setting the view signal. The first route's handler runs on the server and again on the client, so a side effect there runs twice.
-
-Put side effects such as analytics or `localStorage` writes in a component [`effect`](/reference/core/effect). Effects run only in the browser, after `hydrate`.
-
-### Concurrency
 
 `router({ url })` and a synchronous `ssr` call run without any `await` between them, so a second request cannot change the route mid-render. Both `ssr.async` and `ssr.stream` pause at each `await`, so read `route()` and your view signal before the first `await`. A busy streaming server may need one router per request, which this module does not provide.
 

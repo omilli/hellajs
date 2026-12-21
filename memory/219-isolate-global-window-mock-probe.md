@@ -21,12 +21,12 @@ taken before the mock was installed gave `popstateAfterReset=1`.
 
 # Evidence
 
-Read 2026-12-10, re-verified 2026-12-21: `packages/router/lib/router.ts` `attachListeners` — `if (cleanupListener)
-cleanupListener();` before attaching (the former `isFunction(window.removeEventListener)` conjunct was
-removed as a dead guard), then
-`window.addEventListener(eventType, handler); cleanupListener = () => window.removeEventListener(eventType,
-handler);` (an arrow over the global binding). `packages/router/lib/resetRouter.ts` `resetRouter()`
-calls `resetListeners()` → `cleanupListener?.()`. Scratch probe runs under the mid-flight `vp test`
+Read 2026-12-20: `packages/router/lib/router.ts` `attachListeners` — first statement
+`if (hasWindow() && isFunction(window.removeEventListener)) resetListeners();`, run for every mode, so a
+re-init (into `mode: "memory"` included) also runs the cleanup against whatever `window` is by then; then,
+outside memory mode, `window.addEventListener(eventType, handler); cleanupListener = () => window.removeEventListener(eventType,
+handler);` (an arrow over the global binding). `resetListeners()` (same file) is
+`cleanupListener?.(); cleanupListener = null;` — also what `packages/router/lib/resetRouter.ts` `resetRouter()` calls. Scratch probe runs under the mid-flight `vp test`
 form: with the mock-window probe second in the file, a `router()` → `router()` → `pushState` →
 `popstate` sequence reported `2` handler calls and `router()` → `resetRouter()` → `router()` →
 `popstate` also `2`; with the mock-window probe moved last, both reported `1`, and

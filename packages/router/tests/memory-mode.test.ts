@@ -92,6 +92,44 @@ describe("router", () => {
       }
     });
 
+    test("ignores popstate after switching from history mode to memory mode", () => {
+      const handler = vi.fn(() => render("b"));
+      router({ routes: { "/b": handler } });
+      router({
+        routes: { "/b": handler },
+        mode: "memory",
+      });
+
+      history.pushState(null, "", "/b");
+      window.dispatchEvent(new Event("popstate"));
+
+      expect(route().path).toBe("/");
+      expect(handler).not.toHaveBeenCalled();
+    });
+
+    test("leaves anchor clicks to the browser after switching from hash mode to memory mode", () => {
+      const handler = vi.fn(() => render("b"));
+      router({
+        routes: { "/b": handler },
+        mode: "hash",
+      });
+      router({
+        routes: { "/b": handler },
+        mode: "memory",
+      });
+
+      const el = document.createElement("a");
+      el.href = "#/b";
+      document.body.appendChild(el);
+
+      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+      el.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(route().path).toBe("/");
+      expect(handler).not.toHaveBeenCalled();
+    });
+
     test("blocks navigation when a before guard returns false", () => {
       router({
         routes: {
