@@ -8,13 +8,13 @@ import type { StreamOptions } from "./types";
 /**
  * The inline swap function emitted once at the start of a streamed `<Suspense>` flush (only when there are
  * staged swaps). Defines a global `$hs(id)`: finds the sentinel comment (`nodeValue === id`) via a comment
- * TreeWalker, balance-walks to the region's `<!--[->` (`[`) / `<!--]-&gt;` (`]`) bounds, replaces the
- * fallback+sentinel range with the staged `<template>`'s content **wrapped in an extra `<!--[->…<!--]-&gt;` pair**,
+ * TreeWalker, balance-walks to the region's `<!--[-->` (`[`) / `<!--]-->` (`]`) bounds, replaces the
+ * fallback+sentinel range with the staged `<template>`'s content **wrapped in an extra `<!--[-->…<!--]-->` pair**,
  * and removes the template. The wrapper is required: hydrate's `hydrateDynamic` eats the region's outer marker
  * pair via `consumeRegion`, so the inner pair left by the wrapper becomes the resolved getter's reactive-region
  * markers — matching what dom's `swapSuspenseStage` returns (marker-including childNodes), so hydrate adopts the
  * resolved content without re-evaluating the getter (which would stringify its Promise → `[object Promise]`).
- * Mirrors dom's `swapSuspenseStage` (the no-script/HappyDOM fallback); parity enforced by `tests/ssr-suspense.test.ts`.
+ * Mirrors dom's `swapSuspenseStage` (the no-script/HappyDOM fallback); parity enforced by `tests/ssr-suspense.test.tsx`.
  * `@hellajs/ssr` cannot import `@hellajs/dom` at runtime (zero-runtime invariant), so this ships as an inline
  * string.
  */
@@ -78,7 +78,7 @@ export function ssrStream(node: HellaNode, options?: StreamOptions): ReadableStr
   let mainDone = false; // main walk finished — staged-swap flush phase (bootstrap + resolved templates)
   let settled = true; // false while kicked swap drains are in flight — close only after the flush queue drains
   const queue: string[] = []; // staged-flush chunks (the $hs bootstrap + each resolved <template>+script), drained one per pull
-  let wake: (() => void) | undefined; // resolves a pull parked on an empty flush queue (a swap appended, or all settled)
+  let wake: (() => void) | undefined; // resolves a pull parked on an empty flush queue (a swap appended, all settled, or cancel)
   return new ReadableStream<string>({
     // pull-driven drain — `pull()` is the only backpressure signal a ReadableStream offers (a busy-wait on
     // `desiredSize` inside `start` is not real backpressure): the walk advances at most one chunk per pull,
@@ -114,12 +114,14 @@ export function ssrStream(node: HellaNode, options?: StreamOptions): ReadableStr
                 try {
                   for await (const chunk of swap.childGen) html += chunk;
                 } catch (err) {
+                  if (done) return; // cancelled — a late rejection into a dead stream is not worth a warn
                   console.warn(
                     `[ssr] suspense region ${swap.id} failed - template skipped; hydrate will re-suspend it`,
                     err,
                   );
                   return;
                 }
+                if (done) return; // cancelled — a late-resolving swap never enqueues into the dead stream
                 queue.push(
                   `<template id="${swap.id}">${html}</template><script${nonceAttr}>$hs("${swap.id}")</script>`,
                 );
@@ -156,6 +158,10 @@ export function ssrStream(node: HellaNode, options?: StreamOptions): ReadableStr
     },
     cancel() {
       done = true; // best-effort: suppress further enqueues into the cancelled stream
+      if (wake) {
+        wake();
+        wake = undefined;
+      } // release a pull parked on the empty flush queue — its `if (done) return` runs now, not when slow swaps settle
       void gen.return(undefined); // stop the main generator when the consumer cancels
       let i = 0; // also return any staged <Suspense> swaps, so their deferred work doesn't continue into a dead stream
       const len = pending.length;

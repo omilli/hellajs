@@ -7,14 +7,16 @@ import type { DocOptions } from "./types";
  * (validated as `^[a-zA-Z][\w-]*$`, defaulting to `div`), at most one `#id`, and any number of
  * `.class` tokens (space-joined in encounter order) — the shape a `hydrate` target selector takes
  * (`'#app'`, `'main#app'`, `'.wrap.x'`). Anything else (combinators, spaces, attribute selectors,
- * pseudo-classes, empty input) throws: a mount point is a single wrapping element.
+ * pseudo-classes, empty input, a non-string value) throws: a mount point is a single wrapping element.
  * @param mount The selector string.
  * @returns The opening tag (`<div id="app">`) and closing tag (`</div>`).
- * @throws {Error} When the selector uses anything beyond tag/`#id`/`.class` tokens.
+ * @throws {Error} When `mount` is not a string or uses anything beyond tag/`#id`/`.class` tokens.
  */
 function parseMount(mount: string): { open: string; close: string } {
-  if (mount === "") {
-    throw new Error(`[ssr] doc: mount supports tag/#id/.class only, received "${mount}"`);
+  if (typeof mount !== "string" || mount === "") {
+    // a string quotes its value; anything else prints bare (`null`, `123`) instead of being coerced into a selector
+    const received = typeof mount === "string" ? `"${mount}"` : String(mount);
+    throw new Error(`[ssr] doc: mount supports tag/#id/.class only, received ${received}`);
   }
   let tag: string | undefined;
   let id: string | undefined;
@@ -64,7 +66,7 @@ function parseMount(mount: string): { open: string; close: string } {
  * `data` serializes into a JSON payload script emitted after the mount wrapper, before `</body>`.
  * @param options The document options. `body` is required.
  * @returns The full HTML document string: `<!DOCTYPE html><html[ lang="…"]><head>…</head><body>[mount]…[mount][data]</body></html>`.
- * @throws {Error} When `options.body` is undefined, `options.mount` is not a tag/`#id`/`.class` selector, or `options.data` is not JSON-serializable.
+ * @throws {Error} When `options.body` is null, undefined, or neither a string nor a `ReadableStream`; `options.mount` is not a tag/`#id`/`.class` selector string; or `options.data` is not JSON-serializable.
  */
 export function doc(options: DocOptions & { body: string }): string;
 /**
@@ -79,12 +81,24 @@ export function doc(options: DocOptions & { body: string }): string;
  * A body-stream error errors the document stream; cancelling the document stream cancels the body.
  * @param options The document options. `body` is required.
  * @returns A `ReadableStream<string>` of the full HTML document.
- * @throws {Error} When `options.body` is undefined, `options.mount` is not a tag/`#id`/`.class` selector, or `options.data` is not JSON-serializable.
+ * @throws {Error} When `options.body` is null, undefined, or neither a string nor a `ReadableStream`; `options.mount` is not a tag/`#id`/`.class` selector string; or `options.data` is not JSON-serializable.
  */
 export function doc(options: DocOptions & { body: ReadableStream<string> }): ReadableStream<string>;
 export function doc(options: DocOptions): string | ReadableStream<string> {
-  if (options?.body === undefined) {
+  if (options?.body === undefined || options.body === null) {
     throw new Error(`[ssr] doc: body is required, received ${options?.body}`);
+  }
+  const isStringBody = typeof options.body === "string";
+  if (
+    !isStringBody &&
+    (typeof options.body !== "object" ||
+      typeof (options.body as ReadableStream<string>).getReader !== "function")
+  ) {
+    // duck-typed, not instanceof: a cross-realm or polyfilled ReadableStream is a valid body, while a
+    // HellaNode (the compiled JSX object `ssr` consumes) passed to `doc` unparsed is not
+    throw new Error(
+      `[ssr] doc: body must be a string or ReadableStream, received ${typeof options.body}`,
+    );
   }
   const mount = options.mount !== undefined ? parseMount(options.mount) : undefined;
   // `data` serializes in BOTH modes up front so an unserializable value throws before any document is returned or streamed
@@ -99,14 +113,14 @@ export function doc(options: DocOptions): string | ReadableStream<string> {
     if (payload === undefined) throw new Error("[ssr] doc: data must be JSON-serializable");
     data = `<script type="application/json" id="hella-data">${payload.replace(/</g, "\\u003c")}</script>`;
   }
-  if (typeof options.body === "string") {
+  if (isStringBody) {
     return `<!DOCTYPE html><html${serializeProp("lang", options.lang)}><head>${buildHead(options.head)}</head><body>${mount !== undefined ? mount.open : ""}${options.body}${mount !== undefined ? mount.close : ""}${data}</body></html>`;
   }
   const prefix = `<!DOCTYPE html><html${serializeProp("lang", options.lang)}><head>${buildHead(options.head)}</head><body>${mount !== undefined ? mount.open : ""}`;
   const suffix = `${mount !== undefined ? mount.close : ""}${data}</body></html>`;
   let done = false; // shared by pull/cancel: skip the suffix once the stream is done (cancel/error)
   let prefixDone = false; // document shell delivered — body chunks follow
-  const reader = options.body.getReader(); // acquired up front: cancel() must reach the body through this reader (the stream is locked to it)
+  const reader = (options.body as ReadableStream<string>).getReader(); // acquired up front: cancel() must reach the body through this reader (the stream is locked to it)
   return new ReadableStream<string>({
     // pull-driven pipe — one chunk per pull, so a slow document consumer exerts backpressure on the
     // body stream (and its staged swaps) instead of buffering the whole document in the stream queue;

@@ -1,4 +1,4 @@
-import { describe, test, expect } from "vite-plus/test";
+import { describe, test, expect, vi } from "vite-plus/test";
 import { delay, suppressConsole } from "@utils/test-helpers.js";
 import { Lazy, Suspense } from "@hellajs/dom";
 import { ssr } from "@hellajs/ssr";
@@ -22,6 +22,63 @@ describe("ssr.stream staged swaps", () => {
     await delay(0); // let start() resume past the sentinel → pending.push + enter the flush await
     await reader.cancel(); // cancel → gen.return() + staged swap generators returned
     resolveLate(<b>late</b>); // the orphaned swap childGen is already returned → does not resume or throw
+  });
+
+  test("cancel wakes a parked pull while a staged swap is still pending", async () => {
+    const never = new Promise<HellaNode>(() => {});
+    const node = (
+      <div>
+        <Suspense fallback={<i>wait</i>}>{() => never}</Suspense>
+      </div>
+    );
+    const reader = ssr.stream(node).getReader();
+    await readUntil(reader, "function $hs");
+    const parked = reader.read(); // pull runs: queue empty, main walk done, swap pending → parks
+    await delay(0); // macrotask — the pull has parked before the cancel
+    await reader.cancel();
+    const woken = await parked; // cancel releases the parked pull — the swap Promise never settles
+    expect(woken.done).toBe(true);
+  });
+
+  test("cancel suppresses the skip warning when an in-flight staged swap rejects afterward", async () => {
+    const { promise: delayed, reject: rejectLate } = Promise.withResolvers<HellaNode>();
+    const getter = vi.fn(() => delayed);
+    const node = (
+      <div>
+        <Suspense fallback={<i>wait</i>}>{getter}</Suspense>
+      </div>
+    );
+    const reader = ssr.stream(node).getReader();
+    await readUntil(reader, "function $hs");
+    await delay(0); // macrotask — the drain is parked on the getter's Promise
+    expect(getter).toHaveBeenCalledTimes(1); // the swap is in flight before the cancel — causal order, not delay magnitude
+    await reader.cancel();
+    const sup = suppressConsole();
+    try {
+      rejectLate(new Error("late boom"));
+      await delay(0); // the rejecting drain settles
+      expect(sup.warns).toHaveLength(0); // a cancelled stream logs nothing — the skip warning belongs to a live stream
+    } finally {
+      sup.restore();
+    }
+  });
+
+  test("cancel drops a late-resolving staged swap cleanly", async () => {
+    const { promise: delayed, resolve: resolveLate } = Promise.withResolvers<HellaNode>();
+    const getter = vi.fn(() => delayed);
+    const node = (
+      <div>
+        <Suspense fallback={<i>wait</i>}>{getter}</Suspense>
+      </div>
+    );
+    const reader = ssr.stream(node).getReader();
+    await readUntil(reader, "function $hs");
+    await delay(0); // macrotask — the drain is parked on the getter's Promise
+    expect(getter).toHaveBeenCalledTimes(1); // the swap is in flight before the cancel
+    await reader.cancel();
+    resolveLate(<b>late</b>); // the orphaned swap settles into the cancelled stream — a throwing drain would surface as an unhandled rejection
+    await delay(0); // the drain settles
+    expect((await reader.read()).done).toBe(true); // the stream stays cancelled — nothing reopens or errors it
   });
 
   test("a parked pull wakes when a staged swap appends", async () => {

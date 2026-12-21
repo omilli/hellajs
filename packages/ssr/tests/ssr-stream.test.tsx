@@ -213,6 +213,16 @@ describe("ssr.stream", () => {
     expect(all).toBe("<div>before<!--[--><b>L</b><!--]-->after</div>");
   });
 
+  test("Lazy passes an empty object to a function loader result when props is omitted", async () => {
+    const DestructuringLoaded = ({ title = "Default" }: { title?: string }) => <b>{title}</b>;
+    const node = (
+      <div>
+        <Lazy loader={() => Promise.resolve(DestructuringLoaded)}></Lazy>
+      </div>
+    );
+    expect(await collect(ssr.stream(node))).toBe("<div><!--[--><b>Default</b><!--]--></div>");
+  });
+
   test("a rejected Promise errors the stream", async () => {
     await expect(
       collect(ssr.stream(<p>{() => Promise.reject(new Error("boom"))}</p>)),

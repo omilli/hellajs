@@ -1,4 +1,4 @@
-import { serializeProp, escapeHtml } from "./serialize";
+import { serializeProp, escapeHtml, isPrefixedProp } from "./serialize";
 import {
   resolveValue,
   resolveAsync,
@@ -72,7 +72,7 @@ export function buildHead(head: HeadOptions | undefined): string {
   if (head.links !== undefined) {
     headHtml += renderVoidTags("link", head.links);
   }
-  if (head.styles !== undefined) {
+  if (head.styles !== undefined && head.styles.length > 0) {
     let css = "";
     let i = 0;
     const len = head.styles.length;
@@ -106,19 +106,85 @@ export function buildHead(head: HeadOptions | undefined): string {
 }
 
 /**
+ * Collects the text of a `<title>`/`<style>` element's children for the sync hoist. Each child
+ * deep-resolves; `null`/`undefined`/boolean children skip, strings and numbers append, and a nested
+ * array recurses (a component wrapper or an array literal delivers `children` as an array). Any other
+ * value is not text.
+ * @param children The element's children.
+ * @returns The concatenated text (`""` when none), or `undefined` when a child is not text — the tag stays in place.
+ */
+function collectHeadText(children: unknown[]): string | undefined {
+  let text = "";
+  let i = 0;
+  const len = children.length;
+  while (i < len) {
+    // deep-resolve: the compiled JSX wrap delivers `{signal("x")}` as `() => signal("x")` —
+    // one call surfaces the signal itself, and a stalled function would wrongly keep the
+    // tag in place; the walker's child classification uses the deep resolver too.
+    const resolved = resolveDeep(children[i]!);
+    i++;
+    if (resolved === null || resolved === undefined || typeof resolved === "boolean") continue;
+    if (typeof resolved === "string" || typeof resolved === "number") {
+      text += resolved;
+      continue;
+    }
+    if (Array.isArray(resolved)) {
+      const nested = collectHeadText(resolved);
+      if (nested === undefined) return undefined;
+      text += nested;
+      continue;
+    }
+    return undefined;
+  }
+  return text;
+}
+
+/**
+ * Async counterpart of `collectHeadText` — the shared async walker's awaited text collection: each
+ * child deep-resolves through `resolveAsyncDeep` (see the sync collector's note), and a nested array
+ * recurses awaited.
+ * @param children The element's children.
+ * @returns The concatenated text (`""` when none), or `undefined` when a child is not text — the tag stays in place.
+ */
+async function collectHeadTextAsync(children: unknown[]): Promise<string | undefined> {
+  let text = "";
+  let i = 0;
+  const len = children.length;
+  while (i < len) {
+    const resolved = await resolveAsyncDeep(children[i]!);
+    i++;
+    if (resolved === null || resolved === undefined || typeof resolved === "boolean") continue;
+    if (typeof resolved === "string" || typeof resolved === "number") {
+      text += resolved;
+      continue;
+    }
+    if (Array.isArray(resolved)) {
+      const nested = await collectHeadTextAsync(resolved);
+      if (nested === undefined) return undefined;
+      text += nested;
+      continue;
+    }
+    return undefined;
+  }
+  return text;
+}
+
+/**
  * @internal
  * Hoist pass for the sync walk — attempts to collect a head-eligible element (`<title>`/`<meta>`/
- * `<link>`/`<style>`) into the `{ head }` collection instead of emitting it. Props and children resolve via
- * `resolveValue` (current value — a Promise stringifies, as everywhere under the sync walk). Only text
- * children hoist for `<title>`/`<style>`; any other child (an element, raw HTML) leaves the tag
- * rendered in place. Missing collection arrays are created on first push, so a hand-written collection works too.
+ * `<link>`/`<style>`) into the `{ head }` collection instead of emitting it.
+ * Props resolve via `resolveValue` and children deep-resolve via `resolveDeep` (current value — a Promise
+ * stringifies, as everywhere under the sync walk). Only text children hoist for `<title>`/`<style>`; any
+ * other child (an element, raw HTML) leaves the tag rendered in place. Missing collection arrays are created
+ * on first push, so a hand-written collection works too.
  * @param node The element the walk encountered.
  * @param head The head collection (from `ssr.head()`).
  * @returns True when the node was hoisted (the walker omits it from the body); false when it stays in place.
  */
 export function hoistHead(node: HellaNode, head: HeadOptions): boolean {
   // Parity invariant: `hoistHead` (sync) and `hoistHeadAsync` (async) classify and collect identically —
-  // the pair mirrors `walkChild`/`walkChildGen`. Only the resolver differs (resolveValue vs awaited resolveAsync).
+  // the pair mirrors `walkChild`/`walkChildGen`.
+  // Only the resolvers differ (resolveValue/resolveDeep vs awaited resolveAsync/resolveAsyncDeep).
   const tag = node.tag as string;
   if (tag === "meta" || tag === "link") {
     const attrs: Record<string, string> = {};
@@ -130,6 +196,7 @@ export function hoistHead(node: HellaNode, head: HeadOptions): boolean {
       while (i < len) {
         const key = keys[i]!;
         i++;
+        if (isPrefixedProp(key) || key === "key") continue; // dom-routed prefixes and reconciliation metadata never reach the collection — parity with the element walkers' props loops
         const value = resolveValue(props[key]);
         if (isPromise(value)) console.warn(SYNC_PROMISE_WARN); // sync hoist cannot await — parity with ssrImpl's props loop
         if (value !== false && value !== null && value !== undefined) attrs[key] = `${value}`; // falsy dropped — buildHead's buildAttrs omits these
@@ -140,28 +207,9 @@ export function hoistHead(node: HellaNode, head: HeadOptions): boolean {
     return true;
   }
   if (tag !== "title" && tag !== "style") return false;
-  let text = "";
-  let isText = true; // every child resolves to text — otherwise the tag stays in place (only text hoists)
-  const children = node.children;
-  if (children !== undefined) {
-    let i = 0;
-    const len = children.length;
-    while (i < len) {
-      // deep-resolve: the compiled JSX wrap delivers `{signal("x")}` as `() => signal("x")` —
-      // one call surfaces the signal itself, and a stalled function would wrongly keep the
-      // tag in place; the walker's child classification uses the deep resolver too.
-      const resolved = resolveDeep(children[i]!);
-      i++;
-      if (resolved === null || resolved === undefined || typeof resolved === "boolean") continue;
-      if (typeof resolved === "string" || typeof resolved === "number") {
-        text += resolved;
-        continue;
-      }
-      isText = false;
-      break;
-    }
-  }
-  if (!isText) return false;
+  // undefined children hoist as empty text; a non-text child (the collector returns undefined) leaves the tag in place
+  const text = node.children === undefined ? "" : collectHeadText(node.children);
+  if (text === undefined) return false;
   if (tag === "title") head.title = text; // last title wins
   else (head.styles ??= []).push(text); // CSS text, raw — buildHead emits styles unescaped
   return true;
@@ -169,8 +217,9 @@ export function hoistHead(node: HellaNode, head: HeadOptions): boolean {
 
 /**
  * @internal
- * Hoist pass for the shared async walker — the awaited pair of `hoistHead`: props and children resolve
- * via `resolveAsync` (a Promise value is awaited, then stringified). Collection rules are identical.
+ * Hoist pass for the shared async walker — the awaited pair of `hoistHead`:
+ * props resolve via `resolveAsync` and children deep-resolve via `resolveAsyncDeep` (a Promise value is awaited,
+ * then stringified). Collection rules are identical.
  * @param node The element the walk encountered.
  * @param head The head collection (from `ssr.head()`).
  * @returns A Promise resolving true when the node was hoisted (the walker omits it from the body); false when it stays in place.
@@ -187,6 +236,7 @@ export async function hoistHeadAsync(node: HellaNode, head: HeadOptions): Promis
       while (i < len) {
         const key = keys[i]!;
         i++;
+        if (isPrefixedProp(key) || key === "key") continue;
         const value = await resolveAsync(props[key]);
         if (value !== false && value !== null && value !== undefined) attrs[key] = `${value}`; // falsy dropped — buildHead's buildAttrs omits these
       }
@@ -196,26 +246,8 @@ export async function hoistHeadAsync(node: HellaNode, head: HeadOptions): Promis
     return true;
   }
   if (tag !== "title" && tag !== "style") return false;
-  let text = "";
-  let isText = true; // every child resolves to text — otherwise the tag stays in place (only text hoists)
-  const children = node.children;
-  if (children !== undefined) {
-    let i = 0;
-    const len = children.length;
-    while (i < len) {
-      // deep-resolve — parity with the sync hoist (see the sync loop's note)
-      const resolved = await resolveAsyncDeep(children[i]!);
-      i++;
-      if (resolved === null || resolved === undefined || typeof resolved === "boolean") continue;
-      if (typeof resolved === "string" || typeof resolved === "number") {
-        text += resolved;
-        continue;
-      }
-      isText = false;
-      break;
-    }
-  }
-  if (!isText) return false;
+  const text = node.children === undefined ? "" : await collectHeadTextAsync(node.children); // parity with the sync hoist's collection
+  if (text === undefined) return false;
   if (tag === "title") head.title = text; // last title wins
   else (head.styles ??= []).push(text); // CSS text, raw — buildHead emits styles unescaped
   return true;

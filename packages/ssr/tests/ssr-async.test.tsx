@@ -4,7 +4,7 @@ import { suppressConsole } from "@utils/test-helpers.js";
 import { ForEach, Transition, Portal, Lazy } from "@hellajs/dom";
 import { ssr } from "@hellajs/ssr";
 import type { HellaNode } from "@hellajs/dom";
-import { parityCases, attributeCases, unknownKindNode } from "./helpers";
+import { collect, parityCases, attributeCases, unknownKindNode } from "./helpers";
 
 describe("ssr.async", () => {
   test("resolves a static node to the same HTML as ssr", async () => {
@@ -215,6 +215,28 @@ describe("ssr.async", () => {
     expect(receivedSignal).toBeInstanceOf(AbortSignal);
   });
 
+  // Destructures its props: the default applies only when `Lazy` passes an object, so an omitted
+  // `props` must arrive as `{}`, never `undefined`.
+  const DestructuringLoaded = ({ title = "Default" }: { title?: string }) => <b>{title}</b>;
+
+  test("Lazy passes an empty object to a function loader result when props is omitted", async () => {
+    const node = (
+      <div>
+        <Lazy loader={() => Promise.resolve(DestructuringLoaded)}></Lazy>
+      </div>
+    );
+    expect(await ssr.async(node)).toBe("<div><!--[--><b>Default</b><!--]--></div>");
+  });
+
+  test("Lazy with a fallback still renders a destructuring component when props is omitted", async () => {
+    const node = (
+      <div>
+        <Lazy loader={() => Promise.resolve(DestructuringLoaded)} fallback={<p>err</p>}></Lazy>
+      </div>
+    );
+    expect(await ssr.async(node)).toBe("<div><!--[--><b>Default</b><!--]--></div>");
+  });
+
   test("Lazy renders its fallback when the loader rejects", async () => {
     const node = (
       <div>
@@ -255,4 +277,44 @@ describe("ssr.async", () => {
       expect(await ssr.async(node)).toBe(ssr(node));
     },
   );
+
+  test("skips dom-routed prefixed props and key on hoisted meta/link without calling handlers", async () => {
+    // Same hand-built link as the sync case — the awaited hoist must skip the prefixed keys before resolving.
+    const handler = vi.fn(() => "RAN");
+    const link = {
+      tag: "link",
+      props: {
+        rel: "stylesheet",
+        href: "/a.css",
+        "on:load": handler,
+        "e:error": handler,
+        key: "k1",
+      },
+    } as unknown as HellaNode;
+    const node = (
+      <div>
+        {link}
+        <b>keep</b>
+      </div>
+    );
+    const asyncHead = ssr.head();
+    expect(await ssr.async(node, { head: asyncHead })).toBe("<div><b>keep</b></div>");
+    expect(asyncHead.links).toEqual([{ rel: "stylesheet", href: "/a.css" }]);
+    const streamHead = ssr.head();
+    expect(await collect(ssr.stream(node, { head: streamHead }))).toBe("<div><b>keep</b></div>");
+    expect(streamHead.links).toEqual([{ rel: "stylesheet", href: "/a.css" }]);
+    expect(handler).toHaveBeenCalledTimes(0);
+  });
+
+  test("hoists title when a Promise child resolves to an array of text parts", async () => {
+    const head = ssr.head();
+    const node = (
+      <div>
+        <title>{() => Promise.resolve(["Async ", () => Promise.resolve("Title")])}</title>
+        <b>keep</b>
+      </div>
+    );
+    expect(await ssr.async(node, { head })).toBe("<div><b>keep</b></div>");
+    expect(head.title).toBe("Async Title");
+  });
 });

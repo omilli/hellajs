@@ -36,7 +36,7 @@ function renderDynamic(meta: SsrMeta, options?: SsrOptions): string {
     case "portal":
       return "";
     case "lazy":
-      return props.loading !== undefined ? walkChild(props.loading as HellaChild, options) : ""; // sync cannot await the loader — loading-only; the async pair (`walkChildGen` case "lazy") awaits it
+      return props.loading !== undefined ? walkChild(props.loading as HellaChild, options) : ""; // sync cannot await the loader — loading-only; the async pair (`renderDynamicGen` case "lazy") awaits it
     case "suspense":
       return props.children !== undefined ? walkChild(props.children as HellaChild, options) : ""; // sync — render children, fallback dropped (no async)
     default:
@@ -58,8 +58,8 @@ function walkChild(child: HellaChild, options?: SsrOptions): string {
   // dynamic region). The async path additionally awaits Promises before classifying. Any change to the
   // classification branches, marker placement, isDynamic dispatch, or the head-hoist pass (`hoistHead`
   // here, `hoistHeadAsync` there) in one MUST be mirrored in the other.
-  // The parity tests (`tests/ssr-async.test.ts`, `tests/ssr-stream.test.ts`) assert this for every branch.
-  // Adding a new child classification or `SsrMeta.kind` requires a new entry in `tests/helpers.ts`
+  // The parity tests (`tests/ssr-async.test.tsx`, `tests/ssr-stream.test.tsx`) assert this for every branch.
+  // Adding a new child classification or `SsrMeta.kind` requires a new entry in `tests/helpers.tsx`
   // (`parityCases`/`attributeCases`), or the async pair can diverge silently.
   if (child === null || child === undefined || child === false) return "";
   if (Array.isArray(child)) return walkChildren(child, options); // array (e.g. JSX component children) — iterate

@@ -107,6 +107,12 @@ describe("doc", () => {
     );
   });
 
+  test("omits <style> when head.styles is empty", () => {
+    expect(doc({ body: "X", head: { styles: [] } })).toBe(
+      "<!DOCTYPE html><html><head></head><body>X</body></html>",
+    );
+  });
+
   test("renders an external script from { src }", () => {
     expect(doc({ body: "X", head: { scripts: [{ src: "/app.js" }] } })).toBe(
       '<!DOCTYPE html><html><head><script src="/app.js"></script></head><body>X</body></html>',
@@ -201,6 +207,22 @@ describe("doc", () => {
     );
   });
 
+  test("throws when body is null", () => {
+    expect(() => doc({ body: null } as unknown as DocOptions & { body: string })).toThrow(
+      /^\[ssr\] doc: body is required, received null$/,
+    );
+  });
+
+  test.each([
+    { label: "HellaNode", body: <div>hi</div>, expected: "object" },
+    { label: "number", body: 123, expected: "number" },
+    { label: "function", body: () => "", expected: "function" },
+  ])("throws when body is neither a string nor a ReadableStream ($label)", ({ body, expected }) => {
+    expect(() => doc({ body } as unknown as DocOptions & { body: string })).toThrow(
+      `[ssr] doc: body must be a string or ReadableStream, received ${expected}`,
+    );
+  });
+
   test.each([
     { mount: "#app", expected: '<div id="app">X</div>' },
     { mount: "main#app", expected: '<main id="app">X</main>' },
@@ -278,6 +300,26 @@ describe("doc", () => {
     );
     expect(() => doc({ body: streamOf("X"), mount })).toThrow(
       `[ssr] doc: mount supports tag/#id/.class only, received "${mount}"`,
+    );
+  });
+
+  test.each([
+    { label: "null", mount: null, expected: "null" },
+    { label: "number", mount: 123, expected: "123" },
+  ])("throws when mount is not a string ($label) in both modes", ({ mount, expected }) => {
+    expect(() => doc({ body: "X", mount } as unknown as DocOptions & { body: string })).toThrow(
+      `[ssr] doc: mount supports tag/#id/.class only, received ${expected}`,
+    );
+    expect(() =>
+      doc({ body: streamOf("X"), mount } as unknown as DocOptions & {
+        body: ReadableStream<string>;
+      }),
+    ).toThrow(`[ssr] doc: mount supports tag/#id/.class only, received ${expected}`);
+  });
+
+  test("throws when a streamed call omits body", () => {
+    expect(() => doc({} as unknown as { body: ReadableStream<string> })).toThrow(
+      "[ssr] doc: body is required, received undefined",
     );
   });
 
@@ -408,5 +450,20 @@ describe("doc", () => {
     expect(doc({ body, head, mount: "#app" })).toBe(
       '<!DOCTYPE html><html><head><title>Collected</title><meta name="description" content="d"><style>a{color:red}</style></head><body><div id="app"><div><p>x</p></div></div></body></html>',
     );
+  });
+
+  test("omits <style> when an ssr.head() collection hoisted no style tags (both modes)", async () => {
+    const head = ssr.head();
+    const body = ssr(
+      <div>
+        <title>Collected</title>
+        <p>x</p>
+      </div>,
+      { head },
+    );
+    const page =
+      '<!DOCTYPE html><html><head><title>Collected</title></head><body><div id="app"><div><p>x</p></div></div></body></html>';
+    expect(doc({ body, head, mount: "#app" })).toBe(page);
+    expect(await collect(doc({ body: streamOf(body), head, mount: "#app" }))).toBe(page);
   });
 });

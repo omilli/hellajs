@@ -1,8 +1,9 @@
-import { describe, test, expect } from "vite-plus/test";
+import { describe, test, expect, vi } from "vite-plus/test";
 import { suppressConsole } from "@utils/test-helpers.js";
 import { Suspense } from "@hellajs/dom";
-import { ssr } from "@hellajs/ssr";
+import { ssr, doc } from "@hellajs/ssr";
 import type { HeadOptions } from "@hellajs/ssr";
+import type { HellaNode } from "@hellajs/dom";
 import { collect, headParityCases } from "./helpers";
 
 describe("ssr.head", () => {
@@ -52,6 +53,35 @@ describe("ssr.head", () => {
     expect(head.links).toEqual([{ rel: "icon", href: "/f.ico" }]);
   });
 
+  test("skips dom-routed prefixed props and key on hoisted meta/link without calling handlers", () => {
+    // Hand-built: JSX element position routes the four prefixes into dom's event buckets, so only a
+    // component-position spread lands them on a hoisted tag's props — the hoist must skip them before
+    // resolving (the handler never runs server-side) and drop the reconciliation `key`, like the element walkers.
+    const handler = vi.fn(() => "RAN");
+    const link = {
+      tag: "link",
+      props: {
+        rel: "stylesheet",
+        href: "/a.css",
+        "on:load": handler,
+        "e:error": handler,
+        key: "k1",
+      },
+    } as unknown as HellaNode;
+    const head = ssr.head();
+    const body = ssr(
+      <div>
+        {link}
+        <b>keep</b>
+      </div>,
+      { head },
+    );
+    expect(body).toBe("<div><b>keep</b></div>");
+    expect(handler).toHaveBeenCalledTimes(0);
+    expect(head.links).toEqual([{ rel: "stylesheet", href: "/a.css" }]);
+    expect(doc({ body, head })).not.toContain("on:load");
+    expect(doc({ body, head })).not.toContain("key=");
+  });
   test("initializes missing collection arrays on a hand-written empty head object under sync ssr", () => {
     const head: HeadOptions = {};
     const node = (

@@ -229,7 +229,7 @@ createServer(async (req, res) => {
     body,
     head,
     mount: '#app',
-  })); // <head><title>Ada - Profile</title><meta name="description" content="Engineer"><link rel="canonical" href="/users/1"><style></style></head>
+  })); // <head><title>Ada - Profile</title><meta name="description" content="Engineer"><link rel="canonical" href="/users/1"></head>
 }).listen(3000);
 ```
 
@@ -253,7 +253,7 @@ const page = doc({
   body: ssr.stream(Page(), { head: ssr.head() }),
   head,
   mount: '#app',
-}); // first chunk: "<!DOCTYPE html><html><head><title>Dashboard</title><style></style></head><body><div id=\"app\">"
+}); // first chunk: "<!DOCTYPE html><html><head><title>Dashboard</title></head><body><div id=\"app\">"
 ```
 
 ### Streaming responses

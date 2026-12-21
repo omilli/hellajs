@@ -6,9 +6,14 @@ import type { HeadOptions } from "../types";
 
 /**
  * @internal
- * SSR region-boundary markers (Vue-style). The HTML parser turns these into Comment nodes (nodeValue `[` / `]`) that `hydrate` locates to bind dynamic regions without structural inference.
+ * SSR region-boundary open marker (Vue-style). The HTML parser turns it into a Comment node (nodeValue `[`) that `hydrate` locates to bind a dynamic region's start without structural inference.
  */
 export const MARK_OPEN = "<!--[-->";
+
+/**
+ * @internal
+ * SSR region-boundary close marker (Vue-style) — the `MARK_OPEN` pair's other half, wrapping every dynamic region. The HTML parser turns it into a Comment node (nodeValue `]`) that `hydrate` locates to bind a dynamic region's end without structural inference.
+ */
 export const MARK_CLOSE = "<!--]-->";
 
 /**
@@ -61,9 +66,9 @@ async function* renderDynamicGen(
       return;
     case "lazy": {
       // Async pair only — the sync walker stays loading-only (it cannot await). Mirrors dom's `.then`:
-      // a function result is called with `props.props`; anything else walks as-is. `signal` is passed for
-      // call-shape fidelity with dom — it never aborts server-side. A rejection renders `fallback` when
-      // present (dom parity); with none it propagates, like a rejected bare Promise.
+      // a function result is called with `props.props` (`{}` when omitted); anything else walks as-is.
+      // `signal` is passed for call-shape fidelity with dom — it never aborts server-side. A rejection
+      // renders `fallback` when present (dom parity); with none it propagates, like a rejected bare Promise.
       let resolved: HellaChild;
       try {
         const loaded = await (props.loader as (o: { signal: AbortSignal }) => unknown)({
@@ -71,7 +76,7 @@ async function* renderDynamicGen(
         });
         resolved =
           typeof loaded === "function"
-            ? (loaded as (p: unknown) => HellaChild)(props.props)
+            ? (loaded as (p: unknown) => HellaChild)(props.props ?? {})
             : (loaded as HellaChild);
       } catch (err) {
         if (props.fallback !== undefined) {
@@ -115,8 +120,8 @@ async function* walkChildGen(
   // region). This path additionally awaits Promises before classifying. Any change to the classification
   // branches, marker placement, isDynamic dispatch, or the head-hoist pass (`hoistHeadAsync` here,
   // `hoistHead` there) in one MUST be mirrored in the other. The parity tests
-  // (`tests/ssr-async.test.ts`, `tests/ssr-stream.test.ts`) assert this for every branch.
-  // Adding a new child classification or `SsrMeta.kind` requires a new entry in `tests/helpers.ts`
+  // (`tests/ssr-async.test.tsx`, `tests/ssr-stream.test.tsx`) assert this for every branch.
+  // Adding a new child classification or `SsrMeta.kind` requires a new entry in `tests/helpers.tsx`
   // (`parityCases`/`attributeCases`), or the async pair can diverge silently.
   if (child === null || child === undefined || child === false) return;
   if (Array.isArray(child)) {

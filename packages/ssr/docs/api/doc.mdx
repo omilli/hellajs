@@ -211,14 +211,12 @@ const page = doc({
   head,
   mount: '#app',
 });
-// "<!DOCTYPE html><html><head><title>Collected</title><meta name=\"description\" content=\"Ada's profile\"><style></style></head><body><div id=\"app\"><div><p>Ada</p></div></div></body></html>"
+// "<!DOCTYPE html><html><head><title>Collected</title><meta name=\"description\" content=\"Ada's profile\"></head><body><div id=\"app\"><div><p>Ada</p></div></div></body></html>"
 ```
-
-The collection's empty `styles` array renders an empty `<style>` element.
 
 ### `mount` Syntax
 
-A mount point is one wrapping element. Combinators, attribute selectors, pseudo-classes, and empty strings throw `[ssr] doc: mount supports tag/#id/.class only, received "<value>"` in both modes.
+A mount point is one wrapping element. Combinators, attribute selectors, pseudo-classes, and empty strings throw `[ssr] doc: mount supports tag/#id/.class only, received "<value>"` in both modes. A value that is not a string throws the same error without quotes, so `mount: null` reports `received null`.
 
 ```jsx
 import { ssr, doc } from '@hellajs/ssr';
@@ -231,7 +229,7 @@ doc({
 
 ### Errors
 
-`doc` throws `[ssr] doc: body is required, received undefined` when `body` is omitted.
+`doc` throws `[ssr] doc: body is required, received undefined` when `body` is omitted, and the same error with `received null` when `body` is `null`. A `body` that is neither a string nor a `ReadableStream` throws `[ssr] doc: body must be a string or ReadableStream, received <typeof>`. `<typeof>` is the value's `typeof`, so a JSX element that still needs `ssr` reports `object`.
 
 In stream mode, a body-stream error errors the document stream. Cancelling the document stream cancels the body and stops its staged `<Suspense>` swaps. A rejecting `<Suspense>` region does not error the stream (see [Errors Propagate](/reference/ssr/ssr#errors-propagate)).
 

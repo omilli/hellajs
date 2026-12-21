@@ -58,6 +58,9 @@ const bareDynamicFn = (() => {
 /** The vendored-component codegen shape: children re-interpolated through the compiled JSX path. */
 export const SlotBox = (props: { children?: unknown }) => <div>{() => props.children}</div>;
 
+/** A head-tag component wrapper: forwards its compiled children array into a `<title>`. */
+export const TitleBox = (props: { children?: unknown }) => <title>{props.children}</title>;
+
 /** Parity node cases — inputs every walker (`ssr`/`ssr.async`/`ssr.stream`) must render byte-identically. */
 export const parityCases: { name: string; node: HellaNode }[] = [
   { name: "falsy child (false)", node: (<div>{false}</div>) as HellaNode },
@@ -184,7 +187,8 @@ export const attributeCases: { name: string; node: HellaNode }[] = [
  * Head-collection parity cases — trees every walker must hoist identically into an `ssr.head()` collection.
  * `body`/`collection` pin the sync walk's exact output (the baseline the async and stream members are compared
  * against live): getter attrs resolve, reactive title text resolves, marker wrapping of the reactive
- * sibling is unchanged, and non-text children leave a `<title>`/`<style>` rendered in place.
+ * sibling is unchanged, array children flatten to text, and non-text children leave a
+ * `<title>`/`<style>` rendered in place.
  */
 export const headParityCases: {
   name: string;
@@ -222,6 +226,41 @@ export const headParityCases: {
     ),
     body: "<div><title><b>T</b></title><style><i>s</i></style>keep</div>",
     collection: { title: undefined, meta: [], links: [], styles: [] },
+  },
+  {
+    // Array children: the wrapper forwards its compiled children array into the `<title>` and the
+    // `<style>` child is a literal array — both flatten to text and hoist like flat text children.
+    name: "array children flatten to text through a component wrapper",
+    node: (
+      <div>
+        <TitleBox>Page - {signal("Ada")}</TitleBox>
+        <style>{["a { ", () => "color: red", " }"]}</style>
+        <p>body</p>
+      </div>
+    ),
+    body: "<div><p>body</p></div>",
+    collection: { title: "Page - Ada", meta: [], links: [], styles: ["a { color: red }"] },
+  },
+  {
+    name: "array child holding an element stays in place",
+    node: (
+      <div>
+        <title>{["prefix ", <b>no</b>]}</title>
+      </div>
+    ),
+    body: "<div><title>prefix <b>no</b></title></div>",
+    collection: { title: undefined, meta: [], links: [], styles: [] },
+  },
+  {
+    // A static empty head tag compiles with no `children` key — it hoists as empty text.
+    name: "children-less head tag hoists as empty text",
+    node: (
+      <div>
+        <title />
+      </div>
+    ),
+    body: "<div></div>",
+    collection: { title: "", meta: [], links: [], styles: [] },
   },
 ];
 
